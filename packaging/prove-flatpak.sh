@@ -35,7 +35,7 @@ X 'flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo
 X "flatpak info --user $id | head -9" && ok "flatpak installed"
 permissions=$(X "flatpak info --user --show-permissions $id")
 echo "$permissions"
-for wanted in "shared=network" "org.freedesktop.ReserveDevice1.*=own" "pulseaudio"; do
+for wanted in '^shared=.*network' '^sockets=.*pulseaudio' '^org\.freedesktop\.ReserveDevice1\.\*=own$'; do
   echo "$permissions" | grep -q -- "$wanted" && ok "permission $wanted" || bad "permission $wanted is missing"
 done
 
@@ -44,6 +44,8 @@ X '(ncat -l 127.0.0.1 8089 --send-only -c "printf \"HTTP/1.0 200 OK\\r\\n\\r\\ns
 answer=$(X "flatpak run --command=bash $id -c 'exec 3<>/dev/tcp/127.0.0.1/8089; printf \"GET / HTTP/1.0\\r\\n\\r\\n\" >&3; cat <&3'" 2>&1)
 echo "$answer" | tail -2
 echo "$answer" | grep -q server-says-hello && ok "the sandbox reached the server" || bad "no network in the sandbox"
+refused=$(X "flatpak run --unshare=network --command=bash $id -c 'exec 3<>/dev/tcp/127.0.0.1/8089; cat <&3'" 2>&1)
+echo "$refused" | grep -q server-says-hello && bad "the sandbox reached the server without the network permission" || ok "without the network permission the server is not reached"
 
 say "version and probe (terminal through podman exec -t)"
 X "flatpak run $id --version"
