@@ -72,7 +72,7 @@ pub struct Session {
     deadline: Option<u64>, failures: u32, rng: u64,
 }
 
-fn clean(s: &str) -> String { s.chars().filter(|c| !c.is_control()).take(128).collect() }
+fn clean(s: &str) -> String { crate::text::display_text(s).chars().take(128).collect() }
 
 impl Session {
     /// `seed` feeds the jitter of the back-off; any value but 0 will do.

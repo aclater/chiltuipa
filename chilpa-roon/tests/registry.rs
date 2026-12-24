@@ -27,7 +27,7 @@ fn first_pairing_saves_a_token_and_cleans_names() {
     assert_eq!(s.state(), State::Registered);
     assert!(a.contains(&Action::SaveToken(Token::new("tok-1").unwrap())));
     let core = a.iter().find_map(|x| if let Action::Registered(c) = x { Some(c.clone()) } else { None }).unwrap();
-    assert_eq!((core.name.as_str(), core.http_port), ("Co[2Jre", Some(9330)));
+    assert_eq!((core.name.as_str(), core.http_port), ("Core", Some(9330)));
 }
 
 #[test]

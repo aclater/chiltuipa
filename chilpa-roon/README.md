@@ -16,10 +16,10 @@ core only: no terminal, no socket, no clock. It is written to be taken into Chil
   track names) is not checked by `parse`: the caller runs it through `display_text` before it is
   drawn. That function removes whole escape sequences (CSI, OSC and the like, 7-bit and C1),
   controls, bidirectional controls and zero-width marks.
-- **Open limits.** `parse` bounds the frame at 16 MiB, and a JSON body of that size can take
-  about ten times as much as a `Value`; the transport PR sets a smaller cap for JSON and must
-  bound the message before it buffers it. `Debug` of a JSON body and the depth of a `Value` given
-  to `encode` are bounded in the next PR.
+- **Open limits.** `parse` bounds the frame at 16 MiB and a JSON body at 4 MiB (`Limits`), but it
+  sees the frame only after the socket has buffered it: the transport PR must bound the message
+  while reading it, and must not rely on the WebSocket library's own default. `encode` refuses a
+  `Value` nested deeper than 64.
 - **No secrets in logs.** `Debug` for a message shows sizes, never the body (a registration
   body holds a pairing token), and errors never carry frame bytes.
 

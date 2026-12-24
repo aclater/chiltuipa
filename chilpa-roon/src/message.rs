@@ -19,9 +19,9 @@ use serde_json::Value;
 
 /// Bounds on what is read. The defaults suit a Roon core; a caller may lower them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Limits { pub frame: usize, pub headers: usize, pub line: usize }
+pub struct Limits { pub frame: usize, pub json: usize, pub headers: usize, pub line: usize, pub depth: usize }
 impl Default for Limits {
-    fn default() -> Self { Self { frame: 16 << 20, headers: 32, line: 1024 } }
+    fn default() -> Self { Self { frame: 16 << 20, json: 4 << 20, headers: 32, line: 1024, depth: 64 } }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +50,9 @@ impl std::fmt::Debug for Body {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Body::None => f.write_str("none"),
-            Body::Json(v) => write!(f, "json, {} bytes", v.to_string().len()),
+            Body::Json(Value::Object(o)) => write!(f, "json object, {} keys", o.len()),
+            Body::Json(Value::Array(a)) => write!(f, "json array, {} items", a.len()),
+            Body::Json(_) => f.write_str("json value"),
             Body::Bytes { data, .. } => write!(f, "bytes, {}", data.len()),
         }
     }
@@ -138,12 +140,21 @@ pub fn parse_with(frame: &[u8], limits: &Limits) -> Result<Message> {
             if n != rest.len() as u64 { return Err(Error::BodyLength); }
             if n == 0 { Body::None } else {
                 let ct = ctype.ok_or(Error::ContentType)?;
-                if is_json(&ct) { Body::Json(serde_json::from_slice(rest).map_err(|_| Error::Json)?) }
+                if is_json(&ct) { if rest.len() > limits.json { return Err(Error::TooLarge); } Body::Json(serde_json::from_slice(rest).map_err(|_| Error::Json)?) }
                 else { Body::Bytes { content_type: ct, data: rest.to_vec() } }
             }
         }
     };
     Ok(Message { verb, service, name, request_id, headers, body })
+}
+
+/// Whether a value nests deeper than `max`, without going deeper than that itself.
+fn deeper(v: &Value, max: usize) -> bool {
+    match v {
+        Value::Array(a) => max == 0 || a.iter().any(|x| deeper(x, max - 1)),
+        Value::Object(o) => max == 0 || o.values().any(|x| deeper(x, max - 1)),
+        _ => false,
+    }
 }
 
 fn digits(s: &str) -> Option<u64> {
@@ -164,6 +175,7 @@ pub fn encode_with(m: &Message, limits: &Limits) -> Result<Vec<u8>> {
     };
     let (ctype, data): (Option<String>, Vec<u8>) = match &m.body {
         Body::None => (None, Vec::new()),
+        Body::Json(v) if deeper(v, limits.depth) => return Err(Error::Json),
         Body::Json(v) => (Some("application/json".into()), serde_json::to_vec(v).map_err(|_| Error::Json)?),
         // A binary body is non-empty and not typed as JSON: read back, either would be another body.
         Body::Bytes { data, .. } if data.is_empty() => return Err(Error::BodyLength),
