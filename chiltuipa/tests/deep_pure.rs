@@ -119,7 +119,7 @@ proptest! {
     /// controls of tags, file names and server texts reach the screen and
     /// reorder what follows. Kept failing on purpose; see the PR.
     #[test]
-    #[ignore = "fault: bidirectional controls are not dropped by ui::fit (PR description, fault 1)"]
+    #[ignore = "fault: bidirectional controls are not dropped by ui::fit"]
     fn a_drawn_line_has_no_bidi_control_in_any_cell(text in hostile_text(), width in 1usize..80) {
         let buffer = draw_line(&text, width);
         for symbol in cells_of(&buffer) {
@@ -136,7 +136,7 @@ proptest! {
     /// the like, so a line of them is drawn wider than the room it was cut
     /// for. Kept failing on purpose; see the PR.
     #[test]
-    #[ignore = "fault: ui::fit counts characters, not graphemes (PR description, fault 2)"]
+    #[ignore = "fault: ui::fit counts characters, not graphemes"]
     fn fit_never_draws_wider_than_its_room(text in hostile_text(), width in small_width()) {
         let out = ui::fit(&text, width);
         prop_assert!(out.width() <= width, "{:?} is {} columns for {}: {:?}", text, out.width(), width, out);
@@ -392,14 +392,14 @@ fn song() -> impl Strategy<Value = Song> {
 // checks that they still fail.
 
 #[test]
-#[ignore = "fault: bidirectional controls are not dropped by ui::fit (PR description, fault 1)"]
+#[ignore = "fault: bidirectional controls are not dropped by ui::fit"]
 fn pinned_fit_drops_a_right_to_left_override() {
     let out = ui::fit("a\u{202e}b", 3);
     assert!(!out.contains('\u{202e}'), "{out:?}");
 }
 
 #[test]
-#[ignore = "fault: ui::fit counts characters, not graphemes (PR description, fault 2)"]
+#[ignore = "fault: ui::fit counts characters, not graphemes"]
 fn pinned_fit_counts_an_emoji_presentation_sequence_as_two_columns() {
     let out = ui::fit("\u{2764}\u{fe0f}", 2);
     assert!(out.width() <= 2, "{out:?} is {} columns", out.width());
