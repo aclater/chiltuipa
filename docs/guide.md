@@ -52,7 +52,7 @@ rpm, deb and the plain archive (the folders of the XDG standard; if you set `XDG
 | Music servers (shared) | `~/.local/share/chilpa/servers/` |
 | Cache | `~/.cache/chilpa/` |
 | chiltuipa's own setting (key line) | `~/.config/chiltuipa/config` |
-| Log | `~/.local/state/chiltuipa/chiltuipa.log` |
+| Log | `$XDG_STATE_HOME/chiltuipa/chiltuipa.log`, by default `~/.local/state/chiltuipa/chiltuipa.log` (`$XDG_RUNTIME_DIR` when there is no home) |
 
 Flatpak (`~` is your home folder, the profile is inside `~/.var/app/io.github.aclater.Chiltuipa`):
 
@@ -61,7 +61,7 @@ Flatpak (`~` is your home folder, the profile is inside `~/.var/app/io.github.ac
 | Settings | `~/.var/app/io.github.aclater.Chiltuipa/config/chilpa/settings.conf` |
 | Library, plugins, servers | `~/.var/app/io.github.aclater.Chiltuipa/data/chilpa/` |
 | Cache | `~/.var/app/io.github.aclater.Chiltuipa/cache/chilpa/` |
-| Log | `~/.var/app/io.github.aclater.Chiltuipa/.local/state/chiltuipa/chiltuipa.log` |
+| Log | `~/.var/app/io.github.aclater.Chiltuipa/.local/state/chiltuipa/chiltuipa.log` (`$XDG_STATE_HOME` of the Flatpak) |
 
 Passwords are not in these folders; see [music servers](#music-servers).
 
@@ -190,7 +190,7 @@ The steps in desktop Chilpa are from Chilpa's documentation and **not tried**; I
 | Streaming plugins such as Qobuz and Spotify | no: they show in the search, Enter gives an error about `chilpa_resolver` ([#33](https://github.com/aclater/chiltuipa/issues/33)). Desktop Chilpa plays them |
 | Podcasts, playlist importer, DSP, Mood, Nest | not tried |
 
-Plugins that run as separate programs need `bubblewrap` and user namespaces, as in desktop Chilpa; chiltuipa does not install them. The Flatpak has no network permission, so online plugins and servers cannot work in it ([#45](https://github.com/aclater/chiltuipa/issues/45)); use the rpm, deb or archive for them.
+Plugins that run as separate programs need `bubblewrap` and user namespaces, as in desktop Chilpa; chiltuipa does not install them. The Flatpak has the network permission, so servers, radio and online plugins can work in it. Plugins that run as separate programs also need bubblewrap inside the Flatpak (**not tried**).
 
 ## Music servers
 
@@ -290,11 +290,10 @@ Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art 
 
 - The plugin is a streaming plugin: [#33](https://github.com/aclater/chiltuipa/issues/33).
 - The plugin shows nothing at all: it is probably not approved. See [Plugins](#plugins).
-- Online plugins in the Flatpak: no network ([#45](https://github.com/aclater/chiltuipa/issues/45)).
 
 ### The log
 
-Chilpa's messages go to the log file named in [Where is everything stored?](#where-is-everything-stored). **The file is replaced every time chiltuipa starts**, so copy it before you start again. `chiltuipa --log some.log` writes it elsewhere.
+Chilpa's messages go to the log file named in [Where is everything stored?](#where-is-everything-stored). **New messages are added at the end of the file** (it is private to you, mode 0600, in a folder only you can use), so delete it when it grows. A folder made for the log is private to you (0700), and one of yours that others could write to is tightened to 0700. The file must be a regular file of yours; a link, a pipe, a device or somebody else's file is refused. If the log cannot be opened this way, or there is no state or runtime folder of your own, chiltuipa exits with code 1 and says why; it never logs to the temporary folder. `chiltuipa --log some.log` writes it elsewhere; there only the file itself is checked (not the folders on the way to it), so choose a folder only you can write to.
 
 ### What to put into a report
 

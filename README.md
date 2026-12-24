@@ -1,5 +1,7 @@
 # chiltuipa
 
+*chil-TWEE-pah*
+
 **Chilpa in your terminal: your library, your music servers and your plugins, with vi keys and real album covers.**
 
 Runs on its own; Chilpa doesn't have to be installed. If you have it, your setup is simply there. **[User guide](docs/guide.md):** settings, music folders and servers, plugins, keys, problems. **[Roadmap](docs/roadmap.md):** what comes next.
@@ -10,7 +12,9 @@ Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open 
 
 *An album page in kitty. Terminals without a picture protocol draw the cover with coloured characters.*
 
-The name is Chilpa with a tui inside. A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github.com/vicrodh/chilpa), a music player under the MIT licence. It is built on Chilpa's `chilpa-api` crate and on nothing else of Chilpa's. The Chilpa copyright line and licence text are kept in `LICENSE`.
+The name is Chilpa with a tui inside.
+
+A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github.com/vicrodh/chilpa), a music player under the MIT licence. It is built on Chilpa's `chilpa-api` crate and on nothing else of Chilpa's. The Chilpa copyright line and licence text are kept in `LICENSE`.
 
 - `chiltuipa/`: the crate. It belongs in Chilpa's workspace as `crates/chiltuipa`.
 - `patches/`: the whole change to Chilpa: one line in the workspace's member list, and the lock file.
@@ -47,9 +51,11 @@ Flatpak permissions, each with its reason:
 | `--socket=pulseaudio` | sound through the session's PulseAudio-compatible socket |
 | `--filesystem=xdg-run/pipewire-0:ro` | PipeWire's own socket, which Chilpa's PipeWire output connects to |
 | `--device=all` | the sound cards in `/dev/snd` for the direct ALSA output; this also allows the graphics device nodes, which a terminal program does not use |
+| `--share=network` | music servers, radio and the streaming plugins are reached over the network |
+| `--own-name=org.freedesktop.ReserveDevice1.*` | Chilpa's exclusive mode asks the session bus for the sound card's reservation name |
 | `--filesystem=xdg-music:ro` | the music folder, read only; other folders need an override such as `flatpak override --user --filesystem=/path/to/folder:ro io.github.aclater.Chiltuipa` |
 
-No network, no home directory, no session bus names beyond Flatpak's defaults. Chilpa's exclusive mode asks the session bus for the sound card's reservation name (`org.freedesktop.ReserveDevice1.*`); the Flatpak does not have it and Chilpa then opens the card without a reservation.
+No home directory. Besides Flatpak's defaults, the only session bus name is the sound card reservation. The network permission and the reservation name are the ones Chilpa's own Flatpak has (Chilpa notes that Flathub refuses the reservation name, so a build for Flathub would leave that one out); its window, display, Discord and tray permissions are left out.
 
 ## Use
 
@@ -91,13 +97,22 @@ The mouse does not work yet ([#1](https://github.com/aclater/chiltuipa/issues/1)
 
 ### Options
 
-`chiltuipa --probe` says what the terminal can show, `--art cells` or `--art off` overrides it, and `NO_COLOR` is respected. Chilpa's messages go to `~/.local/state/chiltuipa/chiltuipa.log`.
+`chiltuipa --probe` says what the terminal can show, `--art cells` or `--art off` overrides it, and `NO_COLOR` is respected. Chilpa's messages go to `$XDG_STATE_HOME/chiltuipa/chiltuipa.log` (`~/.local/state/chiltuipa/chiltuipa.log` by default; `$XDG_RUNTIME_DIR` when there is no home).
 
 The rpm and deb version uses Chilpa's own profile, so it shares the library, the queue and the settings with an installed desktop Chilpa, and only one of the two should run at a time.
 
 ## What is missing
 
 Settings, playlists, folders, genres, ratings and translations are not there. It plays, searches, queues and shows covers; it is not a replacement for Chilpa.
+
+## Made for everybody
+
+Chiltuipa is being built to meet WCAG 2.1 AA (which also covers Section 508) and to work with a screen reader, as part of every feature and not as an extra at the end.
+
+- **Today:** everything works from the keyboard alone, in three sets of keys, and without any colour (`NO_COLOR`), which a test checks.
+- **In progress ([#26](https://github.com/aclater/chiltuipa/issues/26)):** a plain mode in one column, a cursor a screen reader can follow, and tests in which a real screen reader, Orca, reads the program and its words are checked.
+
+It has not been tried with a screen reader yet. Do you use one? Say what gets in your way [in the accessibility issue](https://github.com/aclater/chiltuipa/issues/26).
 
 ## Built the way Chilpa is built
 
@@ -112,7 +127,7 @@ The rules are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). The places where th
 - **Every package is installed and used before it is published:** on a fresh Fedora, Debian or Ubuntu system it starts, plays through Chilpa's engine, and is removed again without leaving anything behind.
 - **The sound is compared bit for bit** with the source file in each of those runs (the first two seconds of a track).
 - **The interface is tested in a real pseudo-terminal:** keys in all three keymaps, album pages, search, queue, small windows, no colours.
-- **Every change goes through a pull request.** It merges only when clippy (warnings are errors), the tests on x86-64 and ARM64, the minimum Rust version (1.96), the dependency, licence and advisory check and the workflow linters are green, and two independent review agents, one for security and one for everything else, which see only the code and not the author's opinion, have approved that exact commit.
+- **Every change goes through a pull request.** It merges only when clippy (warnings are errors), the tests on x86-64, the minimum Rust version (1.96), the dependency, licence and advisory check and the workflow linters are green, and two independent review agents, one for security and one for everything else, which see only the code and not the author's opinion, have approved that exact commit.
 - **Next, in progress ([#30](https://github.com/aclater/chiltuipa/issues/30)):** fuzzing of everything that comes from outside, memory and leak checks, and libraries with 100,000 tracks.
 
 Chiltuipa is built with AI agents; [MODELS.md](MODELS.md) lists which model did what.

@@ -6,10 +6,38 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- After `:add FOLDER` has been read, the bar says "Finished reading FOLDER: N files read, M unchanged" and is
+  drawn at once, instead of keeping "Reading FOLDER" until a key was pressed (found by a long-running
+  session; no issue).
+- The help showed the letter keys in capitals ("M" for Mute), and typing that capital ran another
+  action (the mini player), which this program does not have. Letters are listed as a terminal sends
+  them, and the three actions that do not exist here (sidebar, open link, mini player) are not listed.
+- The log file is opened in a private folder of the user, without following a link planted
+  in its place; with no such folder chiltuipa asks for `--log FILE` instead of using the
+  temporary folder (#58). A log or folder left open to others by an earlier version is closed
+  (0600 and 0700).
+- The Flatpak could not reach a music server, radio or a streaming plugin because it had no
+  network permission. It has the network and the sound card reservation name now ([#45](https://github.com/aclater/chiltuipa/issues/45)).
+- Two or more `--add` options in one start add every folder, one after the other, not only the
+  first (#44).
+
+### Changed
+
+- The log is now added to at each start and no longer replaced; there is no rotation, so delete it
+  when it grows (#58).
+- CI and packages are x86-64 only: the ARM64 test job and the aarch64 COPR build are dropped for now (ARM stays a later wish, #29).
+
 ### Added
 
+- `chilpa-resume`, the rules for saying who paused or ended playback and for starting again when
+  the output broke (the rules only: showing the line in the window and starting the track again
+  come in a later change) (#35).
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.
+- `chilpa-copies`: the copies of an album as one entry, with the best copy chosen by a written
+  rule (core crate, no terminal part yet; part of #5).
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
 - Playing from streaming plugins such as Qobuz and Spotify (#33); on the main branch, not yet in a release.
 
@@ -31,6 +59,12 @@ The first prereleases, `v0.1.0-demo.2` and `v0.1.0-demo.3`, built on Chilpa 0.1.
   and `?` for all keys (demo 3).
 - Records kept in one folder as several editions (a CD rip and a 24-bit copy) are told apart
   and not played twice.
+- Copies of a record are told apart by their folder and by track and length: a set of discs
+  in folders of their own is one copy, a disc image beside its files is one copy, two rips in
+  one folder and format stay one record, as nothing says which song is whose (#5).
+- A record the library keeps in several folders (a CD, a Japanese CD, an SACD and its image, a
+  download) is one entry in the list (it says "5 folders") and in a search (without that note); its page shows
+  the copies of every folder, one line each. A file as long as the whole disc is left out of the play-through of its copy and is a line of its own (#5, #88).
 
 ### Changed
 
