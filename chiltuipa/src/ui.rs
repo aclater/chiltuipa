@@ -1,14 +1,14 @@
-//! What is drawn. Text in the terminal's own colors, with the accent and the
-//! status colors of the theme chosen in Chilpa.
+//! What is drawn. Text in the terminal's own colors unless a theme (`ui/theme.rs`) says otherwise.
 
 use crate::app::{App, Item, Rows};
-use crate::cells::Depth;
+pub mod theme;
+
 use chilpa_api::format::clock;
 use chilpa_api::navigation::Screen;
 use chilpa_api::Repeat;
 use ratatui::{
     layout::{Constraint, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Clear, Paragraph},
     Frame,
@@ -38,26 +38,7 @@ struct Look {
 
 impl Look {
     fn of(app: &App) -> Look {
-        let dim = Style::new().add_modifier(Modifier::DIM);
-        let bold = Style::new().add_modifier(Modifier::BOLD);
-        let Some(depth) = app.terminal.colors else {
-            return Look { accent: bold, dim, chosen: Style::new().add_modifier(Modifier::REVERSED), good: bold, changed: Style::new(), bad: bold };
-        };
-        let theme = app.api.theme(app.terminal.dark);
-        let color = |token: &str| {
-            let c = theme.color(token)?;
-            let level = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-            Some(match depth {
-                Depth::True => Color::Rgb(level(c.r), level(c.g), level(c.b)),
-                Depth::Indexed => Color::Indexed(16 + 36 * cube(level(c.r)) + 6 * cube(level(c.g)) + cube(level(c.b))),
-            })
-        };
-        let front = |token| color(token).map_or(bold, |c| Style::new().fg(c));
-        let chosen = match (color("accent"), color("text.onAccent")) {
-            (Some(back), Some(text)) => Style::new().bg(back).fg(text),
-            _ => Style::new().add_modifier(Modifier::REVERSED),
-        };
-        Look { accent: front("accent"), dim, chosen, good: front("status.positive"), changed: front("status.warning"), bad: front("status.negative") }
+        theme::look(app.config.theme, app.terminal.colors)
     }
 }
 
@@ -88,6 +69,9 @@ pub fn fit(text: &str, width: usize) -> String {
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     let look = Look::of(app);
+    if let Some(base) = theme::base(app.config.theme, app.terminal.colors) {
+        frame.render_widget(ratatui::widgets::Block::new().style(base), frame.area());
+    }
     app.drawn.clear();
     app.pointer.map.clear();
     let area = frame.area();
