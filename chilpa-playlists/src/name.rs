@@ -31,9 +31,9 @@ impl fmt::Display for NameError {
 impl std::error::Error for NameError {}
 
 /// A character that draws nothing and can reorder or hide text around it: the format
-/// characters (zero-width, bidirectional marks and overrides, the byte-order mark, the soft hyphen).
+/// characters (zero-width, bidirectional marks and overrides, the byte-order mark, the soft hyphen, annotation and tag characters).
 pub fn is_invisible(c: char) -> bool {
-    matches!(c, '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}')
+    matches!(c, '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}' | '\u{E0001}' | '\u{E0020}'..='\u{E007F}')
 }
 
 /// The name as it will be kept, or why it cannot be.
@@ -66,6 +66,7 @@ mod tests {
         // Zero-width and bidirectional marks are dropped, so a name cannot hide or reorder text.
         assert_eq!(clean("Ev\u{200B}en\u{202E}ing").as_deref(), Ok("Evening"));
         assert_eq!(clean("\u{FEFF}"), Err(NameError::Empty));
+        assert_eq!(clean("Eve\u{E0041}ning\u{FFF9}").as_deref(), Ok("Evening"));
         assert_eq!(clean("Evening"), clean(&clean("E\u{200D}vening").unwrap()));
     }
 }

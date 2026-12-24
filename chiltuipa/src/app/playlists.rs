@@ -176,7 +176,16 @@ impl App {
             }
             chilpa_playlists::confirm::Answer::Yes => {
                 self.confirm = None;
+                // A playlist of Chilpa's own is deleted at once; a server's or a source's is sent and
+                // goes when the other side answers, so it is still there right after.
+                let local = ask.id >= 0 && self.api.playlist(ask.id).is_some_and(|p| p.source.is_empty());
                 self.api.delete_playlist(ask.id);
+                if !local {
+                    self.notice = self.say("Asked to delete {}", &[&ask.name]);
+                    self.pages.clear();
+                    self.load();
+                    return;
+                }
                 if self.api.playlist(ask.id).is_some() {
                     // The facade did not remove it: say so, and leave the page as it is.
                     self.notice = self.say("The playlist could not be deleted", &[]);

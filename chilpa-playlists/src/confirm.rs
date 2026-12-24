@@ -41,6 +41,8 @@ mod tests {
         let ask = Confirm::new(3, "Late");
         assert_eq!(ask.answer('y'), Answer::Yes);
         assert_eq!(ask.answer('n'), Answer::No);
+        assert_eq!(ask.answer('Y'), Answer::Yes);
+        assert_eq!(ask.answer('N'), Answer::No);
         assert_eq!(ask.answer('\n'), Answer::Open);
         assert_eq!(ask.answer(' '), Answer::Open);
     }

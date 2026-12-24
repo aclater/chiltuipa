@@ -227,7 +227,7 @@ fn the_delete_question_keeps_y_and_n_in_view_at_40_columns() {
 }
 
 #[test]
-fn a_deleted_playlist_is_gone_from_the_facade_before_it_is_said_deleted() {
+fn a_local_playlist_that_is_deleted_is_gone_and_said_deleted_success_path_only() {
     let _turn = turn();
     let mut app = app(true, false);
     press(&mut app, ":playlist new Gone\n:playlists\nDy");
