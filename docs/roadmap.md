@@ -47,7 +47,7 @@ written as "in the next build" is on the main branch but not yet in a release.
 ## All the time
 
 - [ ] Every feature drops into Chilpa as it is, in crates of its own. If one does not, that is a [bug](https://github.com/aclater/chiltuipa/labels/drop-in).
-- [ ] Accessible: Section 508 (WCAG 2.1 AA) and screen readers, tested with a real one ([#26](https://github.com/aclater/chiltuipa/issues/26))
+- [ ] Accessible: WCAG 2.1 AA (which also covers Section 508) and screen readers, tested with a real one ([#26](https://github.com/aclater/chiltuipa/issues/26))
 - [ ] New Chilpa versions supported within a day ([#31](https://github.com/aclater/chiltuipa/issues/31))
 - [ ] More tests with every feature: sound bit for bit, the library never damaged, libraries of 100,000 tracks ([#28](https://github.com/aclater/chiltuipa/issues/28), [#30](https://github.com/aclater/chiltuipa/issues/30))
 

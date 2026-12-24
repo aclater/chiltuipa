@@ -96,12 +96,12 @@ Settings, playlists, folders, genres, ratings and translations are not there. It
 
 ## Made for everybody
 
-Chiltuipa is being built to meet Section 508 (WCAG 2.1 AA) and to work with a screen reader, as part of every feature and not as an extra at the end.
+Chiltuipa is being built to meet WCAG 2.1 AA (which also covers Section 508) and to work with a screen reader, as part of every feature and not as an extra at the end.
 
 - **Today:** everything works from the keyboard alone, in three sets of keys, and without any colour (`NO_COLOR`), which a test checks.
 - **In progress ([#26](https://github.com/aclater/chiltuipa/issues/26)):** a plain mode in one column, a cursor a screen reader can follow, and tests in which a real screen reader, Orca, reads the program and its words are checked.
 
-It has not been tried with a screen reader yet. Do you use one? [Tell us](https://github.com/aclater/chiltuipa/issues/26) what gets in your way.
+It has not been tried with a screen reader yet. Do you use one? Say what gets in your way [in the accessibility issue](https://github.com/aclater/chiltuipa/issues/26).
 
 ## Built the way Chilpa is built
 
