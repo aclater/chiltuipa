@@ -45,7 +45,11 @@ impl App {
             return false;
         }
         self.rating.followed = Some(std::time::Instant::now());
-        self.marks_now();
+        // Nothing is shown from marks that were never read, and reading them here, before the window
+        // asked, could keep a state of a library that is still opening.
+        if self.marks.is_none() {
+            return false;
+        }
         let ids = self.drawn_tracks();
         let before = self.signature(&ids);
         let Some(fresh) = self.api.marks() else { return false };
