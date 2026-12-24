@@ -355,7 +355,7 @@ mod tests {
             mirror.apply(update_from_wire(&msg, 7).unwrap().unwrap()).unwrap();
         }
         for e in &events {
-            let msg = event_to_wire(e, s.model()).unwrap_or_else(|_| w::Message::Change { seq: e.seq, change: w::Change::Unknown });
+            let msg = event_to_wire(e, s.model()).unwrap_or(w::Message::Change { seq: e.seq, change: w::Change::Unknown });
             if let Some(u) = update_from_wire(&msg, 7).unwrap() {
                 mirror.apply(u).unwrap();
             }
