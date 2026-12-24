@@ -21,7 +21,7 @@ fn names(app: &App) -> Vec<String> {
 fn folders_are_listed_browsed_added_and_forgotten() {
     let turn = turn();
     let mut app = app(false, false);
-    press(&mut app, "B");
+    press(&mut app, "T");
     let screen = settle(&mut app, 100, 30);
     assert!(screen.contains("Library folders") && screen.contains("> ") && screen.contains("6 tracks"), "{screen}");
     // Into the folder, to the record's folder, and back by Left.

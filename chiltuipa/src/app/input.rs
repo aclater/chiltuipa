@@ -83,7 +83,7 @@ impl App {
             KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
                 self.rate_key(digit);
             }
-            KeyCode::Char('B') if plain || event.modifiers == KeyModifiers::SHIFT => self.open_folders(),
+            KeyCode::Char('T') if plain || event.modifiers == KeyModifiers::SHIFT => self.open_folders(),
             KeyCode::Char('Z') => {
                 if pending_z {
                     self.quit = true;
