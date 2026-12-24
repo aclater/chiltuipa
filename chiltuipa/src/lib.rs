@@ -9,6 +9,7 @@ pub mod app;
 pub mod art;
 pub mod cells;
 pub mod config;
+pub mod copies;
 pub mod editions;
 pub mod keys;
 pub mod log;

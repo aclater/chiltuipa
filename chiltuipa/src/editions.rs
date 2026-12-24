@@ -34,7 +34,7 @@ pub struct Song {
 impl Song {
     pub fn of(row: &TrackRow) -> Song {
         Song {
-            folder: std::path::Path::new(&row.path).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+            folder: image_as_folder(std::path::Path::new(&row.path).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()),
             format: row.quality.brief(),
             rank: (row.quality.tier.rank(), row.quality.bits, row.quality.rate_hz),
             disc: row.disc.max(1),
@@ -42,6 +42,14 @@ impl Song {
             title: row.title.clone(),
             ms: row.duration_ms,
         }
+    }
+}
+
+/// A disc image counts as the folder it is in: "Elephant.iso" is "Elephant".
+fn image_as_folder(path: String) -> String {
+    match path.rsplit_once('.') {
+        Some((stem, ext)) if ext.eq_ignore_ascii_case("iso") && !ext.contains('/') => stem.to_string(),
+        _ => path,
     }
 }
 
@@ -345,6 +353,14 @@ mod tests {
         let mut members: Vec<usize> = split(&rows).iter().map(Vec::len).collect();
         members.sort();
         assert_eq!(members, vec![14, 17, 41]);
+    }
+
+    #[test]
+    fn a_disc_image_counts_as_its_folder_and_a_dot_in_a_name_is_not_an_extension() {
+        assert_eq!(image_as_folder("a/Elephant.iso".into()), "a/Elephant");
+        assert_eq!(image_as_folder("a/Elephant.ISO".into()), "a/Elephant");
+        assert_eq!(image_as_folder("a.b/Elephant".into()), "a.b/Elephant");
+        assert_eq!(image_as_folder("a/Vol. 2".into()), "a/Vol. 2");
     }
 
     #[test]
