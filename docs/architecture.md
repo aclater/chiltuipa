@@ -10,6 +10,9 @@ terminal's keys into the ones the facade reads.
 - `chiltuipa`: the program and its library, described below.
 - `chilpa-resume` (core crate, no terminal code, no dependency): the rules for who paused or ended
   playback and when to start it again after a broken output ([README](../chilpa-resume/README.md)).
+- `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
+  the caller gives, so that the lock screen and the media widget do not say "Chilpa"
+  ([README](../chilpa-media/README.md)).
 
 ## Modules
 

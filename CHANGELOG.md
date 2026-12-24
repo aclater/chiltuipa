@@ -42,6 +42,9 @@ Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releas
 
 ### Added
 
+- `chilpa-media`, a media control server (MPRIS) with a name, identity and desktop entry of its own,
+  for the lock screen and media widget to show the program and not "Chilpa" (the crate and its test;
+  using it in the program, the desktop file and the icon come next).
 - `chilpa-resume`, the rules for saying who paused or ended playback and for starting again when
   the output broke (the rules only: showing the line in the window and starting the track again
   come in a later change) (#35).
