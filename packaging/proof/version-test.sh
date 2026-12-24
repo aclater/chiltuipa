@@ -43,7 +43,7 @@ case $out in *"is not v0.1"*) echo "FAIL: srpm.sh refused the right tag: $out"; 
 git tag -d v0.1.5 >/dev/null
 git tag v0.2.0-rc1
 check "tag v0.2.0-rc1 is 0.2.0~rc1" '0.2.0~rc1' "$(. "$here/version.sh" && echo "$PKG_VERSION")"
-check "rc rpm name" 'chiltuipa-0.2.0~rc1-1.x86_64.rpm' "$(. "$here/version.sh" && echo "$RPM_FILE")"
+check "rc rpm name" 'chiltuipa-0.2.0-rc1-1.x86_64.rpm' "$(. "$here/version.sh" && echo "$RPM_FILE")"
 out=$(sh .copr/srpm.sh "$dir/o" /nonexistent.spec 2>&1 || true)
 case $out in *"is not 0.M.N"*) echo "FAIL: srpm.sh refused an rc version: $out"; fail=1;; *) echo "ok:   srpm.sh takes the version 0.2.0~rc1";; esac
 echo 6 > f; git commit -q -am c6
@@ -54,4 +54,19 @@ echo 7 > f; git commit -q -am c7
 check "first build after v0.2.0 is 0.2.1" 0.2.1 "$(. "$here/version.sh" && echo "$PKG_VERSION")"
 echo 8 > f; git commit -q -am c8
 check "second build after v0.2.0 is 0.2.2" 0.2.2 "$(. "$here/version.sh" && echo "$PKG_VERSION")"
+# tags that are not release tags, and a candidate after its final
+git tag -d v0.2.0-rc1 v0.2.0 >/dev/null
+for t in v0.0.0 v0.1.0 v0.1.0-rc1 v0.02.0 v0.2.0-rc0; do
+    git tag "$t"; check "tag $t is not a release tag" 0.1.8 "$(. "$here/version.sh" && echo "$PKG_VERSION")"; git tag -d "$t" >/dev/null
+done
+git tag v0.2.0-rc2; git tag v0.2.0-rc10
+check "rc10 is above rc2" '0.2.0~rc10' "$(. "$here/version.sh" && echo "$PKG_VERSION")"
+git tag v0.2.0
+check "final and candidates on one commit: the final wins" 0.2.0 "$(. "$here/version.sh" && echo "$PKG_VERSION")"
+git tag -d v0.2.0-rc2 v0.2.0-rc10 >/dev/null
+echo 9 > f; git commit -q -am c9
+git tag v0.2.0-rc4
+if (. "$here/version.sh") >/dev/null 2>&1; then echo "FAIL: a candidate after its final was accepted"; fail=1; else echo "ok:   a candidate after its final is refused"; fi
+git tag -d v0.2.0-rc4 >/dev/null
+check "main after the final is 0.2.N again" 0.2.1 "$(. "$here/version.sh" && echo "$PKG_VERSION")"
 if [ "$fail" = 0 ]; then echo "version.sh: all tests passed"; else echo "version.sh: tests failed"; exit 1; fi

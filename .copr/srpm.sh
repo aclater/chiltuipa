@@ -6,8 +6,11 @@ set -eu
 outdir=$1
 spec=$2
 # The commit count needs the whole history; COPR clones 500 commits deep.
+# Tags decide the version: get them always (a shallow clone is made whole at the same time).
 if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
     git fetch --quiet --unshallow --tags
+else
+    git fetch --quiet --tags 2>/dev/null || true
 fi
 if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
     echo "the clone is still shallow: the commit count would be wrong" >&2
@@ -21,6 +24,15 @@ printf '%s\n' "$PKG_VERSION" | grep -Eq '^0\.[0-9]+\.[0-9]+(~rc[0-9]+)?$' || { e
 # the release page have the same version.
 for tag in $(git tag --points-at HEAD | grep -E '^v0\.1\.[0-9]+$' || true); do
     [ "${tag#v}" = "$PKG_VERSION" ] || { echo "the tag $tag is not v$PKG_VERSION, the commit count of this commit" >&2; exit 1; }
+done
+# A release tag v0.M.0 or v0.M.0-rcN on this commit must be the tag the version came from.
+for tag in $(git tag --points-at HEAD | grep -E '^v0\.([2-9]|[1-9][0-9]+)\.0(-rc[1-9][0-9]*)?$' || true); do
+    case $PKG_VERSION in
+        *"~"*) want=v$(printf '%s' "$PKG_VERSION" | sed 's/~/-/') ;;
+        *) want=v$PKG_VERSION ;;
+    esac
+    # a candidate and its final may both point here: the final wins in version.sh, so a candidate is then fine
+    [ "$tag" = "$want" ] || case $tag in *-rc*) [ "$PKG_VERSION" = "${tag#v}" ] || [ "${tag%-rc*}" = "v$PKG_VERSION" ] || { echo "the tag $tag is not v$PKG_VERSION" >&2; exit 1; } ;; *) echo "the tag $tag is not v$PKG_VERSION" >&2; exit 1 ;; esac
 done
 version=$PKG_VERSION
 commit=$PKG_COMMIT

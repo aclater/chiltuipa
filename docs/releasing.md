@@ -51,6 +51,8 @@ Until the first full release every build is `0.1.N`. The release tags then chang
 
 The same holds for a later `v0.3.0`. A candidate is a GitHub pre-release; the final tag goes on the
 same commit when no repair was needed, otherwise on the repaired commit after a new candidate.
+The tag must be an ancestor of main: tags on a squash-merged release branch are never merged into main, so the number would not follow. Tags with minor below 2 (`v0.1.0`) are not release tags, and a candidate made after its final is refused. File names say `-rcN` (`chiltuipa-0.2.0-rc1-1.x86_64.rpm`) because GitHub may rewrite a tilde in an asset name; the package version inside keeps the tilde.
+
 ## Steps
 
 1. **Content.** Everything for the release is merged and main is green. The README and the roadmap
@@ -60,7 +62,7 @@ same commit when no repair was needed, otherwise on the repaired commit after a 
    `packaging/build.sh` (rpm, deb with the plain archive, Flatpak), and proved on fresh systems.
    (planned: a tag workflow does this; a release candidate `-rc.N` tag and the rule that the final
    tag is the same commit as its candidate belong to it.)
-3. **Tag.** The annotated tag `v0.1.N` on that commit, N from `packaging/version.sh`; GitHub prerelease
+3. **Tag.** The annotated tag (`v0.2.0-rcN`, then `v0.2.0`; for a demo `v0.1.N`, N from `packaging/version.sh`) on that commit; GitHub prerelease
    for a demo.
 4. **Publish.** The packages, the archive and `SHA256SUMS` go on the GitHub release. `SHA256SUMS` is
    written by hand over all four files until `build.sh` includes the archive.
