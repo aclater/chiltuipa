@@ -14,6 +14,7 @@ fn song(u: &mut Unstructured) -> Option<Song> {
         disc: u16::from(u.arbitrary::<u8>().ok()? % 3),
         number: if u.arbitrary::<u8>().ok()? % 16 == 0 { u.arbitrary().ok()? } else { u16::from(u.arbitrary::<u8>().ok()? % 8) },
         title: pick(u, &["Song 1", "song 1", "Song 2", "", "Bonus", "SONG 3"])?,
+        ms: u64::from(u.arbitrary::<u16>().ok()?),
     })
 }
 
