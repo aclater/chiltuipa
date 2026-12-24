@@ -169,7 +169,9 @@ fn a_log_of_the_users_choice_is_made_with_the_folders_on_its_way() {
 }
 
 fn current_umask() -> u32 {
-    // SAFETY: umask only swaps the process's mask; it is put back at once.
+    // umask can only be read by setting it: the process-wide mask is swapped for an instant and put
+    // back at once; the other tests do not create files under a mask that matters to them.
+    // SAFETY: umask has no memory-safety conditions.
     unsafe {
         let mask = libc::umask(0o077);
         libc::umask(mask);
@@ -193,9 +195,11 @@ fn a_link_a_pipe_and_a_device_are_refused_in_either_mode() {
         assert!(chiltuipa::log::open(&link, own_folder).is_err());
         let said = chiltuipa::log::open(&pipe, own_folder).unwrap_err().to_string();
         assert!(said.contains("not a regular file"), "{said}");
-        let said = chiltuipa::log::open(Path::new("/dev/null"), own_folder).unwrap_err().to_string();
-        assert!(!said.is_empty());
     }
+    // A device is world-writable, so it gets past the open and is stopped by the file-kind check
+    // itself. Only without a folder of its own: /dev is not the user's to tighten.
+    let said = chiltuipa::log::open(Path::new("/dev/null"), false).unwrap_err().to_string();
+    assert!(said.contains("not a regular file"), "{said}");
     assert_eq!(std::fs::read_to_string(&victim).unwrap(), "precious");
 }
 
@@ -205,12 +209,16 @@ fn what_cannot_be_a_folder_or_a_name_is_an_error_and_nothing_else() {
     let file = root.path("file");
     std::fs::write(&file, "").unwrap();
     // A file where the folder should be, with and without a folder of its own.
-    assert!(chiltuipa::log::open(&file.join("x.log"), true).is_err());
-    assert!(chiltuipa::log::open(&file.join("x.log"), false).is_err());
+    for own_folder in [true, false] {
+        let why = chiltuipa::log::open(&file.join("x.log"), own_folder).unwrap_err();
+        assert_eq!(why.kind(), std::io::ErrorKind::AlreadyExists, "{why}");
+    }
     // A name with a NUL byte, and a path that has no name.
     let nul = Path::new(std::ffi::OsStr::from_bytes(b"nul\0name"));
-    assert!(chiltuipa::log::open(&root.0.join(nul), true).is_err());
-    assert!(chiltuipa::log::open(Path::new("/"), true).is_err());
+    let why = chiltuipa::log::open(&root.0.join(nul), true).unwrap_err();
+    assert!(why.to_string().contains("NUL"), "{why}");
+    let why = chiltuipa::log::open(Path::new("/"), true).unwrap_err();
+    assert!(why.to_string().contains("directory"), "{why}");
 }
 
 #[test]
@@ -225,6 +233,16 @@ fn a_folder_that_is_a_link_is_refused_for_its_own_log() {
 
 #[test]
 fn the_place_comes_from_the_environment_of_the_process() {
-    // Only that it answers: what it answers is the unit tests' business.
-    let _ = chiltuipa::log::default_from_env();
+    // The only test here that reads or sets this process's own environment: the others start the
+    // program with a cleared one and give open() a path.
+    std::env::set_var("XDG_STATE_HOME", "/state");
+    std::env::set_var("HOME", "/home/someone");
+    std::env::set_var("XDG_RUNTIME_DIR", "/run/user/1");
+    assert_eq!(chiltuipa::log::default_from_env(), Some(PathBuf::from("/state/chiltuipa/chiltuipa.log")));
+    std::env::remove_var("XDG_STATE_HOME");
+    assert_eq!(chiltuipa::log::default_from_env(), Some(PathBuf::from("/home/someone/.local/state/chiltuipa/chiltuipa.log")));
+    std::env::remove_var("HOME");
+    assert_eq!(chiltuipa::log::default_from_env(), Some(PathBuf::from("/run/user/1/chiltuipa/chiltuipa.log")));
+    std::env::remove_var("XDG_RUNTIME_DIR");
+    assert_eq!(chiltuipa::log::default_from_env(), None);
 }
