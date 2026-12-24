@@ -8,7 +8,7 @@
 #   0.1.N-1            every build: N is the number of commits of the history of the commit that is
 #                      built; it rises with each change on main. A release is the build of the
 #                      commit tagged v0.1.N, so the COPR rpm and the release page have the same version.
-#   0.2.0 ...          later releases: change BASE in version.sh; 0.2.N sorts above every 0.1.N
+#   0.2.0~rcN-1, 0.2.0-1, 0.2.N-1   release candidates, the first full release, builds after it (see docs/releasing.md)
 #
 # Installs git, tar and rpmbuild (the make_srpm chroot has none of them), and needs the full history of the clone for the commit count.
 
