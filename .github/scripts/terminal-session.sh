@@ -123,6 +123,8 @@ cat "$work/terminal.log"
 echo "--- device attributes: $(cat "$work/da.txt" 2> /dev/null)"
 diff "$work/stty.before" "$work/stty.probe" > "$work/stty.diff" 2>&1 || { echo "--- stty before and after --probe"; cat "$work/stty.diff"; }
 diff "$work/stty.before" "$work/stty.after" > "$work/stty.diff" 2>&1 || { echo "--- stty before and after the session"; cat "$work/stty.diff"; }
+echo "--- settings before, after --probe, after the session"
+cat "$work/termios.before" "$work/termios.probe" "$work/termios.after" 2> /dev/null
 echo "--- checks"
 grep -a 'chiltuipa: terminal=' "$work/log" > /dev/null 2>&1 || fail "the program never said what the terminal is"
 grep -aE "chiltuipa: $expect" "$work/log" > /dev/null 2>&1 || fail "its line about the terminal does not match $expect"

@@ -45,5 +45,5 @@ written or not running).
 - Chilpa itself. Its faults are Chilpa's; this plan covers the frontend and the packages.
 - Terminals not tried: iTerm2, WezTerm, a real Linux console (only `TERM=linux` on a pseudo-terminal), a real GNOME Terminal (VTE is tried through xfce4-terminal), Windows Terminal; a Mac.
 - The program killed with SIGKILL or the machine going down: the terminal cannot be put back then, and nothing tests it.
-- A stop by SIGTSTP leaves the alternate screen on until the program is continued (known fault, ignored test); `xterm-mono` is drawn in colors and bidirectional overrides in names reach the terminal (known faults, ignored tests).
+- A stop by SIGTSTP leaves the alternate screen on until the program is continued, and after `fg` it does not read keys because raw mode is not set again (known faults, ignored tests). A real xterm that answers with sixel in its device attributes is shown characters, not sixel pictures (open: not yet explained, nothing asserts sixel there); `xterm-mono` is drawn in colors and bidirectional overrides in names reach the terminal (known faults, ignored tests).
 - The screen of a real terminal is read back in kitty only; xterm, VTE and foot are checked by the modes they report after the run.

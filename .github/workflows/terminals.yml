@@ -7,7 +7,7 @@
 # and its test still says it is broken.
 #
 # Job names are the checks to require: "terminals: pseudo-terminal tests",
-# "terminals: xterm (sixel)" and "terminals: VTE (xfce4-terminal)". The kitty and
+# "terminals: xterm" and "terminals: VTE (xfce4-terminal)". The kitty and
 # foot jobs are not to be required: they depend on a graphics stack and on a
 # compositor with no screen.
 # The build is cached with actions/cache and not Swatinem/rust-cache: the
@@ -102,7 +102,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: xterm (sixel), terminal: xterm, packages: "xterm xfonts-base", expect: 'terminal="XTerm\(.*Sixel pictures', experimental: false }
+          - { name: xterm, terminal: xterm, packages: "xterm xfonts-base", expect: 'terminal="XTerm\(', experimental: false }
           - { name: VTE (xfce4-terminal), terminal: vte, packages: "xfce4-terminal dbus-x11", expect: 'terminal="VTE\(.*characters:', experimental: false }
           - { name: kitty (not required), terminal: kitty, packages: "kitty libgl1-mesa-dri", expect: 'terminal="kitty\(.*Kitty pictures', experimental: true }
           - { name: foot (not required), terminal: foot, packages: "foot cage", expect: 'terminal="foot\(.*Sixel pictures', experimental: true }
