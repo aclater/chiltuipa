@@ -35,7 +35,7 @@ struct Room {
 
 fn room(name: &str) -> Room {
     let turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("chiltuipa-safety-{}-{name}", std::process::id()));
+    let dir = base_temp().join(format!("chiltuipa-safety-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     profile(&dir);
@@ -132,6 +132,7 @@ fn scan(api: &mut Chilpa, music: &Path) {
 }
 
 #[test]
+#[ignore = "run by sound.yml (cargo test --test library_safety -- --ignored), not twice by ci.yml"]
 fn a_scan_and_a_play_session_leave_the_music_and_the_database_whole() {
     let room = room("session");
     let music = room.dir.join("music");
@@ -258,21 +259,35 @@ fn child(exe: &Path, profile: &Path, music: &Path, seconds: u32) -> std::process
         .expect("the headless example starts")
 }
 
-/// Waits for the child's line saying its services are up.
-fn wait_for_services(child: &mut std::process::Child) -> BufReader<std::process::ChildStdout> {
-    let mut lines = BufReader::new(child.stdout.take().unwrap());
-    let mut line = String::new();
+/// The child's stdout lines with the moment each came, read on a thread so a
+/// full pipe never stops the child. The channel ends when the child does.
+fn lines_of(child: &mut std::process::Child) -> std::sync::mpsc::Receiver<(Instant, String)> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let out = BufReader::new(child.stdout.take().unwrap());
+    std::thread::spawn(move || {
+        for line in out.lines().map_while(Result::ok) {
+            if tx.send((Instant::now(), line)).is_err() {
+                break;
+            }
+        }
+    });
+    rx
+}
+
+/// Waits for the line that starts with `start`; its moment.
+fn wait_for(rx: &std::sync::mpsc::Receiver<(Instant, String)>, start: &str) -> Instant {
     loop {
-        line.clear();
-        assert!(lines.read_line(&mut line).unwrap() > 0, "the child ended before its services started");
-        if line.starts_with("services started") {
-            return lines;
+        let (at, line) = rx.recv_timeout(Duration::from_secs(120)).unwrap_or_else(|_| panic!("the child never said {start:?}"));
+        if line.starts_with(start) {
+            return at;
         }
     }
 }
 
 #[test]
+#[ignore = "run by sound.yml (cargo test --test library_safety -- --ignored), not twice by ci.yml"]
 fn a_kill_in_the_middle_of_a_scan_or_a_queue_change_leaves_a_profile_that_opens() {
+    use std::os::unix::process::ExitStatusExt;
     let runs: u64 = std::env::var("CHILTUIPA_KILL_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
     let seed: u64 = std::env::var("CHILTUIPA_KILL_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
     let room = room("kill");
@@ -289,42 +304,56 @@ fn a_kill_in_the_middle_of_a_scan_or_a_queue_change_leaves_a_profile_that_opens(
         assert_eq!(api.albums(1000, 0).len(), 20);
     }
     integrity(&base.join("data"));
+    let base_before = snapshot(&base);
 
-    // How long a run takes from its services being up, with nothing killed,
-    // over the same new music: the window the kills are drawn from.
+    // How long the scan takes from the child's services being up, with
+    // nothing killed, over the same new music: the kills are drawn from the
+    // first 40 % of it, so that most of them land while the scan runs.
     let new_albums = 40;
     let timing = room.dir.join("timing");
     copy_all(&base, &timing);
     albums(&music, "New", new_albums, 9_000);
-    let started = {
+    let scan_ms = {
         let mut c = child(&exe, &timing, &music, 1);
-        let mut out = wait_for_services(&mut c);
-        let from = Instant::now();
-        let mut rest = String::new();
-        std::io::Read::read_to_string(&mut out, &mut rest).unwrap();
-        assert!(c.wait().unwrap().success(), "the uninterrupted run failed: {rest}");
-        from.elapsed()
+        let rx = lines_of(&mut c);
+        let up = wait_for(&rx, "services started");
+        let done = wait_for(&rx, "scan:");
+        assert!(c.wait().unwrap().success(), "the uninterrupted run failed");
+        done.duration_since(up).as_millis().max(50) as u64
     };
-    let window = started.as_millis().max(200) as u64;
+    let window = scan_ms * 4 / 10;
 
+    // The seed fixes the offsets drawn; the child's own timing is not
+    // deterministic, so a failure is not reproduced exactly by it. The line
+    // printed for each run says where the kill fell.
     let mut rng = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
+    let mut in_scan = 0;
     for run in 0..runs {
-        let at = rng.next() % window;
+        let at = rng.next() % window.max(1);
         let mine = room.dir.join(format!("run-{run}"));
         copy_all(&base, &mine);
         let mut c = child(&exe, &mine, &music, 1);
-        let _out = wait_for_services(&mut c);
+        let rx = lines_of(&mut c);
+        wait_for(&rx, "services started");
         std::thread::sleep(Duration::from_millis(at));
-        let _ = c.kill();
+        c.kill().expect("the kill signal was sent");
         let status = c.wait().unwrap();
-        let context = format!("run {run} of {runs}, seed {seed}, killed {at} ms (window {window} ms), child: {status}");
+        // The scan's summary line is printed when it has ended: a run whose
+        // child had not printed it was killed with the scan still running.
+        let scan_ended = rx.iter().any(|(_, line)| line.starts_with("scan:"));
+        let context = format!("run {run} of {runs}, seed {seed}, killed {at} ms into a scan of {scan_ms} ms, child: {status}");
+        // A child that ended by itself first (a slow timing run made the window too
+        // long) is not a kill: its profile is still checked, but it does not count.
+        let killed = status.signal() == Some(9);
+        in_scan += u64::from(killed && !scan_ended);
 
         let data = mine.join("data");
+        let before_open = snapshot(&mine);
         std::panic::catch_unwind(|| integrity(&data)).unwrap_or_else(|_| panic!("integrity_check failed after the kill: {context}"));
         profile(&mine);
         let mut api = Chilpa::new();
         let found = api.albums(1000, 0).len();
-        eprintln!("run {run}: killed at {at} ms of {window}; {found} albums read after the kill");
+        eprintln!("run {run}: killed at {at} ms of a {scan_ms} ms scan, {}; {found} albums read after the kill", if !killed { "child had ended by itself" } else if scan_ended { "scan had ended" } else { "scan was running" });
         assert!(found >= 20, "the library reads {found} albums, 20 were there before: {context}");
         // The scan the kill interrupted is offered for resuming; it is resumed, then a
         // full scan of the folder is done.
@@ -341,7 +370,20 @@ fn a_kill_in_the_middle_of_a_scan_or_a_queue_change_leaves_a_profile_that_opens(
         let all = api.albums(1000, 0).len();
         assert_eq!(all, 20 + new_albums, "a scan after the kill did not complete the library: {context}");
         drop(api);
+        // This process read and wrote the copy of the profile of this run, not
+        // the base one: the copy changed (40 albums were added to it) and the
+        // base is byte for byte what it was.
+        assert_ne!(snapshot(&mine), before_open, "the in-process Chilpa did not write to this run's profile: {context}");
+        assert_eq!(snapshot(&base), base_before, "the base profile was written to: {context}");
         std::panic::catch_unwind(|| integrity(&data)).unwrap_or_else(|_| panic!("integrity_check failed after the rescan: {context}"));
         let _ = std::fs::remove_dir_all(&mine);
     }
+    assert!(in_scan >= (runs / 2).max(1), "only {in_scan} of {runs} runs were killed by SIGKILL while the scan was running; the test did not test what it says");
+}
+
+/// The temporary folder as the run started with it: a test sets TMPDIR to its
+/// own folder, and the next one must not nest inside that.
+fn base_temp() -> PathBuf {
+    static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    BASE.get_or_init(std::env::temp_dir).clone()
 }

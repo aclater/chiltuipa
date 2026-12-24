@@ -81,7 +81,7 @@ fn rate_code(rate: u32) -> u8 {
         44_100 => 9,
         48_000 => 10,
         96_000 => 11,
-        192_000 => 0, // from the stream info, but then the frame has to say so
+        192_000 => 0, // see below: written in the long form on purpose
         _ => panic!("rate {rate} is not one the tests use"),
     }
 }
@@ -140,7 +140,8 @@ pub fn encode(channels: &[Vec<i32>; 2], rate: u32, bps: u32) -> Vec<u8> {
         frame.extend(utf8_number(number as u32));
         frame.extend(((end - start - 1) as u16).to_be_bytes());
         if rate_code(rate) == 0 {
-            // 192 kHz has no short code; code 14 is "16 bits, in tens of Hz".
+            // 192 kHz has a short code (0b0011); the long form, code 14 (16 bits, in
+            // tens of Hz), is used on purpose so the decoder's long path is exercised.
             frame[2] = 7 << 4 | 14;
             frame.extend(((rate / 10) as u16).to_be_bytes());
         }

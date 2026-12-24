@@ -45,7 +45,9 @@ jobs:
         with:
           shared-key: sound-${{ matrix.name }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo test --locked --test sound_path -- --test-threads=1
+      # These tests are marked ignored so the test job of ci.yml does not run them
+      # a second time; this job runs exactly them.
+      - run: cargo test --locked --test sound_path -- --ignored --test-threads=1
 
   library-safety:
     name: library safety (${{ matrix.name }})
@@ -71,4 +73,5 @@ jobs:
       - run: cargo build --locked --example headless
       # CHILTUIPA_KILL_RUNS raises the number of kills (10 here); a nightly
       # run can set it higher and vary CHILTUIPA_KILL_SEED.
-      - run: cargo test --locked --test library_safety -- --test-threads=1
+      # Ignored for the same reason as above.
+      - run: cargo test --locked --test library_safety -- --ignored --test-threads=1

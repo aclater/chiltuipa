@@ -33,7 +33,7 @@ struct Room {
 
 fn room(name: &str) -> Room {
     let turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("chiltuipa-sound-{}-{name}", std::process::id()));
+    let dir = base_temp().join(format!("chiltuipa-sound-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     for (var, folder) in [("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache")] {
@@ -64,6 +64,8 @@ struct Seen {
 /// Plays the files in order to the file output, to the end of the last one,
 /// and gives the bytes captured.
 fn play(room: &Room, files: &[PathBuf], gapless: bool) -> (Vec<u8>, Seen) {
+    // A capture left by an earlier play must not be able to stand in for this one.
+    let _ = std::fs::remove_file(room.dir.join("chilpa-capture.raw"));
     let mut api = Chilpa::new();
     api.set_gapless(gapless);
     let paths: Vec<String> = files.iter().map(|p| p.display().to_string()).collect();
@@ -176,21 +178,25 @@ fn one_track(name: &str, rate: u32, bps: u32, frames: usize) {
 }
 
 #[test]
+#[ignore = "run by sound.yml (cargo test --test sound_path -- --ignored), not twice by ci.yml"]
 fn flac_16_bit_44_1_khz_is_bit_identical() {
     one_track("16-44", 44_100, 16, 3 * 44_100 + 17);
 }
 
 #[test]
+#[ignore = "run by sound.yml (cargo test --test sound_path -- --ignored), not twice by ci.yml"]
 fn flac_24_bit_96_khz_is_bit_identical() {
     one_track("24-96", 96_000, 24, 2 * 96_000 + 301);
 }
 
 #[test]
+#[ignore = "run by sound.yml (cargo test --test sound_path -- --ignored), not twice by ci.yml"]
 fn flac_24_bit_192_khz_is_bit_identical() {
     one_track("24-192", 192_000, 24, 192_000 + 1_001);
 }
 
 #[test]
+#[ignore = "run by sound.yml (cargo test --test sound_path -- --ignored), not twice by ci.yml"]
 fn a_gapless_album_loses_and_adds_nothing_at_the_boundary() {
     let room = room("gapless");
     // Lengths that are not a multiple of the block size, so the boundary
@@ -240,6 +246,7 @@ fn dsf(path: &Path, samples: u64, mut fill: impl FnMut() -> u8) {
 }
 
 #[test]
+#[ignore = "run by sound.yml (cargo test --test sound_path -- --ignored), not twice by ci.yml"]
 fn dsf_reaches_the_file_output_as_announced_pcm() {
     let room = room("dsf");
     let seconds = 2u64;
@@ -281,4 +288,11 @@ fn sample(bytes: &[u8]) -> i64 {
     }
     let bits = 8 * bytes.len();
     v << (64 - bits) >> (64 - bits)
+}
+
+/// The temporary folder as the run started with it: a test sets TMPDIR to its
+/// own folder, and the next one must not nest inside that.
+fn base_temp() -> PathBuf {
+    static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    BASE.get_or_init(std::env::temp_dir).clone()
 }
