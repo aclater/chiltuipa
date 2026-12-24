@@ -1,0 +1,12 @@
+# The spellings of the credit "Various Artists" that mean it, one per line, as words() writes them
+# (lower case, one space). English, Spanish, German and French ones are tags people have.
+# A data file, not code: the language lint reads the source, and these are tag values.
+various artists
+various
+va
+v a
+varios artistas
+verschiedene interpreten
+divers
+artistes divers
+vv aa

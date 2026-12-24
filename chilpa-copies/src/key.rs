@@ -90,11 +90,14 @@ pub fn credit_key(artist: &str) -> String {
         tokens.remove(0);
     }
     let name = tokens.join(" ");
-    if matches!(name.as_str(), "various artists" | "various" | "va" | "v a" | "varios artistas" | "verschiedene interpreten" | "divers" | "artistes divers" | "vv aa") {
+    if VARIOUS_SPELLINGS.lines().any(|line| !line.starts_with('#') && line == name) {
         return VARIOUS.to_string();
     }
     name
 }
+
+/// The spellings of "Various Artists" in the tags people have, one per line.
+const VARIOUS_SPELLINGS: &str = include_str!("various.txt");
 
 /// The credit every compilation gets.
 pub(crate) const VARIOUS: &str = "various artists";
@@ -191,9 +194,17 @@ mod tests {
         for (raw, want) in [
             ("Miles Davis", "miles davis"), ("MILES  DAVIS", "miles davis"), ("The Beatles", "beatles"), ("Beatles", "beatles"),
             ("Herbie Hancock feat. Chick Corea", "herbie hancock"), ("Herbie Hancock ft. X", "herbie hancock"), ("Various Artists", VARIOUS), ("various", VARIOUS),
-            ("V.A.", VARIOUS), ("Varios Artistas", VARIOUS), ("", ""), ("  ", ""), ("AC/DC", "ac dc"),
+            ("V.A.", VARIOUS), ("", ""), ("  ", ""), ("AC/DC", "ac dc"),
         ] {
             assert_eq!(credit_key(raw), want, "{raw:?}");
+        }
+    }
+
+    #[test]
+    fn every_listed_spelling_of_various_artists_is_one_credit() {
+        for line in VARIOUS_SPELLINGS.lines().filter(|l| !l.starts_with('#')) {
+            assert_eq!(credit_key(line), VARIOUS, "{line:?}");
+            assert_eq!(credit_key(&line.to_uppercase()), VARIOUS, "{line:?} in capitals");
         }
     }
 
