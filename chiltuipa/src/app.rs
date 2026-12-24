@@ -165,6 +165,10 @@ pub struct App {
     pub lyric_at: i32,
     pub scan: String,
     pub notice: String,
+    /// The question to a track's server that a play or add waits for.
+    pub reach: Option<crate::reach::Pending<(crate::reach::Again, usize)>>,
+    /// Set while an action runs again after the server answered.
+    pub reached: bool,
     pub filter_text: String,
     pub quit: bool,
     pub config: Config,
@@ -231,6 +235,8 @@ impl App {
             lyric_at: -1,
             scan: String::new(),
             notice: String::new(),
+            reach: None,
+            reached: false,
             filter_text: String::new(),
             quit: false,
             config: Config::load(),
@@ -597,6 +603,7 @@ impl App {
             self.show_hits();
             changed = true;
         }
+        changed |= self.reach_tick();
         changed |= self.gallery.collect();
         changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone())
     }
@@ -968,7 +975,7 @@ impl App {
 
     // --- lists -----------------------------------------------------------
 
-    fn list(&mut self, step: &str) {
+    pub(crate) fn list(&mut self, step: &str) {
         let half = (self.room / 2).max(1);
         let full = self.room.saturating_sub(1).max(1);
         let room = self.room;
@@ -1005,6 +1012,9 @@ impl App {
             "queue" => {
                 let paths = self.chosen_paths();
                 if !paths.is_empty() {
+                    if !self.gate(&paths, crate::reach::Again::Queue) {
+                        return;
+                    }
                     self.api.enqueue_here(&paths);
                     self.notice = format!("Added to the queue: {}", paths.len());
                     if self.queue.is_some() {
@@ -1037,6 +1047,12 @@ impl App {
     fn open_row(&mut self) {
         let cursor = self.page().cursor;
         let Some(item) = self.item(cursor) else { return };
+        if let Item::Track { row, key } = &item {
+            let path = if key.is_empty() { row.path.clone() } else { key.clone() };
+            if !self.gate(&[path], crate::reach::Again::Play) {
+                return;
+            }
+        }
         match item {
             Item::Heading(_) => {}
             Item::Album(album) => self.go(route(Screen::Album, album.id, "")),

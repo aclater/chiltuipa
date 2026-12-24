@@ -8,6 +8,11 @@ All notable changes are documented here. The format follows
 
 ### Fixed
 
+- Playing or queueing a track from a music server first asks that server whether it answers
+  (a connection with a 1.5 s limit, off the key loop). A server that does not answer is named
+  by the label you gave it, instead of Chilpa's truncated "Playback not possible" line (#10).
+  Chilpa itself still marks a server that came back as available only at its once-a-minute
+  check, so the first Enter right after an outage can still be skipped until then.
 - The log file is opened in a private folder of the user, without following a link planted
   in its place; with no such folder chiltuipa asks for `--log FILE` instead of using the
   temporary folder (#58). A log or folder left open to others by an earlier version is closed
