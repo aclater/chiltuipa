@@ -99,10 +99,10 @@ press Escape; home
 
 section "Ratings"
 home; press Return; record "Enter on an album"
-press 3; record "3 (rate the selected track)"
+press asterisk; press 3; record "* 3 (rate the selected track)"
 spoken "the new rating is spoken in words" 'Dew: 3 stars'
 something_spoken "rating a track says something"
-press 3; record "3 again (clear the rating)"
+press asterisk; press 3; record "* 3 again (clear the rating)"
 spoken "clearing the rating is spoken in words" 'Dew: Unrated'
 press f; record "f (favorite)"
 spoken "a favorite is spoken in words" 'Dew: Favorite'

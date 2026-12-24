@@ -15,6 +15,7 @@
 
 use super::{App, Item};
 use chilpa_ratings::Stars;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// What this file remembers between keys.
 #[derive(Default)]
@@ -23,6 +24,8 @@ pub(super) struct RatingState {
     shown: bool,
     /// The playing track's library id, looked up once for each path (none when the library has no row for it).
     playing: Option<(String, Option<i64>)>,
+    /// The star key was pressed and a number is awaited.
+    waiting: bool,
 }
 
 impl App {
@@ -69,6 +72,35 @@ impl App {
             return Some((row.id, row.title));
         }
         self.playing_track()
+    }
+
+    /// The two-key way to rate, which works in every keymap: `*`, then `0` to `5`. Chilpa's vi keymap
+    /// takes the digits for counts ("5j"), so a lone digit never reaches a rating there. True when the key
+    /// was used here and goes no further.
+    pub(super) fn rating_chord(&mut self, event: &KeyEvent) -> bool {
+        let KeyCode::Char(key) = event.code else {
+            // Escape drops a chord that waits; every other key does too, and goes on its way.
+            return std::mem::take(&mut self.rating.waiting) && event.code == KeyCode::Esc && self.say_cancelled();
+        };
+        let plain = (event.modifiers - KeyModifiers::SHIFT).is_empty();
+        if std::mem::take(&mut self.rating.waiting) {
+            let used = plain && self.rate_key(key);
+            if !used {
+                self.notice.clear();
+            }
+            return used;
+        }
+        if key == '*' && plain && self.menu.is_none() && self.sheet.is_none() {
+            self.rating.waiting = true;
+            self.notice = self.api.t("Stars: press 0 to 5");
+            return true;
+        }
+        false
+    }
+
+    fn say_cancelled(&mut self) -> bool {
+        self.notice.clear();
+        true
     }
 
     /// A number key. False when the key is not one for ratings here, so the caller can leave it alone.
@@ -129,7 +161,7 @@ impl App {
         self.marks_now();
         if self.rating.shown {
             lines.push((String::new(), self.api.t("Ratings")));
-            lines.push(("0-5".into(), self.api.t("Rate the selected or playing track; the same number again clears it")));
+            lines.push(("* 0-5".into(), self.api.t("Set the rating; the same number again clears it")));
         }
     }
 }

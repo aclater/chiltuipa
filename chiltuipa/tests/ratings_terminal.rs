@@ -57,10 +57,10 @@ fn a_listener_rates_a_track_and_takes_the_rating_back() {
     pane.wait("Morning Field");
     pane.keys(&["Enter"]);
     pane.wait("1  Dew");
-    pane.keys(&["3"]);
+    pane.keys(&["*", "3"]);
     let rated = pane.wait("Dew: 3 stars");
     assert!(rated.lines().any(|line| line.contains("1  Dew") && line.contains("3\u{2605}")), "{rated}");
-    pane.keys(&["3"]);
+    pane.keys(&["*", "3"]);
     let cleared = pane.wait("Dew: Unrated");
     assert!(!cleared.contains('\u{2605}'), "{cleared}");
     pane.keys(&["f"]);

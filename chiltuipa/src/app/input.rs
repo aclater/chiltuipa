@@ -19,6 +19,9 @@ impl App {
             return self.type_command(event);
         }
         let pending_z = std::mem::take(&mut self.pending_z);
+        if self.rating_chord(&event) {
+            return;
+        }
         let plain = event.modifiers.is_empty();
         // Escape goes back when nothing else is open; the facade's own
         // meaning (closing what is open) is run first.
