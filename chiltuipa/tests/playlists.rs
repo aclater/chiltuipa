@@ -42,7 +42,7 @@ fn make_a_playlist_while_adding_a_track_open_it_play_it_and_delete_it() {
     let mut app = app(true, false);
     // Nothing yet: the list says how to make one.
     press(&mut app, ":playlists\n");
-    shows(&settle(&mut app, 80, 24), &["Playlist manager", "No playlists yet", ":playlist new"]);
+    shows(&settle(&mut app, 80, 24), &["Playlist manager", "No playlists yet", ":playlist new", "to make one."]);
     press(&mut app, "\u{1b}");
 
     // A track of the first record goes into a playlist that is made on the way.

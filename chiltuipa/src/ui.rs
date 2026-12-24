@@ -250,7 +250,9 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         _ => None,
     };
     if let Some(said) = said {
-        frame.render_widget(Line::styled(format!(" {said}"), look.dim), Rect { height: 1, ..area });
+        // The sentence says what to do next, so it goes on in the next line and is not cut.
+        let place = Rect { x: area.x + 1, width: area.width.saturating_sub(1), height: area.height.min(4), ..area };
+        frame.render_widget(Paragraph::new(said).style(look.dim).wrap(ratatui::widgets::Wrap { trim: true }), place);
         return;
     }
     // The cursor stays two rows off the edges, and a heading over the first
