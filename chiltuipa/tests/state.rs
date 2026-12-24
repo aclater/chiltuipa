@@ -72,9 +72,13 @@ fn history_comes_back_with_up_and_the_draft_with_down() {
     let _turn = turn();
     let mut app = app(false, false);
     code(&mut app, KeyCode::Char(':'));
+    type_in(&mut app, "seek 0");
+    code(&mut app, KeyCode::Enter);
+    assert!(app.command.is_none());
+    code(&mut app, KeyCode::Char(':'));
     type_in(&mut app, "nothing here");
     code(&mut app, KeyCode::Up);
-    assert_ne!(app.command.as_ref().unwrap().text, "nothing here");
+    assert_eq!(app.command.as_ref().unwrap().text, "seek 0");
     code(&mut app, KeyCode::Down);
     assert_eq!(app.command.as_ref().unwrap().text, "nothing here");
 }
@@ -92,9 +96,12 @@ fn own_commands_answer_before_chilpa_and_say_what_is_wrong() {
         code(&mut app, KeyCode::Esc);
     }
     code(&mut app, KeyCode::Char(':'));
-    type_in(&mut app, "add /etc/hostname");
+    let file = std::env::temp_dir().join(format!("chiltuipa-state-{}", std::process::id()));
+    std::fs::write(&file, "x").unwrap();
+    type_in(&mut app, &format!("add {}", file.display()));
     code(&mut app, KeyCode::Enter);
     assert!(app.command.as_ref().unwrap().error.contains("is not a folder"));
+    let _ = std::fs::remove_file(&file);
     code(&mut app, KeyCode::Esc);
     code(&mut app, KeyCode::Char(':'));
     type_in(&mut app, "q");
@@ -123,7 +130,7 @@ fn tab_in_a_search_jumps_between_groups_and_back() {
     let next = app.page().cursor;
     assert!(next > start && !heads.contains(&next));
     code(&mut app, KeyCode::BackTab);
-    assert!(app.page().cursor <= start);
+    assert_eq!(app.page().cursor, start);
 }
 
 #[test]
@@ -174,9 +181,11 @@ fn the_keys_sheet_lists_groups_and_scrolls_within_its_lines() {
     assert_eq!(app.sheet.as_ref().unwrap().top, 0);
     app.run("ui.escape", &Value::Null);
     assert!(app.sheet.is_none());
-    // Rows of the facade's table come out the same each time.
-    let json = app.api.keys_json();
-    assert_eq!(key_rows(&json), key_rows(&json));
+    let table = r#"{"col1":[{"label":"Playback","rows":[{"id":"playback.toggle","label":"Play","shortcut":"Space","command":"play"}]}],"col2":[{"label":"Go","rows":[{"id":"nav.back","label":"Back","shortcut":"","command":""}]}]}"#;
+    let rows = key_rows(table);
+    assert_eq!(rows.len(), 2);
+    assert_eq!((rows[0].group.as_str(), rows[0].id.as_str(), rows[0].label.as_str(), rows[0].shown.as_str(), rows[0].command.as_str()), ("Playback", "playback.toggle", "Play", "Space", "play"));
+    assert_eq!((rows[1].group.as_str(), rows[1].shown.as_str()), ("Go", ""));
     assert!(key_rows("not json").is_empty());
 }
 
@@ -199,4 +208,23 @@ fn the_cursor_stays_on_the_list_and_the_queue_toggles() {
     assert!(app.immersive);
     app.run("ui.escape", &Value::Null);
     assert!(!app.immersive);
+}
+
+#[test]
+fn the_sheet_the_queue_and_the_immersive_view_are_drawn() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    let list = settle(&mut app, 80, 24);
+    assert!(list.contains("Albums") && list.contains("Artists") && list.contains("Morning Field"), "{list}");
+    app.run("ui.showShortcuts", &Value::Null);
+    let sheet = settle(&mut app, 100, 40);
+    assert!(sheet.contains("Keyboard Shortcuts") && sheet.contains("Playback"), "{sheet}");
+    app.run("ui.escape", &Value::Null);
+    app.run("ui.queue", &Value::Null);
+    let queue = settle(&mut app, 80, 24);
+    assert!(queue.contains("Queue"), "{queue}");
+    app.run("ui.queue", &Value::Null);
+    app.run("ui.focusMode", &Value::Null);
+    let immersive = settle(&mut app, 80, 24);
+    assert!(!immersive.contains("Artists") && !immersive.contains("Morning Field"), "{immersive}");
 }
