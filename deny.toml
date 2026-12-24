@@ -14,7 +14,6 @@ yanked = "deny"
 # an entry that no longer matches.
 ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste: waits for a newer chilpa-api" },
-    { id = "RUSTSEC-2026-0194", reason = "quick-xml: waits for a newer chilpa-api" },
     { id = "RUSTSEC-2026-0195", reason = "quick-xml: waits for a newer chilpa-api" },
     { id = "RUSTSEC-2026-0367", reason = "zip: waits for a newer chilpa-api" },
     { id = "RUSTSEC-2026-0368", reason = "zip: waits for a newer chilpa-api" },
