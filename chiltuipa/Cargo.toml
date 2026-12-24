@@ -29,6 +29,25 @@ unicode-width = "0.2"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+[features]
+# What the terminal tests need of the build: a panic in the window on request,
+# to see the terminal put back. Off in every build that is shipped, and the
+# test programs below are not built without it (so `cargo test` in ci.yml
+# leaves them to the terminals workflow).
+terminal-tests = []
+
+[[test]]
+name = "terminal_restore"
+required-features = ["terminal-tests"]
+
+[[test]]
+name = "terminal_matrix"
+required-features = ["terminal-tests"]
+
+[[test]]
+name = "terminal_escapes"
+required-features = ["terminal-tests"]
+
 [dev-dependencies]
 # Library safety tests: the files' checksums (the database is checked with the sqlite3 program).
 sha2 = "0.10"

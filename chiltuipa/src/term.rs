@@ -109,7 +109,7 @@ pub fn shapes(name: &str) -> Shapes {
 /// `tmux` is the features of the terminal tmux draws on, inside tmux.
 fn colors(name: &str, tmux: Option<&str>, env: impl Fn(&str) -> String) -> Option<Depth> {
     let term = env("TERM");
-    if !env("NO_COLOR").is_empty() || term == "dumb" || term.starts_with("vt") {
+    if !env("NO_COLOR").is_empty() || term == "dumb" || term.starts_with("vt") || terminfo_has_colors(&term, &env) == Some(false) {
         return None;
     }
     if let Some(features) = tmux {
@@ -120,6 +120,47 @@ fn colors(name: &str, tmux: Option<&str>, env: impl Fn(&str) -> String) -> Optio
     // COLORTERM does not travel over ssh; the terminal's name does.
     let known = ["VTE(", "kitty(", "foot(", "ghostty", "WezTerm", "iTerm2", "Konsole", "contour"].iter().any(|k| name.starts_with(k));
     Some(if said || known { Depth::True } else { Depth::Indexed })
+}
+
+/// Whether the terminal's entry in the terminfo database says it has colors: `Some(false)` when the entry
+/// is there and has no `colors` number below 2, `None` when no entry could be read (then the name is not
+/// held against it). Done here, a few lines of the compiled format, because no crate in Chilpa's lock reads it.
+fn terminfo_has_colors(term: &str, env: &impl Fn(&str) -> String) -> Option<bool> {
+    let first = term.chars().next()?;
+    if term.contains('/') || term.contains('.') {
+        return None;
+    }
+    let home = env("HOME");
+    let mut folders: Vec<String> = [env("TERMINFO")].into_iter().filter(|f| !f.is_empty()).collect();
+    if !home.is_empty() {
+        folders.push(format!("{home}/.terminfo"));
+    }
+    folders.extend(["/etc/terminfo", "/lib/terminfo", "/usr/share/terminfo", "/usr/lib/terminfo"].map(String::from));
+    folders.iter().find_map(|folder| {
+        let by_letter = std::fs::read(format!("{folder}/{first}/{term}"));
+        let by_code = || std::fs::read(format!("{folder}/{:x}/{term}", first as u32));
+        parse_colors(&by_letter.or_else(|_| by_code()).ok()?)
+    })
+}
+
+/// The `colors` number (the 14th) of a compiled terminfo entry: true when it is 2 or more.
+fn parse_colors(entry: &[u8]) -> Option<bool> {
+    let short = |at: usize| entry.get(at..at + 2).map(|b| i16::from_le_bytes([b[0], b[1]]));
+    let width = match short(0)? {
+        0x011A => 2,
+        0x021E => 4,
+        _ => return None,
+    };
+    let (names, bools, numbers) = (short(2)? as usize, short(4)? as usize, short(6)? as usize);
+    let mut at = 12 + names + bools;
+    at += at % 2;
+    if numbers <= 13 {
+        return Some(false);
+    }
+    let at = at + 13 * width;
+    let bytes = entry.get(at..at + width)?;
+    let colors = if width == 2 { i32::from(i16::from_le_bytes([bytes[0], bytes[1]])) } else { i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) };
+    Some(colors >= 2)
 }
 
 fn tmux_says(what: &str) -> String {
@@ -216,6 +257,23 @@ mod tests {
         assert!(answered(said.as_bytes()) && !answered(&said.as_bytes()[..said.len() - 4]));
         assert_eq!(read_answers(said), Answers { name: "VTE(8401)".into(), background: Some([0x1e, 0x1e, 0x20]), cell: Some((10, 22)) });
         assert_eq!(read_answers("\x1b[?1;2c"), Answers::default());
+    }
+
+    #[test]
+    fn terminfo_colors_are_read_from_the_compiled_entry() {
+        let mut entry = vec![0x1A, 0x01, 4, 0, 1, 0, 14, 0, 0, 0, 0, 0];
+        entry.extend(b"abc\0");
+        entry.push(0);
+        entry.push(0);
+        entry.extend([0xFF, 0xFF].repeat(13));
+        assert_eq!(parse_colors(&entry), None, "no byte for the 14th number: entry cut short");
+        entry.extend([0xFF, 0xFF]);
+        assert_eq!(parse_colors(&entry), Some(false), "colors absent");
+        let n = entry.len();
+        entry[n - 2] = 8;
+        entry[n - 1] = 0;
+        assert_eq!(parse_colors(&entry), Some(true), "colors#8");
+        assert_eq!(parse_colors(b"nonsense"), None);
     }
 
     #[test]

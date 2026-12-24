@@ -8,8 +8,9 @@ use crossterm::terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScree
 use crossterm::execute;
 use std::io::{stdin, stdout, IsTerminal, Write};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+
+mod signals;
 
 const HELP: &str = "Chilpa in a terminal.
 
@@ -30,8 +31,6 @@ const SOON: Duration = Duration::from_millis(20);
 
 /// When a picture sent through tmux has arrived.
 const SETTLED: Duration = Duration::from_millis(300);
-
-static LEAVE: AtomicBool = AtomicBool::new(false);
 
 #[derive(Default)]
 struct Options {
@@ -176,21 +175,18 @@ fn main() {
 }
 
 fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<()> {
-    on_signals();
+    signals::install();
     enable_raw_mode()?;
     let restore = Restore;
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
-        put_back();
+        leave_terminal();
         hook(panic);
     }));
     let terminal = term::probe(options.art);
     let every_key = crossterm::terminal::supports_keyboard_enhancement().unwrap_or(false);
     eprintln!("chiltuipa: {} every_key={every_key}", terminal.said());
-    execute!(stdout(), EnterAlternateScreen, EnableBracketedPaste)?;
-    if every_key {
-        execute!(stdout(), PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES))?;
-    }
+    enter_terminal(every_key)?;
     let mut screen = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(stdout()))?;
     let mut app = App::new(api, terminal, every_key);
     let mut media = chiltuipa::media::start();
@@ -199,7 +195,7 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
     let mut first = true;
     let mut again = None;
     let mut adding: std::collections::VecDeque<PathBuf> = options.add.iter().cloned().collect();
-    while !app.quit && !LEAVE.load(Ordering::Relaxed) {
+    while !app.quit && !signals::leave_requested() {
         if draw {
             screen.draw(|frame| ui::draw(frame, &mut app))?;
             // A sixel or iTerm2 picture lies over the text and blanks do not
@@ -221,6 +217,11 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
                 first = false;
                 chilpa_api::startup_chain::mark_healthy();
                 eprintln!("chiltuipa: first frame after {} ms", started.elapsed().as_millis());
+                // Only in the build the terminal tests use: a panic in the window, to see the terminal put back.
+                #[cfg(feature = "terminal-tests")]
+                if std::env::var_os("CHILTUIPA_PANIC").is_some() {
+                    panic!("injected by CHILTUIPA_PANIC");
+                }
             }
         }
         if again.is_some_and(|at| Instant::now() >= at) {
@@ -229,6 +230,16 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
         }
         draw = false;
         let mut size_changed = false;
+        if signals::take_stop() {
+            leave_terminal();
+            signals::stop_now();
+            // Continued: the terminal may have been used meanwhile, so it is set up and drawn from nothing.
+            if enter_terminal(every_key).is_err() {
+                break;
+            }
+            screen.clear()?;
+            draw = true;
+        }
         let wait = if app.busy() { SOON } else { TICK };
         // Every key that is waiting is taken before anything is drawn.
         // Waited for here and not in crossterm, which reads a terminal that
@@ -239,6 +250,7 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
         while event::poll(Duration::ZERO)? {
             draw = true;
             match event::read()? {
+                Event::Key(key) if key.kind != KeyEventKind::Release && is_ctrl_z(&key) => signals::request_stop(),
                 Event::Key(key) if key.kind != KeyEventKind::Release => app.key(key),
                 Event::Paste(text) => app.paste(&text),
                 Event::Resize(..) => size_changed = true,
@@ -305,13 +317,26 @@ struct Restore;
 
 impl Drop for Restore {
     fn drop(&mut self) {
-        put_back();
+        leave_terminal();
     }
 }
 
-fn put_back() {
+/// The one way out of the window's terminal state, for every end and for a stop: the Drop of `Restore`, the
+/// panic hook, SIGHUP and SIGTERM (through the loop ending) and SIGTSTP. Anything the window turns on
+/// (the mouse, when it is there) is turned off here and nowhere else. Raw mode goes back to the settings found.
+fn leave_terminal() {
     let _ = execute!(stdout(), PopKeyboardEnhancementFlags, DisableBracketedPaste, LeaveAlternateScreen, crossterm::cursor::Show);
     let _ = disable_raw_mode();
+}
+
+/// The state the window needs, set up at the start and again after a stop.
+fn enter_terminal(every_key: bool) -> std::io::Result<()> {
+    enable_raw_mode()?;
+    execute!(stdout(), EnterAlternateScreen, EnableBracketedPaste)?;
+    if every_key {
+        execute!(stdout(), PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES))?;
+    }
+    Ok(())
 }
 
 #[cfg(unix)]
@@ -325,21 +350,6 @@ fn stderr_to(path: &std::path::Path, own_folder: bool) -> std::io::Result<()> {
     Ok(())
 }
 
-/// A closed terminal or a stop from outside ends the window in order: the
-/// queue is written down and the card given back.
-#[cfg(unix)]
-fn on_signals() {
-    extern "C" fn leave(_: libc::c_int) {
-        LEAVE.store(true, Ordering::Relaxed);
-    }
-    for signal in [libc::SIGTERM, libc::SIGHUP, libc::SIGINT] {
-        // SAFETY: the handler only stores a flag.
-        unsafe { libc::signal(signal, leave as *const () as libc::sighandler_t) };
-    }
-}
-
-#[cfg(not(unix))]
-fn on_signals() {}
 
 /// The one run that upgrades an older library. The facade starts the upgrade only through
 /// `start_services`, and at the end of an upgrade it starts its own media controls, under the name
@@ -360,4 +370,10 @@ fn upgrade_and_leave(mut api: Chilpa) -> ! {
     chilpa_api::startup_chain::mark_healthy();
     println!("chiltuipa: the library is upgraded. Start chiltuipa again.");
     std::process::exit(0);
+}
+
+/// Raw mode takes Ctrl+Z from the terminal's driver, so the key is the stop.
+fn is_ctrl_z(key: &crossterm::event::KeyEvent) -> bool {
+    use crossterm::event::{KeyCode, KeyModifiers};
+    key.code == KeyCode::Char('z') && key.modifiers == KeyModifiers::CONTROL
 }
