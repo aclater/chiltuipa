@@ -60,7 +60,7 @@ fn small_width() -> impl Strategy<Value = usize> {
 }
 
 fn draw_line(text: &str, width: usize) -> Buffer {
-    let area = Rect::new(0, 0, width.max(1).min(400) as u16, 1);
+    let area = Rect::new(0, 0, width.clamp(1, 400) as u16, 1);
     let mut buffer = Buffer::empty(area);
     Line::raw(ui::fit(text, usize::from(area.width))).render(area, &mut buffer);
     buffer
@@ -303,7 +303,7 @@ proptest! {
         // Nothing outside the area asked for is touched.
         for (i, cell) in buffer.content().iter().enumerate() {
             let (x, y) = ((i % 30) as u16, (i / 30) as u16);
-            if x < 2 || y < 1 || x >= 2 + area.0.min(28) || y >= 1 + area.1.min(13) {
+            if !(2..2 + area.0.min(28)).contains(&x) || !(1..1 + area.1.min(13)).contains(&y) {
                 prop_assert_eq!(cell.symbol(), " ");
             }
         }

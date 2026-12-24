@@ -22,7 +22,7 @@ else
     done < <(cargo fuzz list)
 fi
 [[ ${#targets[@]} -gt 0 ]] || { echo "::error::no fuzz targets"; exit 1; }
-cargo fuzz build -O "${targets[@]}"
+cargo fuzz build -O
 status=0
 for t in "${targets[@]}"; do
     echo "::group::$t, $seconds s"

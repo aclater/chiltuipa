@@ -19,7 +19,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RUST_STABLE: 1.100.0
-  RUST_NIGHTLY: nightly-2026-11-01  # cargo-fuzz's sanitizers need a nightly
+  RUST_NIGHTLY: nightly-2026-12-20  # cargo-fuzz's sanitizers need a nightly
   CARGO_INCREMENTAL: "0"
 
 jobs:
@@ -118,7 +118,7 @@ jobs:
             exit 0
           fi
           # Tests that need no terminal or sound: the unit tests and the property tests.
-          cargo mutants --locked -p chiltuipa --in-diff "$RUNNER_TEMP/changes.diff" --timeout 120 --jobs 1 \
+          cargo mutants --cargo-arg=--locked -p chiltuipa --in-diff "$RUNNER_TEMP/changes.diff" --timeout 120 --jobs 1 \
             -- --lib --test deep_pure --test keys --test scaling --test editions || status=$?
           { echo "Surviving mutants in the changed lines: $(wc -l < mutants.out/missed.txt)"; } | tee -a "$GITHUB_STEP_SUMMARY"
           exit "${status:-0}"

@@ -50,7 +50,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RUST_STABLE: 1.100.0
-  RUST_NIGHTLY: nightly-2026-11-01
+  RUST_NIGHTLY: nightly-2026-12-20
   CARGO_INCREMENTAL: "0"
   TARGET: x86_64-unknown-linux-gnu
 
@@ -160,8 +160,9 @@ jobs:
           LSAN_OPTIONS: suppressions=${{ github.workspace }}/.github/lsan.supp
           TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1:suppressions=${{ github.workspace }}/.github/tsan.supp
           CARGO_PROFILE_DEV_DEBUG: "1"
-        # shellcheck disable=SC2086 # the test selectors are words
-        run: cargo test --locked -Zbuild-std --target "$TARGET" $TEST_ARGS
+        run: |
+          # shellcheck disable=SC2086 # the test selectors are words
+          cargo test --locked -Zbuild-std --target "$TARGET" $TEST_ARGS
 
   miri:
     name: miri (pure modules)
@@ -213,7 +214,7 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: "0"
         run: |
           # Tests that need no terminal or sound: the unit tests and the property tests.
-          cargo mutants --locked -p chiltuipa --shard "$SHARD/8" --timeout 120 --jobs 1 \
+          cargo mutants --cargo-arg=--locked -p chiltuipa --shard "$SHARD/8" --timeout 120 --jobs 1 \
             -- --lib --test deep_pure --test keys --test scaling --test editions || true
           for f in caught missed timeout unviable; do
             [ -f "mutants.out/$f.txt" ] || : > "mutants.out/$f.txt"
