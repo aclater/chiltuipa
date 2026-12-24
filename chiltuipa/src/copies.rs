@@ -122,11 +122,21 @@ pub fn same_record(albums: &[Album], key: &str) -> Vec<i64> {
 /// kept id how many rows it stands for (only when more than one). An id the
 /// library did not return is kept as it is: a failed read must not empty a grid.
 pub fn join_ids(ids: &[i64], albums: &[Album]) -> (Vec<i64>, HashMap<i64, usize>) {
-    let by_id: HashMap<i64, &Album> = albums.iter().map(|album| (album.id, album)).collect();
+    join_ids_keyed(ids, &keys(albums))
+}
+
+/// The record key of each album, which is the costly part of joining: kept by a list that is joined
+/// again and again while compilations are found.
+pub fn keys(albums: &[Album]) -> HashMap<i64, String> {
+    albums.iter().map(|album| (album.id, key(&album.artist, &album.title))).collect()
+}
+
+/// `join_ids` with the keys of `keys` (an id without one is kept as it is).
+pub fn join_ids_keyed(ids: &[i64], keys: &HashMap<i64, String>) -> (Vec<i64>, HashMap<i64, usize>) {
     let (mut kept, mut leader): (Vec<i64>, HashMap<String, i64>) = (Vec::new(), HashMap::new());
     let mut counts: HashMap<i64, usize> = HashMap::new();
     for &id in ids {
-        let key = by_id.get(&id).map(|album| key(&album.artist, &album.title)).unwrap_or_default();
+        let key = keys.get(&id).cloned().unwrap_or_default();
         match (key.is_empty(), leader.get(&key)) {
             (false, Some(&first)) => *counts.entry(first).or_insert(1) += 1,
             (false, None) => {

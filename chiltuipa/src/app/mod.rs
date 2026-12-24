@@ -85,6 +85,10 @@ pub struct App {
     every_album: Option<Vec<chilpa_api::Album>>,
     /// The compilations a server tore apart, as the ids of their parts; read with `every_album`.
     torn: Option<Vec<Vec<i64>>>,
+    /// The reading that finds `torn` in slices between ticks, until it has met every group.
+    hunt: Option<crate::torn::Hunt>,
+    /// The song rows that one tick of that reading may read.
+    pub hunt_slice: usize,
     tell: Sender<Loaded>,
     told: Receiver<Loaded>,
     /// The listener's marks as last read; none after a change.
@@ -157,6 +161,8 @@ impl App {
             more_folders: 0,
             every_album: None,
             torn: None,
+            hunt: None,
+            hunt_slice: crate::torn::SLICE_SONGS,
             tell,
             told,
             marks: None,

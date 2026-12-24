@@ -1,12 +1,12 @@
 //! A compilation a server tore into one album for each artist, as one entry.
 //!
 //! One rule for the list, a search, the page, play and queue: the groups are
-//! those of the whole library (read once, until it changes, with a limit on the
-//! songs read), and a list shows a group as one entry only when every part of
+//! those of the whole library (read once, until it changes, in small slices between ticks), and a list shows a group as one entry only when every part of
 //! it is on that list. The entry then opens as "comp" and the page, play and
 //! queue follow that entry; anywhere else the parts are albums as before.
 
 use super::{App, Item, Page, Rows};
+use crate::torn::Hunt;
 use chilpa_api::{Album, Filter, TrackRow};
 use std::collections::{HashMap, HashSet};
 
@@ -21,13 +21,72 @@ impl App {
         self.every_album.as_deref().unwrap_or_default()
     }
 
-    /// The compilations of the library as lists of part ids, found once.
+    /// The compilations of the library found so far, as lists of part ids. The first call starts the
+    /// reading that finds them, a slice for each tick (`hunt_tick`), so that nothing waits for it.
     fn groups(&mut self) -> &[Vec<i64>] {
         if self.torn.is_none() {
-            let every = self.every().to_vec();
-            self.torn = Some(crate::torn::compilation_parts(&every, |id| self.api.album_track_rows(id), crate::torn::MOST_SONGS));
+            self.torn = Some(Vec::new());
+            self.hunt = Some(match self.every_album.as_deref() {
+                Some(albums) => Hunt::of(albums),
+                None => {
+                    let order = self.api.album_order();
+                    let ids = self.api.reader().map(|reader| reader.albums_view(&order, "", "", &Filter::default()).ids).unwrap_or_default();
+                    Hunt::reading(ids)
+                }
+            });
         }
         self.torn.as_deref().unwrap_or_default()
+    }
+
+    /// One slice of the reading that finds compilations. A compilation found is joined into every
+    /// list that is on show, in place. True when a list changed.
+    pub(super) fn hunt_tick(&mut self) -> bool {
+        let Some(mut hunt) = self.hunt.take() else { return false };
+        // Two readers of one facade, one after the other.
+        let api = std::cell::RefCell::new(&mut self.api);
+        let found = hunt.step(&mut |ids| api.borrow_mut().albums_by_ids(ids), &mut |id| api.borrow_mut().album_track_rows(id), self.hunt_slice);
+        if !hunt.finished() {
+            self.hunt = Some(hunt);
+        } else if self.every_album.is_none() {
+            self.every_album = Some(hunt.into_albums());
+        }
+        if found.is_empty() {
+            return false;
+        }
+        crate::torn::merge(self.torn.get_or_insert_with(Vec::new), found);
+        self.rejoin();
+        true
+    }
+
+    /// Whether the compilations are still being looked for.
+    pub fn hunting(&self) -> bool {
+        self.hunt.is_some()
+    }
+
+    /// Joins the compilations known now into the lists that are on show. The row under the cursor stays
+    /// under it: the cursor follows the album by its id (a part that joined is followed to its entry),
+    /// and the first row on screen moves with it.
+    fn rejoin(&mut self) {
+        let visits: Vec<u64> = self.pages.iter().filter(|(_, page)| page.raw.is_some()).map(|(visit, _)| *visit).collect();
+        for visit in visits {
+            let Some(page) = self.pages.get_mut(&visit) else { continue };
+            let Some((ids, albums, keys)) = page.raw.take() else { continue };
+            let (cursor, top) = (page.cursor, page.top);
+            let selected = match &page.rows {
+                Rows::Albums(kept) => kept.get(cursor).copied(),
+                _ => None,
+            };
+            let (rows, various) = self.join_list(&ids, &albums, &keys);
+            let Some(page) = self.pages.get_mut(&visit) else { continue };
+            let Rows::Albums(kept) = &rows else { continue };
+            let (at, first_on_screen) = crate::torn::follow(kept, selected, self.torn.as_deref().unwrap_or_default(), cursor, top);
+            page.top = first_on_screen;
+            page.cursor = at;
+            page.rows = rows;
+            page.various = various;
+            page.albums.clear();
+            page.raw = Some((ids, albums, keys));
+        }
     }
 
     /// The groups whose every part is among `ids`.
@@ -40,22 +99,32 @@ impl App {
         crate::torn::whole_groups(self.groups(), &present)
     }
 
+    /// The albums `ids` of a list, as the listener sees them: compilations known now joined, records
+    /// in several folders as one. Says which entries are compilations, with their song count.
+    fn join_list(&mut self, ids: &[i64], albums: &[Album], keys: &HashMap<i64, String>) -> (Rows, HashMap<i64, usize>) {
+        let groups = self.groups_within(ids);
+        let (listed, various) = crate::torn::join_compilations(ids, &groups, albums);
+        let (kept, counts) = crate::copies::join_ids_keyed(&listed, keys);
+        // What this read says replaces what an earlier one said of these ids.
+        let these: HashSet<i64> = ids.iter().copied().collect();
+        self.joined.retain(|id, _| !these.contains(id));
+        self.joined.extend(counts);
+        (Rows::Albums(kept), various)
+    }
+
     /// The rows of a list as the listener sees them: one entry for each record, however many
-    /// folders hold it, and one for each compilation of which the list has every part. Says
-    /// which entries are compilations, with their song count.
-    pub(super) fn join_rows(&mut self, rows: Rows) -> (Rows, HashMap<i64, usize>) {
+    /// folders hold it, and one for each compilation of which the list has every part (those found
+    /// so far; `rejoin` adds the rest as they are found). Says which entries are compilations, with
+    /// their song count, and gives the list as the library gave it for that.
+    pub(super) fn join_rows(&mut self, rows: Rows) -> (Rows, HashMap<i64, usize>, Option<(Vec<i64>, Vec<Album>, HashMap<i64, String>)>) {
         match rows {
             Rows::Albums(ids) if ids.len() > 1 => {
                 // In chunks, as the library asks for a few hundred at a time.
                 let albums = crate::copies::read_in_chunks(&ids, |chunk| self.api.albums_by_ids(chunk));
-                let groups = self.groups_within(&ids);
-                let (listed, various) = crate::torn::join_compilations(&ids, &groups, &albums);
-                let (kept, counts) = crate::copies::join_ids(&listed, &albums);
-                // What this read says replaces what an earlier one said of these ids.
-                let these: HashSet<i64> = ids.iter().copied().collect();
-                self.joined.retain(|id, _| !these.contains(id));
-                self.joined.extend(counts);
-                (Rows::Albums(kept), various)
+                let keys = crate::copies::keys(&albums);
+                let (rows, various) = self.join_list(&ids, &albums, &keys);
+                let raw = crate::torn::could_hold_group(ids.len()).then_some((ids, albums, keys));
+                (rows, various, raw)
             }
             // A search: its albums are one run of rows, built once and put back in its place.
             Rows::Mixed(mut items) if items.iter().filter(|i| matches!(i, Item::Album(_))).count() > 2 => {
@@ -66,9 +135,9 @@ impl App {
                 let (albums, various) = crate::torn::join_albums(found, &groups);
                 items.retain(|i| !matches!(i, Item::Album(_)));
                 items.splice(first..first, albums.into_iter().map(Item::Album));
-                (Rows::Mixed(items), various)
+                (Rows::Mixed(items), various, None)
             }
-            other => (other, HashMap::new()),
+            other => (other, HashMap::new(), None),
         }
     }
 

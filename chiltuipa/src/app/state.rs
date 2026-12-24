@@ -66,6 +66,9 @@ pub struct Page {
     pub(super) tracks: HashMap<usize, Vec<Option<TrackRow>>>,
     /// The entries that stand for a whole compilation (see `compilations`), with their song count.
     pub(super) various: HashMap<i64, usize>,
+    /// The albums of a list as the library gave them, before compilations were joined in; a compilation
+    /// found later is joined into the list again from these.
+    pub(super) raw: Option<(Vec<i64>, Vec<Album>, HashMap<i64, String>)>,
 }
 
 /// The line at the bottom while a command is typed.
