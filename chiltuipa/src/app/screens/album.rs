@@ -5,7 +5,8 @@
 //! lists its tracks, with several a line each; the key `ed:record:part`
 //! names one edition and opens only that.
 
-use super::super::{item, App, Item, WHOLE_DISC};
+use super::super::pages::item;
+use super::super::{App, Item, WHOLE_DISC};
 use crate::editions::{self, Song};
 use chilpa_api::format::clock;
 use chilpa_api::Filter;
