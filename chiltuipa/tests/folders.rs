@@ -33,7 +33,7 @@ fn folders_are_listed_browsed_added_and_forgotten() {
     press(&mut app, "\n");
     let songs: Vec<String> = app.folders.as_ref().unwrap().lines.iter().filter_map(|l| if let FolderLine::Song { title, .. } = l { Some(title.clone()) } else { None }).collect();
     assert_eq!(songs, ["Dew", "Gate", "Lark"]);
-    press(&mut app, "<<");
+    press(&mut app, "<");
     assert!(app.folders.as_ref().unwrap().dir.ends_with("Anna Bell"), "{:?}", app.folders.as_ref().unwrap().dir);
     assert!(names(&app)[app.folders.as_ref().unwrap().cursor].starts_with("Morning Field/"), "the cursor is on the folder left");
     press(&mut app, "<<");
