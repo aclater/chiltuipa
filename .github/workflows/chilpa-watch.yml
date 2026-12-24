@@ -1,0 +1,106 @@
+# Early warning against Chilpa's moves: every day, builds and tests chiltuipa against
+# Chilpa's newest release tag and against its main branch (in a scratch copy of the
+# repository whose chilpa-api revision and five [patch.crates-io] lines are moved; nothing
+# is committed). When a variant breaks, ONE issue in this repository, labelled
+# chilpa-watch, per Chilpa revision (a later run adds a comment). Nothing is ever opened,
+# commented or mentioned in Chilpa's repositories, and nothing is closed automatically.
+#
+# GitHub switches a scheduled workflow off after 60 days without activity in the repository.
+# While this project is developed that does not happen; if the repository goes quiet, run
+# the workflow by hand now and then (a weekly self-check is not planned). A variant the
+# watch could not test (network or setup failure) turns the report job red.
+name: chilpa-watch
+
+on:
+  schedule:
+    - cron: "17 5 * * *"  # daily
+  workflow_dispatch:
+    inputs:
+      force_fail:
+        description: "Test of this workflow: report both variants as broken without building"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_STABLE: 1.100.0
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  # Runs Chilpa's code: no secrets, contents: read only, no cache and no id-token here, ever.
+  variant:
+    name: ${{ matrix.variant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [release, main]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - name: Build and test against the variant
+        env:
+          VARIANT: ${{ matrix.variant }}
+          FORCE_FAIL: ${{ inputs.force_fail || 'false' }}
+        run: .github/scripts/chilpa-watch.sh "$VARIANT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: result-${{ matrix.variant }}
+          path: |
+            result/*.env
+            result/*.log
+          retention-days: 7
+
+  roadmap:
+    name: roadmap entries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/roadmap-watch.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: result-roadmap
+          path: result/roadmap.state
+          retention-days: 7
+
+  report:
+    name: report
+    needs: [variant, roadmap]
+    if: always() && needs.variant.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write  # open or comment on the issue of a broken variant
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: result-*
+          path: result
+          merge-multiple: true
+      # Chilpa's code ran in the jobs above and may have written anything into result/. The
+      # script reads it as data only (nothing is sourced or executed) and checks every value.
+      - name: Open or update the issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: .github/scripts/chilpa-watch-report.sh

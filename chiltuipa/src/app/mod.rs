@@ -499,11 +499,25 @@ impl App {
         if self.tabs.current().screen != Screen::Search {
             return;
         }
-        let hits: Vec<Item> = self.api.found().iter().enumerate().filter(|(_, hit)| hit.source != "local")
+        // A native source's results are the rows Chilpa's window reads; the
+        // older kinds (radio, worker and wasm plugins) are the hits.
+        let native: Vec<Item> = self.api.source_found_rows("all").into_iter().filter_map(|row| {
+            let chilpa_api::FoundRow::Remote(r) = &row else { return None };
+            if r.item.is_none() || !matches!(r.entity.as_str(), "track" | "album" | "playlist") {
+                return None;
+            }
+            let kind = match r.entity.as_str() { "album" => "Album", "playlist" => "Playlist", _ => "" };
+            let detail = [kind, r.detail.as_str(), r.name.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+            let (title, playable) = (r.title.clone(), !r.no_audio);
+            Some(Item::Source { title, detail, playable, row })
+        }).collect();
+        let natives: Vec<&str> = native.iter().filter_map(|i| match i { Item::Source { row: chilpa_api::FoundRow::Remote(r), .. } => Some(r.source.as_str()), _ => None }).collect();
+        let mut hits: Vec<Item> = self.api.found().iter().enumerate().filter(|(_, hit)| hit.source != "local" && !natives.contains(&hit.source.as_str()))
             .map(|(at, hit)| Item::Hit { at, title: hit.title.clone(), detail: format!("{} · {}", hit.artist, hit.source_name), playable: hit.playable })
             .collect();
+        hits.extend(native);
         if let Some(Page { rows: Rows::Mixed(items), .. }) = self.pages.get_mut(&self.tabs.visit()) {
-            items.retain(|item| !matches!(item, Item::Hit { .. }) && !matches!(item, Item::Heading(name) if name == "Sources"));
+            items.retain(|item| !matches!(item, Item::Hit { .. } | Item::Source { .. }) && !matches!(item, Item::Heading(name) if name == "Sources"));
             if !hits.is_empty() {
                 items.push(Item::Heading("Sources".into()));
                 items.extend(hits);
@@ -916,6 +930,18 @@ impl App {
             Item::Album(album) => self.go(route(Screen::Album, album.id, "")),
             Item::Edition { album_id, part, .. } => self.go(route(Screen::Album, album_id, &format!("ed:{album_id}:{part}"))),
             Item::Artist(artist) => self.go(route(Screen::Artist, 0, &artist.name)),
+            Item::Source { row, playable, .. } => {
+                if !playable {
+                    self.notice = "That source does not deliver audio".into();
+                    return;
+                }
+                let act = if matches!(&row, chilpa_api::FoundRow::Remote(r) if r.collection) { "open" } else { "play" };
+                // An album or a playlist opens its page; a song plays. Whatever else
+                // the row leads to (an artist, a source's own page) has no place here yet.
+                if let chilpa_api::Leads::Screen("album" | "playlist", id) = self.api.act_on_found(&[row], 0, act) {
+                    self.go(route(Screen::Album, id, ""));
+                }
+            }
             Item::Hit { at, playable, .. } => {
                 if playable {
                     let (device, exact) = self.api.chosen_output();
