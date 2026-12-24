@@ -10,6 +10,9 @@ terminal's keys into the ones the facade reads.
 - `chiltuipa`: the program and its library, described below.
 - `chilpa-resume` (core crate, no terminal code, no dependency): the rules for who paused or ended
   playback and when to start it again after a broken output ([README](../chilpa-resume/README.md)).
+- `chilpa-ratings` (core crate, no terminal code, no dependency): the scale of a rating (whole stars,
+  0 is unrated) and what a number key does to it ([README](../chilpa-ratings/README.md)). The terminal
+  part is `chiltuipa/src/app/rating.rs`; the rating is read and written through `chilpa-api` only.
 - `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
   the caller gives, so that the lock screen and the media widget do not say "Chilpa"
   ([README](../chilpa-media/README.md)).

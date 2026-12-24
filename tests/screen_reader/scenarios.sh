@@ -97,6 +97,19 @@ something_spoken "gt says something"
 spoken "the new tab is named" 'Artists' BUG=#101
 press Escape; home
 
+section "Ratings"
+home; press Return; record "Enter on an album"
+press asterisk; press 3; record "* 3 (rate the selected track)"
+spoken "the new rating is spoken in words" '3 stars: Dew'
+something_spoken "rating a track says something"
+press asterisk; press 3; record "* 3 again (clear the rating)"
+spoken "clearing the rating is spoken in words" 'Unrated: Dew'
+press f; record "f (favorite)"
+spoken "a favorite is spoken in words" 'Favorite: Dew'
+press f; record "f again (not a favorite)"
+spoken "taking the favorite off is spoken in words" 'Not a favorite: Dew'
+press Escape; home
+
 section "Playing"
 press Return; press Return; record "Enter on a track (play)"
 spoken "starting playback is spoken as words" 'playing|Dew' 
