@@ -102,7 +102,9 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         return immersive(frame, app, &look, area);
     }
     tabs(frame, app, &look, top);
-    if app.sheet.is_some() {
+    if app.folders.is_some() {
+        folders(frame, app, &look, body);
+    } else if app.sheet.is_some() {
         sheet(frame, app, &look, body);
     } else {
         page(frame, app, &look, body);
@@ -460,6 +462,37 @@ fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
         frame.render_widget(Clear, at);
         frame.render_widget(Paragraph::new(choices), at);
     }
+}
+
+/// The folders page: one line each, the chosen one marked with an arrow as well as the style, and
+/// the terminal cursor on it.
+fn folders(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
+    let title = app.folders_title();
+    let texts: Vec<String> = match &app.folders {
+        Some(page) => page.lines.iter().map(|line| line.text(&app.api)).collect(),
+        None => return,
+    };
+    let empty = app.api.t("Add a folder");
+    let Some(page) = &mut app.folders else { return };
+    let block = Block::new().borders(Borders::TOP).border_style(look.dim).title(format!(" {title} "));
+    let inside = block.inner(area);
+    frame.render_widget(block, area);
+    let height = usize::from(inside.height).max(1);
+    page.top = page.top.min(page.cursor).max((page.cursor + 1).saturating_sub(height));
+    let mut lines = Vec::new();
+    if texts.is_empty() {
+        lines.push(Line::styled(fit(&format!("  {empty}: a, :add"), inside.width.into()), look.dim));
+        focus(frame, Rect::new(inside.x, inside.y, inside.width, 1));
+    }
+    for (at, text) in texts.iter().enumerate().skip(page.top).take(height) {
+        if at == page.cursor {
+            focus(frame, Rect::new(inside.x, inside.y + (at - page.top) as u16, inside.width, 1));
+            lines.push(Line::styled(fit(&format!("> {text}"), inside.width.into()), look.chosen));
+        } else {
+            lines.push(Line::raw(fit(&format!("  {text}"), inside.width.into())));
+        }
+    }
+    frame.render_widget(Paragraph::new(lines), inside);
 }
 
 #[cfg(test)]

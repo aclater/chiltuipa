@@ -13,6 +13,7 @@ mod actions;
 mod command;
 mod compilations;
 mod focus;
+mod folders;
 mod help;
 mod input;
 mod lists;
@@ -23,6 +24,7 @@ mod state;
 mod tick;
 
 pub use focus::Focus;
+pub use folders::{Folders, Line as FolderLine};
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
 
@@ -46,6 +48,9 @@ pub struct App {
     pub tabs: Tabs,
     pub pages: HashMap<u64, Page>,
     pub queue: Option<Page>,
+    /// The folders page, while it is open.
+    pub folders: Option<Folders>,
+    folders_seen: u64,
     pub lyrics: bool,
     /// The cover and nothing else: the immersive view.
     pub immersive: bool,
@@ -129,6 +134,8 @@ impl App {
             tabs,
             pages: HashMap::new(),
             queue: None,
+            folders: None,
+            folders_seen: u64::MAX,
             lyrics: false,
             immersive: false,
             command: None,

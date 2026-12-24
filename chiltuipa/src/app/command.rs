@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "q", "qa", "quit", "tabclose"];
+const OWN_COMMANDS: &[&str] = &["add ", "folders", "keyline off", "keyline on", "q", "qa", "quit", "tabclose"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -175,7 +175,7 @@ impl App {
                 }
                 _ => Some(Err("keyline on or keyline off".into())),
             },
-            _ => None,
+            _ => self.folders_command(word, rest),
         }
     }
 

@@ -21,6 +21,9 @@ impl App {
         if self.sheet.is_some() {
             return format!("↑↓ scroll · Esc close · {quit}");
         }
+        if self.folders.is_some() {
+            return format!("↑↓ choose · Enter open or play · a add · r rescan · d twice removes · ← up · Esc close · {quit}");
+        }
         if self.menu.is_some() {
             return format!("↑↓ choose · Enter do it · Esc close · {quit}");
         }

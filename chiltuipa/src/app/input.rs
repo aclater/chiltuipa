@@ -18,6 +18,9 @@ impl App {
         if self.command.is_some() {
             return self.type_command(event);
         }
+        if self.folders_key(&event) {
+            return;
+        }
         let pending_z = std::mem::take(&mut self.pending_z);
         if self.rating_chord(&event) {
             return;
@@ -80,6 +83,7 @@ impl App {
             KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
                 self.rate_key(digit);
             }
+            KeyCode::Char('O') if plain || event.modifiers == KeyModifiers::SHIFT => self.open_folders(),
             KeyCode::Char('Z') => {
                 if pending_z {
                     self.quit = true;
