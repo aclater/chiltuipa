@@ -1,0 +1,50 @@
+# The Fedora package: after every merge to main whose checks are green, and for
+# every release tag, COPR (aclater/chiltuipa) builds the rpm for Fedora 45 and 44
+# and starts the build over its webhook. Users get it with "dnf update".
+# COPR clones this repository itself and builds .copr/Makefile (package type SCM,
+# method make_srpm); this workflow only starts it.
+name: copr
+
+on:
+  # Safe here: it only starts after ci passed on a push to main, runs nothing from
+  # a pull request and builds nothing itself: it calls the webhook.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  push:
+    tags: ["v[0-9]*"]
+  workflow_dispatch:
+
+permissions: {}
+
+# One webhook call at a time, none dropped: COPR queues the builds.
+concurrency:
+  group: copr
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: start the COPR build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Only a push to main whose checks passed (not a scheduled run or a run for a
+    # pull request from a fork branch called main), a release tag, or by hand.
+    if: >-
+      github.event_name != 'workflow_run' || (
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    permissions:
+      contents: read
+    steps:
+      - name: call the webhook
+        env:
+          COPR_WEBHOOK: ${{ secrets.COPR_WEBHOOK }}
+        run: |
+          test -n "$COPR_WEBHOOK" || { echo "the secret COPR_WEBHOOK is not set"; exit 1; }
+          echo "::add-mask::$COPR_WEBHOOK"
+          # The address is read from standard input, so that it is not in the process list.
+          printf 'url = "%s"\n' "$COPR_WEBHOOK" | curl --silent --show-error --fail --max-time 60 --retry 3 --retry-all-errors \
+            --request POST --output /dev/null --config -
+          echo "COPR build started: https://copr.fedorainfracloud.org/coprs/aclater/chiltuipa/builds/"
