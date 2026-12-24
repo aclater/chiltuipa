@@ -3,7 +3,7 @@
 Name:           chilpa-tui
 Version:        0.1.0
 Release:        1%{?dist}
-Summary:        Unofficial terminal frontend for Chilpa (unfinished prototype)
+Summary:        Unofficial terminal interface for Chilpa (unfinished prototype)
 License:        %{crate_licenses}
 URL:            https://github.com/aclater/chilpa-tui
 Source0:        chilpa-tui
@@ -13,7 +13,7 @@ Source3:        THIRD-PARTY-LICENSES.txt
 Source4:        README.md
 
 %description
-An unofficial, unfinished prototype of a terminal frontend for the Chilpa
+An unofficial, unfinished prototype of a terminal interface for the Chilpa
 music player, written with AI agents. It is not made or endorsed by the
 Chilpa project. It has its own program name, chilpa-tui, and shares no file
 with the Chilpa packages.
@@ -24,6 +24,7 @@ with the Chilpa packages.
 
 %install
 install -Dm755 %{SOURCE0} %{buildroot}%{_bindir}/chilpa-tui
+strip --strip-unneeded %{buildroot}%{_bindir}/chilpa-tui
 install -Dm644 %{SOURCE4} %{buildroot}%{_docdir}/%{name}/README.md
 for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 %{_sourcedir}/$f %{buildroot}%{_licensedir}/%{name}/$f; done
 
