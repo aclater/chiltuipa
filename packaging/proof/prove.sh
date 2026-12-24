@@ -54,6 +54,28 @@ case $kind in
 esac
 export TERM=xterm-256color
 
+
+say "desktop entry and icon (the lock screen and media widget look them up by the name io.github.aclater.Chiltuipa)"
+id=io.github.aclater.Chiltuipa
+case $kind in
+  flatpak) inapp() { flatpak run --command=sh $id -c "$1"; } ;;
+  rpm|deb) inapp() { sh -c "$1"; } ;;
+  *) inapp() { return 0; } ;;
+esac
+case $kind in
+  rpm|deb|flatpak)
+    if [ $kind = flatpak ]; then base=/app/share; else base=/usr/share; fi
+    inapp "test -f $base/applications/$id.desktop" && ok "$id.desktop installed" || bad "$id.desktop missing"
+    inapp "grep -qx 'Terminal=true' $base/applications/$id.desktop && grep -qx 'Icon=$id' $base/applications/$id.desktop" && ok "desktop file: Terminal=true, Icon=$id" || bad "desktop file content"
+    if [ $kind = flatpak ]; then exp=$HOME/.local/share/flatpak/exports/share; else exp=$base; fi
+    if command -v desktop-file-validate >/dev/null 2>&1; then desktop-file-validate $exp/applications/$id.desktop && ok "desktop-file-validate" || bad "desktop-file-validate"; fi
+    if command -v appstreamcli >/dev/null 2>&1 && [ -f $exp/metainfo/$id.metainfo.xml ]; then appstreamcli validate --no-net $exp/metainfo/$id.metainfo.xml && ok "appstreamcli validate" || bad "appstreamcli validate"; fi
+    inapp "test -s $base/icons/hicolor/scalable/apps/$id.svg" && ok "scalable icon installed" || bad "scalable icon missing"
+    for s in 16 32 48 64 128 256; do
+      inapp "test -s $base/icons/hicolor/${s}x${s}/apps/$id.png" && ok "icon ${s}x${s}" || bad "icon ${s}x${s} missing"
+    done ;;
+esac
+
 say "version and probe"
 case $kind in flatpak) flatpak run io.github.aclater.Chiltuipa --version ;; *) ${run:-chiltuipa} --version ;; esac | tee "$root/version.out"
 grep -q '^chiltuipa [0-9]' "$root/version.out" && ok "--version printed" || bad "--version"
