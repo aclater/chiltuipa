@@ -6,7 +6,9 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
-## 0.1.217, demo 5 (2026-12-24)
+<!-- RELEASE 0.2.0: the entries below the heading "0.2.0" are written when the release candidate is cut; fragments in changelog/ become this section. -->
+
+## 0.1.217, test version 5 (2026-12-24)
 
 Built from commit abb8bce6; the packages are on its [release page](https://github.com/aclater/chiltuipa/releases/tag/v0.1.217).
 
@@ -34,7 +36,7 @@ Built from commit abb8bce6; the packages are on its [release page](https://githu
   not upgraded unless `--upgrade-library` is given (it asks; Chilpa's own upgrade keeps a backup). A lock
   on the profile folder (a file lock, no session bus needed) replaces the check for a running Chilpa ([#56](https://github.com/aclater/chiltuipa/issues/56)).
 
-## 0.1.176, demo 4 (2026-12-24)
+## 0.1.176, test version 4 (2026-12-24)
 
 Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releasing.md)); demo 4 is the build of the commit tagged `v0.1.176`, on its release page. x86_64 only.
 
@@ -78,7 +80,7 @@ Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releas
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
 - Playing from streaming plugins such as Qobuz and Spotify (#33).
 
-## 0.1.0 (demo)
+## 0.1.0 (first test versions)
 
 The first prereleases, `v0.1.0-demo.2` and `v0.1.0-demo.3`, built on Chilpa 0.1.5 (commit
 `13cd9b4b`). All packages are x86_64 only.
@@ -93,7 +95,7 @@ The first prereleases, `v0.1.0-demo.2` and `v0.1.0-demo.3`, built on Chilpa 0.1.
 - Packages: rpm (Fedora 45), deb (Debian 13, Ubuntu 24.04), Flatpak and a plain archive, with
   `SHA256SUMS` for the rpm, deb and Flatpak, and an install, run and remove check for each.
 - `:add`, `--add` to add a music folder; arrow keys, quit commands, the key line (`:keyline off`)
-  and `?` for all keys (demo 3).
+  and `?` for all keys (test version 3).
 - Records kept in one folder as several editions (a CD rip and a 24-bit copy) are told apart
   and not played twice.
 - Copies of a record are told apart by their folder and by track and length: a set of discs

@@ -29,14 +29,16 @@ On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build o
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
 
-On other systems, download the file of your system from the [prerelease](https://github.com/aclater/chiltuipa/releases/tag/v0.1.217), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The files are called after the version `0.1.N` (the number of commits, see [releasing](docs/releasing.md)); the names below are demo 5 (0.1.217).
+On other systems, download the file of your system from the [latest release](https://github.com/aclater/chiltuipa/releases/latest), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The version is in the file name; the names below are for 0.2.0 (see [releasing](docs/releasing.md) for how versions are numbered).
 
 | System | Command |
 | --- | --- |
-| Fedora 45 (without COPR) | `sudo dnf install ./chiltuipa-0.1.217-1.x86_64.rpm` |
-| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.1.217-1_amd64.deb` |
-| Flatpak (any distribution) | `flatpak install --user ./io.github.aclater.Chiltuipa-0.1.217.x86_64.flatpak` |
-| Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.1.217-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
+| Fedora 44 or 45 (without COPR) | `sudo dnf install ./chiltuipa-0.2.0-1.x86_64.rpm` |
+| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.2.0-1_amd64.deb` |
+| Flatpak (any distribution) | `flatpak install --user ./io.github.aclater.Chiltuipa-0.2.0.x86_64.flatpak` |
+| Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.2.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
+
+If you have one of the earlier test versions (0.1.N), the update replaces it: `sudo dnf update` or the same `install` command.
 
 The package is called `chiltuipa` and the program `chiltuipa`. It owns no file of the Chilpa packages and does not conflict with them.
 
@@ -44,7 +46,7 @@ The Flatpak is started with `flatpak run io.github.aclater.Chiltuipa`. It has it
 
 ### The plain archive
 
-`chiltuipa-0.1.217-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
+`chiltuipa-0.2.0-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
 
 Flatpak permissions, each with its reason:
 
@@ -90,6 +92,7 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `:add ~/Music` | add a folder of music and read it |
 | `:keyline off` | hide the line with the keys at the bottom |
 
+<!-- RELEASE 0.2.0: mouse (#1). When it is in: describe click, double click and wheel here, and remove the line below. -->
 The mouse does not work yet ([#1](https://github.com/aclater/chiltuipa/issues/1)).
 
 ### First steps
@@ -106,7 +109,8 @@ The rpm and deb version uses Chilpa's own data folder in place, so it shows the 
 
 ## What is missing
 
-Settings, playlists, folders, genres and translations are not there. Stars can be set, cleared and seen on a track; sorting and filtering by them are not there yet. It plays, searches, queues and shows covers; it is not a replacement for Chilpa.
+<!-- RELEASE 0.2.0: playlists (#12), ratings (#15), home (#40), settings (#11), output (#17): move each that is in from this list to the guide; keep the rest. -->
+Playlists, settings, choosing the sound output, folders, genres and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track.
 
 ## Made for everybody
 
@@ -167,7 +171,7 @@ Inside tmux, `ratatui-image` turns `allow-passthrough` on for the pane.
 
 ## Build
 
-Against Chilpa commit `13cd9b4b` (0.1.5):
+Against the Chilpa commit pinned in `setup.sh`:
 
     ./setup.sh /path/to/a/chilpa/clone
     cd /path/to/a/chilpa/clone && cargo build --release -p chiltuipa

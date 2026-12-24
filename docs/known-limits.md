@@ -1,0 +1,40 @@
+# Known limits
+
+What chiltuipa 0.2.0 cannot do or has not been tried on. Each line links the open issue where there is one, so you can see where it stands or add what you saw.
+
+<!-- RELEASE 0.2.0: worked through on the release candidate. A line leaves this page only when the feature is in the candidate and proven; a feature that did not make it stays here with its issue. -->
+
+## Not there yet
+
+- Playlists, ratings views, a home page, a settings page and choosing the sound output from inside the program: what is in 0.2.0 is in the [guide](guide.md); the rest is in the [roadmap](roadmap.md) with its issues ([#12](https://github.com/aclater/chiltuipa/issues/12), [#15](https://github.com/aclater/chiltuipa/issues/15), [#40](https://github.com/aclater/chiltuipa/issues/40), [#11](https://github.com/aclater/chiltuipa/issues/11), [#17](https://github.com/aclater/chiltuipa/issues/17)).
+- The mouse ([#1](https://github.com/aclater/chiltuipa/issues/1)), unless the guide says it works.
+- Running in the background and coming back to it ([#38](https://github.com/aclater/chiltuipa/issues/38)).
+- Genres, years and saved filters, folders, other languages, colour themes, lyrics ([#14](https://github.com/aclater/chiltuipa/issues/14), [#27](https://github.com/aclater/chiltuipa/issues/27), [#25](https://github.com/aclater/chiltuipa/issues/25), [#21](https://github.com/aclater/chiltuipa/issues/21)).
+- Playing on Sonos or Roon, in sync on several machines, or as a speaker in the Spotify app ([#47](https://github.com/aclater/chiltuipa/issues/47), [#48](https://github.com/aclater/chiltuipa/issues/48), [#43](https://github.com/aclater/chiltuipa/issues/43), [#122](https://github.com/aclater/chiltuipa/issues/122)).
+
+## Sound
+
+- It has been played on one laptop through PipeWire shared with other programs. Exclusive output, external converters (DACs) and native DSD are untested ([#18](https://github.com/aclater/chiltuipa/issues/18)).
+- Where the sound is calculated (DSD to PCM, volume below 100 %) it is measured against stored limits; where nothing may change it is compared bit for bit. This measures the calculation, not a DAC or loudspeakers.
+- Playback may stop when the sound moves to a Bluetooth headset ([#35](https://github.com/aclater/chiltuipa/issues/35)).
+
+## Screen readers
+
+- Only Orca has been tried, in a machine test; braille displays and other screen readers were not. Open problems are in [#26](https://github.com/aclater/chiltuipa/issues/26) and the issues linked there ([#100](https://github.com/aclater/chiltuipa/issues/100) to [#103](https://github.com/aclater/chiltuipa/issues/103)); the README says which are fixed.
+
+## Terminal
+
+- After Ctrl+Z and `fg` the terminal may need a redraw ([#106](https://github.com/aclater/chiltuipa/issues/106)); `TERM=xterm-mono` is drawn in 256 colours ([#107](https://github.com/aclater/chiltuipa/issues/107)).
+- Covers: only kitty, xterm (sixel) and VTE (blocks) were seen working; other terminals are not tried (see the table in the README).
+
+## Libraries and servers
+
+- Large libraries are tested with 100,000 synthetic tracks; real libraries of that size were not tried ([#28](https://github.com/aclater/chiltuipa/issues/28)).
+- A compilation from a music server can fall apart into several albums for servers that tear it into one album per artist ([#117](https://github.com/aclater/chiltuipa/issues/117)), unless the guide says it is fixed.
+- Beside desktop Chilpa on one library: the media keys go to the program that started last, and if both save the queue the one that saves last wins.
+- When a music server goes away, chiltuipa says so and comes back when it does; what is still known to be wrong with an existing Chilpa setup is in [#10](https://github.com/aclater/chiltuipa/issues/10).
+
+## Systems
+
+- Linux on x86_64 only: Fedora 44 and 45, Debian 13, Ubuntu 24.04, Flatpak and the plain archive. Other distributions, ARM and macOS are not supported yet ([#29](https://github.com/aclater/chiltuipa/issues/29)).
+- Packages are not signed yet; check them against `SHA256SUMS`.

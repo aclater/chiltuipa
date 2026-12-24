@@ -25,7 +25,7 @@ by hand, with their "since" text.
 - [x] A music server that does not answer is named when you play or queue from it (part of [#10](https://github.com/aclater/chiltuipa/issues/10), which stays open) (since 0.1.217)
 - [x] The sound that is calculated is measured in CI with audioproof: DSD to PCM and the volume (part of [#113](https://github.com/aclater/chiltuipa/issues/113)) (since 0.1.217)
 - [ ] Media keys that follow the program in use, and control of one from the other ([#9](https://github.com/aclater/chiltuipa/issues/9))
-- [ ] Say who paused or stopped the music (a headset, a key, another program) and start the track again by itself when the sound output breaks, for example when a Bluetooth headset connects ([#35](https://github.com/aclater/chiltuipa/issues/35)); the rules are written (`chilpa-resume`, in demo 4), the status line and the call are not
+- [ ] Say who paused or stopped the music (a headset, a key, another program) and start the track again by itself when the sound output breaks, for example when a Bluetooth headset connects ([#35](https://github.com/aclater/chiltuipa/issues/35)); the rules are written (`chilpa-resume`, in 0.1.176), the status line and the call are not
 - [x] The copies of an album are one entry and the album page shows each copy (part of [#5](https://github.com/aclater/chiltuipa/issues/5)) (since 0.1.176)
 - [ ] Choose the copy of an album ([#5](https://github.com/aclater/chiltuipa/issues/5))
 - [ ] A compilation from a music server as one album, not one per artist ([#117](https://github.com/aclater/chiltuipa/issues/117))
