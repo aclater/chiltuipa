@@ -12,7 +12,15 @@ here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 gh issue list --state all --limit 1000 --json number,state --jq '.[] | "\(.number) \(.state | ascii_downcase)"' > "$work/issues.txt"
 git log --format=%s "$previous..HEAD" > "$work/subjects.txt"
-git show "$previous:docs/roadmap.md" > "$work/old.md"
-"$here/roadmap-check.sh" notes --roadmap docs/roadmap.md --old "$work/old.md" > roadmap-notes.txt
+# The first release with a roadmap has nothing to compare with: no notes, and every ticked
+# line is taken as it is (only its "since" text is checked).
+if git show "$previous:docs/roadmap.md" > "$work/old.md" 2>/dev/null; then
+    old=(--old "$work/old.md" --version "$version")
+    "$here/roadmap-check.sh" notes --roadmap docs/roadmap.md --old "$work/old.md" > roadmap-notes.txt
+else
+    echo "$previous has no docs/roadmap.md: no release notes from the roadmap, no comparison"
+    old=()
+    : > roadmap-notes.txt
+fi
 "$here/roadmap-check.sh" release --roadmap docs/roadmap.md --issues "$work/issues.txt" \
-    --subjects "$work/subjects.txt" --old "$work/old.md" --version "$version"
+    --subjects "$work/subjects.txt" "${old[@]}"

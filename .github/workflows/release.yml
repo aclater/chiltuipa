@@ -231,7 +231,11 @@ jobs:
           set -eu
           cd build/chilpa
           cargo cyclonedx --manifest-path crates/chiltuipa/Cargo.toml --format json --override-filename chiltuipa
-          cp crates/chiltuipa/chiltuipa.cdx.json "$GITHUB_WORKSPACE/chiltuipa.cdx.json"
+          ls crates/chiltuipa
+          # the file is named after --override-filename, with .json or .cdx.json
+          sbom=$(ls crates/chiltuipa/chiltuipa.cdx.json crates/chiltuipa/chiltuipa.json 2>/dev/null | head -1)
+          test -n "$sbom"
+          cp "$sbom" "$GITHUB_WORKSPACE/chiltuipa.cdx.json"
           jq -e '.components | length > 0' "$GITHUB_WORKSPACE/chiltuipa.cdx.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.1
         with:
