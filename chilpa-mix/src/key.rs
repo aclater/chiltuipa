@@ -9,6 +9,16 @@ pub fn norm(s: &str) -> String {
         .collect()
 }
 
+/// Tags come from files and servers nobody checked. More letters than this in
+/// one, or more names than [`MAX_NAMES`] in one field, are not read.
+const MAX_CHARS: usize = 256;
+pub const MAX_NAMES: usize = 32;
+
+/// The part of a tag that is read.
+pub fn clip(s: &str) -> &str {
+    s.char_indices().nth(MAX_CHARS).map_or(s, |(i, _)| &s[..i])
+}
+
 /// Like [`norm`], without a leading "The": "The Clash" and "Clash" are one.
 pub fn artist_key(s: &str) -> String {
     let s = s.trim();
@@ -28,8 +38,8 @@ pub fn artist_key(s: &str) -> String {
 /// "A & B" stays one: it is as often a name as a list.
 pub fn credits(s: &str) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
-    for p in parts(s) {
-        if !names.contains(&p) {
+    for p in parts(clip(s)) {
+        if names.len() < MAX_NAMES && !names.contains(&p) {
             names.push(p);
         }
     }

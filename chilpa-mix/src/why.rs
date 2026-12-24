@@ -18,6 +18,8 @@ pub enum Why {
     /// Played in the same sessions as the seed, this many times.
     PlayedTogether(u32),
     SameYear(u16),
+    /// The song's year, and how far it is from the seed's, or from the middle
+    /// year of the seed's artist when the seed has none.
     NearYear {
         year: u16,
         apart: u16,

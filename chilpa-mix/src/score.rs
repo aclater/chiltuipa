@@ -189,7 +189,7 @@ impl<'a> Seed<'a> {
             Part::Label(l) => Why::SameLabel(lib.label_names.shown[l as usize].clone()),
             Part::Together(n) => Why::PlayedTogether(n),
             Part::Year(y) if r.year == 0 => Why::ArtistYear(y),
-            Part::Year(y) if y == self.year => Why::SameYear(y),
+            Part::Year(y) if self.row.year > 0 && y == self.year => Why::SameYear(y),
             Part::Year(y) => Why::NearYear {
                 year: y,
                 apart: y.abs_diff(self.year),

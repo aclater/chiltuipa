@@ -1,11 +1,15 @@
 //! The library, read once: names as numbers, and for every artist which genres its songs carry.
-use crate::key::{artist_key, credits, is_no_genre, is_seasonal, leaders, norm, song_key};
+use crate::key::{
+    artist_key, clip, credits, is_no_genre, is_seasonal, leaders, norm, song_key, MAX_NAMES,
+};
 use crate::{Kind, Track};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// How much of a song's genre vector is its own tags; the rest is its artist's.
 /// Tags of one song are coarse ("Rock"), those of an artist's songs together less so.
 const OWN: f32 = 0.4;
+/// More similar artists than this are not read from a plug-in.
+const MAX_SIMILAR: usize = 1000;
 /// An album with more artists than this says nothing about who fits whom.
 const MAX_ALBUM_ARTISTS: usize = 60;
 
@@ -138,10 +142,10 @@ impl Library {
         let mut group_of: HashMap<(u32, Vec<u32>), u32> = HashMap::new();
         let mut group_keys: Vec<(u32, Vec<u32>)> = Vec::new();
         let credit = |t: &Track| {
-            if norm(&t.artist).is_empty() {
-                t.album_artist.clone()
+            if norm(clip(&t.artist)).is_empty() {
+                clip(&t.album_artist).to_string()
             } else {
-                t.artist.clone()
+                clip(&t.artist).to_string()
             }
         };
         let credited: HashMap<String, Vec<String>> = tracks
@@ -173,8 +177,13 @@ impl Library {
                 }
             }
             let artist = artists.first().copied().unwrap_or(0);
-            let mut genres: Vec<u32> = t
+            let tagged: Vec<String> = t
                 .genres
+                .iter()
+                .take(MAX_NAMES)
+                .map(|g| clip(g).to_string())
+                .collect();
+            let mut genres: Vec<u32> = tagged
                 .iter()
                 .map(|g| (norm(g), g))
                 .filter(|(k, _)| !is_no_genre(k))
@@ -182,12 +191,13 @@ impl Library {
                 .collect();
             genres.sort_unstable();
             genres.dedup();
-            let title = song_key(&t.title);
-            let album = norm(&t.album);
-            let owner = if norm(&t.album_artist).is_empty() {
-                &credit
+            let title = song_key(clip(&t.title));
+            let album = norm(clip(&t.album));
+            let owner = clip(&t.album_artist);
+            let owner = if norm(owner).is_empty() {
+                credit.as_str()
             } else {
-                &t.album_artist
+                owner
             };
             let group = *group_of.entry((artist, genres)).or_insert_with_key(|k| {
                 group_keys.push(k.clone());
@@ -198,7 +208,7 @@ impl Library {
                 album: if album.is_empty() {
                     0
                 } else {
-                    album_names.add(format!("{}/{album}", artist_key(owner)), &t.album)
+                    album_names.add(format!("{}/{album}", artist_key(owner)), clip(&t.album))
                 },
                 song: if title.is_empty() {
                     0
@@ -210,12 +220,14 @@ impl Library {
                 composers: t
                     .composers
                     .iter()
+                    .take(MAX_NAMES)
+                    .map(|c| clip(c))
                     .map(|c| composer_names.add(norm(c), c))
                     .filter(|&c| c != 0)
                     .collect(),
-                label: label_names.add(norm(&t.label), &t.label),
+                label: label_names.add(norm(clip(&t.label)), clip(&t.label)),
                 kind: t.kind,
-                seasonal: is_seasonal(&t.title, &t.genres),
+                seasonal: is_seasonal(clip(&t.title), &tagged),
                 liked: t.liked,
                 rating: t.rating,
                 hours_since_played: t.hours_since_played,
@@ -300,6 +312,12 @@ fn read_artists(rows: &[Row], groups: &[(u32, Vec<u32>)], n: usize) -> Vec<Artis
             .iter()
             .map(|(&g, &c)| (g, c as f32 / tagged[a] as f32))
             .collect();
+        // The genres most of its songs carry; hundreds at one artist say nothing.
+        artist
+            .genres
+            .sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        artist.genres.truncate(MAX_NAMES);
+        artist.genres.sort_unstable_by_key(|g| g.0);
     }
     artists
 }
@@ -398,7 +416,8 @@ impl Library {
     pub(crate) fn numbers(&self, artists: &[String]) -> HashSet<u32> {
         artists
             .iter()
-            .filter_map(|a| self.artist_names.find(&artist_key(a)))
+            .take(MAX_SIMILAR)
+            .filter_map(|a| self.artist_names.find(&artist_key(clip(a))))
             .collect()
     }
 }

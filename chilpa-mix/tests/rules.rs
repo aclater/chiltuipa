@@ -431,3 +431,51 @@ fn the_same_year_alone_comes_last_and_not_where_the_genres_disagree() {
         "a third song of a fitting artist comes before one that only has the year"
     );
 }
+
+#[test]
+fn a_year_taken_from_the_artist_is_not_called_the_same_year() {
+    let lib = [
+        t(0, "a", "x", "s0", "", 0),
+        t(1, "a", "y", "s1", "", 1977),
+        t(2, "b", "z", "s2", "", 1977),
+    ];
+    let m = mix(0, &lib, &Context::default(), &Options::default()).unwrap();
+    assert_eq!(
+        m.picks.iter().find(|p| p.id == 2).unwrap().reason,
+        "From 1977"
+    );
+}
+
+#[test]
+fn a_variation_does_not_show_in_the_points() {
+    let lib: Vec<Track> = (0..9)
+        .map(|i| {
+            t(
+                i,
+                &format!("a{i}"),
+                &format!("b{i}"),
+                &format!("s{i}"),
+                "g",
+                1990,
+            )
+        })
+        .collect();
+    let points = |variation| {
+        let m = mix(
+            0,
+            &lib,
+            &Context::default(),
+            &Options {
+                variation,
+                ..Options::default()
+            },
+        )
+        .unwrap();
+        m.picks
+            .iter()
+            .skip(1)
+            .map(|p| p.score)
+            .collect::<Vec<u32>>()
+    };
+    assert_eq!(points(0), points(7));
+}

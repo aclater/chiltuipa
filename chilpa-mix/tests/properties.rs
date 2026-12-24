@@ -51,8 +51,16 @@ fn opts() -> impl Strategy<Value = Options> {
                 len,
                 variation,
                 include_seed,
-                max_per_artist,
-                max_per_album,
+                max_per_artist: if max_per_artist == 3 {
+                    usize::MAX
+                } else {
+                    max_per_artist
+                },
+                max_per_album: if max_per_album == 3 {
+                    usize::MAX
+                } else {
+                    max_per_album
+                },
                 loosen: variation % 2 == 0,
                 min_hours_since_played: h,
                 min_score,

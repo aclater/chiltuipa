@@ -6,7 +6,7 @@
 
 For each song: title, artist, album artist, album, genres, year, composers, label, whether it is spoken, silent or a fragment, whether you liked it, your rating (1 to 5), and how many hours ago it was last played. About the seed: how often each other song was played in the same sessions, and the artists a plug-in says are similar to the seed's artist (when you switched one on). Where the caller has no value, it leaves it empty, and that rule does not count.
 
-Names are compared with case, spaces, punctuation and a leading "The" ignored. "A feat. B" is by A and by B. "A & The Band", "A, B" and "A Quintet" are A, when the library also has A alone. "Various Artists" is no artist. Tags that say nothing ("Other", "Unknown") are no genre.
+Names are compared with case, spaces, punctuation and a leading "The" ignored. "A feat. B" is by A and by B. "A & The Band", "A, B" and "A Quintet" are A, when the library also has A alone. "Various Artists" is no artist. Of one tag the first 256 letters are read, of one field the first 32 names, of one artist the 32 genres most of its songs carry. Tags that say nothing ("Other", "Unknown") are no genre.
 
 ## The points
 
@@ -15,9 +15,9 @@ Names are compared with case, spaces, punctuation and a leading "The" ignored. "
 | Genres: 1000 times how near the genres of the two songs are, 0 to 1 | up to 1000 | Same genre (Punk): the seed or its artist has it too / Related genre (Ska) / Artist plays Punk |
 | An artist the plug-in calls similar | 500 | Similar artist |
 | The two artists are on one album (a compilation, a soundtrack); more albums and smaller ones count more | up to 500 | Artists share an album (its name) |
-| Played in the seed's sessions: 120 for each time, up to 3 times | up to 360 | Played together 3 times |
+| Played in the seed's sessions: 120 for each time, up to 3 times | up to 360 | Played together 3 times (or: once) |
 | Same artist (then not the two rows above on artists and not the composer) | 300 | Same artist |
-| Year: 300 for the same one, half of it 8 years apart, less further apart | up to 300 | Same year (1977) / From 1979 |
+| Year: 300 for the same one, half of it 8 years apart, less further apart | up to 300 | Same year (1977) / From 1979 / From around 1979, when only the artist's other songs have a year |
 | Same composer, unless it is one that a fiftieth of the library has | 150 | Same composer (name) |
 | Same label | 100 | Same label (name) |
 
@@ -40,6 +40,8 @@ A song needs at least 150 points from these. Then come small additions for songs
 
 ## What was measured
 
+The tables here are measurements made once, on a private library and with answers of ListenBrainz; they cannot be repeated from this repository. What can be repeated is `tests/quality.rs`, at the end of the first part.
+
 On a copy of one real library: 93,263 songs of 3,767 artists, 197 genres, 79 % of the songs with a genre (39 % with "Rock"), 92 % with a year, no listening history. The weights were chosen with one half of the seeds; these numbers are from the other half. Lists of 24 songs under the same limits.
 
 | Way to make the list | Own neighbours | Genre, hidden | Places filled |
@@ -55,7 +57,7 @@ On a copy of one real library: 93,263 songs of 3,767 artists, 197 genres, 79 % o
 - Likes, ratings and "played together" could not be measured without a history. Their points are careful guesses.
 - **Time**, 100,000 songs, release build: about 0.2 seconds to read the library once, 3 milliseconds for each list.
 
-`tests/quality.rs` holds the comparison as a test, on a made-up library with the same faults (chance 0.08, same genre 0.24, this score 0.83 of the places from the seed's scene).
+**What the tests hold**: `tests/quality.rs` makes the same comparison on a made-up library with the same faults (chance 0.08, same genre 0.24, this score 0.83 of the places from the seed's scene) and fails below 0.78 or below twice "same genre". `tests/scale.rs` has wide limits only, because tests run unoptimised on shared machines; it prints the times.
 
 **By sound**: 493 songs of 15 genres, 60 seconds from the middle of each; timbre (mel bands), spectral contrast, chroma and rhythm, all from published papers. Nearest 10 songs by other artists.
 

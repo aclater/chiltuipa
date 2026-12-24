@@ -218,7 +218,7 @@ impl Library {
 
         let mut limits = Limits::new(start, opts);
         let with_seed = usize::from(opts.include_seed && len > 0);
-        let mut chosen: Vec<(u32, &Row)> = Vec::new();
+        let mut chosen: Vec<&Row> = Vec::new();
         let room = len - with_seed;
         let loosened = if opts.loosen { 3 } else { 1 };
         for times in 1..=loosened + 1 {
@@ -229,10 +229,10 @@ impl Library {
                 &mut scored
             };
             limits.times = if times > loosened { 1 } else { times };
-            list.retain(|&(points, _, r)| {
+            list.retain(|&(_, _, r)| {
                 let take = chosen.len() < room && limits.take(r);
                 if take {
-                    chosen.push((points, r));
+                    chosen.push(r);
                 }
                 !take
             });
@@ -241,10 +241,12 @@ impl Library {
         if with_seed == 1 {
             picks.push(pick(seed, u32::MAX, vec![Why::Seed]));
         }
+        // The points without what the variation added.
+        let points = |r: &Row| scoring.score(r, opts.min_score).map_or(0, |s| s.0);
         picks.extend(
             spread(start.artist(), chosen)
                 .into_iter()
-                .map(|(points, r)| pick(r.id, points, scoring.why(r))),
+                .map(|r| pick(r.id, points(r), scoring.why(r))),
         );
         Ok(Mix {
             picks,
@@ -277,7 +279,11 @@ impl<'a> Limits<'a> {
     /// Whether the song may come; then it counts. What is not known (0) has no limit.
     fn take(&mut self, r: &Row) -> bool {
         let full = |n: u32, cap: usize, seen: &HashMap<u32, usize>| {
-            n != 0 && cap > 0 && seen.get(&n).is_some_and(|&c| c >= cap * self.times)
+            n != 0
+                && cap > 0
+                && seen
+                    .get(&n)
+                    .is_some_and(|&c| c >= cap.saturating_mul(self.times))
         };
         if (r.song != 0 && self.songs.contains(&r.song))
             || full(r.artist(), self.opts.max_per_artist, &self.artists)
@@ -293,17 +299,17 @@ impl<'a> Limits<'a> {
 }
 
 /// Best first, but no artist twice in a row while another one is left.
-fn spread(seed_artist: u32, chosen: Vec<(u32, &Row)>) -> Vec<(u32, &Row)> {
-    let mut left: VecDeque<(u32, &Row)> = chosen.into();
-    let mut out: Vec<(u32, &Row)> = Vec::with_capacity(left.len());
+fn spread(seed_artist: u32, chosen: Vec<&Row>) -> Vec<&Row> {
+    let mut left: VecDeque<&Row> = chosen.into();
+    let mut out: Vec<&Row> = Vec::with_capacity(left.len());
     let mut last = seed_artist;
     while !left.is_empty() {
         let at = left
             .iter()
-            .position(|(_, r)| r.artist() == 0 || r.artist() != last)
+            .position(|r| r.artist() == 0 || r.artist() != last)
             .unwrap_or(0);
         if let Some(next) = left.remove(at) {
-            last = next.1.artist();
+            last = next.artist();
             out.push(next);
         }
     }

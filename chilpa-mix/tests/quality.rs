@@ -1,8 +1,8 @@
 //! Lists measured, not judged by feeling. A made-up library with the faults of
 //! real ones: two thirds of the songs carry only "Rock" or "Pop", a fifth no
 //! genre at all, a tenth no year; the scenes overlap in time. The truth is the scene, which
-//! no tag names. On a real library the same comparison gave nearly twice the hits of
-//! "same genre, shuffled" (`docs/more-like-this.md`).
+//! no tag names. What was measured once on a real library
+//! is in `docs/more-like-this.md`.
 use chilpa_mix::{Context, Library, Options, Track};
 use std::collections::HashSet;
 
