@@ -1,4 +1,5 @@
-//! A profile and a small library of its own, made once for each test program.
+//! A profile and a small library of its own, scanned once for each test program
+//! and put back as scanned at the start of every test.
 #![allow(dead_code)]
 
 use chilpa_api::Chilpa;
@@ -17,10 +18,11 @@ pub fn turn() -> MutexGuard<'static, PathBuf> {
 }
 
 /// The same, with more music made before the library is read. Only the first
-/// call of a test program decides what the library holds.
+/// call of a test program decides what the library holds. Config, data and
+/// cache are the scanned copy again for each call, so no test sees what another left.
 pub fn turn_with(more: fn(&Path)) -> MutexGuard<'static, PathBuf> {
     static PROFILE: OnceLock<Mutex<PathBuf>> = OnceLock::new();
-    PROFILE.get_or_init(|| {
+    let turn = PROFILE.get_or_init(|| {
         let root = std::env::temp_dir().join(format!("chiltuipa-test-{}-{}", std::process::id(), env!("CARGO_CRATE_NAME")));
         let _ = std::fs::remove_dir_all(&root);
         for (name, folder) in [("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache")] {
@@ -38,8 +40,28 @@ pub fn turn_with(more: fn(&Path)) -> MutexGuard<'static, PathBuf> {
             std::thread::sleep(Duration::from_millis(10));
         }
         api.use_output("file:capture", false);
+        drop(api);
+        for folder in FOLDERS {
+            copy(&root.join(folder), &root.join("scanned").join(folder));
+        }
         Mutex::new(root)
-    }).lock().unwrap_or_else(|e| e.into_inner())
+    }).lock().unwrap_or_else(|e| e.into_inner());
+    let root = turn.clone();
+    for folder in FOLDERS {
+        let _ = std::fs::remove_dir_all(root.join(folder));
+        copy(&root.join("scanned").join(folder), &root.join(folder));
+    }
+    turn
+}
+
+const FOLDERS: [&str; 3] = ["config", "data", "cache"];
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).into_iter().flatten().flatten() {
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() { copy(&entry.path(), &target); } else { std::fs::copy(entry.path(), target).unwrap(); }
+    }
 }
 
 /// Two records by two artists: 30 s of quiet tone a track, WAV with ID3.
@@ -175,4 +197,27 @@ pub fn editions(root: &Path) {
     std::fs::create_dir_all(&place).unwrap();
     wav_as(&place.join("Elephant.wav"), 12, 44_100, 16,
         &[("TIT2", "Elephant (the whole record)"), ("TPE1", "The White Stripes"), ("TPE2", "The White Stripes"), ("TALB", "Elephant"), ("TYER", "2003"), ("TRCK", "1")]);
+}
+
+/// The four copies of one record the owner has: a CD, a Japanese CD whose
+/// files carry no album artist, a download in two discs at two rates, and a
+/// high rate rip.
+pub fn copies(root: &Path) {
+    let base = root.join("The White Stripes");
+    let song = |n: usize| format!("Song {n}");
+    let make = |folder: &str, count: usize, first: usize, rate: u32, bits: u16, disc: &str, album_artist: bool| {
+        let place = base.join(folder);
+        std::fs::create_dir_all(&place).unwrap();
+        for n in 1..=count {
+            let (title, number) = (song(n + first - 1), n.to_string());
+            let mut tags = vec![("TIT2", title.as_str()), ("TPE1", "The White Stripes"), ("TALB", "Elephant"), ("TYER", "2003"), ("TRCK", number.as_str())];
+            if album_artist { tags.push(("TPE2", "The White Stripes")); }
+            if !disc.is_empty() { tags.push(("TPOS", disc)); }
+            wav_as(&place.join(format!("{number:0>2} {title}.wav")), 1, rate, bits, &tags);
+        }
+    };
+    make("Elephant (CD)", 14, 1, 44_100, 16, "", true);
+    make("Elephant (Japan)", 17, 1, 44_100, 16, "", false);
+    make("Elephant (HD)", 14, 1, 192_000, 24, "1/2", true);
+    make("Elephant (HD) disc 2", 27, 1, 96_000, 24, "2/2", true);
 }

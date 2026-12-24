@@ -25,7 +25,7 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | `art.rs` | Covers: read, resized and encoded on a thread of its own at a lower priority than the player, kept in memory (32 at most). The window draws only what is ready. |
 | `cells.rs` | A cover as coloured characters (octants, quadrants, half blocks) for terminals with no picture protocol. |
 | `scale.rs` | Resizing in linear light with Lanczos. |
-| `editions.rs` | Tells apart editions of one record that sit in the same folder (by format and a repeated track number), so a list does not play songs twice. |
+| `editions.rs` | Tells apart editions of one record that sit in the same folder (by folder, format and a track that comes again with another length), so a list does not play songs twice. |
 | `config.rs` | The program's own settings, `key = value` a line, in its own folder. |
 
 ## Invariants
