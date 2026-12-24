@@ -176,10 +176,7 @@ impl App {
                 }
                 _ => Some(Err("keyline on or keyline off".into())),
             },
-            "skipsilent" => Some(super::silent::skip_word(rest).map(|on| {
-                self.config.skip_silent = on;
-                self.config.save();
-            })),
+            "skipsilent" => Some(super::silent::set_skip(&mut self.config, rest).map(|()| self.config.save())),
             _ => None,
         }
     }

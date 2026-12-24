@@ -103,7 +103,7 @@ The key is completed with Tab. A value that is not allowed is refused with "Inva
 
 **Edit the file by hand:** it is plain text and can be edited while chiltuipa (and desktop Chilpa) is closed. I changed `ui.keys.own` this way and the change was there, and kept, at the next start. Edit with the program closed, because the running program writes the file back.
 
-Settings that only chiltuipa knows (the key line, skipping silent tracks) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`, `:skipsilent on` and `:skipsilent off` (off by default).
+Settings that only chiltuipa knows (the key line, skipping silent tracks) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`, `:skipsilent on` and `:skipsilent off` (off by default). It applies only when a track is started on a record's page; playing a whole record (the record's row in a list, or the play and queue actions of the whole record) does not honour it.
 
 Theme and colours cannot be changed from chiltuipa ([#25](https://github.com/chiltuipa/chiltuipa/issues/25)); `:set appearance.theme dark` is refused.
 
@@ -249,7 +249,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:add FOLDER` | add a folder and read it |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
-| `:skipsilent on` | leave runs of silent filler tracks (`[silence]`, under ten seconds) out of playback; they are one folded line on a record's page that Enter opens |
+| `:skipsilent on` | leave runs of silent filler tracks (`[silence]`, under ten seconds) out of playback; they are one folded line on a record's page that Enter opens; it applies only when a track is started on a record's page, not when a whole record is played |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
 
 ## Covers in your terminal, tmux and ssh

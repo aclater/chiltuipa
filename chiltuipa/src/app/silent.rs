@@ -4,6 +4,8 @@
 //! `crate::silent::runs`.
 
 use super::{App, Item, Rows};
+use crate::config::Config;
+use chilpa_api::navigation::Screen;
 use chilpa_api::TrackRow;
 use std::collections::HashSet;
 
@@ -79,8 +81,19 @@ pub(super) fn queue(items: &[Item], cursor: usize, skip: bool) -> (Vec<String>, 
     (paths, start)
 }
 
+/// Whether a start on this screen leaves filler runs out: only on a record's page, where they are folded.
+pub(super) fn skips_here(setting: bool, screen: Screen) -> bool {
+    setting && screen == Screen::Album
+}
+
+/// `:skipsilent` applied to the settings; the caller saves them.
+pub(super) fn set_skip(config: &mut Config, rest: &str) -> Result<(), String> {
+    config.skip_silent = skip_word(rest)?;
+    Ok(())
+}
+
 /// What `:skipsilent` was given.
-pub(super) fn skip_word(rest: &str) -> Result<bool, String> {
+fn skip_word(rest: &str) -> Result<bool, String> {
     match rest {
         "on" => Ok(true),
         "off" => Ok(false),
@@ -207,5 +220,25 @@ mod tests {
         for bad in ["", "ON", "yes", "1", "on off"] {
             assert_eq!(skip_word(bad), Err("skipsilent on or skipsilent off".to_string()), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn only_a_records_page_skips() {
+        assert!(skips_here(true, Screen::Album));
+        assert!(!skips_here(true, Screen::Search));
+        assert!(!skips_here(true, Screen::Albums));
+        assert!(!skips_here(false, Screen::Album));
+    }
+
+    #[test]
+    fn the_command_sets_the_setting_or_refuses() {
+        let mut config = Config::default();
+        assert_eq!(set_skip(&mut config, "on"), Ok(()));
+        assert!(config.skip_silent);
+        assert_eq!(set_skip(&mut config, "off"), Ok(()));
+        assert!(!config.skip_silent);
+        config.skip_silent = true;
+        assert_eq!(set_skip(&mut config, "maybe"), Err("skipsilent on or skipsilent off".to_string()));
+        assert!(config.skip_silent, "a refused word leaves the setting as it was");
     }
 }
