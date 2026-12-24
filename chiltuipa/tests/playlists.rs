@@ -188,16 +188,7 @@ fn in_the_program_a_playlist_is_made_played_and_deleted() {
 
     wait("Morning Field");
     // The first record goes whole into a playlist that is made on the way.
-    // The first frame can come before the first record is the one under the cursor (a loaded machine):
-    // press P again until the picker is there, then go on.
-    for _ in 0..20 {
-        keys(&["P"]);
-        std::thread::sleep(Duration::from_millis(1500));
-        let screen = String::from_utf8_lossy(&tmux(&["capture-pane", "-p", "-t", "chilpa"]).stdout).into_owned();
-        if screen.contains("Add 3 tracks to a playlist") {
-            break;
-        }
-    }
+    keys(&["P"]);
     wait("Add 3 tracks to a playlist");
     keys(&["Evening", "Enter"]);
     wait("Added 3 tracks to Evening");

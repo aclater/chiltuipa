@@ -19,19 +19,6 @@ use chilpa_playlists::{parse, Choice, Command, Confirm, Picker, Target};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
-    /// A message of the window through the catalogs, with `{}` holes.
-    fn say(&self, msgid: &str, args: &[&str]) -> String {
-        self.api.tf(msgid, msgid, 1, args)
-    }
-
-    /// A message with a count: singular or plural, the count first among the holes.
-    fn say_n(&self, one: &str, many: &str, n: usize, args: &[&str]) -> String {
-        let n_text = n.to_string();
-        let mut all = vec![n_text.as_str()];
-        all.extend_from_slice(args);
-        self.api.tf(one, many, n as i64, &all)
-    }
-
     /// The playlist words of the command line. `None` when the line is not about playlists.
     pub(super) fn playlist_command(&mut self, typed: &str) -> Option<Result<(), String>> {
         let command = match parse(typed) {
@@ -60,7 +47,7 @@ impl App {
         lists
             .into_iter()
             .map(|p| {
-                let mut detail = self.say_n("{} track", "{} tracks", p.track_count, &[]);
+                let mut detail = self.api.tf("{} track", "{} tracks", p.track_count as i64, &strs(&counted(p.track_count, &[])));
                 if !p.writable {
                     detail = format!("{detail} · {}", self.api.t("read only"));
                 }
@@ -75,7 +62,7 @@ impl App {
             return Rows::Failed(self.api.t("That playlist is gone"));
         };
         let rows = self.api.playlist_rows(id);
-        let mut items = vec![Item::Heading(format!("{} · {}", playlist.name, self.say_n("{} track", "{} tracks", rows.len(), &[])))];
+        let mut items = vec![Item::Heading(format!("{} · {}", playlist.name, self.api.tf("{} track", "{} tracks", rows.len() as i64, &strs(&counted(rows.len(), &[])))))];
         items.extend(rows.into_iter().map(|row| Item::Track { row, key: String::new() }));
         Rows::Mixed(items)
     }
@@ -101,9 +88,9 @@ impl App {
         };
         let (device, exact) = self.api.chosen_output();
         if self.api.play_saved_playlist(id, &device, exact).is_empty() {
-            return Err(self.say("{} has nothing to play", &[&name]));
+            return Err(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&name]));
         }
-        self.notice = self.say("Playing {}", &[&name]);
+        self.notice = self.api.tf("Playing {}", "Playing {}", 1, &[&name]);
         Ok(())
     }
 
@@ -112,7 +99,7 @@ impl App {
         let Some(id) = self.api.create_playlist(name) else {
             return Err(self.api.t("The playlist was not made"));
         };
-        self.notice = self.say("Made the playlist {}", &[name]);
+        self.notice = self.api.tf("Made the playlist {}", "Made the playlist {}", 1, &[name]);
         self.refresh_playlists(Some(id));
         Ok(id)
     }
@@ -141,7 +128,7 @@ impl App {
             return Err(self.api.t("Open a playlist, or put the cursor on one, to delete it"));
         };
         if !self.api.playlist(id).is_some_and(|p| p.writable) {
-            return Err(self.say("{} belongs to its source and cannot be deleted here", &[&name]));
+            return Err(self.api.tf("{} belongs to its source and cannot be deleted here", "{} belongs to its source and cannot be deleted here", 1, &[&name]));
         }
         self.confirm = Some(Confirm::new(id, &name));
         Ok(())
@@ -172,7 +159,7 @@ impl App {
             chilpa_playlists::confirm::Answer::Open => {}
             chilpa_playlists::confirm::Answer::No => {
                 self.confirm = None;
-                self.notice = self.say("Kept {}", &[&ask.name]);
+                self.notice = self.api.tf("Kept {}", "Kept {}", 1, &[&ask.name]);
             }
             chilpa_playlists::confirm::Answer::Yes => {
                 self.confirm = None;
@@ -181,21 +168,21 @@ impl App {
                 let local = ask.id >= 0 && self.api.playlist(ask.id).is_some_and(|p| p.source.is_empty());
                 self.api.delete_playlist(ask.id);
                 if !local {
-                    self.notice = self.say("Asked to delete {}", &[&ask.name]);
+                    self.notice = self.api.tf("Asked to delete {}", "Asked to delete {}", 1, &[&ask.name]);
                     self.pages.clear();
                     self.load();
                     return;
                 }
                 if self.api.playlist(ask.id).is_some() {
                     // The facade did not remove it: say so, and leave the page as it is.
-                    self.notice = self.say("The playlist could not be deleted", &[]);
+                    self.notice = self.api.tf("The playlist could not be deleted", "The playlist could not be deleted", 1, &[]);
                     return;
                 }
                 // A tab that was on it goes back to where it came from.
                 self.tabs.forget(&Route { screen: Screen::Playlist, id: ask.id, key: String::new() });
                 self.pages.clear();
                 self.load();
-                self.notice = self.say("Deleted the playlist {}", &[&ask.name]);
+                self.notice = self.api.tf("Deleted the playlist {}", "Deleted the playlist {}", 1, &[&ask.name]);
             }
         }
     }
@@ -287,16 +274,27 @@ impl App {
         let name = self.api.playlist(id).map(|p| p.name).unwrap_or_default();
         let result = self.api.add_track_ids_to_playlist(id, ids);
         self.notice = if result.rejected {
-            self.say("{} cannot take these tracks", &[&name])
+            self.api.tf("{} cannot take these tracks", "{} cannot take these tracks", 1, &[&name])
         } else if result.added == 0 {
-            self.say_n("{} track is already in {}", "{} tracks are already in {}", ids.len(), &[&name])
+            self.api.tf("{} track is already in {}", "{} tracks are already in {}", ids.len() as i64, &strs(&counted(ids.len(), &[&name])))
         } else {
-            let said = self.say_n("Added {} track to {}", "Added {} tracks to {}", result.added, &[&name]);
+            let said = self.api.tf("Added {} track to {}", "Added {} tracks to {}", result.added as i64, &strs(&counted(result.added, &[&name])));
             match ids.len() - result.added.min(ids.len()) {
                 0 => said,
-                left => format!("{said}; {}", self.say_n("{} was already there", "{} were already there", left, &[])),
+                left => format!("{said}; {}", self.api.tf("{} was already there", "{} were already there", left as i64, &strs(&counted(left, &[])))),
             }
         };
         self.refresh_playlists(None);
     }
+}
+
+/// The holes of a counted message: the count first, then the rest, as the strings `tf` wants.
+fn counted(n: usize, rest: &[&str]) -> Vec<String> {
+    let mut all = vec![n.to_string()];
+    all.extend(rest.iter().map(|r| (*r).to_string()));
+    all
+}
+
+fn strs(all: &[String]) -> Vec<&str> {
+    all.iter().map(String::as_str).collect()
 }
