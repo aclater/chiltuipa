@@ -232,3 +232,17 @@ impl App {
         self.api.play_from(paths, start);
     }
 }
+
+impl App {
+    /// T opens the page. It is asked before the facade's table, as the keys of the queue page are,
+    /// because Chilpa's vi keymap reads Shift+T as part of a chord; with a menu or the keys sheet
+    /// open the key is left alone.
+    pub(super) fn folders_open_key(&mut self, event: &KeyEvent) -> bool {
+        let shifted = event.modifiers.is_empty() || event.modifiers == KeyModifiers::SHIFT;
+        if event.code != KeyCode::Char('T') || !shifted || self.menu.is_some() || self.sheet.is_some() || self.pending_z {
+            return false;
+        }
+        self.open_folders();
+        true
+    }
+}
