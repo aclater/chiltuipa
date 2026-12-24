@@ -24,6 +24,10 @@ The package is called `chiltuipa` and the program `chiltuipa`. It owns no file o
 
 The Flatpak is started with `flatpak run io.github.aclater.Chiltuipa`. It has its own profile (`~/.var/app/io.github.aclater.Chiltuipa`), separate from an installed desktop Chilpa, so it does not share the library, queue or settings with it. The rpm and deb use Chilpa's own profile (below).
 
+### The plain archive
+
+`chiltuipa-0.1.0-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
+
 Flatpak permissions, each with its reason:
 
 | Permission | Why |
