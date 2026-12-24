@@ -221,7 +221,7 @@ impl App {
             (Some(rest), Some(home)) => std::path::PathBuf::from(home).join(rest),
             _ => std::path::PathBuf::from(typed),
         };
-        let path = path.canonicalize().map_err(|why| format!("{typed}: {why}"))?;
+        let path = path.canonicalize().map_err(|why| folder_sentence(typed, &why))?;
         if !path.is_dir() {
             return Err(format!("{} is not a folder", path.display()));
         }
@@ -231,5 +231,31 @@ impl App {
         self.notice = format!("Reading {}", path.display());
         self.reading = Some(path);
         Ok(())
+    }
+}
+
+/// Why a folder could not be opened, as a sentence and not the system's code: "No such file or directory
+/// (os error 2)" is read aloud letter by letter (#103).
+fn folder_sentence(typed: &str, why: &std::io::Error) -> String {
+    match why.kind() {
+        std::io::ErrorKind::NotFound => format!("{typed} does not exist"),
+        std::io::ErrorKind::PermissionDenied => format!("{typed} cannot be opened: permission denied"),
+        _ => format!("{typed} cannot be opened"),
+    }
+}
+
+#[cfg(test)]
+mod said {
+    use super::folder_sentence;
+    use std::io::{Error, ErrorKind};
+
+    #[test]
+    fn a_folder_that_cannot_be_opened_is_told_in_words() {
+        assert_eq!(folder_sentence("/nonexistent", &Error::from(ErrorKind::NotFound)), "/nonexistent does not exist");
+        assert_eq!(folder_sentence("/root", &Error::from(ErrorKind::PermissionDenied)), "/root cannot be opened: permission denied");
+        assert_eq!(folder_sentence("/x", &Error::from_raw_os_error(5)), "/x cannot be opened");
+        for kind in [ErrorKind::NotFound, ErrorKind::PermissionDenied, ErrorKind::Other] {
+            assert!(!folder_sentence("/x", &Error::from(kind)).contains("os error"));
+        }
     }
 }

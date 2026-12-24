@@ -92,10 +92,10 @@ impl App {
             if !self.every_key && !keys::plain_terminal_sends(&row.shown) {
                 said.push_str("  (this terminal cannot send the key)");
             }
-            lines.push((keys::typed(&row.shown), said));
+            lines.push((keys::spoken(&row.shown), said));
         }
-        self.rating_help(&mut lines);
         self.page_help(&mut lines);
+        self.rating_help(&mut lines);
         self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0, mark: None });
     }
 }

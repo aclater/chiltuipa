@@ -68,7 +68,7 @@ fn the_help_lists_every_action_of_the_table_that_works_here_and_none_that_does_n
     app.run("ui.showShortcuts", &serde_json::Value::Null);
     let sheet = app.sheet.take().expect("the help opens");
     for row in &wanted {
-        assert!(sheet.lines.iter().any(|(keys, said)| said.starts_with(&row.label) && *keys == chiltuipa::keys::typed(&row.shown)), "{} ({}) is not in the help", row.id, row.shown);
+        assert!(sheet.lines.iter().any(|(keys, said)| said.starts_with(&row.label) && *keys == chiltuipa::keys::spoken(&row.shown)), "{} ({}) is not in the help", row.id, row.shown);
     }
     for row in key_rows(&app.api.keys_json()).into_iter().filter(|row| NOT_HERE.contains(&row.id.as_str())) {
         assert!(!sheet.lines.iter().any(|(_, said)| said.starts_with(&row.label)), "{} is listed, and is not here", row.label);
