@@ -185,10 +185,14 @@ pub struct App {
     worker: Option<QueryWorker>,
     /// For each record shown as one entry: how many rows of the library it stands for.
     joined: HashMap<i64, usize>,
+    /// The entries that stand for a compilation a server tore apart (one album for each artist).
+    various: std::collections::HashSet<i64>,
     /// How many folders of the record on the page were left out (the cap).
     more_folders: usize,
     /// Every album of the library, as the page of a record finds its other folders in them.
     every_album: Option<Vec<Album>>,
+    /// The compilations a server tore apart, as the ids of their parts; read with `every_album`.
+    torn: Option<Vec<Vec<i64>>>,
     tell: Sender<Loaded>,
     told: Receiver<Loaded>,
     /// The listener's marks as last read; none after a change.
@@ -256,8 +260,10 @@ impl App {
             filter: Filter::default(),
             worker: None,
             joined: HashMap::new(),
+            various: std::collections::HashSet::new(),
             more_folders: 0,
             every_album: None,
+            torn: None,
             tell,
             told,
             marks: None,
@@ -390,11 +396,16 @@ impl App {
             Rows::Albums(ids) if ids.len() > 1 => {
                 // In chunks, as the library asks for a few hundred at a time.
                 let albums = crate::copies::read_in_chunks(&ids, |chunk| self.api.albums_by_ids(chunk));
-                let (kept, counts) = crate::copies::join_ids(&ids, &albums);
+                // A compilation the server made one album for each artist of is one entry.
+                let groups = crate::copies::compilation_parts(&albums, |id| self.api.album_track_rows(id));
+                let (listed, various) = crate::copies::join_compilations(&ids, &groups);
+                let (kept, counts) = crate::copies::join_ids(&listed, &albums);
                 // What this read says replaces what an earlier one said of these ids.
                 let these: std::collections::HashSet<i64> = ids.iter().copied().collect();
                 self.joined.retain(|id, _| !these.contains(id));
                 self.joined.extend(counts);
+                self.various.retain(|id| !these.contains(id));
+                self.various.extend(various);
                 Rows::Albums(kept)
             }
             other => other,
@@ -410,6 +421,7 @@ impl App {
     /// The library changed underneath: every page is read again, in place.
     fn reload(&mut self) {
         self.every_album = None;
+        self.torn = None;
         self.marks = None;
         let active = self.tabs.visit();
         self.pages.retain(|visit, _| *visit == active);
@@ -438,7 +450,9 @@ impl App {
                 }
                 let id = ids.get(at)?;
                 let mut album = page.albums[&slot].iter().find(|album| album.id == *id).cloned()?;
-                if let Some(rows) = self.joined.get(id) {
+                if self.various.contains(id) {
+                    album.artist = crate::copies::VARIOUS_ARTISTS.to_string();
+                } else if let Some(rows) = self.joined.get(id) {
                     // Said on the row: the page shows each of them.
                     album.artist = crate::copies::with_count(&album.artist, *rows);
                 }
@@ -484,6 +498,16 @@ impl App {
                 let albums = self.every_album.as_deref().unwrap_or_default();
                 let (all, dropped) = crate::copies::siblings(ids, crate::copies::same_record(albums, &key));
                 (ids, self.more_folders) = (all, dropped);
+            }
+            // A compilation the server tore into one album for each artist: its parts are the record.
+            if self.torn.is_none() && self.every_album.is_some() {
+                let every = self.every_album.take().unwrap_or_default();
+                self.torn = Some(crate::copies::compilation_parts(&every, |id| self.api.album_track_rows(id)));
+                self.every_album = Some(every);
+            }
+            let parts = crate::copies::parts_with(self.torn.as_deref().unwrap_or_default(), album);
+            if !parts.is_empty() {
+                ids = parts;
             }
         }
         let mut found = Vec::new();

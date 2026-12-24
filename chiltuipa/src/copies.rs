@@ -4,7 +4,7 @@
 //! the page of that entry shows what each is (see `editions`), so different
 //! records of one name stay apart there, by their songs.
 
-use chilpa_api::Album;
+use chilpa_api::{Album, TrackRow};
 use std::collections::{HashMap, HashSet};
 
 /// What names a record: its artist and title, in lower case, with punctuation as
@@ -155,6 +155,64 @@ pub fn whole_disc_file(lengths_ms: &[u64]) -> Option<usize> {
 }
 
 
+
+/// The albums that a server tore from one compilation (one album for each track
+/// artist), as lists of ids; see `chilpa_copies::compilations` for the rule.
+/// Only albums that share a title and a year with at least two others are
+/// asked for their songs, so a library of ten thousand albums reads a few.
+pub fn compilation_parts(albums: &[Album], mut rows: impl FnMut(i64) -> Vec<TrackRow>) -> Vec<Vec<i64>> {
+    let mut by_name: HashMap<(String, Option<i32>), Vec<&Album>> = HashMap::new();
+    for album in albums {
+        let title = chilpa_copies::title_key(&album.title);
+        if !title.is_empty() && !album.artist.trim().is_empty() {
+            by_name.entry((title, album.year)).or_default().push(album);
+        }
+    }
+    let mut parts: Vec<chilpa_copies::Part> = Vec::new();
+    for group in by_name.into_values().filter(|g| g.len() >= chilpa_copies::LEAST_PARTS) {
+        for album in group {
+            let songs = rows(album.id).iter().map(|r| chilpa_copies::Place { disc: r.disc, number: r.number, path: r.path.clone() }).collect();
+            parts.push(chilpa_copies::Part { id: album.id, title: album.title.clone(), year: album.year, album_artist: album.artist.clone(), songs });
+        }
+    }
+    chilpa_copies::compilations(&parts)
+}
+
+/// The ids with the parts of each compilation left as its first id, and those
+/// first ids. The artist of such an entry is "Various Artists".
+pub fn join_compilations(ids: &[i64], groups: &[Vec<i64>]) -> (Vec<i64>, HashSet<i64>) {
+    let mut leader: HashMap<i64, i64> = HashMap::new();
+    for group in groups {
+        if let Some(&first) = group.first() {
+            leader.extend(group.iter().map(|&id| (id, first)));
+        }
+    }
+    let mut seen: HashSet<i64> = HashSet::new();
+    let mut kept = Vec::new();
+    let mut joined = HashSet::new();
+    for &id in ids {
+        match leader.get(&id) {
+            None => kept.push(id),
+            Some(&first) => {
+                joined.insert(first);
+                // One entry, where the first of its parts met the list, named by the id of the first part.
+                if seen.insert(first) {
+                    kept.push(first);
+                }
+            }
+        }
+    }
+    (kept, joined)
+}
+
+/// Every part of the compilation that holds `id`, or nothing when it holds none.
+pub fn parts_with(groups: &[Vec<i64>], id: i64) -> Vec<i64> {
+    groups.iter().find(|g| g.contains(&id)).cloned().unwrap_or_default()
+}
+
+/// What an entry that is a whole compilation says as its artist.
+pub const VARIOUS_ARTISTS: &str = "Various Artists";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,6 +349,31 @@ mod tests {
         let took = start.elapsed();
         assert_eq!(kept.len(), 6_726 - 1_709 + 608, "entries left");
         assert!(took < std::time::Duration::from_secs(10), "{took:?}");
+    }
+
+    fn row(id: i64, number: u16, path: &str) -> TrackRow {
+        TrackRow { id, path: path.into(), title: format!("Song {number}"), artist: String::new(), album: String::new(), album_id: 0, disc: 1, number, duration_ms: 0, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(), available: true, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(), groups: None, explicit: None, ai_generated: None, credits: None }
+    }
+
+    #[test]
+    fn a_torn_compilation_is_one_entry_named_various_artists_and_other_albums_keep_theirs() {
+        let mut albums: Vec<Album> = (1..=14).map(|n| Album { year: Some(2003), ..album(n, &format!("Artist {n}"), "Now Music") }).collect();
+        albums.push(Album { year: Some(1999), ..album(20, "Solo", "Other") });
+        let groups = compilation_parts(&albums, |id| vec![row(id * 10, id as u16, "/m/Now/x.flac")]);
+        assert_eq!(groups, vec![(1..=14).collect::<Vec<i64>>()]);
+        let ids: Vec<i64> = vec![5, 20, 3, 14];
+        let (listed, various) = join_compilations(&ids, &groups);
+        assert_eq!(listed, vec![1, 20]);
+        assert_eq!(various, HashSet::from([1]));
+        assert_eq!(parts_with(&groups, 9).len(), 14);
+        assert!(parts_with(&groups, 20).is_empty());
+    }
+
+    #[test]
+    fn two_albums_of_one_name_ask_for_no_songs() {
+        let albums: Vec<Album> = (1..=2).map(|n| album(n, &format!("A{n}"), "Greatest Hits")).collect();
+        let groups = compilation_parts(&albums, |_| panic!("no songs are read for two albums"));
+        assert!(groups.is_empty());
     }
 
     #[test]

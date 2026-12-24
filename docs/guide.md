@@ -297,6 +297,10 @@ Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art 
 - The plugin is a streaming plugin and you have an older version than 0.1.176: update; streaming plugins play from demo 4 on ([#33](https://github.com/aclater/chiltuipa/issues/33)).
 - The plugin shows nothing at all: it is probably not approved. See [Plugins](#plugins).
 
+### A compilation shows as many albums with one song each
+
+Your music server found no album artist and no compilation flag in the files, so it made one album for each song's artist (Navidrome 0.66 does this). chiltuipa joins such albums into one, "Various Artists", when they share title, year and folder, have different artists and their song numbers fill the gaps. The lasting cure is in the files: tag every song of the compilation with `ALBUMARTIST=Various Artists` and `COMPILATION=1`, then scan again.
+
 ### The log
 
 Chilpa's messages go to the log file named in [Where is everything stored?](#where-is-everything-stored). **New messages are added at the end of the file** (it is private to you, mode 0600, in a folder only you can use), so delete it when it grows. A folder made for the log is private to you (0700), and one of yours that others could write to is tightened to 0700. The file must be a regular file of yours; a link, a pipe, a device or somebody else's file is refused. If the log cannot be opened this way, or there is no state or runtime folder of your own, chiltuipa exits with code 1 and says why; it never logs to the temporary folder. `chiltuipa --log some.log` writes it elsewhere; there only the file itself is checked (not the folders on the way to it), so choose a folder only you can write to.
