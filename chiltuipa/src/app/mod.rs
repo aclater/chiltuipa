@@ -18,6 +18,7 @@ mod input;
 mod lists;
 mod pages;
 mod playback;
+mod remote;
 mod rating;
 mod screens;
 mod state;

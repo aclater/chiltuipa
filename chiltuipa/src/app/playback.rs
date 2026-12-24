@@ -9,117 +9,239 @@
 use super::state::{Item, Page, Rows};
 use super::App;
 use chilpa_api::{Leads, Repeat, TrackEntry};
+use super::remote::Remote;
+use crate::player::client::RemotePlayer;
+use chilpa_remote::Cmd;
 use serde_json::Value;
 
 /// Who makes the sound.
 pub enum Playback {
     /// This window's own facade, as before the player existed.
     Own,
+    /// A player process makes the sound; the window's own facade never plays.
+    Remote(Box<Remote>),
+}
+
+impl Playback {
+    pub fn remote(player: RemotePlayer) -> Playback {
+        Playback::Remote(Box::new(Remote::new(player)))
+    }
 }
 
 impl App {
     pub fn play_from(&mut self, paths: &[String], start: usize) {
+        if self.is_remote() {
+            self.remote_play(paths, start);
+            return;
+        }
         self.api.play_from(paths, start);
     }
 
     pub fn enqueue_here(&mut self, paths: &[String]) {
+        if self.is_remote() {
+            self.remote_add(paths, chilpa_remote::At::Later);
+            return;
+        }
         self.api.enqueue_here(paths);
     }
 
     pub fn play_next_here(&mut self, paths: &[String]) {
+        if self.is_remote() {
+            self.remote_add(paths, chilpa_remote::At::Next);
+            return;
+        }
         self.api.play_next_here(paths);
     }
 
     pub fn play_later_here(&mut self, paths: &[String]) {
+        if self.is_remote() {
+            self.remote_add(paths, chilpa_remote::At::Later);
+            return;
+        }
         self.api.play_later_here(paths, "");
     }
 
     /// An action of a queue row (by its key), as `play` or the listen menu's own.
     pub fn row_action(&mut self, key: &str, act: &str) {
+        if self.is_remote() {
+            self.remote_row(key, act);
+            return;
+        }
         self.api.listen_row_action(key, act, "");
     }
 
     /// The queue page's commands: `next`, `previous`, `clear`, `saveNamed`, `play`.
     pub fn queue_command(&mut self, action: &str, target: &str, text: &str) {
+        if self.is_remote() {
+            let (cmd, from) = (action, self.current_item());
+            match (cmd, from) {
+                ("play", _) => self.tell(vec![Cmd::Play]),
+                ("next", Some(from)) => self.tell(vec![Cmd::Next { from }]),
+                ("previous", Some(from)) => self.tell(vec![Cmd::Previous { from }]),
+                ("clear", _) if target.is_empty() => self.tell(vec![Cmd::Clear]),
+                ("next" | "previous", None) => {}
+                _ => self.not_yet(),
+            }
+            return;
+        }
         self.api.listen_command(action, target, text);
     }
 
     pub fn set_paused(&mut self, paused: bool) {
+        if self.is_remote() {
+            self.tell(vec![if paused { Cmd::Pause } else { Cmd::Play }]);
+            return;
+        }
         self.api.set_paused(paused);
     }
 
     /// The place and the length of what plays, in seconds.
     pub fn place(&self) -> (f64, f64) {
+        if let Playback::Remote(r) = &self.playback {
+            return (r.player.position() as f64 / 1000.0, self.now.total);
+        }
         let now = self.api.now_playing();
         (now.seconds, now.total_seconds)
     }
 
     pub fn seek(&mut self, seconds: f64) {
+        if self.is_remote() {
+            if let Some(item) = self.current_item() {
+                self.tell(vec![Cmd::Seek { item, to_ms: (seconds.max(0.0) * 1000.0) as u64 }]);
+            }
+            return;
+        }
         self.api.seek(seconds);
     }
 
     pub fn next(&mut self) {
+        if self.is_remote() {
+            if let Some(from) = self.current_item() {
+                self.tell(vec![Cmd::Next { from }]);
+            }
+            return;
+        }
         self.api.next_track();
     }
 
     pub fn previous(&mut self) {
+        if self.is_remote() {
+            if let Some(from) = self.current_item() {
+                self.tell(vec![Cmd::Previous { from }]);
+            }
+            return;
+        }
         let (device, exact) = self.api.chosen_output();
         self.api.back_pressed(&device, exact);
     }
 
     pub fn set_shuffle(&mut self, on: bool) {
+        if self.is_remote() {
+            self.tell(vec![Cmd::Shuffle { on }]);
+            return;
+        }
         self.api.set_shuffle(on);
         self.shuffle = self.api.shuffle();
     }
 
     pub fn set_repeat(&mut self, mode: Repeat) {
+        if self.is_remote() {
+            self.tell(vec![Cmd::Repeat { mode: App::remote_repeat(mode) }]);
+            return;
+        }
         self.api.set_repeat(mode);
         self.repeat = self.api.repeat();
     }
 
     pub fn set_volume_to(&mut self, percent: u8) {
+        if self.is_remote() {
+            self.tell(vec![Cmd::SetVolume { volume: u16::from(percent) }]);
+            return;
+        }
         self.api.set_player_volume(percent);
         self.volume = self.api.player_volume();
     }
 
     pub fn set_muted(&mut self, muted: bool) {
+        if self.is_remote() {
+            let _ = muted;
+            self.not_yet();
+            return;
+        }
         self.api.set_player_muted(muted);
         self.volume = self.api.player_volume();
     }
 
     pub fn sleep_in(&mut self, minutes: i32) {
+        if self.is_remote() {
+            let _ = minutes;
+            self.not_yet();
+            return;
+        }
         self.api.sleep_in_minutes(minutes);
         self.notice = self.api.sleep_left();
     }
 
     /// A hit of the search page by its place.
     pub fn play_hit(&mut self, at: usize) {
+        if self.is_remote() {
+            match self.remote_found(at) {
+                Some(path) => self.remote_play(&[path], 0),
+                None => self.not_yet(),
+            }
+            return;
+        }
         let (device, exact) = self.api.chosen_output();
         self.api.play_hit(at, &device, exact);
     }
 
     /// What a result of a source leads to; `play` plays a song.
     pub fn act_on_found(&mut self, row: chilpa_api::FoundRow, act: &str) -> Leads {
+        if self.is_remote() {
+            let _ = (row, act);
+            self.not_yet();
+            return Leads::Nowhere;
+        }
         self.api.act_on_found(&[row], 0, act)
     }
 
     /// The menu of a queue row.
     pub fn row_menu(&mut self, key: &str) -> Vec<Value> {
+        if self.is_remote() {
+            let _ = key;
+            return self.remote_menu();
+        }
         self.api.listen_menu(key)
     }
 
     /// The library id of the track that plays, when the library has it.
     pub fn playing_id(&mut self, path: &str) -> Option<i64> {
+        if self.is_remote() {
+            let _ = path;
+            let super::Playback::Remote(r) = &self.playback else { return None };
+            let model = r.player.model();
+            return model.current.and_then(|id| model.queue.iter().find(|q| q.id == id)).map(|q| q.track).filter(|t| *t < chilpa_remote::state::INTERNED_FROM && *t > 0).map(|t| t as i64);
+        }
         self.api.queue_rows().into_iter().find(|row| row.path == path).map(|row| row.id).filter(|id| *id != 0)
     }
 
     /// The record of the track that plays (0: none).
     pub fn playing_album(&self) -> i64 {
+        if let Playback::Remote(r) = &self.playback {
+            return r.current_album();
+        }
         self.api.now_playing().album_id
     }
 
     /// A setting of the player and its output; false when it is not one.
     pub fn player_setting(&mut self, key: &str, value: &str) -> bool {
+        if self.is_remote() {
+            let _ = value;
+            if key.starts_with("audio.") || matches!(key, "playback.gapless" | "playback.normalize" | "playback.keepQueue") {
+                self.not_yet();
+                return true;
+            }
+        }
         let (api, on) = (&mut self.api, value == "true");
         match key {
             "audio.backend" => {
@@ -143,6 +265,9 @@ impl App {
 
     /// Reads the queue page.
     pub(super) fn read_queue(&mut self) {
+        if self.is_remote() {
+            return self.remote_read_queue();
+        }
         let (rows, keys) = self.api.listen_rows(self.api.listen_selected(), "", true);
         let items: Vec<Item> = rows.into_iter().zip(keys).map(|(entry, key)| item(entry, key)).collect();
         let playing = self.api.listen_playing_key();

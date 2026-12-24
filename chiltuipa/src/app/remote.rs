@@ -1,0 +1,243 @@
+//! The window as a client of the player: what each seam method of `playback.rs` does in `Remote`.
+//!
+//! Invariants: a window in Remote mode never plays or queues by its own facade, so every method
+//! here sends a command or says "not yet", and the facade is only read (library rows, covers).
+//! Text that came from the player is untrusted: control characters are taken out where it
+//! enters the window, so every place that draws it is safe.
+
+use super::state::{Item, Playing};
+use super::App;
+use crate::player::client::{RemotePlayer, State};
+use chilpa_api::{Repeat, TrackRow, VolumeView};
+use chilpa_remote::state::{Mode, INTERNED_FROM};
+use chilpa_remote::{At, Cmd, RepeatMode};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+/// The line for everything the player cannot do yet.
+pub const NOT_YET: &str = "Not yet while the music plays in the background";
+/// The line when the player is gone.
+pub const STOPPED: &str = "The player has stopped. Start it again to go on";
+
+/// The player and what the window keeps of it between ticks.
+pub struct Remote {
+    pub(super) player: RemotePlayer,
+    /// The library row of the entry that plays, read once when it changes.
+    current: Option<(u64, Option<TrackRow>)>,
+    /// Library rows of queue entries by track id, read in one go when the queue changed.
+    rows: HashMap<u64, TrackRow>,
+    seen: u64,
+    queue_seen: u64,
+    said_lost: bool,
+}
+
+impl Remote {
+    /// The record of the entry that plays, when the library has it.
+    pub fn current_album(&self) -> i64 {
+        self.current.as_ref().and_then(|(_, row)| row.as_ref()).map_or(0, |row| row.album_id)
+    }
+
+    pub fn new(player: RemotePlayer) -> Remote {
+        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: u64::MAX, said_lost: false }
+    }
+}
+
+/// Text from the player or a tag, without control characters.
+pub fn clean(text: &str) -> String {
+    text.chars().filter(|c| !c.is_control()).collect()
+}
+
+fn blank(path: String, title: &str, artist: &str, album: &str, ms: u64) -> TrackRow {
+    TrackRow {
+        id: 0, path, title: clean(title), artist: clean(artist), album: clean(album), album_id: 0, disc: 0, number: 0,
+        duration_ms: ms, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(), available: true,
+        composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(),
+        groups: None, explicit: None, ai_generated: None, credits: None,
+    }
+}
+
+impl App {
+    pub(super) fn is_remote(&self) -> bool {
+        matches!(self.playback, super::Playback::Remote(_))
+    }
+
+    pub(super) fn not_yet(&mut self) {
+        self.notice = self.api.t(NOT_YET);
+    }
+
+    /// Sends the commands of one user action, or says why not.
+    pub(super) fn tell(&mut self, cmds: Vec<Cmd>) {
+        let super::Playback::Remote(r) = &self.playback else { return };
+        if let Err(why) = r.player.send_all(cmds) {
+            self.notice = self.api.t(why.msgid());
+        }
+    }
+
+    /// The entry that plays, as the player numbers it.
+    pub(super) fn current_item(&self) -> Option<u64> {
+        let super::Playback::Remote(r) = &self.playback else { return None };
+        r.player.model().current.map(|id| id.0)
+    }
+
+    /// How the player is told of tracks: a library track by its number, anything else by `path:`.
+    pub(super) fn refs(&mut self, paths: &[String]) -> Vec<String> {
+        let mut known: HashMap<String, i64> = HashMap::new();
+        let ids: Vec<i64> = match &self.page().rows {
+            super::Rows::Tracks(ids) => ids.clone(),
+            _ => Vec::new(),
+        };
+        let rows: Vec<TrackRow> = self.api.track_rows(&ids).into_iter().flatten().collect();
+        let page: Vec<TrackRow> = match &self.page().rows {
+            super::Rows::Mixed(items) => items.iter().filter_map(|i| if let Item::Track { row, .. } = i { Some(row.clone()) } else { None }).collect(),
+            _ => Vec::new(),
+        };
+        for row in rows.iter().chain(page.iter()).filter(|r| r.id > 0) {
+            known.insert(row.path.clone(), row.id);
+        }
+        paths.iter().map(|p| known.get(p).map_or_else(|| format!("path:{p}"), |id| id.to_string())).collect()
+    }
+
+    pub(super) fn remote_play(&mut self, paths: &[String], start: usize) {
+        if start >= paths.len() {
+            return;
+        }
+        let refs = self.refs(paths);
+        let super::Playback::Remote(r) = &self.playback else { return };
+        match r.player.play(&refs, start) {
+            Ok(played) => {
+                if let Some(line) = played.note(&|s| self.api.t(s)) {
+                    self.notice = line;
+                }
+            }
+            Err(why) => self.notice = self.api.t(why.msgid()),
+        }
+    }
+
+    pub(super) fn remote_add(&mut self, paths: &[String], at: At) {
+        let tracks = self.refs(paths);
+        self.tell(vec![Cmd::Enqueue { tracks, at }]);
+    }
+
+    /// What a queue row's key (its item id) asks for.
+    pub(super) fn remote_row(&mut self, key: &str, act: &str) {
+        let Ok(id) = key.parse::<u64>() else { return };
+        let super::Playback::Remote(r) = &self.playback else { return };
+        let queue = r.player.model().queue.clone();
+        let Some(at) = queue.iter().position(|q| q.id.0 == id) else { return };
+        let cmd = match act {
+            "play" => Cmd::PlayFrom { id },
+            "remove" => Cmd::Remove { ids: vec![id] },
+            "up" if at > 0 => Cmd::Move { id, after: at.checked_sub(2).map(|i| queue[i].id.0) },
+            "down" if at + 1 < queue.len() => Cmd::Move { id, after: Some(queue[at + 1].id.0) },
+            "up" | "down" => return,
+            _ => return self.not_yet(),
+        };
+        self.tell(vec![cmd]);
+    }
+
+    pub(super) fn remote_menu(&self) -> Vec<Value> {
+        [("listen:play", "Play"), ("listen:remove", "Remove"), ("listen:up", "Move up"), ("listen:down", "Move down")]
+            .iter().map(|(act, text)| json!({"act": act, "text": self.api.t(text)})).collect()
+    }
+
+    pub(super) fn remote_repeat(mode: Repeat) -> RepeatMode {
+        match mode {
+            Repeat::Off => RepeatMode::Off,
+            Repeat::All => RepeatMode::All,
+            Repeat::One => RepeatMode::One,
+        }
+    }
+
+    /// What the transport shows, from the player's model; none when the window plays itself.
+    pub(super) fn remote_now(&mut self) -> Option<Playing> {
+        let super::Playback::Remote(r) = &mut self.playback else { return None };
+        let model = r.player.model();
+        let lost = match r.player.state() {
+            State::Lost(_) => true,
+            State::Connected => false,
+        };
+        if lost && !r.said_lost {
+            r.said_lost = true;
+            self.notice = self.api.t(STOPPED);
+        }
+        if let Some(said) = r.player.sentences(&|s| self.api.t(s)).pop() {
+            self.notice = said;
+        }
+        let current = model.current.map(|id| id.0);
+        if r.current.as_ref().map(|(id, _)| *id) != current {
+            let track = current.and_then(|id| model.queue.iter().find(|q| q.id.0 == id)).map(|q| q.track);
+            let row = track.filter(|t| *t < INTERNED_FROM).and_then(|t| self.api.track_rows(&[t as i64]).into_iter().next().flatten());
+            r.current = current.map(|id| (id, row));
+        }
+        let playing = model.transport.mode;
+        let index = current.and_then(|id| model.queue.iter().position(|q| q.id.0 == id)).unwrap_or(0);
+        let row = r.current.as_ref().and_then(|(_, row)| row.as_ref());
+        let shown = model.now_playing.as_ref().filter(|n| Some(n.item.0) == current);
+        let (title, artist, album) = match (row, shown) {
+            (Some(row), _) => (row.title.clone(), row.artist.clone(), row.album.clone()),
+            (None, Some(n)) => (n.title.clone(), n.artist.clone(), n.album.clone()),
+            _ => Default::default(),
+        };
+        let total = shown.map_or(0, |n| n.duration_ms) / 1000;
+        let at = if lost { 0 } else { r.player.position() / 1000 };
+        let (shuffle, repeat) = (model.shuffle, match model.repeat {
+            chilpa_remote::state::Repeat::Off => Repeat::Off,
+            chilpa_remote::state::Repeat::All => Repeat::All,
+            chilpa_remote::state::Repeat::One => Repeat::One,
+        });
+        let (volume, count) = (model.volume, model.queue.len());
+        let out = Playing {
+            path: row.map(|r| r.path.clone()).or_else(|| current.map(|id| format!("player:{id}"))).unwrap_or_default(),
+            title: clean(&title),
+            artist: clean(&artist),
+            album: clean(&album),
+            artwork: row.map(|r| r.artwork_path.clone()).unwrap_or_default(),
+            playing: !lost && playing != Mode::Stopped,
+            paused: !lost && playing == Mode::Paused,
+            seconds: at as f64,
+            total: total as f64,
+            source: row.map(|r| r.quality.long()).unwrap_or_default(),
+            index,
+            count,
+            ..Default::default()
+        };
+        self.shuffle = shuffle;
+        self.repeat = repeat;
+        self.volume = VolumeView { percent: volume, ..Default::default() };
+        Some(out)
+    }
+
+    /// Whether the player's queue changed since the page was read.
+    pub(super) fn remote_queue_changed(&mut self) -> bool {
+        let super::Playback::Remote(r) = &mut self.playback else { return false };
+        let seq = r.player.model().seq;
+        std::mem::replace(&mut r.queue_seen, seq) != seq
+    }
+
+    /// The queue page from the model.
+    pub(super) fn remote_read_queue(&mut self) {
+        let super::Playback::Remote(r) = &mut self.playback else { return };
+        let model = r.player.model();
+        let ids: Vec<i64> = model.queue.iter().map(|q| q.track).filter(|t| *t < INTERNED_FROM).map(|t| t as i64).collect();
+        if r.seen != model.library_rev || ids.iter().any(|id| !r.rows.contains_key(&(*id as u64))) {
+            r.seen = model.library_rev;
+            for row in self.api.track_rows(&ids).into_iter().flatten() {
+                r.rows.insert(row.id as u64, row);
+            }
+        }
+        let items: Vec<Item> = model.queue.iter().map(|q| {
+            let row = match (r.rows.get(&q.track), &q.text) {
+                (Some(row), _) => row.clone(),
+                (None, Some(t)) => blank(format!("player:{}", q.id.0), &t.title, &t.artist, &t.album, t.duration_ms),
+                (None, None) => blank(format!("player:{}", q.id.0), "", "", "", 0),
+            };
+            Item::Track { row, key: q.id.0.to_string() }
+        }).collect();
+        let playing = model.current.map(|id| id.0.to_string()).unwrap_or_default();
+        self.show_queue(items, &playing);
+    }
+
+    pub(super) fn remote_found(&self, at: usize) -> Option<String> {
+        self.api.found().get(at).filter(|hit| hit.source == "local").map(|hit| hit.id.clone())
+    }
+}
