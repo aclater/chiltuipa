@@ -454,7 +454,7 @@ mod lock_tests {
             }
         }
         let refused = lock_at(&root).unwrap_err();
-        assert_eq!(refused, ALREADY_RUNNING);
+        assert_eq!(refused, "Chiltuipa is already running in another terminal. Close it there with :q.");
         assert!(!refused.contains("Chilpa") && !refused.to_lowercase().contains("window"), "{refused}");
         assert!(lock_at(&root).is_err(), "a second holder got the lock");
         child.kill().unwrap();
