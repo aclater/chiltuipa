@@ -15,8 +15,8 @@ written or not running).
 | Cover resizing darkens or distorts | `tests/scaling.rs` | `cargo test --locked` | exists |
 | Several editions in one folder play songs twice | `tests/editions.rs` | `cargo test --locked` | exists |
 | The whole program fails in a real terminal, or plays the wrong thing | `tests/end_to_end.rs`: the program in a `tmux` pane, keys in, screen out, plays to Chilpa's file output; the played samples are compared with the file | `cargo test --locked` (needs `tmux`) | exists |
-| Lint, documentation, minimum Rust version, dependency advisories, licences and sources | clippy, rustdoc, `cargo deny`, workflow linters | CI on every pull request | exists once the CI workflow is merged ([#34](https://github.com/aclater/chiltuipa/pull/34)); until then, by hand |
-| Tests pass only on x86-64 | The same tests on ARM | CI | exists once #34 is merged |
+| Lint, documentation, minimum Rust version, dependency advisories, licences and sources | clippy, rustdoc, `cargo deny`, workflow linters | CI on every pull request | runs in `ci.yml`; also daily |
+| Tests pass only on x86-64 | The same tests on ARM | CI | runs in `ci.yml` (x86-64 and ARM64) |
 | Odd input from outside is handled: tag text, file names, key sequences, pasted text, terminal replies, cover pictures | Property tests | CI | planned |
 | A crash or hang from damaged or hostile input: tags, covers, terminal replies, server answers | Fuzzing of every parser and decoder this crate runs on outside input | CI, short on pull requests and long on a schedule | planned |
 | Memory errors and undefined behaviour | Sanitizers (address, leak, undefined behaviour, thread) and Miri on the code that has `unsafe` or no external calls | CI, scheduled | planned |

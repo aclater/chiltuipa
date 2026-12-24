@@ -33,7 +33,7 @@ linked in (`THIRD-PARTY-LICENSES.txt`).
 
 | Check | State |
 | --- | --- |
-| `cargo test --locked`, clippy and `cargo deny` green on the tagged commit | exists once the CI workflow is merged ([#34](https://github.com/aclater/chiltuipa/pull/34)) |
+| `cargo test --locked`, clippy and `cargo deny` green on the tagged commit | runs in `ci.yml` |
 | Install, run and remove proof of each package on a fresh Fedora, Debian and Ubuntu: it starts, plays through Chilpa's engine to a file, the samples equal the source file's, and removal leaves nothing behind (`packaging/proof/prove.sh`, `prove-flatpak.sh`) | exists as scripts, run by hand; planned as a gate of the tag workflow |
 | Checksums: `SHA256SUMS` written from the files that are uploaded | by hand; planned in the workflow |
 | Build provenance attestations for each file | planned |

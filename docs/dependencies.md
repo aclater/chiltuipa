@@ -1,6 +1,6 @@
 # Dependencies
 
-This page describes the root workspace of [#34](https://github.com/aclater/chiltuipa/pull/34): `Cargo.toml`, `Cargo.lock` and `deny.toml` at the repository root. Until that is merged, `setup.sh` and `patches/` do the same job inside a Chilpa clone.
+This page describes the root workspace: `Cargo.toml`, `Cargo.lock` and `deny.toml` at the repository root. `setup.sh` and `patches/` do the same job inside a Chilpa clone and are still used by the packaging.
 
 ## chilpa-api, pinned
 
