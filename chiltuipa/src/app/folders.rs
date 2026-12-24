@@ -84,7 +84,7 @@ impl App {
 
     /// Reads `dir` again and puts the cursor on line `cursor`, or the last.
     fn folders_read(&mut self, dir: String, cursor: usize) {
-        let lines = if dir.is_empty() {
+        let lines: Vec<Line> = if dir.is_empty() {
             let known = self.api.reader().map(|r| r.folder("")).unwrap_or_default();
             self.api
                 .library_folders()
