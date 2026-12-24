@@ -35,7 +35,7 @@ impl Config {
             let on = !matches!(value.trim(), "off" | "false" | "no" | "0");
             match key.trim() {
                 "keyline" => config.keyline = on,
-                "skip_silent" => config.skip_silent = on,
+                "skip_silent" => config.skip_silent = matches!(value.trim().to_ascii_lowercase().as_str(), "on" | "true" | "yes" | "1"),
                 _ => {}
             }
         }
@@ -74,5 +74,13 @@ mod tests {
         assert!(!Config::parse("").skip_silent);
         assert!(Config::parse("skip_silent = on").skip_silent);
         assert!(!Config::parse("skip_silent = off\nkeyline = on").skip_silent);
+        for on in ["on", "ON", "true", "Yes", "1"] {
+            assert_eq!(Config::parse(&format!("skip_silent = {on}")).skip_silent, true, "{on}");
+        }
+        // Anything else fails closed: a half-written or mistyped line does not skip.
+        for off in ["", "Off", "OFF", "of", "onn", "garbage", "0", "false"] {
+            assert_eq!(Config::parse(&format!("skip_silent = {off}")).skip_silent, false, "{off:?}");
+        }
+        assert_eq!(Config::parse("skip_silent =").skip_silent, false);
     }
 }

@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "skipsilent off", "skipsilent on", "q", "qa", "quit", "tabclose"];
+const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "q", "qa", "quit", "skipsilent off", "skipsilent on", "tabclose"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -140,6 +140,7 @@ impl App {
                 (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
+                (":skipsilent on | off".to_string(), "Leave runs of silent filler tracks out of playback (off by default)".to_string()),
             ]);
             self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0 });
             return;
@@ -175,14 +176,10 @@ impl App {
                 }
                 _ => Some(Err("keyline on or keyline off".into())),
             },
-            "skipsilent" => match rest {
-                "on" | "off" => {
-                    self.config.skip_silent = rest == "on";
-                    self.config.save();
-                    Some(Ok(()))
-                }
-                _ => Some(Err("skipsilent on or skipsilent off".into())),
-            },
+            "skipsilent" => Some(super::silent::skip_word(rest).map(|on| {
+                self.config.skip_silent = on;
+                self.config.save();
+            })),
             _ => None,
         }
     }
