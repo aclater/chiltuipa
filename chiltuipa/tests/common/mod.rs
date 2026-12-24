@@ -251,4 +251,3 @@ pub fn whole_disc(root: &Path) {
     }
     wav_as(&place.join("00 Whole disc.wav"), 21, 44_100, 16, &[("TIT2", "Whole disc"), ("TPE1", "Band"), ("TPE2", "Band"), ("TALB", "Whole"), ("TRCK", "8")]);
 }
-

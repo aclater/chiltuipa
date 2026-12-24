@@ -32,6 +32,10 @@ impl App {
 
     /// The groups whose every part is among `ids`.
     fn groups_within(&mut self, ids: &[i64]) -> Vec<Vec<i64>> {
+        // A list of fewer albums than a group has parts cannot hold one: nothing is read for it.
+        if !crate::torn::could_hold_group(ids.len()) {
+            return Vec::new();
+        }
         let present: HashSet<i64> = ids.iter().copied().collect();
         crate::torn::whole_groups(self.groups(), &present)
     }

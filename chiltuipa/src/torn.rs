@@ -50,6 +50,11 @@ pub fn compilation_parts(albums: &[Album], mut rows: impl FnMut(i64) -> Vec<Trac
     chilpa_copies::compilations(&parts)
 }
 
+/// Whether a list of `albums` albums could hold a whole group.
+pub fn could_hold_group(albums: usize) -> bool {
+    albums >= chilpa_copies::LEAST_PARTS
+}
+
 /// The groups of which every part is in `present`: a list that lacks a part
 /// does not show the group as one entry.
 pub fn whole_groups(groups: &[Vec<i64>], present: &HashSet<i64>) -> Vec<Vec<i64>> {
@@ -119,7 +124,6 @@ pub fn in_record_order(rows: &mut [TrackRow]) {
     rows.sort_by(|a, b| (a.disc.max(1), a.number, &a.path).cmp(&(b.disc.max(1), b.number, &b.path)));
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -176,6 +180,11 @@ mod tests {
 
     fn songs(count: usize) -> Vec<Album> {
         (1..=count as i64).map(|n| Album { year: Some(2003), track_count: 1, ..album(n, &format!("Artist {n}"), "Now Music") }).collect()
+    }
+
+    #[test]
+    fn a_list_shorter_than_a_group_is_not_asked_for_groups() {
+        assert!(!could_hold_group(0) && !could_hold_group(2) && could_hold_group(3));
     }
 
     #[test]
