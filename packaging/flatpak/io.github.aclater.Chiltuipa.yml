@@ -44,6 +44,9 @@ modules:
       - install -Dm644 _pkg/THIRD-PARTY-LICENSES.txt /app/share/licenses/io.github.aclater.Chiltuipa/THIRD-PARTY-LICENSES.txt
       - install -Dm644 _pkg/README.md /app/share/doc/io.github.aclater.Chiltuipa/README.md
       - install -Dm644 _pkg/io.github.aclater.Chiltuipa.metainfo.xml /app/share/metainfo/io.github.aclater.Chiltuipa.metainfo.xml
+      - install -Dm644 _pkg/desktop/io.github.aclater.Chiltuipa.desktop /app/share/applications/io.github.aclater.Chiltuipa.desktop
+      - install -Dm644 _pkg/desktop/io.github.aclater.Chiltuipa.svg /app/share/icons/hicolor/scalable/apps/io.github.aclater.Chiltuipa.svg
+      - for s in 16 32 48 64 128 256; do install -Dm644 _pkg/desktop/icons/$s.png /app/share/icons/hicolor/${s}x${s}/apps/io.github.aclater.Chiltuipa.png; done
     sources:
       - type: dir
         path: chilpa-src

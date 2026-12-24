@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>chiltuipa</title>
+  <rect x="4" y="4" width="120" height="120" rx="24" fill="#1d2a3a"/>
+  <path d="M30 40 L58 64 L30 88" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="68" y="66" width="12" height="26" rx="3" fill="#4fd1a5"/>
+  <rect x="84" y="40" width="12" height="52" rx="3" fill="#4fd1a5"/>
+  <rect x="100" y="54" width="12" height="38" rx="3" fill="#4fd1a5"/>
+</svg>
