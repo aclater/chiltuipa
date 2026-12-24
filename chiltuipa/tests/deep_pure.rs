@@ -185,15 +185,17 @@ proptest! {
 
     /// Keys typed among the terminal's answers all come out, in order, and the answers are not touched.
     #[test]
-    fn keys_typed_among_the_answers_are_all_kept(keys in proptest::collection::vec(proptest::sample::select(vec!["a", "Z", "7", " ", "é", "\r", "\x1b[A", "\x1b[5~", "\x1bOB", "\x1b[1;5C", "\x1bx"]), 4), gaps in proptest::collection::vec(0usize..6, 4)) {
+    fn keys_typed_among_the_answers_are_all_kept(keys in proptest::collection::vec(proptest::sample::select(vec!["a", "Z", "7", " ", "é", "\r", "\x1b[A", "\x1b[5~", "\x1bOB", "\x1b[1;5C", "\x1bx", "\x1b", "\x1b]", "\x1bP"]), 6), put in proptest::collection::vec(any::<bool>(), 6)) {
         let answers = ["\x1bP>|VTE(8401)\x1b\\", "\x1b]11;rgb:1e1e/1e1e/2020\x1b\\", "\x1b[4;748;1100t", "\x1b[8;34;110t", "\x1b[?61;1;21;22;28c"];
         let (mut said, mut typed) = (String::new(), String::new());
-        for (at, answer) in answers.iter().enumerate() {
-            for key in keys.iter().take(gaps.get(at).copied().unwrap_or(0).min(keys.len()) % 2) {
-                said.push_str(key);
-                typed.push_str(key);
+        for slot in 0..6 {
+            if put[slot] {
+                said.push_str(keys[slot]);
+                typed.push_str(keys[slot]);
             }
-            said.push_str(answer);
+            if let Some(answer) = answers.get(slot) {
+                said.push_str(answer);
+            }
         }
         let (found, rest) = chiltuipa::typed::split_answers(said.as_bytes());
         prop_assert_eq!(found, answers.concat().into_bytes());
