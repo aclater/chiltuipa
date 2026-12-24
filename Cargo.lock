@@ -858,6 +858,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-remote"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "chilpa-resume"
 version = "0.1.0"
 

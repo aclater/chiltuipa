@@ -13,6 +13,7 @@ terminal's keys into the ones the facade reads.
 - `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
   the caller gives, so that the lock screen and the media widget do not say "Chilpa"
   ([README](../chilpa-media/README.md)).
+- `chilpa-remote` (core crate, no terminal code, no dependency): the control protocol of the player process ([#38](https://github.com/aclater/chiltuipa/issues/38)); here the state model and the mirror (snapshot plus changes, stable item ids, stale answers) ([README](../chilpa-remote/README.md)).
 
 ## Modules
 
