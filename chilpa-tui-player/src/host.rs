@@ -20,7 +20,7 @@
 //! The loop waits on the channel with a timeout and never polls: the engine is asked every
 //! 250 ms while something plays and at most once a second otherwise, and the quiet-period timer
 //! (`idle`) tells how long it may sleep at most. Accepting connections is a thread of its own
-//! that waits in `accept`; at the end the loop wakes it by connecting to the socket itself.
+//! that waits in `poll` on the socket and a wake pipe; at the end the loop saves first and then writes to the pipe, so a socket path that is gone (a logout clears the runtime directory) cannot hold the end up. An accept error never ends the host: it is logged once and tried again after a growing pause (100 ms to 5 s).
 //!
 //! # Limits
 //!
@@ -43,7 +43,7 @@ use std::time::{Duration, Instant};
 
 use chilpa_remote::convert::{self, SnapshotMessages};
 use chilpa_remote::state::{ItemId, Mode, Model, Op, Snapshot, State, MAX_ENQUEUE};
-use chilpa_remote::unix::{Listener, Policy};
+use chilpa_remote::unix::{Listener, TransportError};
 use chilpa_remote::writer::{ClientWriter, SnapshotFn};
 use chilpa_remote::{write_frame, Cmd, CmdResult, Code, Message, RefuseReason, CURRENT};
 
@@ -98,8 +98,8 @@ pub enum EndReason {
     Requested,
     /// The quiet period ran out.
     Quiet,
-    /// The socket stopped accepting; the player cannot be reached any more.
-    AcceptFailed,
+    /// The loop thread died by a panic (a bug); nothing was saved.
+    LoopFailed,
 }
 
 /// How it ended.
@@ -162,16 +162,22 @@ impl Host {
     /// Starts the host on a bound socket. The caller holds the profile lock (it was needed to
     /// bind) for as long as the host runs.
     pub fn start<E: Engine>(listener: Listener, engine: E, config: Config) -> Result<Host, HostError> {
+        let pipe = chilpa_remote::unix::Waker::new().map_err(|e| HostError::Thread(e.kind()))?;
+        Host::start_with(SocketSource { listener, pipe: Arc::new(pipe) }, engine, config)
+    }
+
+    /// Starts the host on any source of connections (a test injects faults through it).
+    pub fn start_with<A: AcceptSource, E: Engine>(source: A, engine: E, config: Config) -> Result<Host, HostError> {
         let (tx, rx) = sync_channel(INBOX);
         let state = State::new(config.player_run);
         let published: Published = Arc::new(Mutex::new(Arc::new(state.snapshot())));
-        let paths = listener.paths().clone();
+        let waker = source.waker();
         let accept_tx = tx.clone();
         let stopping = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let accept_stop = Arc::clone(&stopping);
         let accept = std::thread::Builder::new()
             .name("player-accept".into())
-            .spawn(move || accept_loop(listener, &accept_tx, &accept_stop))
+            .spawn(move || accept_loop(source, &accept_tx, &accept_stop))
             .map_err(|e| HostError::Thread(e.kind()))?;
         let core = Core {
             engine,
@@ -186,7 +192,7 @@ impl Host {
         };
         let thread = std::thread::Builder::new()
             .name("player-loop".into())
-            .spawn(move || core.run(accept, &stopping, &paths))
+            .spawn(move || core.run(accept, &stopping, &*waker))
             .map_err(|e| HostError::Thread(e.kind()))?;
         Ok(Host { handle: HostHandle { tx, published }, thread })
     }
@@ -202,30 +208,77 @@ impl Host {
 
     /// Waits until the host has ended and the socket is gone.
     pub fn wait(self) -> HostEnd {
-        self.thread.join().unwrap_or(HostEnd { reason: EndReason::AcceptFailed, save_failed: true })
+        self.thread.join().unwrap_or(HostEnd { reason: EndReason::LoopFailed, save_failed: true })
     }
 }
 
-/// Accepts until told to stop; ends (and so removes the socket) when it returns.
-fn accept_loop(listener: Listener, tx: &SyncSender<Event>, stopping: &std::sync::atomic::AtomicBool) {
-    use chilpa_remote::unix::TransportError;
+/// Where new connections come from. The socket is the real one; a test puts its own in.
+pub trait AcceptSource: Send + 'static {
+    /// Waits for the next connection. `Ok(None)` means the waker was used: stop.
+    fn accept(&mut self) -> Result<Option<UnixStream>, TransportError>;
+    /// A function that makes a waiting or later [`AcceptSource::accept`] return `Ok(None)`. It
+    /// may be called from any thread, never blocks and must not need the socket path (the file
+    /// may be gone: a logout clears the runtime directory).
+    fn waker(&self) -> Waker;
+}
+
+/// What [`AcceptSource::waker`] gives.
+pub type Waker = Arc<dyn Fn() + Send + Sync>;
+
+struct SocketSource {
+    listener: Listener,
+    pipe: Arc<chilpa_remote::unix::Waker>,
+}
+
+impl AcceptSource for SocketSource {
+    fn accept(&mut self) -> Result<Option<UnixStream>, TransportError> {
+        self.listener.accept_or_wake(&self.pipe)
+    }
+
+    fn waker(&self) -> Waker {
+        let pipe = Arc::clone(&self.pipe);
+        Arc::new(move || pipe.wake())
+    }
+}
+
+/// First pause after an accept error, and the longest.
+const ACCEPT_BACKOFF_MIN: Duration = Duration::from_millis(100);
+const ACCEPT_BACKOFF_MAX: Duration = Duration::from_secs(5);
+/// How long the end waits for the accept thread (it is woken, so this is only a bound).
+const ACCEPT_JOIN: Duration = Duration::from_secs(2);
+
+/// Accepts until woken. No error ends it or the host: a stranger or an interrupted call is
+/// ignored, anything else (no free descriptors, no memory, a broken socket) is logged once,
+/// then it waits 100 ms, doubling to 5 s, and tries again, so the music plays on and new
+/// windows come back as soon as the cause is gone. Ends (and so removes the socket) when
+/// it returns.
+fn accept_loop<A: AcceptSource>(mut source: A, tx: &SyncSender<Event>, stopping: &std::sync::atomic::AtomicBool) {
     use std::sync::atomic::Ordering;
-    loop {
-        match listener.accept() {
-            Ok(stream) => {
-                if stopping.load(Ordering::Acquire) {
-                    return;
-                }
-                if tx.send(Event::Accepted(stream)).is_err() {
+    let mut pause = ACCEPT_BACKOFF_MIN;
+    let mut logged = false;
+    while !stopping.load(Ordering::Acquire) {
+        match source.accept() {
+            Ok(Some(stream)) => {
+                pause = ACCEPT_BACKOFF_MIN;
+                if stopping.load(Ordering::Acquire) || tx.send(Event::Accepted(stream)).is_err() {
                     return;
                 }
             }
+            Ok(None) => return,
             // A stranger was closed on; carry on.
             Err(TransportError::WrongPeer) => {}
             Err(TransportError::Io(io::ErrorKind::Interrupted | io::ErrorKind::ConnectionAborted)) => {}
-            Err(_) => {
-                let _ = tx.send(Event::AcceptFailed);
-                return;
+            Err(e) => {
+                if !logged {
+                    logged = true;
+                    eprintln!("player: accepting a window failed ({e}); the music goes on, trying again");
+                }
+                // In short slices, so that the end does not wait for a long pause.
+                let until = Instant::now() + pause;
+                while Instant::now() < until && !stopping.load(Ordering::Acquire) {
+                    std::thread::sleep(Duration::from_millis(20).min(until.saturating_duration_since(Instant::now())));
+                }
+                pause = (pause * 2).min(ACCEPT_BACKOFF_MAX);
             }
         }
     }
@@ -244,7 +297,7 @@ struct Core<E> {
 }
 
 impl<E: Engine> Core<E> {
-    fn run(mut self, accept: JoinHandle<()>, stopping: &std::sync::atomic::AtomicBool, paths: &chilpa_remote::unix::SocketPaths) -> HostEnd {
+    fn run(mut self, accept: JoinHandle<()>, stopping: &std::sync::atomic::AtomicBool, wake: &(dyn Fn() + Send + Sync)) -> HostEnd {
         self.sync();
         let (reason, save) = loop {
             let now = Instant::now();
@@ -270,11 +323,19 @@ impl<E: Engine> Core<E> {
                 break (EndReason::Quiet, true);
             }
         };
-        // No new window from here: the accept thread ends and takes the socket with it.
-        stopping.store(true, std::sync::atomic::Ordering::Release);
-        let _ = chilpa_remote::unix::connect(paths, Policy::current());
-        let _ = accept.join();
+        // Save first: nothing below may keep the player from writing the queue down.
         let save_failed = save && self.engine.save().is_err();
+        // No new window from here: the accept thread is woken (not through the socket path,
+        // which may be gone), ends and takes the socket with it. The wait has a bound.
+        stopping.store(true, std::sync::atomic::Ordering::Release);
+        wake();
+        let until = Instant::now() + ACCEPT_JOIN;
+        while !accept.is_finished() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        if accept.is_finished() {
+            let _ = accept.join();
+        }
         for c in self.clients.drain() {
             if let Phase::Welcomed { writer, .. } = c.phase {
                 let _ = writer.send(Message::Shutdown { save });
@@ -329,7 +390,6 @@ impl<E: Engine> Core<E> {
             }
             Event::Frame(id, msg) => return self.frame(id, *msg),
             Event::Stop { save } => return Some((EndReason::Requested, save)),
-            Event::AcceptFailed => return Some((EndReason::AcceptFailed, true)),
         }
         None
     }

@@ -32,7 +32,6 @@ pub(crate) enum Event {
     Frame(u64, Box<Message>),
     Gone(u64, Gone),
     Stop { save: bool },
-    AcceptFailed,
 }
 
 /// A token bucket: `per_second` commands a second, and a burst of as many. Whole numbers only

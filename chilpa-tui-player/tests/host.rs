@@ -285,3 +285,42 @@ fn the_engine_is_asked_slowly_when_nothing_happens() {
     let playing = rig.engine.with(|f| f.observes) - before;
     assert!((3..=6).contains(&playing), "{playing} asks in 1.1 s while playing");
 }
+
+#[test]
+fn shutdown_saves_and_ends_although_the_socket_file_is_gone() {
+    // A logout clears the runtime directory; so does `rm`.
+    let mut rig = Rig::start(FakeEngine::new(2, Mode::Playing), |_| {});
+    std::fs::remove_file(rig.paths.socket()).unwrap();
+    let t = Instant::now();
+    rig.handle().shutdown(true);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let host = rig.host.take().unwrap();
+    std::thread::spawn(move || {
+        let _ = tx.send(host.wait());
+    });
+    let end = rx.recv_timeout(Duration::from_secs(5)).expect("the host did not end");
+    assert!(t.elapsed() < Duration::from_secs(1), "{:?}", t.elapsed());
+    assert_eq!(end.reason, EndReason::Requested);
+    assert_eq!(rig.engine.with(|f| f.saved), 1);
+}
+
+#[test]
+fn accept_errors_never_stop_the_music_or_the_host() {
+    use chilpa_remote::unix::TransportError::{Io, NoPlayer};
+    use std::io::ErrorKind::{OutOfMemory, Other, PermissionDenied};
+    let (ours, theirs) = std::os::unix::net::UnixStream::pair().unwrap();
+    // Descriptors used up, no memory, something odd; then a window gets in.
+    let source = ScriptSource::new(vec![Err(Io(Other)), Err(Io(OutOfMemory)), Err(NoPlayer), Err(Io(PermissionDenied)), Ok(ours)]);
+    let asked = std::sync::Arc::clone(&source.asked);
+    let engine = FakeEngine::new(3, Mode::Playing);
+    let host = chilpa_tui_player::Host::start_with(source, engine.clone(), chilpa_tui_player::Config::new("test", 5)).unwrap();
+    let mut w = Win::join(theirs);
+    assert!(asked.load(Ordering::Relaxed) >= 5);
+    // The pauses grew: four errors take at least 100 + 200 + 400 + 800 ms, and not a busy loop.
+    assert!(!host.has_ended());
+    assert_eq!(engine.with(|f| f.mode), Mode::Playing);
+    assert!(ok(w.call(Cmd::Pause)));
+    host.handle().shutdown(true);
+    assert_eq!(host.wait().reason, EndReason::Requested);
+    assert_eq!(engine.with(|f| f.saved), 1);
+}

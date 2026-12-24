@@ -67,8 +67,6 @@ pub struct Observed {
     pub now_playing: Option<ObservedText>,
 }
 
-type Ident = (u64, Option<u64>);
-
 impl State {
     /// Compares the engine's state with the model and returns the changes that make the model
     /// equal to it (the model is updated, `seq` goes up by one for each). `now` is the time of
@@ -181,38 +179,83 @@ impl State {
 
     /// Pairs each observed entry with the id of an entry of the model, or a new id. Returns the
     /// id for every observed entry and whether it is new.
+    ///
+    /// An entry with an engine key is paired by that key alone, wherever it stands: the key is
+    /// what the engine says is the same entry, so two entries of one track are never mixed up
+    /// (queue `[A1, A2, B]`, `A1` removed: `A2` keeps its id). A key that shows twice in one
+    /// observation is used once; the second entry is new and gets no key. Only entries without
+    /// a key are paired by track: one still at its place is its own, the rest take the first
+    /// free keyless entry of the same track in order. That second way cannot tell twins apart
+    /// (removing the first of two equal tracks leaves the first one's id on the survivor, and
+    /// the last is dropped), which is why an engine should give keys.
     fn pair(&mut self, queue: &[ObservedItem]) -> Vec<(ItemId, bool)> {
-        let ident = |s: &State, q: &QueueItem| -> Ident { (q.track, s.keys.get(&q.id).copied()) };
+        // The usual case, nothing moved: every entry is still at its place with its key (or, with
+        // no key, its track). No maps needed.
+        let same = queue.len() == self.model.queue.len()
+            && queue.iter().zip(&self.model.queue).all(|(it, m)| match (it.key, self.keys.get(&m.id)) {
+                (Some(a), Some(b)) => a == *b && it.track == m.track,
+                (None, None) => it.track == m.track,
+                _ => false,
+            });
+        if same {
+            return self.model.queue.iter().map(|m| (m.id, false)).collect();
+        }
         let mut assigned: Vec<Option<ItemId>> = vec![None; queue.len()];
         let mut used: HashSet<ItemId> = HashSet::new();
-        // An entry still at its place is its own.
+        // Keyed entries of the model, by key (the first one if a key was ever doubled).
+        let mut by_key: HashMap<u64, (ItemId, u64)> = HashMap::new();
+        for m in &self.model.queue {
+            if let Some(k) = self.keys.get(&m.id) {
+                by_key.entry(*k).or_insert((m.id, m.track));
+            }
+        }
+        // An observed entry counts as keyless if it has no key or if its key came earlier in this
+        // observation (a fault of the engine; the entry is then paired like one without a key).
+        let mut seen: HashSet<u64> = HashSet::new();
+        let mut keyless: Vec<bool> = Vec::with_capacity(queue.len());
         for (i, it) in queue.iter().enumerate() {
+            let first = it.key.is_some_and(|k| seen.insert(k));
+            keyless.push(!first);
+            if let (true, Some(k)) = (first, it.key) {
+                // A key that now stands for another track is not the same entry.
+                if let Some((id, _)) = by_key.remove(&k).filter(|(_, track)| *track == it.track) {
+                    assigned[i] = Some(id);
+                    used.insert(id);
+                }
+            }
+        }
+        // Without a key: an entry still at its place is its own.
+        for (i, it) in queue.iter().enumerate() {
+            if !keyless[i] || assigned[i].is_some() {
+                continue;
+            }
             if let Some(m) = self.model.queue.get(i) {
-                if ident(self, m) == (it.track, it.key) {
+                if !self.keys.contains_key(&m.id) && !used.contains(&m.id) && m.track == it.track {
                     assigned[i] = Some(m.id);
                     used.insert(m.id);
                 }
             }
         }
-        // The others take the first free entry of the same identity.
-        let mut pool: HashMap<Ident, VecDeque<ItemId>> = HashMap::new();
+        // The others take the first free keyless entry of the same track.
+        let mut pool: HashMap<u64, VecDeque<ItemId>> = HashMap::new();
         for m in &self.model.queue {
-            if !used.contains(&m.id) {
-                pool.entry(ident(self, m)).or_default().push_back(m.id);
+            if !used.contains(&m.id) && !self.keys.contains_key(&m.id) {
+                pool.entry(m.track).or_default().push_back(m.id);
             }
         }
         let mut out = Vec::with_capacity(queue.len());
         for (i, it) in queue.iter().enumerate() {
             let hit = match assigned[i] {
                 Some(id) => Some(id),
-                None => pool.get_mut(&(it.track, it.key)).and_then(VecDeque::pop_front),
+                None if keyless[i] => pool.get_mut(&it.track).and_then(VecDeque::pop_front),
+                None => None,
             };
             match hit {
                 Some(id) => out.push((id, false)),
                 None => {
                     let id = ItemId(self.next_id);
                     self.next_id += 1;
-                    if let Some(k) = it.key {
+                    if let (false, Some(k)) = (keyless[i], it.key) {
                         self.keys.insert(id, k);
                     }
                     out.push((id, true));

@@ -302,3 +302,40 @@ impl Win {
         }
     }
 }
+
+/// An injected source of connections: what it holds is handed out one by one (errors included),
+/// then it waits until woken. No descriptors of the test process are used up.
+pub struct ScriptSource {
+    script: std::collections::VecDeque<Result<UnixStream, chilpa_remote::unix::TransportError>>,
+    rx: std::sync::mpsc::Receiver<()>,
+    tx: Mutex<std::sync::mpsc::Sender<()>>,
+    pub asked: Arc<AtomicUsize>,
+}
+
+impl ScriptSource {
+    pub fn new(script: Vec<Result<UnixStream, chilpa_remote::unix::TransportError>>) -> ScriptSource {
+        let (tx, rx) = std::sync::mpsc::channel();
+        ScriptSource { script: script.into(), rx, tx: Mutex::new(tx), asked: Arc::new(AtomicUsize::new(0)) }
+    }
+}
+
+impl chilpa_tui_player::AcceptSource for ScriptSource {
+    fn accept(&mut self) -> Result<Option<UnixStream>, chilpa_remote::unix::TransportError> {
+        self.asked.fetch_add(1, Ordering::Relaxed);
+        match self.script.pop_front() {
+            Some(r) => r.map(Some),
+            None => {
+                let _ = self.rx.recv();
+                Ok(None)
+            }
+        }
+    }
+
+    fn waker(&self) -> chilpa_tui_player::host::Waker {
+        let tx = self.tx.lock().unwrap().clone();
+        let tx = Mutex::new(tx);
+        Arc::new(move || {
+            let _ = tx.lock().unwrap().send(());
+        })
+    }
+}

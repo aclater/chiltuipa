@@ -401,6 +401,82 @@ impl Listener {
     pub fn close(self) {}
 }
 
+
+/// A way to wake a thread that waits in [`Listener::accept_or_wake`], without touching the
+/// socket path (which may be gone). It is a pipe: portable, and `poll` waits on it together with
+/// the listener. Cheap to share behind an `Arc`.
+#[derive(Debug)]
+pub struct Waker {
+    read: std::os::unix::io::OwnedFd,
+    write: std::os::unix::io::OwnedFd,
+}
+
+impl Waker {
+    pub fn new() -> io::Result<Waker> {
+        use std::os::unix::io::{FromRawFd, OwnedFd};
+        let mut fds = [0 as libc::c_int; 2];
+        // SAFETY: `fds` has room for the two descriptors pipe(2) writes.
+        if unsafe { libc::pipe(fds.as_mut_ptr()) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: pipe(2) just made both descriptors and nothing else owns them.
+        let (read, write) = unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) };
+        for fd in [&read, &write] {
+            let raw = fd.as_raw_fd();
+            // SAFETY: fcntl on a descriptor this function owns; flags only.
+            let ok = unsafe {
+                let fl = libc::fcntl(raw, libc::F_GETFL);
+                libc::fcntl(raw, libc::F_SETFL, fl | libc::O_NONBLOCK) != -1
+                    && libc::fcntl(raw, libc::F_SETFD, libc::FD_CLOEXEC) != -1
+            };
+            if !ok {
+                return Err(io::Error::last_os_error());
+            }
+        }
+        Ok(Waker { read, write })
+    }
+
+    /// Makes every wait on this waker return, now and from now on. Never blocks.
+    pub fn wake(&self) {
+        let byte = 1u8;
+        // SAFETY: writes one byte from a valid buffer to a descriptor this value owns. A full
+        // pipe (EAGAIN) already means "woken", so the result is not needed.
+        let _ = unsafe { libc::write(self.write.as_raw_fd(), (&byte as *const u8).cast(), 1) };
+    }
+}
+
+impl Listener {
+    /// Waits for a connection from the same user, or for `waker`: `Ok(None)` means woken. The
+    /// listener is made non-blocking by this call. Errors are as for [`Listener::accept`].
+    pub fn accept_or_wake(&self, waker: &Waker) -> Result<Option<UnixStream>> {
+        self.inner.set_nonblocking(true)?;
+        loop {
+            let mut fds = [
+                libc::pollfd { fd: waker.read.as_raw_fd(), events: libc::POLLIN, revents: 0 },
+                libc::pollfd { fd: self.inner.as_raw_fd(), events: libc::POLLIN, revents: 0 },
+            ];
+            // SAFETY: `fds` is a valid array of two pollfd for the length given.
+            let r = unsafe { libc::poll(fds.as_mut_ptr(), 2, -1) };
+            if r < 0 {
+                let e = io::Error::last_os_error();
+                if e.kind() == io::ErrorKind::Interrupted {
+                    continue;
+                }
+                return Err(e.into());
+            }
+            if fds[0].revents != 0 {
+                return Ok(None);
+            }
+            if fds[1].revents != 0 {
+                match self.accept_as(self.policy.uid) {
+                    Err(TransportError::Io(io::ErrorKind::WouldBlock)) => {}
+                    r => return r.map(Some),
+                }
+            }
+        }
+    }
+}
+
 impl Drop for Listener {
     fn drop(&mut self) {
         // Only the file this listener made: a newer player may already have renamed its own over it.

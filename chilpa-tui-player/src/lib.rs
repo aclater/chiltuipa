@@ -18,4 +18,4 @@ pub mod host;
 pub mod idle;
 
 pub use engine::{Engine, EngineError, EnqueueAt, PlayerCmd, QueueCmd};
-pub use host::{Config, EndReason, Host, HostEnd, HostError, HostHandle};
+pub use host::{AcceptSource, Config, EndReason, Host, HostEnd, HostError, HostHandle};

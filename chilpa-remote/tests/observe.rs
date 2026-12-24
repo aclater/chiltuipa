@@ -246,3 +246,97 @@ proptest! {
         }
     }
 }
+
+fn ids(s: &State) -> Vec<u64> {
+    s.model().queue.iter().map(|x| x.id.0).collect()
+}
+
+#[test]
+fn removing_the_first_twin_keeps_the_id_of_the_second() {
+    let mut s = State::new(1);
+    let t = Instant::now();
+    let q = vec![item(7, 1), item(7, 2), item(8, 3)];
+    s.observe(&observed(&q, None, Mode::Stopped, 0), t);
+    let [a1, a2, b] = <[u64; 3]>::try_from(ids(&s)).unwrap();
+    let ev = s.observe(&observed(&q[1..], None, Mode::Stopped, 0), t);
+    assert_eq!(ids(&s), vec![a2, b]);
+    assert!(matches!(&ev[..], [e] if e.change == Change::QueueRemove { ids: vec![chilpa_remote::state::ItemId(a1)] }), "{ev:?}");
+    // The first twin's id is gone for good, so a later Remove of it (the host answers Stale) cannot reach A2.
+    assert!(s.model().index_of(chilpa_remote::state::ItemId(a1)).is_none());
+    assert!(s.model().index_of(chilpa_remote::state::ItemId(a2)).is_some());
+}
+
+#[test]
+fn a_move_and_a_shuffle_of_twins_keep_the_ids_by_key() {
+    let mut s = State::new(1);
+    let t = Instant::now();
+    let q = vec![item(7, 1), item(7, 2), item(8, 3), item(7, 4)];
+    s.observe(&observed(&q, None, Mode::Stopped, 0), t);
+    let id: HashMap<u64, u64> = q.iter().zip(ids(&s)).map(|(o, i)| (o.key.unwrap(), i)).collect();
+    // Move the second twin to the end, then reverse.
+    let moved = vec![q[0], q[2], q[3], q[1]];
+    s.observe(&observed(&moved, None, Mode::Stopped, 0), t);
+    assert_eq!(ids(&s), moved.iter().map(|o| id[&o.key.unwrap()]).collect::<Vec<_>>());
+    let rev: Vec<_> = moved.iter().rev().copied().collect();
+    s.observe(&observed(&rev, None, Mode::Stopped, 0), t);
+    assert_eq!(ids(&s), rev.iter().map(|o| id[&o.key.unwrap()]).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_key_twice_in_one_observation_does_not_panic_and_the_model_matches() {
+    let mut s = State::new(1);
+    let t = Instant::now();
+    let q = vec![item(7, 1), item(7, 1), item(8, 3)];
+    let mut m = start(&s);
+    for _ in 0..3 {
+        let ev = s.observe(&observed(&q, None, Mode::Stopped, 0), t);
+        feed(&mut m, ev);
+        assert_eq!(m.model().unwrap(), s.model());
+        assert_eq!(s.model().queue.iter().map(|x| x.track).collect::<Vec<_>>(), vec![7, 7, 8]);
+    }
+    // And the doubled key can go away again.
+    let ev = s.observe(&observed(&q[1..], None, Mode::Stopped, 0), t);
+    feed(&mut m, ev);
+    assert_eq!(m.model().unwrap(), s.model());
+}
+
+#[test]
+fn without_keys_equal_tracks_are_paired_in_order() {
+    let mut s = State::new(1);
+    let t = Instant::now();
+    let q = vec![ObservedItem { track: 7, key: None }, ObservedItem { track: 7, key: None }, ObservedItem { track: 8, key: None }];
+    s.observe(&observed(&q, None, Mode::Stopped, 0), t);
+    let [a1, _a2, b] = <[u64; 3]>::try_from(ids(&s)).unwrap();
+    s.observe(&observed(&q[1..], None, Mode::Stopped, 0), t);
+    // Documented: without keys the survivor keeps the first twin's id.
+    assert_eq!(ids(&s), vec![a1, b]);
+}
+
+#[test]
+fn a_doubled_key_does_not_churn_the_queue_on_every_observation() {
+    let mut s = State::new(1);
+    let t = Instant::now();
+    let q = vec![item(7, 1), item(7, 1), item(8, 3)];
+    s.observe(&observed(&q, None, Mode::Stopped, 0), t);
+    let before = ids(&s);
+    for _ in 0..3 {
+        assert!(s.observe(&observed(&q, None, Mode::Stopped, 0), t).is_empty());
+        assert_eq!(ids(&s), before);
+    }
+}
+
+#[test]
+fn a_key_that_now_stands_for_another_track_is_a_new_entry() {
+    let mut s = State::new(1);
+    let t = Instant::now();
+    let mut m = start(&s);
+    let ev = s.observe(&observed(&[item(7, 1), item(8, 2)], None, Mode::Stopped, 0), t);
+    feed(&mut m, ev);
+    let before = ids(&s);
+    let ev = s.observe(&observed(&[item(9, 1), item(8, 2)], None, Mode::Stopped, 0), t);
+    feed(&mut m, ev);
+    assert_eq!(m.model().unwrap(), s.model());
+    assert_eq!(s.model().queue.iter().map(|x| x.track).collect::<Vec<_>>(), vec![9, 8]);
+    assert_ne!(ids(&s)[0], before[0]);
+    assert_eq!(ids(&s)[1], before[1]);
+}
