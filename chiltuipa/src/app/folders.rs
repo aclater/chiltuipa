@@ -239,7 +239,8 @@ impl App {
     /// open the key is left alone.
     pub(super) fn folders_open_key(&mut self, event: &KeyEvent) -> bool {
         let shifted = event.modifiers.is_empty() || event.modifiers == KeyModifiers::SHIFT;
-        if event.code != KeyCode::Char('T') || !shifted || self.menu.is_some() || self.sheet.is_some() || self.pending_z {
+        let letter = matches!(event.code, KeyCode::Char('T')) || (event.code == KeyCode::Char('t') && event.modifiers == KeyModifiers::SHIFT);
+        if !letter || !shifted || self.menu.is_some() || self.sheet.is_some() || self.pending_z {
             return false;
         }
         self.open_folders();
