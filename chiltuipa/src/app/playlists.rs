@@ -55,7 +55,7 @@ impl App {
     pub(super) fn selected_playlist(&mut self) -> Option<(i64, String)> {
         let at = self.tabs.current();
         if self.queue.is_none() && at.screen == Screen::Playlist {
-            return self.api.playlist(at.id).map(|p| (p.id, p.name));
+            return self.api.playlist(at.id).map(|p| (p.id, Self::shown_name(&p)));
         }
         let cursor = self.page().cursor;
         match self.item(cursor) {
@@ -233,7 +233,7 @@ impl App {
     }
 
     fn add_to(&mut self, id: i64, ids: &[i64]) {
-        let name = self.api.playlist(id).map(|p| p.name).unwrap_or_default();
+        let name = self.api.playlist(id).map(|p| Self::shown_name(&p)).unwrap_or_default();
         let owner = self.owner_of_playlist(id);
         let result = self.api.add_track_ids_to_playlist(id, ids);
         self.notice = match owner {

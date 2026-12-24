@@ -27,7 +27,7 @@ impl App {
     }
 
     /// A playlist's name as drawn: the library's own as it is, a server's or plugin's made plain.
-    fn shown_name(playlist: &Playlist) -> String {
+    pub(super) fn shown_name(playlist: &Playlist) -> String {
         if playlist.mixed { playlist.name.clone() } else { plain(&playlist.name, 120) }
     }
 
