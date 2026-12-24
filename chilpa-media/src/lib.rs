@@ -83,3 +83,5 @@ impl Handle {
     /// Nothing to tell.
     pub fn seeked(&self, _: Duration) {}
 }
+
+// throwaway proof: a change in a lower crate
