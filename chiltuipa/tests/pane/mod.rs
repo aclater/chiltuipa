@@ -16,10 +16,15 @@ impl Pane {
         Command::new("tmux").arg("-S").arg(&self.socket).args(args).output().expect("tmux is needed for this test")
     }
 
+    /// Keys one after the other. Escape has a pause after it: with a key in the
+    /// same read, a terminal program takes the two for Alt and that key.
     pub fn keys(&self, keys: &[&str]) {
-        let mut args = vec!["send-keys", "-t", "chilpa"];
-        args.extend(keys);
-        assert!(self.tmux(&args).status.success());
+        for key in keys {
+            assert!(self.tmux(&["send-keys", "-t", "chilpa", key]).status.success());
+            if *key == "Escape" {
+                std::thread::sleep(Duration::from_millis(150));
+            }
+        }
     }
 
     /// The same key `times` times, in one command.

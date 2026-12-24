@@ -1,0 +1,68 @@
+# A library of many thousand tracks, made by chiltuipa/tests/synth: scan time,
+# time to the first screen, search, paging through every row and peak memory,
+# each against a written limit in .github/limits/large-library.toml. Pull
+# requests run the 1,000-track version; the other sizes run weekly, before a
+# release and on request.
+name: large-library
+
+on:
+  pull_request:
+    paths:
+      - "chiltuipa/**"
+      - ".github/limits/large-library.toml"
+      - ".github/workflows/large-library.yml"
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 3 * * 6"
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      measure:
+        description: "Measure and write the numbers, without judging them (to choose a new limit; never to pass a failing one)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_STABLE: 1.100.0
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  large-library:
+    name: large library (${{ matrix.tracks }} tracks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tracks: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'push') && '[1000]' || '[1000, 10000, 100000]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: large-library
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The music is made by chiltuipa/tests/synth/mod.rs and is the same for
+      # the same file; a change of that file makes a new one.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/synthetic-music
+          key: synthetic-music-${{ hashFiles('chiltuipa/tests/synth/mod.rs') }}-${{ matrix.tracks }}
+      - name: scan, start, search, scroll, memory
+        env:
+          LARGE_LIBRARY_TRACKS: ${{ matrix.tracks }}
+          LARGE_LIBRARY_DIR: ${{ runner.temp }}/synthetic-music
+          LARGE_LIBRARY_MEASURE_ONLY: ${{ inputs.measure && '1' || '0' }}
+        run: cargo test --locked --release --test large_library -- --ignored --nocapture

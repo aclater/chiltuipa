@@ -205,7 +205,7 @@ fn a_large_library_scans_starts_searches_scrolls_and_stays_small() {
     }
     println!("{table}");
     let _ = std::fs::remove_dir_all(&root);
-    if std::env::var_os("LARGE_LIBRARY_MEASURE_ONLY").is_none() {
+    if std::env::var("LARGE_LIBRARY_MEASURE_ONLY").map_or(true, |v| v != "1") {
         assert!(limits.is_some(), "no limits written for [{section}] in .github/limits/large-library.toml");
         assert!(failed.is_empty(), "over the limits:\n{}", failed.join("\n"));
     }

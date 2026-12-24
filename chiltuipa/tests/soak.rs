@@ -267,7 +267,7 @@ fn it_runs_for_hours_without_a_leak_a_crash_or_an_idle_cost() {
     }
     drop(pane);
     let _ = std::fs::remove_dir_all(&root);
-    if std::env::var_os("SOAK_MEASURE_ONLY").is_none() {
+    if std::env::var("SOAK_MEASURE_ONLY").map_or(true, |v| v != "1") {
         assert!(limits.is_some(), "no limits written for [{profile}] in .github/limits/soak.toml");
         assert!(failed.is_empty(), "the soak failed:\n{}", failed.join("\n"));
     }
