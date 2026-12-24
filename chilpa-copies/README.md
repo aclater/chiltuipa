@@ -20,6 +20,14 @@ The copies of an album as one entry, and the best copy of it. Plain rows in, pla
 - An extracted SACD in a folder that is neither the image's folder nor under it is its own copy.
 - Reading the library or the files, the choice's storage, drawing, and the text a user reads (the crate returns data; there is no user-visible string, so no `chilpa_i18n`).
 
+## Text in the answer
+
+`Album.title`, `Album.artist`, `Copy.id` and `Copy.places` are tag text and paths as the files wrote them, not cleaned. The caller must strip control characters and cut them to the column width before drawing, as chiltuipa does with `ui::fit` for tags (architecture invariant 1). No call site exists yet; the terminal part must do it and test it.
+
+## Cost
+
+Work is linear in the number of tracks (with sorting): hash maps and a first-fit search instead of scans, so 100,000 tracks under one album key in any layout (many folders, one folder with many formats, many images) take a second or two. `tests/scale.rs` checks three such shapes against a time bound.
+
 ## Needed from Chilpa
 
 Nothing at build time. The terminal part reads `chilpa_api::TrackRow` and fills `Track` (`quality.tier` is `Tier` of `chilpa_api::Quality`, same order).

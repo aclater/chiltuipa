@@ -14,6 +14,7 @@ written or not running).
 | A key does the wrong thing in one of the three keymaps | `tests/keys.rs` | `cargo test --locked` | exists |
 | Cover resizing darkens or distorts | `tests/scaling.rs` | `cargo test --locked` | exists |
 | Several editions in one folder play songs twice | `tests/editions.rs` | `cargo test --locked` | exists |
+| One album shown as several, a copy chosen wrongly, an album merged with another, a track lost or shown twice | `chilpa-copies`: unit tests of the spelling and ranking rules, fixtures of tag mess, property tests (input order, each track once, no merge, no split), and a 100,000-track test in three shapes with a time bound | `cargo test -p chilpa-copies --locked` | exists |
 | The whole program fails in a real terminal, or plays the wrong thing | `tests/end_to_end.rs`: the program in a `tmux` pane, keys in, screen out, plays to Chilpa's file output; the played samples are compared with the file | `cargo test --locked` (needs `tmux`) | exists |
 | Lint, documentation, minimum Rust version, dependency advisories, licences and sources | clippy, rustdoc, `cargo deny`, workflow linters | CI on every pull request | runs in `ci.yml`; also daily |
 | Tests pass only on x86-64 | The same tests on ARM | CI | runs in `ci.yml` (x86-64 and ARM64) |

@@ -14,6 +14,7 @@
 //! What counts as one album, what as one copy, what is out of scope: see the
 //! README.
 
+mod fit;
 mod group;
 mod key;
 mod rank;
@@ -45,7 +46,10 @@ pub struct Track {
     pub image: bool,
 }
 
-/// One record: every copy of it the rows hold.
+/// One record: every copy of it the rows hold. `title`, `artist` and the
+/// `id` and `places` of its copies are tag text and paths as the files wrote
+/// them: whoever draws them must strip control characters and cut them to
+/// the width first (chiltuipa's `ui::fit`); this crate does not.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Album {
     /// The same for the same record, in any order of rows: credit and title

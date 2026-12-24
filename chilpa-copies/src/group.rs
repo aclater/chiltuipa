@@ -2,10 +2,11 @@
 //! sorted by id and builds its maps in sorted order, so the answer does not
 //! depend on the order the rows came in.
 
+use crate::fit::FirstFit;
 use crate::key::{credit_key, place_of, title_key, words, VARIOUS};
 use crate::rank::{compare, partial, weaker};
 use crate::{Album, Copy, Quality, Tier, Track};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// A place in the record: disc, number (`u32::MAX` when the file has none),
 /// and for such a file its title.
@@ -64,15 +65,29 @@ pub fn pick<'a>(album: &'a Album, remembered: Option<&str>) -> &'a Copy {
 }
 
 /// Extracted DSD files in or under the folder of an SACD image are the
-/// image's copy: they take its place.
+/// image's copy: they take its place. The nearest folder of an image above
+/// (or at) a file's folder is found by walking up its path, once for each
+/// folder.
 fn join_images(rows: &mut [Row]) {
-    let images: BTreeSet<String> = rows.iter().filter(|r| r.track.image).map(|r| r.place.clone()).collect();
+    let images: HashSet<String> = rows.iter().filter(|r| r.track.image).map(|r| r.place.clone()).collect();
     if images.is_empty() {
         return;
     }
+    let mut found: HashMap<String, Option<String>> = HashMap::new();
     for row in rows.iter_mut().filter(|r| !r.track.image && r.track.quality.tier == Tier::Dsd) {
-        let inside = |image: &&String| row.place == **image || row.place.strip_prefix(image.as_str()).is_some_and(|rest| rest.starts_with('/'));
-        if let Some(image) = images.iter().filter(inside).max_by_key(|i| i.len()) {
+        let image = found.entry(row.place.clone()).or_insert_with(|| {
+            let mut at = row.place.as_str();
+            loop {
+                if images.contains(at) {
+                    return Some(at.to_string());
+                }
+                match at.rfind('/') {
+                    Some(cut) => at = &at[..cut],
+                    None => return images.contains("").then(String::new),
+                }
+            }
+        });
+        if let Some(image) = image {
             row.place = image.clone();
         }
     }
@@ -129,12 +144,15 @@ fn album(key: String, credit: &str, rows: &[&Row]) -> Album {
     for row in rows {
         places.entry(row.place.as_str()).or_default().push(row);
     }
-    let mut parts: Vec<Part> = places.into_iter().flat_map(|(place, rows)| parts_of(place, &rows)).collect();
-    parts.sort_by(|a, b| coverage(&b.rows).cmp(&coverage(&a.rows)).then_with(|| a.id.cmp(&b.id)));
+    let mut parts: Vec<(usize, Part)> = places.into_iter().flat_map(|(place, rows)| parts_of(place, &rows)).map(|p| (coverage(&p.rows), p)).collect();
+    parts.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.id.cmp(&b.1.id)));
     // Parts with no disc in common are the discs of one set.
+    let mut fit: FirstFit<u16> = FirstFit::new();
     let mut sets: Vec<Vec<Part>> = Vec::new();
-    for part in parts {
-        match sets.iter_mut().find(|set| set.iter().all(|p| p.discs.is_disjoint(&part.discs))) {
+    for (_, part) in parts {
+        let at = fit.first(part.discs.iter());
+        fit.block(at, part.discs.iter());
+        match sets.get_mut(at) {
             Some(set) => set.push(part),
             None => sets.push(vec![part]),
         }
@@ -176,13 +194,14 @@ fn parts_of<'a>(place: &str, rows: &[&'a Row<'a>]) -> Vec<Part<'a>> {
         };
         by_format.entry(sig).or_default().push(row);
     }
-    let mut formats: Vec<(String, Vec<&Row>)> = by_format.into_iter().collect();
-    formats.sort_by(|a, b| best_grade(&b.1).cmp(&best_grade(&a.1)).then_with(|| a.0.cmp(&b.0)));
+    let mut formats: Vec<(crate::Grade, String, Vec<&Row>)> = by_format.into_iter().map(|(sig, rows)| (best_grade(&rows), sig, rows)).collect();
+    formats.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    let mut fit: FirstFit<Slot> = FirstFit::new();
     let mut parts: Vec<Part> = Vec::new();
-    for (sig, rows) in formats {
-        let slots: HashSet<&Slot> = rows.iter().map(|r| &r.slot).collect();
-        let held = |part: &Part| part.rows.iter().all(|r| !slots.contains(&r.slot));
-        match parts.iter_mut().find(|p| held(p)) {
+    for (_, sig, rows) in formats {
+        let at = fit.first(rows.iter().map(|r| &r.slot));
+        fit.block(at, rows.iter().map(|r| &r.slot));
+        match parts.get_mut(at) {
             Some(part) => {
                 part.discs.extend(rows.iter().map(|r| r.disc));
                 part.rows.extend(rows);
@@ -200,8 +219,9 @@ fn best_grade(rows: &[&Row]) -> crate::Grade {
 fn copy_of(set: &[Part]) -> Copy {
     let rows: Vec<&Row> = set.iter().flat_map(|p| p.rows.iter().copied()).collect();
     let mut places: Vec<String> = Vec::new();
+    let mut seen: HashSet<&str> = HashSet::new();
     for part in set {
-        if !places.contains(&part.place) {
+        if seen.insert(part.place.as_str()) {
             places.push(part.place.clone());
         }
     }

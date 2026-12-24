@@ -34,26 +34,30 @@ fn disc_word(word: &str) -> bool {
     ["cd", "disc", "disk"].iter().any(|p| word.strip_prefix(p).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())))
 }
 
+/// `text` with the bracketed notes taken out, in one pass.
+fn without_notes(text: &str, open: char, close: char) -> String {
+    let (mut out, mut rest) = (String::with_capacity(text.len()), text);
+    while let Some(start) = rest.find(open) {
+        let Some(len) = rest[start..].find(close) else { break };
+        let end = start + len;
+        if is_note(&rest[start + open.len_utf8()..end]) {
+            out.push_str(&rest[..start]);
+            out.push(' ');
+        } else {
+            out.push_str(&rest[..end + close.len_utf8()]);
+        }
+        rest = &rest[end + close.len_utf8()..];
+    }
+    out.push_str(rest);
+    out
+}
+
 /// The album title as one spelling: notes in brackets or after a dash taken
 /// out, a leading year and a leading "the" dropped.
 pub fn title_key(title: &str) -> String {
     let mut base = title.trim().to_string();
-    loop {
-        let mut changed = false;
-        for (open, close) in [('(', ')'), ('[', ']'), ('{', '}')] {
-            if let Some(start) = base.find(open) {
-                if let Some(end) = base[start..].find(close).map(|end| start + end) {
-                    if is_note(&base[start + open.len_utf8()..end]) {
-                        base.replace_range(start..end + close.len_utf8(), " ");
-                        changed = true;
-                        break;
-                    }
-                }
-            }
-        }
-        if !changed {
-            break;
-        }
+    for (open, close) in [('(', ')'), ('[', ']'), ('{', '}')] {
+        base = without_notes(&base, open, close);
     }
     for separator in [" - ", " \u{2013} ", " \u{2014} "] {
         if let Some((head, tail)) = base.rsplit_once(separator) {

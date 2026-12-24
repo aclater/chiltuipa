@@ -118,3 +118,28 @@ fn a_track_with_no_album_is_not_joined_to_others_of_its_artist() {
 fn nothing_in_nothing_out() {
     assert!(group(&[]).is_empty());
 }
+
+#[test]
+fn the_same_track_id_twice_counts_once() {
+    let mut rows = fixture("sacd_image");
+    let again = rows[0].clone();
+    rows.push(again);
+    let albums = group(&rows);
+    let mut want: Vec<i64> = fixture("sacd_image").iter().map(|t| t.id).collect();
+    want.sort_unstable();
+    assert_eq!(ids(&albums), want, "a repeated id is one track");
+}
+
+#[test]
+fn the_same_song_twice_in_one_folder_and_format_is_one_copy_with_an_also() {
+    // Three files, one folder, one format: song 1, song 1 again, song 2.
+    let row = |id: i64, number: u16, name: &str| chilpa_copies::Track {
+        id, album: "A".into(), album_artist: "B".into(), artist: "B".into(), disc: 1, number, title: format!("Song {number}"),
+        path: format!("/m/a/{name}"), quality: common::quality("FLAC/16/44100"), image: false,
+    };
+    let albums = group(&[row(1, 1, "1.flac"), row(2, 1, "1 copy.flac"), row(3, 2, "2.flac")]);
+    assert_eq!(albums.len(), 1);
+    assert_eq!(albums[0].copies.len(), 1);
+    assert_eq!(albums[0].copies[0].tracks, [1, 3]);
+    assert_eq!(albums[0].copies[0].also, [2]);
+}
