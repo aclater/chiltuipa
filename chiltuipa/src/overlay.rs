@@ -29,9 +29,11 @@ const NAME: &str = "chilpa";
 const OWN_SETTINGS: &[&str] = &["ui.", "layout", "visualizer", "window.", "library.scanPolicies", "library.scanIntent"];
 
 /// Settings this program saves itself (the output it plays to, its language, the
-/// order of albums, the last folder): they start as Chilpa's value and are
-/// the program's own from then on, or the next start would undo them.
-const SEEDED_SETTINGS: &[&str] = &["output", "language", "album_sort", "last_folder"];
+/// order of albums, the last folder, the volume and its mute): they start as
+/// Chilpa's value and are the program's own from then on, or the next start
+/// would undo them (#208: the volume was written here and rebuilt from
+/// Chilpa's file, which this program never writes, at every start).
+const SEEDED_SETTINGS: &[&str] = &["output", "language", "album_sort", "last_folder", "playback.volume", "playback.muted"];
 
 /// The one `ui.` setting that is Chilpa's choice and not the program's: the
 /// sections of the home page. It follows Chilpa's settings file on every

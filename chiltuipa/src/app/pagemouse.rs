@@ -19,6 +19,8 @@ impl App {
         self.leave_page();
         self.sheet = None;
         self.menu = None;
+        self.picker = None;
+        self.confirm = None;
         self.queue = None;
         self.immersive = false;
         if std::mem::take(&mut self.rating.waiting) {

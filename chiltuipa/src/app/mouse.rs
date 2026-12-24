@@ -159,7 +159,7 @@ impl App {
         let now = self.pointer.started.elapsed().as_millis() as u64;
         let act = self.pointer.mouse.handle(&self.pointer.map, pointer, now);
         // A line being typed, a menu or a sheet is answered by its own keys.
-        let Some(act) = act.filter(|_| self.command.is_none() && self.menu.is_none() && self.sheet.is_none()) else { return false };
+        let Some(act) = act.filter(|_| self.command.is_none() && self.menu.is_none() && self.sheet.is_none() && !self.playlist_asks()) else { return false };
         let over = self.page_over();
         if over && self.page_asks() {
             return false;
@@ -199,7 +199,7 @@ impl App {
     /// window needs drawing again.
     pub fn wheel(&mut self) -> bool {
         let rows = self.pointer.mouse.scroll(self.room.max(1));
-        if rows == 0 || self.command.is_some() {
+        if rows == 0 || self.command.is_some() || self.playlist_asks() {
             return false;
         }
         self.pointer.still = false;

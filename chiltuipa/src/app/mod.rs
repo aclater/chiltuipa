@@ -23,6 +23,7 @@ mod pagemouse;
 mod pages;
 mod plugins;
 mod queue_edit;
+mod playlists;
 mod rating;
 mod screens;
 mod settings;
@@ -30,6 +31,7 @@ mod state;
 mod tabsay;
 mod theme;
 mod tick;
+mod volume_start;
 
 pub use focus::Focus;
 pub use help::{key_rows, KeyRow, NOT_HERE};
@@ -74,6 +76,10 @@ pub struct App {
     pub settings: Option<chilpa_settings::Model>,
     /// The lyrics page, while it is open.
     pub(super) lyricpage: Option<lyricpage::LyricPage>,
+    /// Where tracks go (and which tracks): open while the listener chooses a playlist.
+    pub picker: Option<(chilpa_playlists::Picker, Vec<i64>)>,
+    /// The question before a playlist is deleted.
+    pub confirm: Option<chilpa_playlists::Confirm>,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -149,6 +155,7 @@ impl App {
             api.keys_command("keymap", "vi");
             api.remember_preference(KEYMAP, "");
         }
+        let volume_notice = volume_start::check(&mut api);
         let config = Config::load();
         // Home first, unless the albums were chosen; the same tabs follow either way.
         let mut tabs = Tabs::at(Route::of(Screen::Home));
@@ -179,6 +186,8 @@ impl App {
             outputs_watched: false,
             settings: None,
             lyricpage: None,
+            picker: None,
+            confirm: None,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),
@@ -218,6 +227,9 @@ impl App {
             scan_seen: u64::MAX,
             reading: None,
         };
+        if let Some(said) = volume_notice {
+            app.notice = said;
+        }
         app.load();
         app.tick();
         app

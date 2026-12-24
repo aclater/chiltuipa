@@ -42,11 +42,19 @@ impl App {
         if self.menu.is_some() {
             return format!("↑↓ choose · Enter do it · Esc close · {quit}");
         }
+        if self.picker.is_some() {
+            return "type to narrow · ↑↓ choose · Enter add · Esc cancel".into();
+        }
+        if self.confirm.is_some() {
+            return "y delete · n keep · Esc keep".into();
+        }
         if self.queue.is_some() {
             return format!("{} · Esc back · ? keys · {quit}", self.api.t("Alt+↑↓ move · d remove · t next · u undo"));
         }
         let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
         match self.tabs.current().screen {
+            Screen::PlaylistManager => format!("↑↓ move · Enter open · c new · D delete · Esc back · ? keys · {quit}"),
+            Screen::Playlist => format!("↑↓ move · Enter play · P add to a playlist · D delete · Esc back · ? keys · {quit}"),
             Screen::Album => format!("↑↓ move · Enter play · Esc back · {search} search · {}? keys · {quit}", self.rating_hint()),
             Screen::Search => format!("↑↓ move · Enter open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
             Screen::Home | Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),

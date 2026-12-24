@@ -335,3 +335,30 @@ fn the_keys_sheet_and_the_completion_name_what_the_pages_have() {
         press(&mut app, KeyCode::Esc);
     }
 }
+
+#[test]
+fn the_choice_of_a_playlist_is_seen_over_every_view_and_the_mouse_leaves_it_alone() {
+    let _turn = turn();
+    for from in ["Settings", "Outputs", "Plugins", "the cover"] {
+        let mut app = window();
+        if from == "the cover" {
+            app.immersive = true;
+            press(&mut app, KeyCode::Char('P'));
+        } else {
+            open(&mut app, from);
+            typed(&mut app, ":playlist add");
+            press(&mut app, KeyCode::Enter);
+        }
+        assert!(app.picker.is_some(), "no choice opened from {from}: {}", app.notice);
+        assert_eq!(on_top(&app), "", "{from}: the page still lies there");
+        let screen = settle(&mut app, 100, 30);
+        assert!(screen.contains("Add 1 track to a playlist"), "{from}:\n{screen}");
+        let cursor = app.page().cursor;
+        assert!(!click(&mut app, 10, 5) && !click(&mut app, 14, 0), "{from}: a click did something");
+        mouse(&mut app, MouseEventKind::ScrollDown, 10, 8);
+        assert!(!app.wheel());
+        assert_eq!((app.page().cursor, app.picker.is_some()), (cursor, true), "{from}");
+        press(&mut app, KeyCode::Esc);
+        assert!(app.picker.is_none(), "{from}");
+    }
+}

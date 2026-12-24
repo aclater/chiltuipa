@@ -15,6 +15,8 @@ use ratatui::{
 };
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
+mod playlists;
+
 /// Under this many columns there is no room beside the list.
 const BESIDE_FROM: u16 = 64;
 /// The cover next to what plays, in cells.
@@ -46,9 +48,9 @@ fn cube(v: u8) -> u8 {
     if v < 48 { 0 } else if v < 115 { 1 } else { (v - 35) / 40 }
 }
 
-/// The bidirectional marks and overrides, which change the order text reads in. Joiners and the like stay: Persian and emoji need them.
+/// The characters that draw nothing and change the order text reads in or hide text. The two joiners stay: Persian and emoji need them.
 fn is_format(c: char) -> bool {
-    matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    chilpa_playlists::is_invisible(c) && !matches!(c, '\u{200c}' | '\u{200d}')
 }
 
 /// `text` in exactly `width` columns, cut with an ellipsis.
@@ -101,7 +103,7 @@ pub(crate) fn paint(frame: &mut Frame, app: &mut App) {
     app.reader.place = Rect { x: place.x + 1, width: place.width - 2, ..place };
     app.reader.under = body.bottom();
     let area = Rect { height: area.height - said, ..area };
-    if app.immersive && app.sheet.is_none() && app.command.is_none() && !app.page_over() {
+    if app.immersive && app.sheet.is_none() && app.command.is_none() && !app.page_over() && !app.playlist_asks() {
         return immersive(frame, app, &look, area);
     }
     tabs(frame, app, &look, top);
@@ -112,6 +114,7 @@ pub(crate) fn paint(frame: &mut Frame, app: &mut App) {
     } else {
         page(frame, app, &look, body);
     }
+    playlists::draw(frame, app, &look, body);
     player(frame, app, &look, bar);
     if keyline > 0 {
         let text = app.hints();
@@ -211,12 +214,20 @@ fn cover(frame: &mut Frame, app: &mut App, look: &Look, area: Rect, rows: u16) {
     frame.render_widget(Paragraph::new(lines).centered(), text);
 }
 
+/// Whether the songs of an album page have more than one artist.
+fn several_artists(rows: &Rows) -> bool {
+    let Rows::Mixed(items) = rows else { return false };
+    let mut artists = items.iter().filter_map(|i| if let Item::Track { row, .. } = i { Some(row.artist.as_str()) } else { None });
+    artists.next().is_some_and(|first| artists.any(|a| a != first))
+}
+
 fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     app.room = usize::from(area.height);
     let (height, width) = (usize::from(area.height), usize::from(area.width));
     let numbered = app.queue.is_none() && app.tabs.current().screen == Screen::Album;
     let playing = app.now.path.clone();
     let (scanning, screen) = (app.scan.clone(), app.tabs.current().screen);
+    let no_playlists = app.api.t("No playlists yet. Press c, or type :playlist new and a name, to make one.");
     let still = app.pointer.still;
     let all_off = app.home_all_off();
     let reads = app.reader.on;
@@ -224,6 +235,8 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let favorite_word = app.api.t("Favorite");
     let page = app.page();
     let count = page.rows.len();
+    // A record whose songs have several artists names the artist on each row (#204).
+    let several = numbered && several_artists(&page.rows);
     let said = match &page.rows {
         Rows::Loading => Some("Reading the library…".to_string()),
         Rows::Failed(why) => Some(why.clone()),
@@ -232,6 +245,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
             Some("No music yet. Type :add ~/Music (or the folder you keep it in) to add it.".to_string()),
         rows if rows.is_empty() && screen == Screen::Home && !all_off =>
             Some("No music yet. Type :add ~/Music (or the folder you keep it in) to add it.".to_string()),
+        rows if rows.is_empty() && screen == Screen::PlaylistManager => Some(no_playlists.clone()),
         rows if rows.is_empty() => Some("Nothing here".to_string()),
         _ => None,
     };
@@ -271,7 +285,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 if track.path == playing { mark = "▶"; }
                 if !track.available { style = look.dim; }
                 left = if numbered && track.number > 0 { format!("{:>2}  {}", track.number, track.title) } else { track.title };
-                if !numbered { under = track.artist; }
+                if !numbered || several { under = track.artist; }
                 let heart = if app.favorite(track.id) { if reads { "♥, " } else { "♥ " } } else { "" };
                 let stars = if reads { app.stars_said(track.id) } else { app.stars(track.id).compact() };
                 let stars = if stars.is_empty() { stars } else { format!("{stars} ") };
@@ -280,6 +294,10 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                     right = right.replace('♥', &favorite_word);
                     if track.path == playing { right = format!("{playing_word}  {right}"); }
                 }
+            }
+            Item::Playlist { name, detail, .. } => {
+                left = name;
+                right = detail;
             }
             Item::Edition { label, detail, .. } => {
                 left = label;
@@ -295,7 +313,9 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
             }
         }
         let room = width.saturating_sub(3 + right.width() + 1);
-        let name = left.width().min(room);
+        // On such a page the artist keeps a third of the room (at least 10 cells) while the title is longer.
+        let kept = if several && !under.is_empty() && room >= 24 { (under.width() + 2).min((room / 3).max(10)) } else { 0 };
+        let name = left.width().min(room - kept);
         let rest = room.saturating_sub(name);
         let under = if rest > 6 && !under.is_empty() { format!("  {}", fit(&under, rest - 2)) } else { " ".repeat(rest) };
         let (style, dim) = if at == cursor { (look.chosen, look.chosen) } else { (style, look.dim) };
