@@ -16,6 +16,8 @@ use std::collections::BTreeMap;
 /// What of a track is needed to tell editions apart.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Song {
+    /// The whole folder path: copies are kept apart by it, and a part joins the
+    /// copy whose path begins most like its own ("Elephant HD/Disc 2").
     pub folder: String,
     /// "FLAC 24-96": format and depth.
     pub format: String,
@@ -29,7 +31,7 @@ pub struct Song {
 impl Song {
     pub fn of(row: &TrackRow) -> Song {
         Song {
-            folder: folder(&row.path),
+            folder: std::path::Path::new(&row.path).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
             format: row.quality.brief(),
             rank: (row.quality.tier.rank(), row.quality.bits, row.quality.rate_hz),
             disc: row.disc,
@@ -122,6 +124,19 @@ pub fn folder(path: &str) -> String {
     parent.and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
+/// The folder as it is shown: its name, with the one above it for "Disc 2" and the like.
+fn shown(path: &str) -> String {
+    let p = std::path::Path::new(path);
+    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let lower = name.to_lowercase();
+    if lower.starts_with("disc") || lower.starts_with("cd") {
+        if let Some(up) = p.parent().and_then(|u| u.file_name()) {
+            return format!("{}/{name}", up.to_string_lossy());
+        }
+    }
+    name
+}
+
 /// "FLAC 24-192 · 14 songs · folder".
 pub fn label(songs: &[Song], members: &[usize]) -> String {
     let first = &songs[members[0]];
@@ -132,7 +147,7 @@ pub fn label(songs: &[Song], members: &[usize]) -> String {
         }
     }
     let count = if members.len() == 1 { "1 song".to_string() } else { format!("{} songs", members.len()) };
-    [formats.join(" + "), count, first.folder.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
+    [formats.join(" + "), count, shown(&first.folder)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
 #[cfg(test)]
@@ -221,6 +236,17 @@ mod tests {
         let mut stray = rows;
         stray.extend((1..=5).map(|n| song("Bonus", "FLAC 24-96", 24, n, 2, "x")));
         assert_eq!(split(&stray).iter().map(Vec::len).collect::<Vec<_>>().len(), 3);
+    }
+
+    #[test]
+    fn discs_in_folders_named_disc_join_the_copy_above_them() {
+        let mut rows: Vec<Song> = (1..=14).map(|n| song("Stripes/Elephant CD", "FLAC 16-44.1", 16, n, 1, &format!("Song {n}"))).collect();
+        rows.extend((1..=17).map(|n| song("Stripes/Elephant Japan", "FLAC 16-44.1", 16, n, 1, &format!("Song {n}"))));
+        rows.extend((1..=14).map(|n| song("Stripes/Elephant HD/Disc 1", "FLAC 24-192", 24, n, 1, &format!("Song {n}"))));
+        rows.extend((1..=27).map(|n| song("Stripes/Elephant HD/Disc 2", "FLAC 24-96", 24, n, 2, &format!("Song {n}"))));
+        let mut sizes: Vec<usize> = split(&rows).iter().map(Vec::len).collect();
+        sizes.sort();
+        assert_eq!(sizes, vec![14, 17, 41]);
     }
 
     #[test]
