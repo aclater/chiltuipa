@@ -406,6 +406,46 @@ mod tests {
         assert_eq!(hunt.albums().len(), 1200);
     }
 
+
+    #[test]
+    fn a_compilation_whose_parts_are_read_in_different_slices_joins_once_and_whole() {
+        // 14 parts of 3 songs each, among decoys; with a budget of 4 rows no slice holds more than two
+        // parts, so the compilation is met in many slices, with decoy groups between its albums' reading
+        // (the groups are read in the order of their names: "Alpha", then the decoys).
+        let mut albums = library(5);
+        albums.retain(|a| a.id < 2000 || a.id >= 10_000);
+        for a in albums.iter_mut().filter(|a| a.id < 2000) {
+            a.track_count = 3;
+        }
+        let rows = |id: i64| -> Vec<TrackRow> { (1..=3).map(|n| row(id * 10 + n, ((id % 100) * 3 + n) as u16 - 3, "/m/x/x.flac")).collect() };
+        let mut hunt = Hunt::of(&albums);
+        let (mut known, mut slices_with_news) = (Vec::new(), 0);
+        while !hunt.finished() {
+            let mut read = Vec::new();
+            let news = hunt.step(&mut |_| Vec::new(), &mut |id| { read.push(id); rows(id) }, 4);
+            slices_with_news += usize::from(!news.is_empty());
+            assert!(read.len() <= 3, "{read:?}");
+            merge(&mut known, news);
+        }
+        assert_eq!(known, vec![(1001..=1014).collect::<Vec<i64>>()]);
+        assert!(slices_with_news >= 1);
+        // The list shows the compilation once, with all 42 songs, wherever its parts lie in the list.
+        let mut ids: Vec<i64> = albums.iter().map(|a| a.id).collect();
+        ids.reverse();
+        let present: HashSet<i64> = ids.iter().copied().collect();
+        let (listed, joined) = join_compilations(&ids, &whole_groups(&known, &present), &albums);
+        assert_eq!(listed.iter().filter(|&&id| id == 1001).count(), 1);
+        assert!(listed.iter().all(|&id| !(1002..=1014).contains(&id)), "no part is left apart");
+        assert_eq!(joined, HashMap::from([(1001, 42)]));
+        // A search that finds the parts shows one album as well, complete.
+        let found: Vec<Album> = albums.iter().filter(|a| a.id < 2000).cloned().collect();
+        let (shown, songs) = join_albums(found, &known);
+        assert_eq!(shown.len(), 1);
+        assert_eq!((shown[0].id, shown[0].artist.as_str(), shown[0].track_count, songs[&1001]), (1001, VARIOUS_ARTISTS, 42, 42));
+        // The same albums with the parts in two lists (half now, half later) are not joined until whole.
+        let half: HashSet<i64> = (1001..=1007).collect();
+        assert!(whole_groups(&known, &half).is_empty());
+    }
     #[test]
     fn the_cursor_follows_its_album_when_parts_join_above_it() {
         // 1..=5 were five rows; 2, 3 and 4 become the entry 2 and the album 9 moves from row 5 to row 2.
