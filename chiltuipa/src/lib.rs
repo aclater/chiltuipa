@@ -14,6 +14,7 @@ pub mod editions;
 pub mod keys;
 pub mod log;
 pub mod overlay;
+pub mod reach;
 pub mod scale;
 pub mod term;
 pub mod ui;

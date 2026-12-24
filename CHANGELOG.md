@@ -10,6 +10,14 @@ All notable changes are documented here. The format follows
 
 - The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % (#113). It measures the calculation, not a DAC or loudspeakers.
 
+### Fixed
+
+- Playing a track row, or queueing with the queue key, from a music server first checks that the
+  server accepts a connection (1.5 s limit, off the key loop). A server that does not is named by
+  the label you gave it, with "check it and try again". Source and search-hit rows are not checked.
+  Chilpa still marks a server that came back as available only at its once-a-minute check, so the
+  first Enter right after an outage can still be skipped; #10 stays open.
+
 ### Changed
 
 - chiltuipa no longer asks Chilpa to show its window or to quit: both can run at the same time on
