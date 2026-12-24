@@ -154,7 +154,6 @@ pub fn whole_disc_file(lengths_ms: &[u64]) -> Option<usize> {
     (longest > second.saturating_mul(2) && longest.abs_diff(sum) <= (sum / 33).max(30_000)).then_some(at)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

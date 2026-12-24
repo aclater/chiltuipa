@@ -93,7 +93,7 @@ release)
     # state between a merge and a release, and the release ends it.
     while IFS= read -r line; do
         [ -n "$line" ] || continue
-        if grep -qiE 'in review|next build' <<< "$line"; then bad "waits for a release that is made: $line"; fi
+        if grep -qiE 'in[[:space:]]+review|next[[:space:]]+build' <<< "$line"; then bad "waits for a release that is made: $line"; fi
     done <<< "$(lines "$roadmap")"
     # A feature merged since the last release needs a line. Only numbers that are issues count:
     # a squash merge names its pull request in the subject.

@@ -29,7 +29,7 @@ On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build o
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
 
-On other systems, download the file of your system from the [prerelease](https://github.com/aclater/chiltuipa/releases/tag/v0.1.217), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The files are called after the version `0.1.N` (the number of commits, see [releasing](docs/releasing.md)); the names below are demo 4.
+On other systems, download the file of your system from the [prerelease](https://github.com/aclater/chiltuipa/releases/tag/v0.1.217), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The files are called after the version `0.1.N` (the number of commits, see [releasing](docs/releasing.md)); the names below are demo 5 (0.1.217).
 
 | System | Command |
 | --- | --- |
@@ -138,6 +138,7 @@ The rules are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). The places where th
 - **The sound is compared bit for bit** with the source file in each of those runs (the first two seconds of a track).
 - **Where something is calculated, the sound is measured, not compared:** where nothing may change, the sound is compared bit for bit; where the engine calculates (DSD to PCM, and the volume below 100 %), it is measured with [audioproof](https://github.com/dsd-toolbox/audioproof) through Chilpa's file output, against [stored limits](tools/sound/limits), and a worse figure stops the change (not a required check yet). The latest figures are on the [workflow's page](https://github.com/aclater/chiltuipa/actions/workflows/audioproof.yml). DSD64 to PCM measured a dynamic range of 126 dB (A-weighted), THD+N of -128 dB (A-weighted) and noise of -147 dBFS (20 Hz to 20 kHz, A-weighted; `noise.a_weighted_dbfs` in the stored result); these are limited by the DSD64 test signal, and the measuring chain itself could show about 25 dB more. This measures the calculation, not a DAC or loudspeakers. The volume is measured at 50 % and 23 % on pull requests and also at 10 % in the full set; the gain follows the volume curve (percent cubed) to within a millionth of a dB ([#113](https://github.com/aclater/chiltuipa/issues/113)).
 - **The interface is tested in a real pseudo-terminal:** keys in all three keymaps, album pages, search, queue, small windows, no colours.
+- **Everything we add is proved to drop into Chilpa:** on every change our crates are copied into a clean Chilpa checkout at the pinned commit, built and tested there with Chilpa's own lints and licence rules, and each crate again on its own.
 - **Every change goes through a pull request.** It merges only when clippy (warnings are errors), the tests on x86-64, the minimum Rust version (1.96), the dependency, licence and advisory check and the workflow linters are green, and two independent review agents, one for security and one for everything else, which see only the code and not the author's opinion, have approved that exact commit.
 - **Next, in progress ([#30](https://github.com/aclater/chiltuipa/issues/30)):** fuzzing of everything that comes from outside, memory and leak checks, and libraries with 100,000 tracks.
 

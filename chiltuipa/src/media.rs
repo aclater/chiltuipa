@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 /// The last part of the bus name: `org.mpris.MediaPlayer2.chiltuipa`.
 pub const BUS_NAME: &str = "chiltuipa";
 /// What the lock screen and the media widget call the program.
-pub const IDENTITY: &str = "chiltuipa";
+pub const IDENTITY: &str = "Chiltuipa";
 /// The desktop file the shell reads the icon from, without `.desktop`.
 pub const DESKTOP_ENTRY: &str = "io.github.aclater.Chiltuipa";
 

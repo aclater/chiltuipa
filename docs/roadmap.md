@@ -8,8 +8,7 @@ A ticked line is in a build you can install. Nothing here has a date: a
 feature comes out as soon as it is tested and reviewed.
 
 The list is kept up with the code: every pull request that finishes a feature ticks
-its line in the same change, and a new wish gets a line when it is accepted. A line
-written as "next" is on the main branch but not yet in a release. A ticked line says
+its line in the same change, and a new wish gets a line when it is accepted. A ticked line says
 since which version, as "(since 0.1.0-2)"; a script checks this (see [releasing](releasing.md)).
 When a section grows long, finished lines move to the section "Done" at the end of this page,
 by hand, with their "since" text.
@@ -28,7 +27,7 @@ by hand, with their "since" text.
 - [ ] Say who paused or stopped the music (a headset, a key, another program) and start the track again by itself when the sound output breaks, for example when a Bluetooth headset connects ([#35](https://github.com/aclater/chiltuipa/issues/35)); the rules are written (`chilpa-resume`, in demo 4), the status line and the call are not
 - [x] The copies of an album are one entry and the album page shows each copy (part of [#5](https://github.com/aclater/chiltuipa/issues/5)) (since 0.1.176)
 - [ ] Choose the copy of an album ([#5](https://github.com/aclater/chiltuipa/issues/5))
-- [ ] A compilation from a music server as one album, not one per artist: next ([#117](https://github.com/aclater/chiltuipa/issues/117))
+- [ ] A compilation from a music server as one album, not one per artist ([#117](https://github.com/aclater/chiltuipa/issues/117))
 - [ ] A package repository for Fedora, so that updates come with the system's own
 
 ## Next: at home in the terminal
