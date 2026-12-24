@@ -29,7 +29,7 @@ pub(crate) enum Gone {
 /// What reaches the command loop.
 pub(crate) enum Event {
     Accepted(UnixStream),
-    Frame(u64, Message),
+    Frame(u64, Box<Message>),
     Gone(u64, Gone),
     Stop { save: bool },
     AcceptFailed,
@@ -160,7 +160,7 @@ fn read_loop(id: u64, mut stream: UnixStream, tx: &SyncSender<Event>) {
                     greeted = true;
                     let _ = stream.set_read_timeout(None);
                 }
-                if tx.send(Event::Frame(id, msg)).is_err() {
+                if tx.send(Event::Frame(id, Box::new(msg))).is_err() {
                     return;
                 }
             }

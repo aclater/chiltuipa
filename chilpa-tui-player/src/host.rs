@@ -327,7 +327,7 @@ impl<E: Engine> Core<E> {
                 let _: Gone = why;
                 self.clients.remove(id);
             }
-            Event::Frame(id, msg) => return self.frame(id, msg),
+            Event::Frame(id, msg) => return self.frame(id, *msg),
             Event::Stop { save } => return Some((EndReason::Requested, save)),
             Event::AcceptFailed => return Some((EndReason::AcceptFailed, true)),
         }
