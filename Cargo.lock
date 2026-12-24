@@ -858,6 +858,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-ratings"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "chilpa-remote"
 version = "0.1.0"
 dependencies = [
@@ -989,6 +996,7 @@ dependencies = [
  "chilpa-api",
  "chilpa-copies",
  "chilpa-media",
+ "chilpa-ratings",
  "crossterm",
  "image",
  "libc",

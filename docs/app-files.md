@@ -10,6 +10,7 @@
 | `pages.rs`, `screens/*.rs` | which page is open, how rows are read, a record page, a search page | lane 2 (interface) |
 | `lists.rs` | list steps, opening a row, the track menu | lane 2 |
 | `help.rs`, `focus.rs` | hints, keys sheet, terminal cursor and later announcements | lane 2 (accessibility) |
+| `rating.rs` | the stars and the heart of the track the listener is on: number keys, the notice, the marks in lists and beside the transport | lane 2 |
 | `command.rs` | the command line | lane 2 |
 | `input.rs` | key handling | lane 2 (mouse, key changes) |
 | `actions.rs` | what each action does, the calls into `chilpa-api` | lane 3 (outputs) for audio and output actions; lane 1 for playback |
