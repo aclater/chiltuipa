@@ -187,6 +187,8 @@ pub struct App {
     volume_seen: u64,
     outputs_seen: u64,
     scan_seen: u64,
+    /// The folder `:add` is reading, until the scan ends and the bar says so.
+    reading: Option<std::path::PathBuf>,
 }
 
 fn route(screen: Screen, id: i64, key: &str) -> Route {
@@ -248,6 +250,7 @@ impl App {
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,
             scan_seen: u64::MAX,
+            reading: None,
         };
         app.load();
         app.tick();
@@ -520,7 +523,7 @@ impl App {
     /// Collects what happened since the last one. True when something that
     /// is drawn changed.
     pub fn tick(&mut self) -> bool {
-        let before = (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone());
+        let before = (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone());
         let lyrics_seen = self.lyrics_seen;
         let now = chilpa_api::playback_view::PlaybackView::read(self.api.poll(), lyrics_seen);
         let moved = (now.index, now.queue_len, now.path != self.now.path) != (self.now.index, self.now.count, false);
@@ -565,11 +568,21 @@ impl App {
         if self.api.scan_revision() != self.scan_seen || self.api.scan_status().running {
             self.scan_seen = self.api.scan_revision();
             let status = self.api.scan_status();
-            self.scan = if status.running {
+            let (running, error, read, unchanged) = (status.running, status.error.clone(), status.summary.read, status.summary.unchanged);
+            self.scan = if running {
                 format!("Scanning {}/{}", status.done, status.total.max(status.found))
             } else {
-                status.error.clone()
+                error.clone()
             };
+            // The end of a scan is said in words, as a sentence a screen reader reads whole, and the
+            // change is drawn without a key.
+            if let (false, Some(folder)) = (running, self.reading.take_if(|_| !running)) {
+                self.notice = if error.is_empty() {
+                    format!("Finished reading {}: {read} files read, {unchanged} unchanged", folder.display())
+                } else {
+                    format!("Reading {} stopped: {error}", folder.display())
+                };
+            }
         }
         if self.api.library_changed() {
             self.reload();
@@ -598,7 +611,7 @@ impl App {
             changed = true;
         }
         changed |= self.gallery.collect();
-        changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone())
+        changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone())
     }
 
     /// Whether something is on its way that should not wait for a slow tick.
@@ -1364,6 +1377,7 @@ impl App {
             return Err(self.api.now_playing().error.clone());
         }
         self.notice = format!("Reading {}", path.display());
+        self.reading = Some(path);
         Ok(())
     }
 
@@ -1394,8 +1408,8 @@ impl App {
         let mut lines = Vec::new();
         let mut group = String::new();
         for row in key_rows(&self.api.keys_json()) {
-            // The mini player is another window; there is none here.
-            if row.id.starts_with("mini.") || (row.shown.is_empty() && row.command.is_empty()) {
+            // The mini player and the sidebar are other windows, and a link opens in the desktop: not here.
+            if row.id.starts_with("mini.") || NOT_HERE.contains(&row.id.as_str()) || (row.shown.is_empty() && row.command.is_empty()) {
                 continue;
             }
             if row.group != group {
@@ -1409,7 +1423,7 @@ impl App {
             if !self.every_key && !keys::plain_terminal_sends(&row.shown) {
                 said.push_str("  (this terminal cannot send the key)");
             }
-            lines.push((row.shown, said));
+            lines.push((keys::typed(&row.shown), said));
         }
         self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0 });
     }
@@ -1444,6 +1458,9 @@ fn item(entry: TrackEntry, key: String) -> Item {
         TrackEntry::Track(row) => Item::Track { row, key },
     }
 }
+
+/// Actions of the facade's table that this program does not have, and so does not list.
+pub const NOT_HERE: [&str; 3] = ["ui.sidebar", "ui.openLink", "ui.miniPlayer"];
 
 /// One line of the facade's table of keys.
 #[derive(Clone, Debug, PartialEq, Eq)]

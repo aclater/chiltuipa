@@ -8,6 +8,12 @@ All notable changes are documented here. The format follows
 
 ### Fixed
 
+- After `:add FOLDER` has been read, the bar says "Finished reading FOLDER: N files read, M unchanged" and is
+  drawn at once, instead of keeping "Reading FOLDER" until a key was pressed (found by a long-running
+  session; no issue).
+- The help showed the letter keys in capitals ("M" for Mute), and typing that capital ran another
+  action (the mini player), which this program does not have. Letters are listed as a terminal sends
+  them, and the three actions that do not exist here (sidebar, open link, mini player) are not listed.
 - The log file is opened in a private folder of the user, without following a link planted
   in its place; with no such folder chiltuipa asks for `--log FILE` instead of using the
   temporary folder (#58). A log or folder left open to others by an earlier version is closed

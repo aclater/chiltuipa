@@ -103,7 +103,7 @@ fn search_filter_help_and_errors_come_from_the_command_line() {
     shows(&settle(&mut app, 80, 24), &[":seek seconds | +seconds | mm:ss"]);
     app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
     press(&mut app, "?");
-    shows(&settle(&mut app, 100, 40), &["Keyboard Shortcuts", "Playback", "Play / Pause", "Space", "Volume Up", "Shift + K"]);
+    shows(&settle(&mut app, 100, 40), &["Keyboard Shortcuts", "Playback", "Play / Pause", "Space", "Volume Up", "Mute / Unmute"]);
     app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
     assert!(app.sheet.is_none());
 }
