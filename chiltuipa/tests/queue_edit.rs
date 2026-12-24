@@ -171,26 +171,39 @@ fn undo_of_a_remove_after_the_queue_was_replaced_adds_nothing() {
 }
 
 #[test]
-fn n_still_plays_the_next_track_in_the_vi_keymap() {
+fn next_track_still_works_on_the_queue_page_and_n_never_edits() {
     let _turn = turn();
     let mut app = app(false, false);
     app.api.keys_command("keymap", "vi");
     queue(&mut app);
     assert_eq!(app.now.title, "Dew");
+    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
+    assert_eq!(titles(&mut app), ["Dew", "Gate", "Lark"], "n is not an edit key");
+    assert_ne!(notice(&app), "Play next");
+    key(&mut app, KeyCode::Right, KeyModifiers::CONTROL);
     wait(&mut app, "the next track", |a| a.now.title == "Gate");
-    assert_eq!(titles(&mut app), ["Dew", "Gate", "Lark"], "n did not edit the queue");
 }
 
 #[test]
-fn edits_on_a_stopped_queue_are_told_not_silent() {
+fn edits_on_a_finished_queue_say_to_play_a_song() {
     let _turn = turn();
     let mut app = app(false, false);
     queue(&mut app);
-    app.api.listen_command("stop", "", "");
+    wait(&mut app, "the end of the queue", |a| !a.now.playing);
+    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    key(&mut app, KeyCode::Up, KeyModifiers::ALT);
+    assert_eq!(titles(&mut app), ["Dew", "Gate", "Lark"], "nothing moved");
+    assert!(!notice(&app).is_empty(), "a key never does nothing silently");
+}
+
+#[test]
+fn edits_work_while_paused() {
+    let _turn = turn();
+    let mut app = app(false, false);
+    queue(&mut app);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
     key(&mut app, KeyCode::Up, KeyModifiers::ALT);
-    assert!(!notice(&app).is_empty(), "a key never does nothing silently");
-    assert_eq!(titles(&mut app), ["Dew", "Gate", "Lark"], "nothing moved on a stopped queue");
+    assert_eq!(titles(&mut app), ["Dew", "Lark", "Gate"]);
 }
