@@ -14,6 +14,7 @@ mod command;
 mod compilations;
 mod focus;
 mod help;
+mod info;
 mod input;
 mod lists;
 mod pages;
@@ -52,6 +53,8 @@ pub struct App {
     pub command: Option<CommandLine>,
     pub sheet: Option<Sheet>,
     pub menu: Option<Menu>,
+    /// The track the information page is about, while it is open.
+    pub(super) info: Option<info::Info>,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -134,6 +137,7 @@ impl App {
             command: None,
             sheet: None,
             menu: None,
+            info: None,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),
