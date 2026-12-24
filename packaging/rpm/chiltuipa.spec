@@ -1,18 +1,36 @@
 %global debug_package %{nil}
 # The dependencies are the ones rpm finds in the program itself.
+#
+# Two ways to build this package:
+#   COPR and plain rpmbuild: from the source archive of this repository, with the
+#   network on (cargo fetches Chilpa at the commit Cargo.lock pins). .copr/Makefile
+#   makes the source rpm and sets pkg_version, pkg_release and commit below.
+#   packaging/build.sh: "rpmbuild --with prebuilt", the program built beforehand.
+%bcond_with prebuilt
+%{!?pkg_version:%global pkg_version 0.1.0}
+%{!?pkg_release:%global pkg_release 2}
+%{!?commit:%global commit unknown}
+%global crate_licenses_default Apache-2.0 AND BSD-3-Clause AND CDLA-Permissive-2.0 AND ISC AND MIT AND MPL-2.0 AND Unicode-3.0 AND Unlicense AND Zlib
 Name:           chiltuipa
-Version:        0.1.0
-Release:        2%{?dist}
+Version:        %{pkg_version}
+Release:        %{pkg_release}%{?dist}
 Summary:        Terminal interface for the Chilpa music player
-License:        %{crate_licenses}
+License:        %{?crate_licenses}%{!?crate_licenses:%{crate_licenses_default}}
 URL:            https://github.com/aclater/chiltuipa
 Obsoletes:      chilpa-tui < 0.1.1
 Provides:       chilpa-tui = %{version}-%{release}
+%if %{with prebuilt}
 Source0:        chiltuipa
 Source1:        LICENSE
 Source2:        LICENSE.chilpa
 Source3:        THIRD-PARTY-LICENSES.txt
 Source4:        README.md
+%else
+Source0:        %{name}-%{commit}.tar.gz
+BuildRequires:  rust cargo gcc gcc-c++ clang clang-devel cmake nasm pkgconf-pkg-config
+BuildRequires:  alsa-lib-devel jack-audio-connection-kit-devel pulseaudio-libs-devel pipewire-devel
+BuildRequires:  dbus-devel openssl-devel sqlite-devel make perl-core git-core jq binutils
+%endif
 
 %description
 Chilpa in a terminal: library, search, queue and playback.
@@ -20,14 +38,48 @@ An independent project, not part of Chilpa. It has its own program name, chiltui
 with the Chilpa packages.
 
 %prep
+%if %{without prebuilt}
+%autosetup -n %{name}-%{commit}
+%endif
 
 %build
+%if %{without prebuilt}
+export CARGO_HOME=%{_builddir}/cargo
+export CARGO_TARGET_DIR=%{_builddir}/target
+export CHILTUIPA_COMMIT=%{commit}
+export RUSTFLAGS="--remap-path-prefix=%{_builddir}=."
+# Fedora does not package cargo-about; the licence list of the crates linked is made here.
+cargo install cargo-about --version 0.9.3 --locked --features cli --root %{_builddir}/tools
+cargo build --release --locked -p chiltuipa -j %{_smp_build_ncpus}
+%{_builddir}/tools/bin/cargo-about generate --locked --manifest-path chiltuipa/Cargo.toml \
+  -c packaging/licenses/about.toml packaging/licenses/about.hbs -o THIRD-PARTY-LICENSES.txt
+%{_builddir}/tools/bin/cargo-about generate --locked --manifest-path chiltuipa/Cargo.toml \
+  -c packaging/licenses/about.toml --format json 2>/dev/null \
+  | jq -r '[.licenses[].id] + ["MIT"] | unique | join(" AND ")' > expression.txt
+if [ "$(cat expression.txt)" != "%{crate_licenses_default}" ]; then
+  echo "WARNING: the licences of the crates changed to: $(cat expression.txt); update crate_licenses_default in the spec" >&2
+fi
+# The licence of Chilpa, from the checkout cargo made at the pinned commit.
+cp "$(find "$CARGO_HOME/git/checkouts" -maxdepth 3 -name LICENSE -path '*/chilpa-*' | sort | head -n 1)" LICENSE.chilpa
+%endif
+
+%check
+%if %{without prebuilt}
+# The program starts, and knows the commit it was built from.
+%{_builddir}/target/release/chiltuipa --version | grep -F "(commit %{commit})"
+%endif
 
 %install
+%if %{with prebuilt}
 install -Dm755 %{SOURCE0} %{buildroot}%{_bindir}/chiltuipa
-strip --strip-unneeded %{buildroot}%{_bindir}/chiltuipa
 install -Dm644 %{SOURCE4} %{buildroot}%{_docdir}/%{name}/README.md
 for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 %{_sourcedir}/$f %{buildroot}%{_licensedir}/%{name}/$f; done
+%else
+install -Dm755 %{_builddir}/target/release/chiltuipa %{buildroot}%{_bindir}/chiltuipa
+install -Dm644 README.md %{buildroot}%{_docdir}/%{name}/README.md
+for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 $f %{buildroot}%{_licensedir}/%{name}/$f; done
+%endif
+strip --strip-unneeded %{buildroot}%{_bindir}/chiltuipa
 
 %files
 %{_bindir}/chiltuipa

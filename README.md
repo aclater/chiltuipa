@@ -2,7 +2,7 @@
 
 **Chilpa in your terminal: your library, your music servers and your plugins, with vi keys and real album covers.**
 
-Runs on its own; Chilpa doesn't have to be installed. If you have it, your setup is simply there. **[User guide](docs/guide.md):** settings, music folders and servers, plugins, keys, problems.
+Runs on its own; Chilpa doesn't have to be installed. If you have it, your setup is simply there. **[User guide](docs/guide.md):** settings, music folders and servers, plugins, keys, problems. **[Roadmap](docs/roadmap.md):** what comes next.
 
 Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open an issue here](https://github.com/aclater/chiltuipa/issues).
 
@@ -94,12 +94,21 @@ The rpm and deb version uses Chilpa's own profile, so it shares the library, the
 
 Settings, playlists, folders, genres, ratings and translations are not there. It plays, searches, queues and shows covers; it is not a replacement for Chilpa.
 
+## Built the way Chilpa is built
+
+Chiltuipa is developed by Chilpa's own rules for structure, style, tests and texts. **The rule is that whatever is added drops into Chilpa as it is:** what a feature does lives in a crate of its own without any terminal code, uses the same dependencies, and reaches the engine only through `chilpa-api`; the terminal part stays separate.
+
+Code that does not fit into Chilpa without rework is a bug, and [is reported](https://github.com/aclater/chiltuipa/issues?q=label%3Adrop-in) like any other. Today most of the code is still one crate with its own terminal dependencies, so this describes where the project is going, not where it is. The code is MIT, as Chilpa's is.
+
+The rules are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). The places where the code differs are listed in [docs/conventions-deviations.md](docs/conventions-deviations.md) and tracked as issues with the `drop-in` label.
+
 ## How it is tested
 
 - **Every package is installed and used before it is published:** on a fresh Fedora, Debian or Ubuntu system it starts, plays through Chilpa's engine, and is removed again without leaving anything behind.
 - **The sound is compared bit for bit** with the source file in each of those runs (the first two seconds of a track).
 - **The interface is tested in a real pseudo-terminal:** keys in all three keymaps, album pages, search, queue, small windows, no colours.
-- **Next, in progress ([#30](https://github.com/aclater/chiltuipa/issues/30)):** full checks on every change on x86-64 and ARM, fuzzing of everything that comes from outside, memory and leak checks, libraries with 100,000 tracks, and two independent reviews per change.
+- **Every change goes through a pull request.** It merges only when clippy (warnings are errors), the tests on x86-64 and ARM64, the minimum Rust version (1.96), the dependency, licence and advisory check and the workflow linters are green, and two independent review agents, one for security and one for everything else, which see only the code and not the author's opinion, have approved that exact commit.
+- **Next, in progress ([#30](https://github.com/aclater/chiltuipa/issues/30)):** fuzzing of everything that comes from outside, memory and leak checks, and libraries with 100,000 tracks.
 
 Chiltuipa is built with AI agents; [MODELS.md](MODELS.md) lists which model did what.
 
