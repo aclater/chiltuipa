@@ -7,6 +7,10 @@ change with what people ask for. Bugs, wishes and ideas are welcome as
 A ticked line is in a build you can install. Nothing here has a date: a
 feature comes out as soon as it is tested and reviewed.
 
+The list is kept up with the code: every pull request that finishes a feature ticks
+its line in the same change, and a new wish gets a line when it is accepted. A line
+written as "in the next build" is on the main branch but not yet in a release.
+
 ## Now: easy to use
 
 - [x] Arrow keys beside the vi keys, a line with the keys that matter, and every usual way to quit ([#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4))
