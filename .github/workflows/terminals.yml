@@ -1,0 +1,87 @@
+# The program against terminals: that it leaves a terminal as it found it,
+# starts and ends in the sizes, colors and terminals people have, and writes
+# nothing a library's names could make into a command. The pseudo-terminal
+# tests are fast and run with every change; the terminal emulators on a
+# virtual display take longer and run with them too, and every night, when the
+# known faults are run as well.
+name: terminals
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "43 3 * * *"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_STABLE: 1.100.0
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  pseudo-terminal:
+    name: restore, matrix, escapes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: terminals
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The feature makes the window panic on request, to see the terminal put back.
+      - run: cargo test --locked -p chiltuipa --features inject-panic --test terminal_restore --test terminal_matrix --test terminal_escapes
+      # What is known to be wrong stays written down as ignored tests; every
+      # night they are run, and they have to fail until the fault is fixed.
+      - name: known faults
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        run: cargo test --locked -p chiltuipa --features inject-panic --test terminal_restore --test terminal_matrix --test terminal_escapes -- --ignored
+
+  emulator:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: xterm with sixel, terminal: xterm, packages: "xterm", expect: 'terminal="XTerm\(.*Sixel pictures', experimental: false }
+          - { name: VTE (xfce4-terminal), terminal: vte, packages: "xfce4-terminal dbus-x11", expect: 'terminal="VTE\(.*characters:', experimental: false }
+          - { name: kitty, terminal: kitty, packages: "kitty libgl1-mesa-dri", expect: 'terminal="kitty\(.*Kitty pictures', experimental: true }
+          - { name: foot (probe only), terminal: foot, packages: "foot weston", expect: 'terminal="foot\(.*Sixel pictures', experimental: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - name: the terminal and a display for it
+        env:
+          TERMINAL_PACKAGES: ${{ matrix.packages }}
+        run: |
+          # shellcheck disable=SC2086
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends xvfb xdotool bsdutils $TERMINAL_PACKAGES
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: terminals-bin
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo build --locked -p chiltuipa
+      - name: probe and a session in the terminal
+        env:
+          TERMINAL: ${{ matrix.terminal }}
+          EXPECT: ${{ matrix.expect }}
+        run: xvfb-run -a -s "-screen 0 1280x800x24" .github/scripts/terminal-session.sh "$TERMINAL" "$EXPECT" target/debug/chiltuipa
