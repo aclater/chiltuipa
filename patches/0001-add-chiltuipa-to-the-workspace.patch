@@ -187,7 +187,7 @@ index 9d0caa3fa..aa5ddbeb6 100644
  [[package]]
  name = "chilpa-sacd"
  version = "0.1.5"
-@@ -1311,6 +1408,23 @@ dependencies = [
+@@ -1311,6 +1408,25 @@ dependencies = [
   "windows-sys 0.61.2",
  ]
  
@@ -196,6 +196,7 @@ index 9d0caa3fa..aa5ddbeb6 100644
 +version = "0.1.0"
 +dependencies = [
 + "chilpa-api",
++ "chilpa-copies",
 + "chilpa-media",
 + "chilpa-ratings",
 + "crossterm",
@@ -204,6 +205,7 @@ index 9d0caa3fa..aa5ddbeb6 100644
 + "ratatui",
 + "ratatui-image",
 + "serde_json",
++ "sha2",
 + "unicode-width 0.2.2",
 + "url",
 +]
