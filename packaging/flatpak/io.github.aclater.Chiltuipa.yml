@@ -16,6 +16,10 @@ finish-args:
   # The sound cards in /dev/snd, for Chilpa's direct ALSA output. This also
   # allows the graphics device nodes, which a terminal program does not use.
   - --device=all
+  # Music servers, radio and the streaming plugins are reached over the network.
+  - --share=network
+  # Exclusive mode asks the session bus for the sound card's reservation name.
+  - --own-name=org.freedesktop.ReserveDevice1.*
   # The music folder, read only.
   - --filesystem=xdg-music:ro
 modules:
