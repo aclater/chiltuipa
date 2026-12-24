@@ -168,7 +168,7 @@ impl App {
             Some(Line::Song { path, .. }) => {
                 let paths: Vec<String> = page.lines.iter().filter_map(|l| if let Line::Song { path, .. } = l { Some(path.clone()) } else { None }).collect();
                 let start = paths.iter().position(|p| *p == path).unwrap_or(0);
-                self.api.play_from(&paths, start);
+                self.folders_play(&paths, start);
             }
             None => {}
         }
@@ -223,5 +223,12 @@ impl App {
             return Some(Ok(()));
         }
         None
+    }
+}
+
+impl App {
+    /// The one place this page starts playback: the songs of the folder, from `start`.
+    fn folders_play(&mut self, paths: &[String], start: usize) {
+        self.api.play_from(paths, start);
     }
 }
