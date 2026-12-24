@@ -79,7 +79,7 @@ or inside the program, type `:` and then:
 
 The folder is remembered and read. Albums appear as they are found. Flatpak: `flatpak run io.github.aclater.Chiltuipa --add ~/Music`; the Flatpak may read only your Music folder, other folders need `flatpak override --user --filesystem=/path/to/folder:ro io.github.aclater.Chiltuipa` (from the packaging notes, **not tried**).
 
-**Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/aclater/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works.
+**Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/chiltuipa/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works.
 
 A folder that does not exist, or a file instead of a folder, gives an error at the bottom and nothing is added.
 
@@ -87,7 +87,7 @@ A folder that does not exist, or a file instead of a folder, gives an error at t
 
 **Scan again:** run `:add` with the same folder. New files appear; files you deleted from the disk disappear from the library. chiltuipa does not look for changes by itself when it starts: a new album is not there until you add the folder again.
 
-**Remove a folder from the library:** not from chiltuipa yet ([#13](https://github.com/aclater/chiltuipa/issues/13)). In desktop Chilpa it is Settings, Library, Library folders. Chilpa's code says this forgets the folder and keeps your files and your listening history; **not tried**.
+**Remove a folder from the library:** not from chiltuipa yet ([#13](https://github.com/chiltuipa/chiltuipa/issues/13)). In desktop Chilpa it is Settings, Library, Library folders. Chilpa's code says this forgets the folder and keeps your files and your listening history; **not tried**.
 
 **Network shares (NFS, SMB, a NAS):** mount the share first, with your system's own tools, and add the mounted folder. If the share is away when you start, the albums stay listed and nothing is deleted (tried: a folder was moved away, the albums were still there). Adding a path that is not there gives "No such file or directory". Playing a track whose share is away: **not tried**. Flatpak: the share's mount point needs the folder override above.
 
@@ -105,7 +105,7 @@ The key is completed with Tab. A value that is not allowed is refused with "Inva
 
 Settings that only chiltuipa knows (the key line) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`.
 
-Theme and colours cannot be changed from chiltuipa ([#25](https://github.com/aclater/chiltuipa/issues/25)); `:set appearance.theme dark` is refused.
+Theme and colours cannot be changed from chiltuipa ([#25](https://github.com/chiltuipa/chiltuipa/issues/25)); `:set appearance.theme dark` is refused.
 
 ## Useful settings
 
@@ -116,7 +116,7 @@ Tried in the container, accepted and written to the settings file, except where 
 | `audio.backend` | a sound stack, for example `alsa` | the system's | Where the samples go; switches to the first output of that stack. Only stacks your system has are accepted. |
 | `audio.device` | an id from `chiltuipa --outputs` | the system's | The output. It must be an output of the stack in use; change `audio.backend` first or start with `--output`. |
 | `audio.exclusive` | `true`, `false` | `false` | Only chiltuipa plays on the output; other programs wait. A card used directly through ALSA is always alone. |
-| `audio.dsdMode` | `native`, `dop`, `pcm` | depends on the output | How DSD is played. Which values are allowed depends on the output: `dop` was accepted on a card used directly through ALSA. Real DAC: [#18](https://github.com/aclater/chiltuipa/issues/18), **not tried**. |
+| `audio.dsdMode` | `native`, `dop`, `pcm` | depends on the output | How DSD is played. Which values are allowed depends on the output: `dop` was accepted on a card used directly through ALSA. Real DAC: [#18](https://github.com/chiltuipa/chiltuipa/issues/18), **not tried**. |
 | `audio.alsaPlugin` | `hw`, `plughw`, `pcm` | | For ALSA cards: `hw` plays the samples untouched or refuses them, `plughw` converts what the card refuses, `pcm` is shared. Changing it changed the output to the `alsaplug:` id. |
 | `playback.gapless` | `true`, `false` | `true` | One track straight into the next. |
 | `playback.normalize` | `true`, `false` | `false` | Level the loudness across tracks. Chilpa says this breaks strict bit-perfect. |
@@ -145,7 +145,7 @@ Choose one, from now on:
 
 The choice is saved in `settings.conf` (`output = ...`) and is the same in desktop Chilpa. Flatpak: `flatpak run io.github.aclater.Chiltuipa --outputs`.
 
-**A DAC and exclusive use:** an external converter shows up as its own `alsa:hw:` line, marked `bit-perfect`. Play to that line, and `:set audio.exclusive true` if your sound server shares the card. How a real USB DAC behaves with 24/192 and DSD is not tested yet; reports are welcome in [#18](https://github.com/aclater/chiltuipa/issues/18). A friendlier output page is [#17](https://github.com/aclater/chiltuipa/issues/17).
+**A DAC and exclusive use:** an external converter shows up as its own `alsa:hw:` line, marked `bit-perfect`. Play to that line, and `:set audio.exclusive true` if your sound server shares the card. How a real USB DAC behaves with 24/192 and DSD is not tested yet; reports are welcome in [#18](https://github.com/chiltuipa/chiltuipa/issues/18). A friendlier output page is [#17](https://github.com/chiltuipa/chiltuipa/issues/17).
 
 ## What the line at the bottom means
 
@@ -166,7 +166,7 @@ A plugin adds a source (radio, podcasts, a streaming service) or a feature (an e
 
 **Where they come from:** the official catalog (<https://github.com/vicrodh/chilpa-plugins>) is built into desktop Chilpa; plugins by other authors are listed in Chilpa's [third-party list](https://github.com/vicrodh/chilpa/blob/main/docs/third-party-plugins.md). A plugin is a ZIP package.
 
-**What chiltuipa can do with plugins today:** use the ones that are installed and approved. An approved plugin's results show in a search, under "Sources". Nothing else: no list of plugins, no pages, no settings ([#20](https://github.com/aclater/chiltuipa/issues/20)).
+**What chiltuipa can do with plugins today:** use the ones that are installed and approved. An approved plugin's results show in a search, under "Sources". Nothing else: no list of plugins, no pages, no settings ([#20](https://github.com/chiltuipa/chiltuipa/issues/20)).
 
 | Step | From chiltuipa | How |
 | --- | --- | --- |
@@ -189,7 +189,7 @@ The steps in desktop Chilpa are from Chilpa's documentation and **not tried**; I
 | Local library | yes (tried) |
 | Radio plugin | yes (reported by a user) |
 | Music server tracks | yes (reported by a user), see [music servers](#music-servers) |
-| Streaming plugins such as Qobuz and Spotify | they should play since 0.1.176 ([#33](https://github.com/aclater/chiltuipa/issues/33), fixed in demo 4): **not tried** with a real account, as I have none in the container; tell us if one fails |
+| Streaming plugins such as Qobuz and Spotify | they should play since 0.1.176 ([#33](https://github.com/chiltuipa/chiltuipa/issues/33), fixed in demo 4): **not tried** with a real account, as I have none in the container; tell us if one fails |
 | Podcasts, playlist importer, DSP, Mood, Nest | not tried |
 
 Plugins that run as separate programs need `bubblewrap` and user namespaces, as in desktop Chilpa; chiltuipa does not install them. The Flatpak has the network permission, so servers, radio and online plugins can work in it. Plugins that run as separate programs also need bubblewrap inside the Flatpak (**not tried**).
@@ -198,13 +198,13 @@ Plugins that run as separate programs need `bubblewrap` and user namespaces, as 
 
 Navidrome, Jellyfin, Plex and Subsonic servers (and DLNA) are Chilpa sources. Their albums show in chiltuipa's library next to your files and play like them (reported by a user, with desktop and chiltuipa on one rpm setup).
 
-**Add one:** not from chiltuipa yet ([#19](https://github.com/aclater/chiltuipa/issues/19)). In desktop Chilpa: Settings, Servers (**not tried**). Close desktop Chilpa afterwards and start chiltuipa; the server is in the shared setup.
+**Add one:** not from chiltuipa yet ([#19](https://github.com/chiltuipa/chiltuipa/issues/19)). In desktop Chilpa: Settings, Servers (**not tried**). Close desktop Chilpa afterwards and start chiltuipa; the server is in the shared setup.
 
 **Where the password goes:** into the system's key store (libsecret on Linux), not into a file. Where no key store is running (as in my container, where the log said so), Chilpa derives the key from the machine instead, so stored passwords cannot be copied to another computer. After you restore a backup on another machine, you sign in to each server again.
 
 **Sync:** Chilpa copies a server's catalogue into the library. A sync that was cut short removes nothing (from Chilpa's code, **not tried**). Whether chiltuipa starts a sync by itself: **not tried**; start it in desktop Chilpa.
 
-**Server away:** **not tried** with chiltuipa; this is part of [#10](https://github.com/aclater/chiltuipa/issues/10).
+**Server away:** **not tried** with chiltuipa; this is part of [#10](https://github.com/chiltuipa/chiltuipa/issues/10).
 
 ## Keys
 
@@ -220,7 +220,7 @@ This is Chilpa's own setting, so it changes desktop Chilpa too.
 
 **Stars:** press `*`, then a number from `0` to `5`, to rate the track under the cursor (or the one that plays, when the cursor is not on a track). The line at the bottom asks "0 to 5 stars, Esc cancels" while it waits. `0`, or the number the track already has, clears the rating. Esc cancels; any other key cancels and then does what it always does. This works in all three keymaps. In the letters keymap a lone digit rates too, as a shortcut; in the vi keymap digits are counts ("5j"), so use `*`. The rating is Chilpa's own and is never written into a music file; with ratings turned off in the settings the keys say so and change nothing.
 
-**Change a single key:** not from chiltuipa yet ([#46](https://github.com/aclater/chiltuipa/issues/46)). Two ways that work:
+**Change a single key:** not from chiltuipa yet ([#46](https://github.com/chiltuipa/chiltuipa/issues/46)). Two ways that work:
 
 1. Desktop Chilpa's keyboard settings (**not tried**).
 2. With chiltuipa and Chilpa closed, edit the line `ui.keys.own` in `~/.config/chilpa/settings.conf`. I set it to the following and `?` then showed `P` for Play / Pause (tried):
@@ -291,16 +291,16 @@ Run it in a terminal window, not from a script or a pipe. `chiltuipa --outputs` 
 2. Does another program play? If not, the sound server is the problem.
 3. Choose the output: `chiltuipa --output system:default` goes back to the system's choice.
 4. `:set audio.exclusive false`: with exclusive on, another program may hold the card.
-5. The sound may stop when you move it to a Bluetooth headset while playing; press Space to go on ([#35](https://github.com/aclater/chiltuipa/issues/35), reported).
+5. The sound may stop when you move it to a Bluetooth headset while playing; press Space to go on ([#35](https://github.com/chiltuipa/chiltuipa/issues/35), reported).
 6. Look in the [log](#the-log).
 
 ### No covers, or wrong colours
 
-Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art off`, or `NO_COLOR` is set, or `TERM` is `dumb` or a `vt` terminal. Otherwise try `--art cells`. A track without a cover in its file shows "no cover" (tried). If the colours are wrong, `NO_COLOR=1` takes them away; setting `COLORTERM=truecolor` helps terminals that do not say they have 24-bit colour. Themes are [#25](https://github.com/aclater/chiltuipa/issues/25).
+Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art off`, or `NO_COLOR` is set, or `TERM` is `dumb` or a `vt` terminal. Otherwise try `--art cells`. A track without a cover in its file shows "no cover" (tried). If the colours are wrong, `NO_COLOR=1` takes them away; setting `COLORTERM=truecolor` helps terminals that do not say they have 24-bit colour. Themes are [#25](https://github.com/chiltuipa/chiltuipa/issues/25).
 
 ### Plugin results do not play
 
-- The plugin is a streaming plugin and you have an older version than 0.1.176: update; streaming plugins play from demo 4 on ([#33](https://github.com/aclater/chiltuipa/issues/33)).
+- The plugin is a streaming plugin and you have an older version than 0.1.176: update; streaming plugins play from demo 4 on ([#33](https://github.com/chiltuipa/chiltuipa/issues/33)).
 - The plugin shows nothing at all: it is probably not approved. See [Plugins](#plugins).
 
 ### A compilation shows as many albums with one song each
@@ -313,7 +313,7 @@ Chilpa's messages go to the log file named in [Where is everything stored?](#whe
 
 ### What to put into a report
 
-Open an issue at <https://github.com/aclater/chiltuipa/issues> with:
+Open an issue at <https://github.com/chiltuipa/chiltuipa/issues> with:
 
 - the output of `chiltuipa --version`, and `chiltuipa --probe` run in the same terminal;
 - how you installed it (rpm, deb, Flatpak, archive) and your system and sound server;

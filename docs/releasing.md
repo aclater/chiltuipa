@@ -6,7 +6,7 @@ published as GitHub prereleases. Everything marked planned is not done by anythi
 
 ## Version numbers
 
-Every build has the version `0.1.N`, and the rpm and the deb are `0.1.N-1`. N is the number of
+Until the first full release every build has the version `0.1.N`, and the rpm and the deb are `0.1.N-1` (release tags: see Release tags below). N is the number of
 commits in the history of the commit that is built (`git rev-list --count HEAD`), so it rises with
 every change on main, and one commit has one version everywhere: the COPR rpm and the release page
 (the preview, planned in a separate change, will too). The date and the commit are not in the
@@ -22,8 +22,8 @@ count, the refusal of a shallow clone, the override from the environment and the
 A release is the build of the commit that is tagged `v0.1.N` (an annotated tag on a green commit of
 main that all packages were built from); `.copr/srpm.sh` refuses a tag whose number is not the commit
 count of the tagged commit, so the COPR rpm and the release page cannot differ. The release page is
-called "Chiltuipa 0.1.N" and says which demo or release it is. Later releases are `0.2.0` and so on:
-change `BASE` in `version.sh` (and the check of the number in `srpm.sh`), and `0.2.N` sorts above every
+called "Chiltuipa 0.1.N" and says which demo or release it is. Later releases are `0.2.0` and so on (see Release tags below):
+the tag decides the base and `0.2.N` sorts above every
 `0.1.N`.
 
 Pull requests are merged by squash, so one change is one commit on main and N rises by one per
@@ -37,6 +37,22 @@ COPR build to the new one. Because the number is made from the commit that is ta
 repository cannot contain it: after a release, the README links, the CHANGELOG heading and the
 roadmap's "since demo N" are changed to the number in a follow-up change.
 
+## Release tags
+
+Until the first full release every build is `0.1.N`. The release tags then change the number
+(`packaging/version.sh`, proved by `packaging/proof/version-test.sh` and `versions.sh`):
+
+| On the commit | Version | Order |
+| --- | --- | --- |
+| no tag (before 0.2.0) | `0.1.N` | below every candidate |
+| tag `v0.2.0-rcN` | `0.2.0~rcN` | the tilde sorts below `0.2.0` in rpm and dpkg, above every `0.1.N` |
+| tag `v0.2.0` | `0.2.0` | above every candidate |
+| main after `v0.2.0` | `0.2.N` | N is the number of commits since the tag: `0.2.1`, `0.2.2`, ... |
+
+The same holds for a later `v0.3.0`. A candidate is a GitHub pre-release; the final tag goes on the
+same commit when no repair was needed, otherwise on the repaired commit after a new candidate.
+The tag must be an ancestor of main: tags on a squash-merged release branch are never merged into main, so the number would not follow. Tags with minor below 2 (`v0.1.0`) are not release tags, and a candidate made after its final is refused. File names say `-rcN` (`chiltuipa-0.2.0-rc1-1.x86_64.rpm`) because GitHub may rewrite a tilde in an asset name; the package version inside keeps the tilde.
+
 ## Steps
 
 1. **Content.** Everything for the release is merged and main is green. The README and the roadmap
@@ -46,7 +62,7 @@ roadmap's "since demo N" are changed to the number in a follow-up change.
    `packaging/build.sh` (rpm, deb with the plain archive, Flatpak), and proved on fresh systems.
    (planned: a tag workflow does this; a release candidate `-rc.N` tag and the rule that the final
    tag is the same commit as its candidate belong to it.)
-3. **Tag.** The annotated tag `v0.1.N` on that commit, N from `packaging/version.sh`; GitHub prerelease
+3. **Tag.** The annotated tag (`v0.2.0-rcN`, then `v0.2.0`; for a demo `v0.1.N`, N from `packaging/version.sh`) on that commit; GitHub prerelease
    for a demo.
 4. **Publish.** The packages, the archive and `SHA256SUMS` go on the GitHub release. `SHA256SUMS` is
    written by hand over all four files until `build.sh` includes the archive.
@@ -95,7 +111,7 @@ The release notes say what was proved on which system, and say plainly what was 
 
 ## Tested before release
 
-The workflow [`audioproof.yml`](https://github.com/aclater/chiltuipa/actions/workflows/audioproof.yml) measures the sound that is calculated (DSD64 to PCM, and the volume below 100 %) with [audioproof](https://github.com/dsd-toolbox/audioproof) against the [stored limits](../tools/sound/limits); the full set runs on the release tag and nightly. The figures of that run go into the release notes under "Tested before release": the dynamic range, noise, THD+N, level and worst alias image of DSD64 to PCM, and for each volume tested the gain error, noise and harmonics. Say which audioproof version measured them (the pin is in `tools/sound/pin.env`), say that this is the calculation and not a DAC or loudspeakers, and name what the run did not cover (today: equaliser, sample-rate changes, ReplayGain and surround).
+The workflow [`audioproof.yml`](https://github.com/chiltuipa/chiltuipa/actions/workflows/audioproof.yml) measures the sound that is calculated (DSD64 to PCM, and the volume below 100 %) with [audioproof](https://github.com/dsd-toolbox/audioproof) against the [stored limits](../tools/sound/limits); the full set runs on the release tag and nightly. The figures of that run go into the release notes under "Tested before release": the dynamic range, noise, THD+N, level and worst alias image of DSD64 to PCM, and for each volume tested the gain error, noise and harmonics. Say which audioproof version measured them (the pin is in `tools/sound/pin.env`), say that this is the calculation and not a DAC or loudspeakers, and name what the run did not cover (today: equaliser, sample-rate changes, ReplayGain and surround).
 
 ## After the release
 
@@ -120,7 +136,7 @@ required check yet: it reports, and a merge is not blocked by it until it is add
 - **On every ticked line**: it must say `(since <version>)`.
 - **For a release** (`.github/scripts/roadmap-release.sh VERSION PREVIOUS_TAG`, before anything is
   published): an issue on the roadmap that is closed needs its line ticked; a ticked line needs all
-  its issues closed, except an issue written as `(part of [#26](https://github.com/aclater/chiltuipa/issues/26))` (several: `(part of [#2](link), [#3](link))`), which may stay open while the line is ticked (a malformed form fails); no line, ticked or not, may say "in review" or "next build"; an issue named in a `feat(...)` commit subject since the previous tag needs a
+  its issues closed, except an issue written as `(part of [#26](https://github.com/chiltuipa/chiltuipa/issues/26))` (several: `(part of [#2](link), [#3](link))`), which may stay open while the line is ticked (a malformed form fails); no line, ticked or not, may say "in review" or "next build"; an issue named in a `feat(...)` commit subject since the previous tag needs a
   roadmap line (a number that is a pull request, as squash merges write, is not an issue and is
   skipped); a line ticked since the previous tag must say `(since VERSION)`. The release stops and
   prints the lines that break a rule.
