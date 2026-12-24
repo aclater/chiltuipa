@@ -970,6 +970,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-timers"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "chilpa-wasapi"
 version = "0.1.5"
 source = "git+https://github.com/vicrodh/chilpa?rev=13cd9b4b#13cd9b4be0fd343bddad79946e54d919532e84f4"
@@ -997,6 +1004,7 @@ dependencies = [
  "chilpa-copies",
  "chilpa-media",
  "chilpa-ratings",
+ "chilpa-timers",
  "crossterm",
  "image",
  "libc",

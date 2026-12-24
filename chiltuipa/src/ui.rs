@@ -311,6 +311,7 @@ fn transport(app: &App) -> String {
         Repeat::One => parts.push("repeat one".into()),
     }
     if app.now.count > 0 { parts.push(format!("{}/{}", app.now.index + 1, app.now.count)); }
+    parts.extend(app.timers_text());
     parts.join(" · ")
 }
 
