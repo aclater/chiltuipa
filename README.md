@@ -2,6 +2,10 @@
 
 **This is an unofficial, unfinished prototype, written with AI agents (see MODELS.md). It is not made or endorsed by the Chilpa project. Problems with it go to this repository, not to Chilpa.**
 
+![An album page of chiltuipa in the kitty terminal: the track list on the left, the cover in full resolution on the right, and the playing track with its format at the bottom](docs/chiltuipa-kitty.png)
+
+*An album page in kitty. Terminals without a picture protocol draw the cover with coloured characters.*
+
 The name is Chilpa with a tui inside (it was called chilpa-tui before). A terminal frontend for [Chilpa](https://github.com/vicrodh/chilpa), a music player under the MIT licence. It is built on Chilpa's `chilpa-api` crate and on nothing else of Chilpa's. It exists to find out whether the idea holds. The Chilpa copyright line and licence text are kept in `LICENSE`.
 
 - `chiltuipa/`: the crate. It belongs in Chilpa's workspace as `crates/chiltuipa`.
@@ -54,8 +58,8 @@ Settings, playlists, folders, genres, ratings and translations are not there. It
 
 ## What is not tested
 
-- A real sound card. Everything was played to Chilpa's file output (a development output, enabled with `CHILPA_DEV=1`) and compared with the source file; no sound has been heard from a card, through PulseAudio or through PipeWire.
-- A large library. The tests use a small synthetic one.
+- Most sound cards. It has played on one laptop with Fedora through PipeWire (shared with other programs). Exclusive output, external converters (DACs) and native DSD are untested; the packages' own tests play to Chilpa's file output and compare it with the source file.
+- Large libraries, beyond first use with one. The tests use a small synthetic library.
 - The Flatpak and the packages on anything but the systems named above, and on any architecture but x86_64.
 
 ## Covers
