@@ -232,3 +232,41 @@ fn a_queue_of_ten_thousand_is_read_once_and_an_observation_does_not_read_it_agai
     assert_eq!(e.row_reads(), reads + 1);
 }
 
+
+#[test]
+fn saving_leaves_the_setting_to_keep_the_queue_as_the_user_made_it() {
+    let _turn = common::turn();
+    let mut e = engine();
+    let ids = ids(&mut e);
+    e.api().set_keep_queue(false);
+    e.queue(QueueCmd::PlayTracks { tracks: ids, start: 1 }).unwrap();
+    playing(&mut e);
+    e.save().unwrap();
+    assert!(!e.api().keep_queue(), "a save does not turn the setting back on");
+    let session = std::path::Path::new(&std::env::var("XDG_DATA_HOME").unwrap()).join("chilpa/queue.json");
+    assert!(!session.exists(), "and writes no session file");
+}
+
+#[test]
+fn play_on_a_restored_queue_starts_it_from_the_saved_place() {
+    let _turn = common::turn();
+    let (ids, place) = {
+        let mut e = engine();
+        let ids = ids(&mut e);
+        e.queue(QueueCmd::PlayTracks { tracks: ids.clone(), start: 3 }).unwrap();
+        playing(&mut e);
+        e.player(PlayerCmd::Pause).unwrap();
+        e.save().unwrap();
+        let place = e.observe().current;
+        (ids, place)
+    };
+    let mut e = engine();
+    until(&mut e, "the queue is back", |o| !o.queue.is_empty());
+    for cmd in [PlayerCmd::Play, PlayerCmd::Toggle] {
+        e.player(cmd).unwrap();
+        let o = playing(&mut e);
+        assert_eq!((tracks(&o), o.current), (ids.clone(), place), "{cmd:?} starts the saved queue where it was");
+        e.player(PlayerCmd::Stop).unwrap();
+        until(&mut e, "stopped", |o| o.mode == Mode::Stopped);
+    }
+}
