@@ -39,8 +39,9 @@ roadmap's "since demo N" are changed to the number in a follow-up change.
 
 ## Steps
 
-1. **Content.** Everything for the release is merged and main is green. The README, `CHANGELOG.md`
-   and the roadmap say "demo N" or "Unreleased" until the number is known.
+1. **Content.** Everything for the release is merged and main is green. The README and the roadmap
+   say "demo N" or "Unreleased" until the number is known. `changelog.sh check` passes (see
+   [Changelog fragments](#changelog-fragments)).
 2. **Build.** Packages are built from exactly the commit that will be tagged, with
    `packaging/build.sh` (rpm, deb with the plain archive, Flatpak), and proved on fresh systems.
    (planned: a tag workflow does this; a release candidate `-rc.N` tag and the rule that the final
@@ -49,6 +50,22 @@ roadmap's "since demo N" are changed to the number in a follow-up change.
    for a demo.
 4. **Publish.** The packages, the archive and `SHA256SUMS` go on the GitHub release. `SHA256SUMS` is
    written by hand over all four files until `build.sh` includes the archive.
+
+## Changelog fragments
+
+A change does not edit `CHANGELOG.md`; it adds one file, `changelog/<number>-<slug>.md` (the issue or
+pull request number, then a short slug). The first line is `type: ` and one of `Added`, `Changed`,
+`Fixed`, `Removed`, `Security`; the other lines are the entry, one paragraph. Two changes then never
+touch the same lines. `.github/scripts/changelog.sh` (tests: `.github/scripts/tests/changelog-test.sh`):
+
+- `changelog.sh check` stops on a bad name, an unknown type or an empty entry (job `changelog
+  fragments` of `docs-check.yml`, not a required check; for a pull request that changes source code
+  without a fragment or the words "no changelog" in title or body it only warns).
+- `changelog.sh notes` prints the unreleased entries grouped by type, for the release notes.
+- `changelog.sh assemble VERSION DATE` (for example `0.1.177 2026-12-25`), run in the release change
+  once the number is known, writes `## [VERSION] - DATE` below `## [Unreleased]`, groups by type
+  (Added, Changed, Fixed, Removed, Security) and by file name, and deletes the fragments. It stops, and
+  changes nothing, if a fragment is bad or lines are left under `[Unreleased]`.
 
 ## What is built
 
@@ -103,7 +120,7 @@ required check yet: it reports, and a merge is not blocked by it until it is add
 - **On every ticked line**: it must say `(since <version>)`.
 - **For a release** (`.github/scripts/roadmap-release.sh VERSION PREVIOUS_TAG`, before anything is
   published): an issue on the roadmap that is closed needs its line ticked; a ticked line needs all
-  its issues closed; an issue named in a `feat(...)` commit subject since the previous tag needs a
+  its issues closed, except an issue written as `(part of [#26](https://github.com/aclater/chiltuipa/issues/26))` (several: `(part of [#2](link), [#3](link))`), which may stay open while the line is ticked (a malformed form fails); no line, ticked or not, may say "in review" or "next build"; an issue named in a `feat(...)` commit subject since the previous tag needs a
   roadmap line (a number that is a pull request, as squash merges write, is not an issue and is
   skipped); a line ticked since the previous tag must say `(since VERSION)`. The release stops and
   prints the lines that break a rule.

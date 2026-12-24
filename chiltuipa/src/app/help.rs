@@ -29,7 +29,7 @@ impl App {
         }
         let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
         match self.tabs.current().screen {
-            Screen::Album => format!("↑↓ move · Enter play · Esc back · {search} search · ? keys · {quit}"),
+            Screen::Album => format!("↑↓ move · Enter play · Esc back · {search} search · {}? keys · {quit}", self.rating_hint()),
             Screen::Search => format!("↑↓ move · Enter open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
             Screen::Home | Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
             _ => format!("Esc back · ? keys · {quit}"),
@@ -58,6 +58,7 @@ impl App {
             }
             lines.push((keys::typed(&row.shown), said));
         }
+        self.rating_help(&mut lines);
         self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0 });
     }
 }

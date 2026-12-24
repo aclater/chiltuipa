@@ -11,11 +11,13 @@ use chilpa_api::navigation::{Route, Screen, Tabs};
 use chilpa_api::{Chilpa, Filter, Marks, QueryWorker, Repeat, VolumeView};
 mod actions;
 mod command;
+mod compilations;
 mod focus;
 mod help;
 mod input;
 mod lists;
 mod pages;
+mod rating;
 mod screens;
 mod state;
 mod tick;
@@ -83,10 +85,14 @@ pub struct App {
     more_folders: usize,
     /// Every album of the library, as the page of a record finds its other folders in them.
     every_album: Option<Vec<chilpa_api::Album>>,
+    /// The compilations a server tore apart, as the ids of their parts; read with `every_album`.
+    torn: Option<Vec<Vec<i64>>>,
     tell: Sender<Loaded>,
     told: Receiver<Loaded>,
     /// The listener's marks as last read; none after a change.
     marks: Option<Marks>,
+    /// What `rating.rs` keeps between keys.
+    rating: rating::RatingState,
     art_revision: i32,
     lyrics_seen: u64,
     volume_seen: u64,
@@ -156,9 +162,11 @@ impl App {
             joined: HashMap::new(),
             more_folders: 0,
             every_album: None,
+            torn: None,
             tell,
             told,
             marks: None,
+            rating: Default::default(),
             lyrics_seen: 0,
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,

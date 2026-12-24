@@ -9,7 +9,6 @@ use super::super::pages::item;
 use super::super::{App, Item, WHOLE_DISC};
 use crate::editions::{self, Song};
 use chilpa_api::format::clock;
-use chilpa_api::Filter;
 
 impl App {
     /// Every edition of a record, best first: those Chilpa keeps apart, and
@@ -30,13 +29,7 @@ impl App {
             let key = crate::copies::key(&this.artist, &this.title);
             if !key.is_empty() {
                 // By the same name as the list joins by, whatever the spelling of the artist.
-                // Read once and kept until the library changes.
-                if self.every_album.is_none() {
-                    let order = self.api.album_order();
-                    let every = self.api.reader().map(|reader| reader.albums_view(&order, "", "", &Filter::default()).ids).unwrap_or_default();
-                    self.every_album = Some(crate::copies::read_in_chunks(&every, |chunk| self.api.albums_by_ids(chunk)));
-                }
-                let albums = self.every_album.as_deref().unwrap_or_default();
+                let albums = self.every();
                 let (all, dropped) = crate::copies::siblings(ids, crate::copies::same_record(albums, &key));
                 (ids, self.more_folders) = (all, dropped);
             }
@@ -66,6 +59,10 @@ impl App {
     /// line for each when it has several, and the tracks of one edition
     /// when the key names it ("ed:record:part").
     pub(in crate::app) fn album_items(&mut self, album: i64, key: &str) -> Vec<Item> {
+        // The entry of a compilation, opened as such: all songs of all its parts, as one list.
+        if key == "comp" {
+            return self.compilation_rows(album).into_iter().map(|row| Item::Track { row, key: String::new() }).collect();
+        }
         let wanted = key.strip_prefix("ed:").and_then(|k| k.split_once(':')).and_then(|(id, part)| Some((id.parse::<i64>().ok()?, part.parse::<usize>().ok()?)));
         let all = self.editions_of(wanted.map_or(album, |(id, _)| id));
         let all: Vec<_> = all.into_iter().filter(|(id, ..)| wanted.is_none_or(|(want, _)| *id == want)).collect();
@@ -85,12 +82,12 @@ impl App {
             return lines;
         }
         let Some((id, _, rows)) = shown.into_iter().next() else { return Vec::new() };
-        let keep: std::collections::HashSet<String> = rows.iter().map(|row| row.path.clone()).collect();
+        let keep: std::collections::HashSet<i64> = rows.iter().map(|row| row.id).collect();
         let mut items = Vec::new();
         let mut header: Option<Item> = None;
         for entry in self.api.album_track_entries(id) {
             match item(entry, String::new()) {
-                Item::Track { row, key } if keep.contains(&row.path) => {
+                Item::Track { row, key } if keep.contains(&row.id) => {
                     items.extend(header.take());
                     items.push(Item::Track { row, key });
                 }
