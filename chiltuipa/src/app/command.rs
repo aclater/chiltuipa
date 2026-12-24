@@ -100,7 +100,7 @@ impl App {
 
     pub fn paste(&mut self, text: &str) {
         if let Some(line) = &mut self.command {
-            let text: String = text.chars().filter(|c| !c.is_control()).collect();
+            let text = crate::ui::plain(text);
             line.text.insert_str(line.at, &text);
             line.at += text.len();
             self.complete();

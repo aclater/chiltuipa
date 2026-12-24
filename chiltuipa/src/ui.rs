@@ -65,18 +65,31 @@ fn cube(v: u8) -> u8 {
     if v < 48 { 0 } else if v < 115 { 1 } else { (v - 35) / 40 }
 }
 
-/// `text` in exactly `width` columns, cut with an ellipsis.
+/// Text from tags, servers and plugins as it may be drawn: no control characters, no
+/// bidirectional controls (U+202A-202E, U+2066-2069, U+200E, U+200F, U+061C) and no invisible
+/// zero-width format characters (U+200B, U+2060, U+FEFF). U+200C and U+200D stay: emoji and some
+/// scripts need them.
+pub fn plain(text: &str) -> String {
+    text.chars().filter(|c| !c.is_control() && !matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}' | '\u{061C}' | '\u{200B}' | '\u{2060}' | '\u{FEFF}')).collect()
+}
+
+/// `text` in exactly `width` columns, cut with an ellipsis. The width is that of the string as
+/// the terminal draws it, not the sum of single characters (an emoji with a variation selector).
 pub fn fit(text: &str, width: usize) -> String {
+    let text = plain(text);
+    let whole = text.width() <= width;
+    let room = width.saturating_sub(usize::from(!whole));
     let mut out = String::new();
     let mut used = 0;
-    let whole = text.width() <= width;
-    for c in text.chars().filter(|c| !c.is_control()) {
-        let wide = c.width().unwrap_or(0);
-        if used + wide > width.saturating_sub(usize::from(!whole)) {
+    for c in text.chars() {
+        let mut next = out.clone();
+        next.push(c);
+        let wide = next.width();
+        if wide > room {
             break;
         }
-        out.push(c);
-        used += wide;
+        out = next;
+        used = wide;
     }
     if !whole && width > 0 {
         out.push('…');
@@ -464,7 +477,8 @@ fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
 
 #[cfg(test)]
 mod tests {
-    use super::fit;
+    use super::{fit, plain};
+    use unicode_width::UnicodeWidthStr;
 
     #[test]
     fn text_fills_its_columns_whatever_its_width() {
@@ -473,5 +487,25 @@ mod tests {
         assert_eq!(fit("夜の庭園", 5), "夜の…", "two columns a sign");
         assert_eq!(fit("夜の庭園", 6), "夜の… ");
         assert_eq!(fit("a\u{1b}[31mb", 8), "a[31mb  ", "a tag cannot steer the terminal");
+    }
+
+    #[test]
+    fn bidirectional_and_zero_width_controls_are_not_drawn() {
+        assert_eq!(fit("\u{202e}", 1), " ");
+        assert_eq!(fit("flip \u{202e}gnp.exe", 12), "flip gnp.exe ");
+        for c in ['\u{202a}', '\u{202d}', '\u{2066}', '\u{2069}', '\u{200e}', '\u{200f}', '\u{061c}', '\u{200b}', '\u{2060}', '\u{feff}'] {
+            assert_eq!(plain(&format!("a{c}b")), "ab", "U+{:04X}", c as u32);
+        }
+        assert_eq!(plain("\u{1f468}\u{200d}\u{1f469}"), "\u{1f468}\u{200d}\u{1f469}", "a joiner stays: emoji need it");
+    }
+
+    #[test]
+    fn width_is_counted_for_the_string_not_each_character() {
+        assert_eq!(fit("\u{2764}\u{fe0f}", 2), "\u{2764}\u{fe0f}");
+        for text in ["\u{2764}\u{fe0f}\u{2764}\u{fe0f}x", "a\u{2764}\u{fe0f}b", "\u{1f468}\u{200d}\u{1f469}ab"] {
+            for width in 0..8 {
+                assert_eq!(fit(text, width).width(), width, "{text:?} in {width}");
+            }
+        }
     }
 }

@@ -1,0 +1,2 @@
+type: Fixed
+Text from tags, servers and plugins no longer carries bidirectional controls (U+202A-202E, U+2066-2069, U+200E, U+200F, U+061C) or zero-width format characters (U+200B, U+2060, U+FEFF) to the screen or into the `:` line, so a tag such as "flip <U+202E>gnp.exe" is drawn as it is written and not reversed. Column widths are counted for the whole string, so an emoji with a variation selector no longer shifts a row by one column (#96).

@@ -37,6 +37,8 @@ fn the_command_line_edits_at_the_cursor_and_keeps_utf8_whole() {
     assert_eq!(line.at, line.text.len());
     app.paste("x\ny");
     assert_eq!(app.command.as_ref().unwrap().text, "eekéxy");
+    app.paste("\u{202e}a\u{2066}b\u{200f}\u{061c}\u{200b}c");
+    assert_eq!(app.command.as_ref().unwrap().text, "eekéxyabc", "bidirectional and zero-width controls are not pasted");
     code(&mut app, KeyCode::Esc);
     assert!(app.command.is_none() && !app.quit);
     // Pasting with no line open does nothing.
