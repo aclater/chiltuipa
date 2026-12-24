@@ -67,7 +67,7 @@ render() { # the table, header included
     echo '| --- | --- | --- | --- |'
     while IFS= read -r f; do
         [ -n "$f" ] || continue
-        o=$(field "$f" order); o=${o:-1000}
+        o=$(field "$f" order); o=$((10#${o:-1000}))
         printf '%08d\t%s\n' "$o" "$f"
     done < <(list) | sort -t$'\t' -k1,1 -k2,2 | cut -f2 | while IFS= read -r f; do
         printf '| %s | %s | %s | %s |\n' "$(field "$f" risk)" "$(field "$f" test)" "$(field "$f" where)" "$(field "$f" state)"

@@ -54,6 +54,12 @@ else echo "FAIL: assemble: order was $order"; failures=$((failures + 1)); fi
 fresh; row b-two exists; row a-one exists; "$tool" assemble > /dev/null
 expect "assemble: same order, sorted by file name" 0 "" test "$(grep -n 'a-one' docs/test-plan.md | head -1 | cut -d: -f1)" -lt "$(grep -n 'b-two' docs/test-plan.md | head -1 | cut -d: -f1)"
 
+fresh; row a-eight exists 08; row b-nine exists 09; row c-ten exists 10; row d-seven exists 7
+"$tool" assemble > /dev/null
+order=$(grep -o '^| Risk of [a-z-]*' docs/test-plan.md | sed 's/| Risk of //' | tr '\n' ' ')
+if [ "$order" = "d-seven a-eight b-nine c-ten " ]; then echo "ok:   assemble: order 08 and 09 are decimal"
+else echo "FAIL: assemble: order 08/09 was $order"; failures=$((failures + 1)); fi
+
 fresh; row a-one "done"
 expect "check: a state word that is not allowed fails" 1 "state must start with" "$tool" check
 fresh; row a-one "partial: runs, covers less"

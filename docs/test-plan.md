@@ -25,7 +25,7 @@ written or not running).
 | Lint, documentation, minimum Rust version, dependency advisories, licences and sources | clippy, rustdoc, `cargo deny`, workflow linters | CI on every pull request | exists (runs in `ci.yml`; also daily) |
 | The star key or a digit rates the wrong track, rates while ratings are off, does nothing in a keymap, goes into a music file, or is not heard by a screen reader; the star prompt is hidden at 40 columns; a failed save is silent | `tests/ratings.rs` (keys on a track row and on what plays, the off switch, the file compared byte for byte, the three keymaps, the prompt at 40 and 80 columns, the cursor on the prompt), `tests/ratings_terminal.rs` (the star key, Esc and another key in a tmux pane at 80 and 40 columns), the "Ratings" section of `tests/screen_reader/scenarios.sh` (spoken outcome), `chilpa-ratings` unit and property tests | `cargo test --locked`; the screen-reader scenario runs with the screen-reader job | exists |
 | Our crates do not drop into Chilpa: they do not build or test in its workspace, break its dependency rules (`tools/lint/fast`), bring a licence or advisory its `cargo deny` refuses, put terminal code in a `chilpa-*` core crate, or touch a file the patches do not carry | `.github/scripts/drop-in.sh`: Chilpa at the pinned commit, our crates put in by `setup.sh`, `cargo test --locked` of each crate in Chilpa's tree, its lints, its `cargo deny` (only what our crates add), and a check that only the allowed files changed; then each crate alone | CI, advisory: on main, nightly and on pull requests that touch the crates, patches or the job, `drop-in.yml` (job `drop-in`) | exists |
-| Tests pass only on x86-64 | The same tests on ARM | CI | exists (runs in `ci.yml` and `sound.yml` (x86-64 and ARM64)) |
+| Tests pass only on x86-64 | The sound-path and library-safety tests (`tests/sound_path.rs`, `tests/library_safety.rs`) on ARM64; the other tests run on x86-64 only | CI, `sound.yml` (x86-64 and ARM64 matrix) | exists (ARM64 runs in sound.yml; ci.yml is x86-64 only) |
 | Odd input from outside is handled: tag text, file names, key sequences, pasted text, terminal replies, cover pictures | Property tests | CI | planned |
 | A crash or hang from damaged or hostile input: tags, covers, terminal replies, server answers | Fuzzing of every parser and decoder this crate runs on outside input | CI, short on pull requests and long on a schedule | planned |
 | Memory errors and undefined behaviour | Sanitizers (address, leak, undefined behaviour, thread) and Miri on the code that has `unsafe` or no external calls | CI, scheduled | planned |
@@ -54,7 +54,7 @@ written or not running).
 
 - Most sound cards. The program has played on one laptop through PipeWire. Exclusive output,
   external converters (DACs) and native DSD are untested; the tests play to a file.
-- Anything but x86_64 for the packages. ARM64 runs the same tests as x86-64 in
+- Anything but x86_64 for the packages. ARM64 runs the sound-path and library-safety tests in
   CI; the packages are x86_64 only.
 - Music servers and plugins (the streaming services Chilpa can use). The tests use a synthetic
   local library; no server is contacted.
