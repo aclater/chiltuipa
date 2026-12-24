@@ -94,6 +94,8 @@ pub struct Sheet {
     pub title: String,
     pub lines: Vec<(String, String)>,
     pub top: usize,
+    /// The row the terminal cursor sits on, when the page follows something (the sung line).
+    pub mark: Option<usize>,
 }
 
 /// The transport as it is drawn, copied from the facade on each tick.

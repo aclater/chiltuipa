@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "mouse off", "mouse on", "q", "qa", "quit", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
+const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "lyrics", "mouse off", "mouse on", "q", "qa", "quit", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -140,11 +140,12 @@ impl App {
                 (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
                 (":outputs".to_string(), chilpa_i18n::t("Choose the audio output")),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
+                (":lyrics [reject|source]".to_string(), "Show the words of the song; ask for other lyrics".to_string()),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
                 (":mouse on | off".to_string(), "Read the mouse, or leave it to the terminal (to select text)".to_string()),
                 (":theme terminal | dark | light | high-contrast | none".to_string(), self.api.t("Choose the colors of the window")),
             ]);
-            self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0 });
+            self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0, mark: None });
             return;
         }
         // An empty argument is no argument, as the desktop's bar has it for
@@ -173,6 +174,12 @@ impl App {
                 self.open_outputs();
                 Some(Ok(()))
             }
+            "lyrics" => Some(match rest {
+                "" => { self.open_lyrics(); Ok(()) }
+                "reject" => self.lyrics_other(true),
+                "source" => self.lyrics_other(false),
+                _ => Err(self.api.t("Use :lyrics, :lyrics reject or :lyrics source")),
+            }),
             "add" => Some(self.add_folder(rest)),
             "theme" => Some(self.set_theme(rest)),
             "keyline" => match rest {

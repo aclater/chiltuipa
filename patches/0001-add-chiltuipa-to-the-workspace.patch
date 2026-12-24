@@ -1,8 +1,8 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index 780f58024..a902f80f3 100644
+index 780f58024..252ac28a3 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -40,6 +40,17 @@ members = [
+@@ -40,6 +40,18 @@ members = [
      "crates/chilpa-winshell",
      "crates/chilpa-core",
      "crates/chilpa-api",
@@ -17,10 +17,11 @@ index 780f58024..a902f80f3 100644
 +    "crates/chilpa-tui-outputs",
 +    "crates/chilpa-settings",
 +    "crates/chilpa-tui-settings",
++    "crates/chilpa-lyricview",
      "crates/chilpa-qt-kit",
      "crates/chilpa-qt-sources",
      "crates/chilpa-qt-pages",
-@@ -160,3 +171,11 @@ rupnp = { path = "vendor/rupnp" }
+@@ -160,3 +172,11 @@ rupnp = { path = "vendor/rupnp" }
  # Response headers with a space before the colon, as some radio servers
  # send them, are read instead of failing the whole response.
  ureq-proto = { path = "vendor/ureq-proto" }
@@ -33,7 +34,7 @@ index 780f58024..a902f80f3 100644
 +[profile.release.package.crossterm]
 +overflow-checks = false
 diff --git a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
-index 40380abb7..1c07372df 100644
+index 40380abb7..bd39a45e4 100644
 --- a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -92,7 +93,17 @@ index 40380abb7..1c07372df 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Wähle zuerst den verbundenen Player und seinen Speicher."
  
-@@ -5888,6 +5909,9 @@ msgstr "Im Moment gibt es nichts vorzuschlagen."
+@@ -4838,6 +4859,9 @@ msgstr "Dateien werden gesucht… {} gefunden"
+ msgid "Looking for lyrics…"
+ msgstr "Songtext wird gesucht…"
+ 
++msgid "Looking for other lyrics"
++msgstr ""
++
+ msgid "Looking for players…"
+ msgstr "Player werden gesucht…"
+ 
+@@ -5888,6 +5912,9 @@ msgstr "Im Moment gibt es nichts vorzuschlagen."
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "Hier musst du nichts eingeben. Du brauchst einen Browser, in dem du dich bei deinem Plex-Konto anmelden kannst."
  
@@ -102,7 +113,7 @@ index 40380abb7..1c07372df 100644
  msgid "Nothing was created."
  msgstr "Es wurde nichts erstellt."
  
-@@ -5918,6 +5942,9 @@ msgstr "Aktuelle Wiedergabe"
+@@ -5918,6 +5945,9 @@ msgstr "Aktuelle Wiedergabe"
  msgid "Now playing: {}"
  msgstr "Aktuelle Wiedergabe: {}"
  
@@ -112,7 +123,7 @@ index 40380abb7..1c07372df 100644
  msgid "Number of tracks"
  msgstr "Anzahl der Titel"
  
-@@ -6284,6 +6311,9 @@ msgstr "Ausgabeformat"
+@@ -6284,6 +6314,9 @@ msgstr "Ausgabeformat"
  msgid "Output identity could not be saved."
  msgstr "Die Ausgabeidentität konnte nicht gespeichert werden."
  
@@ -122,7 +133,7 @@ index 40380abb7..1c07372df 100644
  msgid "Overture"
  msgstr "Ouvertüre"
  
-@@ -6470,6 +6500,9 @@ msgstr "Abspielen"
+@@ -6470,6 +6503,9 @@ msgstr "Abspielen"
  msgid "Play / Pause"
  msgstr "Wiedergabe / Pause"
  
@@ -132,7 +143,7 @@ index 40380abb7..1c07372df 100644
  msgid "Play all"
  msgstr "Alle abspielen"
  
-@@ -6983,6 +7016,9 @@ msgstr "Bewertungen"
+@@ -6983,6 +7019,9 @@ msgstr "Bewertungen"
  msgid "Ratings are not synced with it."
  msgstr "Bewertungen werden mit diesem Server nicht synchronisiert."
  
@@ -142,7 +153,7 @@ index 40380abb7..1c07372df 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7968,6 +8004,12 @@ msgstr "Bild auswählen..."
+@@ -7968,6 +8007,12 @@ msgstr "Bild auswählen..."
  msgid "Select a folder to see its contents."
  msgstr "Wähle einen Ordner aus, um seinen Inhalt anzuzeigen."
  
@@ -155,7 +166,7 @@ index 40380abb7..1c07372df 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8115,6 +8157,9 @@ msgstr "Einstellung ändern"
+@@ -8115,6 +8160,9 @@ msgstr "Einstellung ändern"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "Legt die generelle helle oder dunkle Polarität fest. Betrifft abgeleitete Schattierungen, Ränder und Overlays."
  
@@ -165,7 +176,7 @@ index 40380abb7..1c07372df 100644
  msgid "Set up Mood"
  msgstr "Mood einrichten"
  
-@@ -8519,6 +8564,9 @@ msgstr "Von vorn beginnen"
+@@ -8519,6 +8567,9 @@ msgstr "Von vorn beginnen"
  msgid "Start silent check"
  msgstr "Stille Prüfung starten"
  
@@ -175,7 +186,7 @@ index 40380abb7..1c07372df 100644
  msgid "Starting plugins…"
  msgstr "Plugins werden gestartet…"
  
-@@ -9005,6 +9053,9 @@ msgstr ""
+@@ -9005,6 +9056,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -185,7 +196,20 @@ index 40380abb7..1c07372df 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9254,6 +9305,9 @@ msgstr "Der Player antwortet nicht. Verbinde ihn neu und versuche es erneut."
+@@ -9152,6 +9206,12 @@ msgstr "Die Untergrenze darf die Obergrenze nicht überschreiten."
+ msgid "The lyrics API could not save the report. This result is excluded on this device."
+ msgstr "Die Liedtext-API konnte die Meldung nicht speichern. Dieses Ergebnis ist auf diesem Gerät ausgeschlossen."
+ 
++msgid "The lyrics answer could not be read"
++msgstr ""
++
++msgid "The lyrics answer is too large"
++msgstr ""
++
+ msgid "The lyrics cache could not be opened."
+ msgstr "Der Songtext-Cache konnte nicht geöffnet werden."
+ 
+@@ -9254,6 +9314,9 @@ msgstr "Der Player antwortet nicht. Verbinde ihn neu und versuche es erneut."
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "Ein anderes Programm belegt den Player noch. Schließe es und aktualisiere die Liste."
  
@@ -195,7 +219,7 @@ index 40380abb7..1c07372df 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "Die Playlist hat sich auf {} geändert; sie zeigt jetzt, was der Server hat. Versuche es noch einmal."
  
-@@ -9322,9 +9376,21 @@ msgstr ""
+@@ -9322,9 +9385,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -217,7 +241,17 @@ index 40380abb7..1c07372df 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "Der Empfänger meldet das Format seines physischen DACs nicht."
  
-@@ -10287,6 +10353,11 @@ msgstr "Quelle unbekannt"
+@@ -9546,6 +9621,9 @@ msgstr "Theme"
+ msgid "There are no folders inside this one. Choose it from the level above, or go back up."
+ msgstr "In diesem Ordner gibt es keine Ordner. Wähle ihn eine Ebene höher oder geh zurück."
+ 
++msgid "There are no other lyrics to look for"
++msgstr ""
++
+ msgid "There are no selected changes to save."
+ msgstr ""
+ 
+@@ -10287,6 +10365,11 @@ msgstr "Quelle unbekannt"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Unbekanntes Ziel; vervollständige die Quelle mit Tab."
  
@@ -229,7 +263,17 @@ index 40380abb7..1c07372df 100644
  msgid "Unknown title"
  msgstr "Unbekannter Titel"
  
-@@ -11535,6 +11606,9 @@ msgstr "quality akzeptiert lossy, cd, hires oder dsd"
+@@ -10425,6 +10508,9 @@ msgstr "Großbuchstaben"
+ msgid "Usage"
+ msgstr "Nutzung"
+ 
++msgid "Use :lyrics, :lyrics reject or :lyrics source"
++msgstr ""
++
+ msgid "Use Import to library for a preset bundle."
+ msgstr ""
+ 
+@@ -11535,6 +11621,9 @@ msgstr "quality akzeptiert lossy, cd, hires oder dsd"
  msgid "quarantined"
  msgstr "in Quarantäne"
  
@@ -239,7 +283,7 @@ index 40380abb7..1c07372df 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate nimmt Hertz oder Kilohertz wie 44100 oder 44.1k oder einen Bereich mit der unteren Grenze zuerst"
  
-@@ -13141,3 +13215,6 @@ msgstr "„{}“ hat Änderungen, die nicht gespeichert wurden. Beim Öffnen die
+@@ -13141,3 +13230,6 @@ msgstr "„{}“ hat Änderungen, die nicht gespeichert wurden. Beim Öffnen die
  
  msgid "“{}” saved"
  msgstr "„{}“ gespeichert"
@@ -247,7 +291,7 @@ index 40380abb7..1c07372df 100644
 +msgid "↑↓ move · Enter change · / search · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
-index 1089b64b7..9e4530d62 100644
+index 1089b64b7..aec21f49a 100644
 --- a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr ""
@@ -306,7 +350,17 @@ index 1089b64b7..9e4530d62 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Choose the connected player and its storage first."
  
-@@ -5888,6 +5909,9 @@ msgstr ""
+@@ -4838,6 +4859,9 @@ msgstr ""
+ msgid "Looking for lyrics…"
+ msgstr ""
+ 
++msgid "Looking for other lyrics"
++msgstr ""
++
+ msgid "Looking for players…"
+ msgstr "Looking for players…"
+ 
+@@ -5888,6 +5912,9 @@ msgstr ""
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr ""
  
@@ -316,7 +370,7 @@ index 1089b64b7..9e4530d62 100644
  msgid "Nothing was created."
  msgstr ""
  
-@@ -5918,6 +5942,9 @@ msgstr ""
+@@ -5918,6 +5945,9 @@ msgstr ""
  msgid "Now playing: {}"
  msgstr ""
  
@@ -326,7 +380,7 @@ index 1089b64b7..9e4530d62 100644
  msgid "Number of tracks"
  msgstr ""
  
-@@ -6284,6 +6311,9 @@ msgstr "Output format"
+@@ -6284,6 +6314,9 @@ msgstr "Output format"
  msgid "Output identity could not be saved."
  msgstr "Output identity could not be saved."
  
@@ -336,7 +390,7 @@ index 1089b64b7..9e4530d62 100644
  msgid "Overture"
  msgstr ""
  
-@@ -6470,6 +6500,9 @@ msgstr ""
+@@ -6470,6 +6503,9 @@ msgstr ""
  msgid "Play / Pause"
  msgstr ""
  
@@ -346,7 +400,7 @@ index 1089b64b7..9e4530d62 100644
  msgid "Play all"
  msgstr ""
  
-@@ -6983,6 +7016,9 @@ msgstr ""
+@@ -6983,6 +7019,9 @@ msgstr ""
  msgid "Ratings are not synced with it."
  msgstr ""
  
@@ -356,7 +410,7 @@ index 1089b64b7..9e4530d62 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7968,6 +8004,12 @@ msgstr ""
+@@ -7968,6 +8007,12 @@ msgstr ""
  msgid "Select a folder to see its contents."
  msgstr ""
  
@@ -369,7 +423,7 @@ index 1089b64b7..9e4530d62 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8115,6 +8157,9 @@ msgstr ""
+@@ -8115,6 +8160,9 @@ msgstr ""
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr ""
  
@@ -379,7 +433,7 @@ index 1089b64b7..9e4530d62 100644
  msgid "Set up Mood"
  msgstr ""
  
-@@ -8519,6 +8564,9 @@ msgstr ""
+@@ -8519,6 +8567,9 @@ msgstr ""
  msgid "Start silent check"
  msgstr ""
  
@@ -389,7 +443,7 @@ index 1089b64b7..9e4530d62 100644
  msgid "Starting plugins…"
  msgstr ""
  
-@@ -9005,6 +9053,9 @@ msgstr ""
+@@ -9005,6 +9056,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -399,7 +453,20 @@ index 1089b64b7..9e4530d62 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9254,6 +9305,9 @@ msgstr "The player is not responding. Reconnect it and try again."
+@@ -9152,6 +9206,12 @@ msgstr "The lower bound must not exceed the upper bound."
+ msgid "The lyrics API could not save the report. This result is excluded on this device."
+ msgstr ""
+ 
++msgid "The lyrics answer could not be read"
++msgstr ""
++
++msgid "The lyrics answer is too large"
++msgstr ""
++
+ msgid "The lyrics cache could not be opened."
+ msgstr ""
+ 
+@@ -9254,6 +9314,9 @@ msgstr "The player is not responding. Reconnect it and try again."
  msgid "The player is still held by another program. Close it and refresh."
  msgstr ""
  
@@ -409,7 +476,7 @@ index 1089b64b7..9e4530d62 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr ""
  
-@@ -9322,9 +9376,21 @@ msgstr ""
+@@ -9322,9 +9385,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -431,7 +498,17 @@ index 1089b64b7..9e4530d62 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr ""
  
-@@ -10287,6 +10353,11 @@ msgstr ""
+@@ -9546,6 +9621,9 @@ msgstr ""
+ msgid "There are no folders inside this one. Choose it from the level above, or go back up."
+ msgstr ""
+ 
++msgid "There are no other lyrics to look for"
++msgstr ""
++
+ msgid "There are no selected changes to save."
+ msgstr ""
+ 
+@@ -10287,6 +10365,11 @@ msgstr ""
  msgid "Unknown target; use Tab to complete the source."
  msgstr ""
  
@@ -443,7 +520,17 @@ index 1089b64b7..9e4530d62 100644
  msgid "Unknown title"
  msgstr ""
  
-@@ -11535,6 +11606,9 @@ msgstr "quality takes lossy, cd, hires or dsd"
+@@ -10425,6 +10508,9 @@ msgstr ""
+ msgid "Usage"
+ msgstr ""
+ 
++msgid "Use :lyrics, :lyrics reject or :lyrics source"
++msgstr ""
++
+ msgid "Use Import to library for a preset bundle."
+ msgstr ""
+ 
+@@ -11535,6 +11621,9 @@ msgstr "quality takes lossy, cd, hires or dsd"
  msgid "quarantined"
  msgstr ""
  
@@ -453,7 +540,7 @@ index 1089b64b7..9e4530d62 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  
-@@ -13141,3 +13215,6 @@ msgstr "“{}” has changes that were not saved. They will get lost if you open
+@@ -13141,3 +13230,6 @@ msgstr "“{}” has changes that were not saved. They will get lost if you open
  
  msgid "“{}” saved"
  msgstr ""
@@ -461,7 +548,7 @@ index 1089b64b7..9e4530d62 100644
 +msgid "↑↓ move · Enter change · / search · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
-index 5d023a8f2..a7f6c27e1 100644
+index 5d023a8f2..4ed67befc 100644
 --- a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -520,7 +607,17 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Primero elige el reproductor conectado y su memoria."
  
-@@ -5888,6 +5909,9 @@ msgstr "Nada que sugerir por ahora."
+@@ -4838,6 +4859,9 @@ msgstr "Buscando archivos… {} encontrados"
+ msgid "Looking for lyrics…"
+ msgstr "Buscando la letra…"
+ 
++msgid "Looking for other lyrics"
++msgstr ""
++
+ msgid "Looking for players…"
+ msgstr "Buscando reproductores…"
+ 
+@@ -5888,6 +5912,9 @@ msgstr "Nada que sugerir por ahora."
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "Aquí no hay nada que escribir. Necesitas un navegador donde puedas iniciar sesión en tu cuenta de Plex."
  
@@ -530,7 +627,7 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "Nothing was created."
  msgstr "No se creó nada."
  
-@@ -5918,6 +5942,9 @@ msgstr "Sonando"
+@@ -5918,6 +5945,9 @@ msgstr "Sonando"
  msgid "Now playing: {}"
  msgstr "Suena ahora: {}"
  
@@ -540,7 +637,7 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "Number of tracks"
  msgstr "Cantidad de pistas"
  
-@@ -6284,6 +6311,9 @@ msgstr "Formato de salida"
+@@ -6284,6 +6314,9 @@ msgstr "Formato de salida"
  msgid "Output identity could not be saved."
  msgstr "No se pudo guardar la identidad de la salida."
  
@@ -550,7 +647,7 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "Overture"
  msgstr "Obertura"
  
-@@ -6470,6 +6500,9 @@ msgstr "Reproducir"
+@@ -6470,6 +6503,9 @@ msgstr "Reproducir"
  msgid "Play / Pause"
  msgstr "Reproducir / Pausar"
  
@@ -560,7 +657,7 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "Play all"
  msgstr "Reproducir todo"
  
-@@ -6983,6 +7016,9 @@ msgstr "Calificaciones"
+@@ -6983,6 +7019,9 @@ msgstr "Calificaciones"
  msgid "Ratings are not synced with it."
  msgstr "Las calificaciones no se sincronizan con este servidor."
  
@@ -570,7 +667,7 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "Ratio"
  msgstr "Relación"
  
-@@ -7968,6 +8004,12 @@ msgstr "Seleccionar imagen..."
+@@ -7968,6 +8007,12 @@ msgstr "Seleccionar imagen..."
  msgid "Select a folder to see its contents."
  msgstr "Elige una carpeta para ver su contenido."
  
@@ -583,7 +680,7 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "Select album files"
  msgstr "Seleccionar los archivos del álbum"
  
-@@ -8115,6 +8157,9 @@ msgstr "Cambiar preferencia"
+@@ -8115,6 +8160,9 @@ msgstr "Cambiar preferencia"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "Define la polaridad general, clara u oscura. Afecta los tonos derivados, los bordes y las superposiciones."
  
@@ -593,7 +690,7 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "Set up Mood"
  msgstr "Configurar Mood"
  
-@@ -8519,6 +8564,9 @@ msgstr "Empezar de nuevo"
+@@ -8519,6 +8567,9 @@ msgstr "Empezar de nuevo"
  msgid "Start silent check"
  msgstr "Iniciar comprobación silenciosa"
  
@@ -603,7 +700,7 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "Starting plugins…"
  msgstr "Iniciando plugins…"
  
-@@ -9005,6 +9053,9 @@ msgstr "La descarga del episodio se interrumpió."
+@@ -9005,6 +9056,9 @@ msgstr "La descarga del episodio se interrumpió."
  msgid "The episode exceeds the download limit."
  msgstr "El episodio supera el límite de descarga."
  
@@ -613,7 +710,20 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "The file changed while its metadata was being read."
  msgstr "El archivo cambió mientras se leía su metadata."
  
-@@ -9254,6 +9305,9 @@ msgstr "El reproductor no responde. Vuelve a conectarlo e inténtalo de nuevo."
+@@ -9152,6 +9206,12 @@ msgstr "El límite inferior no puede superar al superior."
+ msgid "The lyrics API could not save the report. This result is excluded on this device."
+ msgstr "La API de letras no pudo guardar el reporte. Este resultado queda excluido en este dispositivo."
+ 
++msgid "The lyrics answer could not be read"
++msgstr ""
++
++msgid "The lyrics answer is too large"
++msgstr ""
++
+ msgid "The lyrics cache could not be opened."
+ msgstr "No se pudo abrir la caché de letras."
+ 
+@@ -9254,6 +9314,9 @@ msgstr "El reproductor no responde. Vuelve a conectarlo e inténtalo de nuevo."
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "Otro programa sigue ocupando el reproductor. Cierra ese programa y actualiza la lista."
  
@@ -623,7 +733,7 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "La playlist cambió en {}; ahora muestra lo que tiene el servidor. Vuelve a intentarlo."
  
-@@ -9322,9 +9376,21 @@ msgstr "El servidor del podcast no devolvió un archivo de audio."
+@@ -9322,9 +9385,21 @@ msgstr "El servidor del podcast no devolvió un archivo de audio."
  msgid "The publisher did not return the episode audio."
  msgstr "El servidor del podcast no devolvió el audio del episodio."
  
@@ -645,7 +755,17 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "El receptor no informa el formato de su DAC físico."
  
-@@ -10287,6 +10353,11 @@ msgstr "Fuente desconocida"
+@@ -9546,6 +9621,9 @@ msgstr "Tema"
+ msgid "There are no folders inside this one. Choose it from the level above, or go back up."
+ msgstr "Esta carpeta no tiene carpetas adentro. Elígela desde el nivel de arriba o regresa."
+ 
++msgid "There are no other lyrics to look for"
++msgstr ""
++
+ msgid "There are no selected changes to save."
+ msgstr "No hay cambios seleccionados que guardar."
+ 
+@@ -10287,6 +10365,11 @@ msgstr "Fuente desconocida"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Destino desconocido; usa Tab para completar la fuente."
  
@@ -657,7 +777,17 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "Unknown title"
  msgstr "Título desconocido"
  
-@@ -11535,6 +11606,9 @@ msgstr "quality acepta lossy, cd, hires o dsd"
+@@ -10425,6 +10508,9 @@ msgstr "Mayúsculas"
+ msgid "Usage"
+ msgstr "Uso"
+ 
++msgid "Use :lyrics, :lyrics reject or :lyrics source"
++msgstr ""
++
+ msgid "Use Import to library for a preset bundle."
+ msgstr "Usa Importar a la colección para un paquete de presets."
+ 
+@@ -11535,6 +11621,9 @@ msgstr "quality acepta lossy, cd, hires o dsd"
  msgid "quarantined"
  msgstr "en cuarentena"
  
@@ -667,7 +797,7 @@ index 5d023a8f2..a7f6c27e1 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate acepta hercios o kilohercios como 44100 o 44.1k, o un rango con el límite menor primero"
  
-@@ -13141,3 +13215,6 @@ msgstr "“{}” tiene cambios sin guardar. Si abres este disco se pierden."
+@@ -13141,3 +13230,6 @@ msgstr "“{}” tiene cambios sin guardar. Si abres este disco se pierden."
  
  msgid "“{}” saved"
  msgstr "«{}» guardada"
@@ -675,7 +805,7 @@ index 5d023a8f2..a7f6c27e1 100644
 +msgid "↑↓ move · Enter change · / search · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
-index ee3c73ae0..25e7222e3 100644
+index ee3c73ae0..3b74920ed 100644
 --- a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -734,7 +864,17 @@ index ee3c73ae0..25e7222e3 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Choisissez d’abord le lecteur connecté et son stockage."
  
-@@ -5888,6 +5909,9 @@ msgstr "Rien à suggérer pour le moment."
+@@ -4838,6 +4859,9 @@ msgstr "Recherche de fichiers… {} trouvés"
+ msgid "Looking for lyrics…"
+ msgstr "Recherche des paroles…"
+ 
++msgid "Looking for other lyrics"
++msgstr ""
++
+ msgid "Looking for players…"
+ msgstr "Recherche de lecteurs…"
+ 
+@@ -5888,6 +5912,9 @@ msgstr "Rien à suggérer pour le moment."
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "Rien à saisir ici. Il vous faut un navigateur où vous pouvez vous connecter à votre compte Plex."
  
@@ -744,7 +884,7 @@ index ee3c73ae0..25e7222e3 100644
  msgid "Nothing was created."
  msgstr "Rien n'a été créé."
  
-@@ -5918,6 +5942,9 @@ msgstr "En lecture"
+@@ -5918,6 +5945,9 @@ msgstr "En lecture"
  msgid "Now playing: {}"
  msgstr "En lecture : {}"
  
@@ -754,7 +894,7 @@ index ee3c73ae0..25e7222e3 100644
  msgid "Number of tracks"
  msgstr "Nombre de pistes"
  
-@@ -6284,6 +6311,9 @@ msgstr "Format de sortie"
+@@ -6284,6 +6314,9 @@ msgstr "Format de sortie"
  msgid "Output identity could not be saved."
  msgstr "Impossible d’enregistrer l’identité de la sortie."
  
@@ -764,7 +904,7 @@ index ee3c73ae0..25e7222e3 100644
  msgid "Overture"
  msgstr "Ouverture"
  
-@@ -6470,6 +6500,9 @@ msgstr "Lire"
+@@ -6470,6 +6503,9 @@ msgstr "Lire"
  msgid "Play / Pause"
  msgstr "Lecture / Pause"
  
@@ -774,7 +914,7 @@ index ee3c73ae0..25e7222e3 100644
  msgid "Play all"
  msgstr "Tout lire"
  
-@@ -6983,6 +7016,9 @@ msgstr "Notes"
+@@ -6983,6 +7019,9 @@ msgstr "Notes"
  msgid "Ratings are not synced with it."
  msgstr "Les notes ne sont pas synchronisées avec ce serveur."
  
@@ -784,7 +924,7 @@ index ee3c73ae0..25e7222e3 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7968,6 +8004,12 @@ msgstr "Sélectionner une image..."
+@@ -7968,6 +8007,12 @@ msgstr "Sélectionner une image..."
  msgid "Select a folder to see its contents."
  msgstr "Sélectionnez un dossier pour afficher son contenu."
  
@@ -797,7 +937,7 @@ index ee3c73ae0..25e7222e3 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8115,6 +8157,9 @@ msgstr "Changer la préférence"
+@@ -8115,6 +8160,9 @@ msgstr "Changer la préférence"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "Définit la polarité globale claire ou sombre. Affecte les nuances dérivées, les bordures et les superpositions."
  
@@ -807,7 +947,7 @@ index ee3c73ae0..25e7222e3 100644
  msgid "Set up Mood"
  msgstr "Configurer Mood"
  
-@@ -8519,6 +8564,9 @@ msgstr "Recommencer"
+@@ -8519,6 +8567,9 @@ msgstr "Recommencer"
  msgid "Start silent check"
  msgstr "Démarrer la vérification silencieuse"
  
@@ -817,7 +957,7 @@ index ee3c73ae0..25e7222e3 100644
  msgid "Starting plugins…"
  msgstr "Démarrage des plugins…"
  
-@@ -9005,6 +9053,9 @@ msgstr ""
+@@ -9005,6 +9056,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -827,7 +967,20 @@ index ee3c73ae0..25e7222e3 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9254,6 +9305,9 @@ msgstr "Le lecteur ne répond pas. Reconnectez-le et réessayez."
+@@ -9152,6 +9206,12 @@ msgstr "La borne inférieure ne peut pas dépasser la borne supérieure."
+ msgid "The lyrics API could not save the report. This result is excluded on this device."
+ msgstr "L’API de paroles n’a pas pu enregistrer le signalement. Ce résultat est exclu sur cet appareil."
+ 
++msgid "The lyrics answer could not be read"
++msgstr ""
++
++msgid "The lyrics answer is too large"
++msgstr ""
++
+ msgid "The lyrics cache could not be opened."
+ msgstr "Le cache des paroles n'a pas pu être ouvert."
+ 
+@@ -9254,6 +9314,9 @@ msgstr "Le lecteur ne répond pas. Reconnectez-le et réessayez."
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "Le lecteur est toujours occupé par un autre programme. Fermez ce programme et actualisez la liste."
  
@@ -837,7 +990,7 @@ index ee3c73ae0..25e7222e3 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "La playlist a changé sur {} ; elle affiche maintenant ce que contient le serveur. Réessayez."
  
-@@ -9322,9 +9376,21 @@ msgstr ""
+@@ -9322,9 +9385,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -859,7 +1012,17 @@ index ee3c73ae0..25e7222e3 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "Le récepteur ne signale pas le format de son DAC physique."
  
-@@ -10287,6 +10353,11 @@ msgstr "Source inconnue"
+@@ -9546,6 +9621,9 @@ msgstr "Thème"
+ msgid "There are no folders inside this one. Choose it from the level above, or go back up."
+ msgstr "Ce dossier ne contient aucun dossier. Choisissez-le depuis le niveau au-dessus, ou remontez."
+ 
++msgid "There are no other lyrics to look for"
++msgstr ""
++
+ msgid "There are no selected changes to save."
+ msgstr ""
+ 
+@@ -10287,6 +10365,11 @@ msgstr "Source inconnue"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Cible inconnue ; utilisez Tab pour compléter la source."
  
@@ -871,7 +1034,17 @@ index ee3c73ae0..25e7222e3 100644
  msgid "Unknown title"
  msgstr "Titre inconnu"
  
-@@ -11535,6 +11606,9 @@ msgstr "quality accepte lossy, cd, hires ou dsd"
+@@ -10425,6 +10508,9 @@ msgstr "Majuscules"
+ msgid "Usage"
+ msgstr "Utilisation"
+ 
++msgid "Use :lyrics, :lyrics reject or :lyrics source"
++msgstr ""
++
+ msgid "Use Import to library for a preset bundle."
+ msgstr ""
+ 
+@@ -11535,6 +11621,9 @@ msgstr "quality accepte lossy, cd, hires ou dsd"
  msgid "quarantined"
  msgstr "en quarantaine"
  
@@ -881,7 +1054,7 @@ index ee3c73ae0..25e7222e3 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate accepte des hertz ou des kilohertz comme 44100 ou 44.1k, ou une plage avec la borne basse d'abord"
  
-@@ -13141,3 +13215,6 @@ msgstr "« {} » contient des modifications non enregistrées. Si vous ouvre
+@@ -13141,3 +13230,6 @@ msgstr "« {} » contient des modifications non enregistrées. Si vous ouvre
  
  msgid "“{}” saved"
  msgstr "« {} » enregistrée"
@@ -889,7 +1062,7 @@ index ee3c73ae0..25e7222e3 100644
 +msgid "↑↓ move · Enter change · / search · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
-index 210252a39..cb528b9fe 100644
+index 210252a39..cbdb9366e 100644
 --- a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -948,7 +1121,17 @@ index 210252a39..cb528b9fe 100644
  msgid "Choose the connected player and its storage first."
  msgstr "先に、接続されているプレーヤーとそのストレージを選択してください。"
  
-@@ -5880,6 +5901,9 @@ msgstr "今のところ提案はありません。"
+@@ -4830,6 +4851,9 @@ msgstr "ファイルを探しています… {} 件見つかりました"
+ msgid "Looking for lyrics…"
+ msgstr "歌詞を探しています…"
+ 
++msgid "Looking for other lyrics"
++msgstr ""
++
+ msgid "Looking for players…"
+ msgstr "プレーヤーを探しています…"
+ 
+@@ -5880,6 +5904,9 @@ msgstr "今のところ提案はありません。"
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "ここで入力するものはありません。Plex アカウントにサインインできるブラウザが必要です。"
  
@@ -958,7 +1141,7 @@ index 210252a39..cb528b9fe 100644
  msgid "Nothing was created."
  msgstr "何も作成されていません。"
  
-@@ -5910,6 +5934,9 @@ msgstr "再生中"
+@@ -5910,6 +5937,9 @@ msgstr "再生中"
  msgid "Now playing: {}"
  msgstr "再生中: {}"
  
@@ -968,7 +1151,7 @@ index 210252a39..cb528b9fe 100644
  msgid "Number of tracks"
  msgstr "トラック数"
  
-@@ -6276,6 +6303,9 @@ msgstr "出力形式"
+@@ -6276,6 +6306,9 @@ msgstr "出力形式"
  msgid "Output identity could not be saved."
  msgstr "出力の識別情報を保存できませんでした。"
  
@@ -978,7 +1161,7 @@ index 210252a39..cb528b9fe 100644
  msgid "Overture"
  msgstr "序曲"
  
-@@ -6462,6 +6492,9 @@ msgstr "再生"
+@@ -6462,6 +6495,9 @@ msgstr "再生"
  msgid "Play / Pause"
  msgstr "再生 / 一時停止"
  
@@ -988,7 +1171,7 @@ index 210252a39..cb528b9fe 100644
  msgid "Play all"
  msgstr "すべて再生"
  
-@@ -6975,6 +7008,9 @@ msgstr "評価"
+@@ -6975,6 +7011,9 @@ msgstr "評価"
  msgid "Ratings are not synced with it."
  msgstr "評価はこのサーバーと同期されません。"
  
@@ -998,7 +1181,7 @@ index 210252a39..cb528b9fe 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7958,6 +7994,12 @@ msgstr "画像を選択..."
+@@ -7958,6 +7997,12 @@ msgstr "画像を選択..."
  msgid "Select a folder to see its contents."
  msgstr "フォルダーを選択して内容を表示します。"
  
@@ -1011,7 +1194,7 @@ index 210252a39..cb528b9fe 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8105,6 +8147,9 @@ msgstr "設定を変更"
+@@ -8105,6 +8150,9 @@ msgstr "設定を変更"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "全体の明暗の極性を設定します。派生する陰影、境界線、オーバーレイに影響します。"
  
@@ -1021,7 +1204,7 @@ index 210252a39..cb528b9fe 100644
  msgid "Set up Mood"
  msgstr "Mood を設定"
  
-@@ -8508,6 +8553,9 @@ msgstr "最初から"
+@@ -8508,6 +8556,9 @@ msgstr "最初から"
  msgid "Start silent check"
  msgstr "無音チェックを開始"
  
@@ -1031,7 +1214,7 @@ index 210252a39..cb528b9fe 100644
  msgid "Starting plugins…"
  msgstr "プラグインを起動しています…"
  
-@@ -8991,6 +9039,9 @@ msgstr ""
+@@ -8991,6 +9042,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -1041,7 +1224,20 @@ index 210252a39..cb528b9fe 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9240,6 +9291,9 @@ msgstr "プレーヤーが応答しません。再接続してから、もう一
+@@ -9138,6 +9192,12 @@ msgstr "下限は上限以下にしてください。"
+ msgid "The lyrics API could not save the report. This result is excluded on this device."
+ msgstr "歌詞APIに報告を保存できませんでした。この結果はこの端末で除外されます。"
+ 
++msgid "The lyrics answer could not be read"
++msgstr ""
++
++msgid "The lyrics answer is too large"
++msgstr ""
++
+ msgid "The lyrics cache could not be opened."
+ msgstr "歌詞キャッシュを開けませんでした。"
+ 
+@@ -9240,6 +9300,9 @@ msgstr "プレーヤーが応答しません。再接続してから、もう一
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "プレーヤーはまだ別のプログラムに占有されています。そのプログラムを閉じてから一覧を更新してください。"
  
@@ -1051,7 +1247,7 @@ index 210252a39..cb528b9fe 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "{}でプレイリストが変更されました。サーバー上の内容を表示しています。もう一度お試しください。"
  
-@@ -9307,9 +9361,21 @@ msgstr ""
+@@ -9307,9 +9370,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -1073,7 +1269,17 @@ index 210252a39..cb528b9fe 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "受信機は物理DACのフォーマットを報告していません。"
  
-@@ -10271,6 +10337,10 @@ msgstr "ソース不明"
+@@ -9530,6 +9605,9 @@ msgstr "テーマ"
+ msgid "There are no folders inside this one. Choose it from the level above, or go back up."
+ msgstr "このフォルダの中にはフォルダがありません。上の階層で選ぶか、戻ってください。"
+ 
++msgid "There are no other lyrics to look for"
++msgstr ""
++
+ msgid "There are no selected changes to save."
+ msgstr ""
+ 
+@@ -10271,6 +10349,10 @@ msgstr "ソース不明"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "不明な宛先です。Tabキーでソースを補完してください。"
  
@@ -1084,7 +1290,17 @@ index 210252a39..cb528b9fe 100644
  msgid "Unknown title"
  msgstr "不明なタイトル"
  
-@@ -11516,6 +11586,9 @@ msgstr "quality には lossy、cd、hires、dsd を指定します"
+@@ -10409,6 +10491,9 @@ msgstr "大文字"
+ msgid "Usage"
+ msgstr "使用量"
+ 
++msgid "Use :lyrics, :lyrics reject or :lyrics source"
++msgstr ""
++
+ msgid "Use Import to library for a preset bundle."
+ msgstr ""
+ 
+@@ -11516,6 +11601,9 @@ msgstr "quality には lossy、cd、hires、dsd を指定します"
  msgid "quarantined"
  msgstr "隔離済み"
  
@@ -1094,7 +1310,7 @@ index 210252a39..cb528b9fe 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate には 44100 や 44.1k のようなヘルツまたはキロヘルツ、または下限を先に書いた範囲を指定できます"
  
-@@ -13052,3 +13125,6 @@ msgstr "「{}」には保存されていない変更があります。このア
+@@ -13052,3 +13140,6 @@ msgstr "「{}」には保存されていない変更があります。このア
  
  msgid "“{}” saved"
  msgstr "「{}」を保存しました"
@@ -1102,7 +1318,7 @@ index 210252a39..cb528b9fe 100644
 +msgid "↑↓ move · Enter change · / search · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
-index a1996740f..8054dac74 100644
+index a1996740f..f51d80303 100644
 --- a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -1161,7 +1377,17 @@ index a1996740f..8054dac74 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Kies eerst de aangesloten speler en de bijbehorende opslag."
  
-@@ -5888,6 +5909,9 @@ msgstr "Op dit moment niets om voor te stellen."
+@@ -4838,6 +4859,9 @@ msgstr "Bestanden zoeken… {} gevonden"
+ msgid "Looking for lyrics…"
+ msgstr "Songtekst zoeken…"
+ 
++msgid "Looking for other lyrics"
++msgstr ""
++
+ msgid "Looking for players…"
+ msgstr "Spelers zoeken…"
+ 
+@@ -5888,6 +5912,9 @@ msgstr "Op dit moment niets om voor te stellen."
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "Hier hoef je niets te typen. Je hebt een browser nodig waarin je bij je Plex-account kunt aanmelden."
  
@@ -1171,7 +1397,7 @@ index a1996740f..8054dac74 100644
  msgid "Nothing was created."
  msgstr "Er is niets gemaakt."
  
-@@ -5918,6 +5942,9 @@ msgstr "Nu aan het afspelen"
+@@ -5918,6 +5945,9 @@ msgstr "Nu aan het afspelen"
  msgid "Now playing: {}"
  msgstr "Nu aan het afspelen: {}"
  
@@ -1181,7 +1407,7 @@ index a1996740f..8054dac74 100644
  msgid "Number of tracks"
  msgstr "Aantal nummers"
  
-@@ -6284,6 +6311,9 @@ msgstr "Uitvoerformaat"
+@@ -6284,6 +6314,9 @@ msgstr "Uitvoerformaat"
  msgid "Output identity could not be saved."
  msgstr "De uitvoeridentiteit kon niet worden opgeslagen."
  
@@ -1191,7 +1417,7 @@ index a1996740f..8054dac74 100644
  msgid "Overture"
  msgstr "Ouverture"
  
-@@ -6470,6 +6500,9 @@ msgstr "Afspelen"
+@@ -6470,6 +6503,9 @@ msgstr "Afspelen"
  msgid "Play / Pause"
  msgstr "Afspelen / Pauzeren"
  
@@ -1201,7 +1427,7 @@ index a1996740f..8054dac74 100644
  msgid "Play all"
  msgstr "Alles afspelen"
  
-@@ -6983,6 +7016,9 @@ msgstr "Waarderingen"
+@@ -6983,6 +7019,9 @@ msgstr "Waarderingen"
  msgid "Ratings are not synced with it."
  msgstr "Waarderingen worden niet met deze server gesynchroniseerd."
  
@@ -1211,7 +1437,7 @@ index a1996740f..8054dac74 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7968,6 +8004,12 @@ msgstr "Afbeelding selecteren..."
+@@ -7968,6 +8007,12 @@ msgstr "Afbeelding selecteren..."
  msgid "Select a folder to see its contents."
  msgstr "Selecteer een map om de inhoud te bekijken."
  
@@ -1224,7 +1450,7 @@ index a1996740f..8054dac74 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8115,6 +8157,9 @@ msgstr "Voorkeur instellen"
+@@ -8115,6 +8160,9 @@ msgstr "Voorkeur instellen"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "Stel de algehele lichte of donkere polariteit in. Beïnvloedt afgeleide tinten, randen en overlays."
  
@@ -1234,7 +1460,7 @@ index a1996740f..8054dac74 100644
  msgid "Set up Mood"
  msgstr "Mood instellen"
  
-@@ -8519,6 +8564,9 @@ msgstr "Opnieuw beginnen"
+@@ -8519,6 +8567,9 @@ msgstr "Opnieuw beginnen"
  msgid "Start silent check"
  msgstr "Stille controle starten"
  
@@ -1244,7 +1470,7 @@ index a1996740f..8054dac74 100644
  msgid "Starting plugins…"
  msgstr "Plug-ins starten…"
  
-@@ -9005,6 +9053,9 @@ msgstr ""
+@@ -9005,6 +9056,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -1254,7 +1480,20 @@ index a1996740f..8054dac74 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9254,6 +9305,9 @@ msgstr "De speler reageert niet. Sluit hem opnieuw aan en probeer het opnieuw."
+@@ -9152,6 +9206,12 @@ msgstr "De ondergrens mag niet hoger zijn dan de bovengrens."
+ msgid "The lyrics API could not save the report. This result is excluded on this device."
+ msgstr "De songtekst-API kon de melding niet opslaan. Dit resultaat is op dit apparaat uitgesloten."
+ 
++msgid "The lyrics answer could not be read"
++msgstr ""
++
++msgid "The lyrics answer is too large"
++msgstr ""
++
+ msgid "The lyrics cache could not be opened."
+ msgstr "De songtekstcache kon niet worden geopend."
+ 
+@@ -9254,6 +9314,9 @@ msgstr "De speler reageert niet. Sluit hem opnieuw aan en probeer het opnieuw."
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "Een ander programma houdt de speler nog bezet. Sluit dat programma en vernieuw de lijst."
  
@@ -1264,7 +1503,7 @@ index a1996740f..8054dac74 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "De afspeellijst is gewijzigd op {}; hij toont nu wat de server heeft. Probeer het opnieuw."
  
-@@ -9322,9 +9376,21 @@ msgstr ""
+@@ -9322,9 +9385,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -1286,7 +1525,17 @@ index a1996740f..8054dac74 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "De ontvanger meldt het formaat van de fysieke DAC niet."
  
-@@ -10287,6 +10353,11 @@ msgstr "Bron onbekend"
+@@ -9546,6 +9621,9 @@ msgstr "Thema"
+ msgid "There are no folders inside this one. Choose it from the level above, or go back up."
+ msgstr "Deze map bevat geen mappen. Kies hem een niveau hoger, of ga terug."
+ 
++msgid "There are no other lyrics to look for"
++msgstr ""
++
+ msgid "There are no selected changes to save."
+ msgstr ""
+ 
+@@ -10287,6 +10365,11 @@ msgstr "Bron onbekend"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Onbekend doel; gebruik Tab om de bron aan te vullen."
  
@@ -1298,7 +1547,17 @@ index a1996740f..8054dac74 100644
  msgid "Unknown title"
  msgstr "Onbekende titel"
  
-@@ -11535,6 +11606,9 @@ msgstr "quality accepteert lossy, cd, hires of dsd"
+@@ -10425,6 +10508,9 @@ msgstr "Hoofdletters"
+ msgid "Usage"
+ msgstr "Gebruik"
+ 
++msgid "Use :lyrics, :lyrics reject or :lyrics source"
++msgstr ""
++
+ msgid "Use Import to library for a preset bundle."
+ msgstr ""
+ 
+@@ -11535,6 +11621,9 @@ msgstr "quality accepteert lossy, cd, hires of dsd"
  msgid "quarantined"
  msgstr "in quarantaine"
  
@@ -1308,7 +1567,7 @@ index a1996740f..8054dac74 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate accepteert hertz of kilohertz zoals 44100 of 44.1k, of een bereik met de ondergrens eerst"
  
-@@ -13141,3 +13215,6 @@ msgstr "‘{}' heeft niet-opgeslagen wijzigingen. Als je dit album opent, gaan z
+@@ -13141,3 +13230,6 @@ msgstr "‘{}' heeft niet-opgeslagen wijzigingen. Als je dit album opent, gaan z
  
  msgid "“{}” saved"
  msgstr "“{}” opgeslagen"
@@ -1316,7 +1575,7 @@ index a1996740f..8054dac74 100644
 +msgid "↑↓ move · Enter change · / search · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
-index 7c912ba25..167894013 100644
+index 7c912ba25..00da5cec0 100644
 --- a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -1375,7 +1634,17 @@ index 7c912ba25..167894013 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Escolha primeiro o player conectado e seu armazenamento."
  
-@@ -5888,6 +5909,9 @@ msgstr "Nada a sugerir por enquanto."
+@@ -4838,6 +4859,9 @@ msgstr "Procurando arquivos… {} encontrados"
+ msgid "Looking for lyrics…"
+ msgstr "Procurando letras…"
+ 
++msgid "Looking for other lyrics"
++msgstr ""
++
+ msgid "Looking for players…"
+ msgstr "Procurando players…"
+ 
+@@ -5888,6 +5912,9 @@ msgstr "Nada a sugerir por enquanto."
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "Não há nada para digitar aqui. Você precisa de um navegador em que possa entrar na sua conta Plex."
  
@@ -1385,7 +1654,7 @@ index 7c912ba25..167894013 100644
  msgid "Nothing was created."
  msgstr "Nada foi criado."
  
-@@ -5918,6 +5942,9 @@ msgstr "Tocando agora"
+@@ -5918,6 +5945,9 @@ msgstr "Tocando agora"
  msgid "Now playing: {}"
  msgstr "Tocando agora: {}"
  
@@ -1395,7 +1664,7 @@ index 7c912ba25..167894013 100644
  msgid "Number of tracks"
  msgstr "Número de faixas"
  
-@@ -6284,6 +6311,9 @@ msgstr "Formato de saída"
+@@ -6284,6 +6314,9 @@ msgstr "Formato de saída"
  msgid "Output identity could not be saved."
  msgstr "Não foi possível salvar a identidade da saída."
  
@@ -1405,7 +1674,7 @@ index 7c912ba25..167894013 100644
  msgid "Overture"
  msgstr "Abertura"
  
-@@ -6470,6 +6500,9 @@ msgstr "Reproduzir"
+@@ -6470,6 +6503,9 @@ msgstr "Reproduzir"
  msgid "Play / Pause"
  msgstr "Reproduzir / Pausar"
  
@@ -1415,7 +1684,7 @@ index 7c912ba25..167894013 100644
  msgid "Play all"
  msgstr "Reproduzir tudo"
  
-@@ -6983,6 +7016,9 @@ msgstr "Avaliações"
+@@ -6983,6 +7019,9 @@ msgstr "Avaliações"
  msgid "Ratings are not synced with it."
  msgstr "As avaliações não são sincronizadas com este servidor."
  
@@ -1425,7 +1694,7 @@ index 7c912ba25..167894013 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7968,6 +8004,12 @@ msgstr "Selecionar imagem..."
+@@ -7968,6 +8007,12 @@ msgstr "Selecionar imagem..."
  msgid "Select a folder to see its contents."
  msgstr "Selecione uma pasta para ver o conteúdo dela."
  
@@ -1438,7 +1707,7 @@ index 7c912ba25..167894013 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8115,6 +8157,9 @@ msgstr "Definir preferência"
+@@ -8115,6 +8160,9 @@ msgstr "Definir preferência"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "Define a polaridade geral, clara ou escura. Afeta os tons derivados, as bordas e as sobreposições."
  
@@ -1448,7 +1717,7 @@ index 7c912ba25..167894013 100644
  msgid "Set up Mood"
  msgstr "Configurar o Mood"
  
-@@ -8519,6 +8564,9 @@ msgstr "Começar de novo"
+@@ -8519,6 +8567,9 @@ msgstr "Começar de novo"
  msgid "Start silent check"
  msgstr "Iniciar verificação silenciosa"
  
@@ -1458,7 +1727,7 @@ index 7c912ba25..167894013 100644
  msgid "Starting plugins…"
  msgstr "Iniciando plugins…"
  
-@@ -9005,6 +9053,9 @@ msgstr ""
+@@ -9005,6 +9056,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -1468,7 +1737,20 @@ index 7c912ba25..167894013 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9254,6 +9305,9 @@ msgstr "O player não está respondendo. Reconecte-o e tente novamente."
+@@ -9152,6 +9206,12 @@ msgstr "O limite inferior não pode superar o superior."
+ msgid "The lyrics API could not save the report. This result is excluded on this device."
+ msgstr "A API de letras não conseguiu salvar a denúncia. Este resultado está excluído neste dispositivo."
+ 
++msgid "The lyrics answer could not be read"
++msgstr ""
++
++msgid "The lyrics answer is too large"
++msgstr ""
++
+ msgid "The lyrics cache could not be opened."
+ msgstr "Não foi possível abrir o cache de letras."
+ 
+@@ -9254,6 +9314,9 @@ msgstr "O player não está respondendo. Reconecte-o e tente novamente."
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "Outro programa ainda está ocupando o player. Feche esse programa e atualize a lista."
  
@@ -1478,7 +1760,7 @@ index 7c912ba25..167894013 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "A playlist mudou em {}; agora mostra o que o servidor tem. Tente de novo."
  
-@@ -9322,9 +9376,21 @@ msgstr ""
+@@ -9322,9 +9385,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -1500,7 +1782,17 @@ index 7c912ba25..167894013 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "O receptor não informa o formato de seu DAC físico."
  
-@@ -10287,6 +10353,11 @@ msgstr "Fonte desconhecida"
+@@ -9546,6 +9621,9 @@ msgstr "Tema"
+ msgid "There are no folders inside this one. Choose it from the level above, or go back up."
+ msgstr "Esta pasta não tem pastas dentro. Escolha-a no nível de cima ou volte."
+ 
++msgid "There are no other lyrics to look for"
++msgstr ""
++
+ msgid "There are no selected changes to save."
+ msgstr ""
+ 
+@@ -10287,6 +10365,11 @@ msgstr "Fonte desconhecida"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Destino desconhecido; use Tab para completar a fonte."
  
@@ -1512,7 +1804,17 @@ index 7c912ba25..167894013 100644
  msgid "Unknown title"
  msgstr "Título desconhecido"
  
-@@ -11535,6 +11606,9 @@ msgstr "quality aceita lossy, cd, hires ou dsd"
+@@ -10425,6 +10508,9 @@ msgstr "Maiúsculas"
+ msgid "Usage"
+ msgstr "Uso"
+ 
++msgid "Use :lyrics, :lyrics reject or :lyrics source"
++msgstr ""
++
+ msgid "Use Import to library for a preset bundle."
+ msgstr ""
+ 
+@@ -11535,6 +11621,9 @@ msgstr "quality aceita lossy, cd, hires ou dsd"
  msgid "quarantined"
  msgstr "em quarentena"
  
@@ -1522,7 +1824,7 @@ index 7c912ba25..167894013 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate aceita hertz ou quilohertz como 44100 ou 44.1k, ou um intervalo com o limite inferior primeiro"
  
-@@ -13141,3 +13215,6 @@ msgstr "“{}” tem alterações não salvas. Se você abrir este disco, elas s
+@@ -13141,3 +13230,6 @@ msgstr "“{}” tem alterações não salvas. Se você abrir este disco, elas s
  
  msgid "“{}” saved"
  msgstr "“{}” salva"
@@ -1530,7 +1832,7 @@ index 7c912ba25..167894013 100644
 +msgid "↑↓ move · Enter change · / search · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
-index abdbe1d35..bcd8f74e5 100644
+index abdbe1d35..da5b0ca36 100644
 --- a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -1589,7 +1891,17 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Сначала выберите подключённый плеер и его накопитель."
  
-@@ -5896,6 +5917,9 @@ msgstr "Сейчас нечего предложить."
+@@ -4846,6 +4867,9 @@ msgstr "Поиск файлов… найдено: {}"
+ msgid "Looking for lyrics…"
+ msgstr "Поиск текста песни…"
+ 
++msgid "Looking for other lyrics"
++msgstr ""
++
+ msgid "Looking for players…"
+ msgstr "Поиск плееров…"
+ 
+@@ -5896,6 +5920,9 @@ msgstr "Сейчас нечего предложить."
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "Здесь ничего вводить не нужно. Понадобится браузер, в котором можно войти в аккаунт Plex."
  
@@ -1599,7 +1911,7 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "Nothing was created."
  msgstr "Ничего не создано."
  
-@@ -5926,6 +5950,9 @@ msgstr "Сейчас играет"
+@@ -5926,6 +5953,9 @@ msgstr "Сейчас играет"
  msgid "Now playing: {}"
  msgstr "Сейчас играет: {}"
  
@@ -1609,7 +1921,7 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "Number of tracks"
  msgstr "Количество треков"
  
-@@ -6292,6 +6319,9 @@ msgstr "Формат вывода"
+@@ -6292,6 +6322,9 @@ msgstr "Формат вывода"
  msgid "Output identity could not be saved."
  msgstr "Не удалось сохранить идентификатор выхода."
  
@@ -1619,7 +1931,7 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "Overture"
  msgstr "Увертюра"
  
-@@ -6478,6 +6508,9 @@ msgstr "Воспроизвести"
+@@ -6478,6 +6511,9 @@ msgstr "Воспроизвести"
  msgid "Play / Pause"
  msgstr "Воспроизведение / Пауза"
  
@@ -1629,7 +1941,7 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "Play all"
  msgstr "Воспроизвести все"
  
-@@ -6991,6 +7024,9 @@ msgstr "Оценки"
+@@ -6991,6 +7027,9 @@ msgstr "Оценки"
  msgid "Ratings are not synced with it."
  msgstr "Оценки не синхронизируются с этим сервером."
  
@@ -1639,7 +1951,7 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7978,6 +8014,12 @@ msgstr "Выбрать изображение..."
+@@ -7978,6 +8017,12 @@ msgstr "Выбрать изображение..."
  msgid "Select a folder to see its contents."
  msgstr "Выберите папку, чтобы увидеть её содержимое."
  
@@ -1652,7 +1964,7 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8125,6 +8167,9 @@ msgstr "Задать параметр"
+@@ -8125,6 +8170,9 @@ msgstr "Задать параметр"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "Задаёт общую светлую или тёмную полярность. Влияет на производные оттенки, границы и наложения."
  
@@ -1662,7 +1974,7 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "Set up Mood"
  msgstr "Настроить Mood"
  
-@@ -8530,6 +8575,9 @@ msgstr "Начать сначала"
+@@ -8530,6 +8578,9 @@ msgstr "Начать сначала"
  msgid "Start silent check"
  msgstr "Начать тихую проверку"
  
@@ -1672,7 +1984,7 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "Starting plugins…"
  msgstr "Запуск плагинов…"
  
-@@ -9019,6 +9067,9 @@ msgstr ""
+@@ -9019,6 +9070,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -1682,7 +1994,20 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9268,6 +9319,9 @@ msgstr "Плеер не отвечает. Переподключите его и
+@@ -9166,6 +9220,12 @@ msgstr "Нижняя граница не может превышать верх
+ msgid "The lyrics API could not save the report. This result is excluded on this device."
+ msgstr "API текстов не удалось сохранить сообщение. Этот результат исключён на этом устройстве."
+ 
++msgid "The lyrics answer could not be read"
++msgstr ""
++
++msgid "The lyrics answer is too large"
++msgstr ""
++
+ msgid "The lyrics cache could not be opened."
+ msgstr "Не удалось открыть кэш текстов песен."
+ 
+@@ -9268,6 +9328,9 @@ msgstr "Плеер не отвечает. Переподключите его и
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "Плеер всё ещё занят другой программой. Закройте её и обновите список."
  
@@ -1692,7 +2017,7 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "Плейлист изменился на {}; теперь он показывает то, что есть на сервере. Попробуйте ещё раз."
  
-@@ -9337,9 +9391,21 @@ msgstr ""
+@@ -9337,9 +9400,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -1714,7 +2039,17 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "Приёмник не сообщает формат своего физического ЦАП."
  
-@@ -10303,6 +10369,12 @@ msgstr "Источник неизвестен"
+@@ -9562,6 +9637,9 @@ msgstr "Тема"
+ msgid "There are no folders inside this one. Choose it from the level above, or go back up."
+ msgstr "Внутри этой папки нет папок. Выберите её уровнем выше или вернитесь назад."
+ 
++msgid "There are no other lyrics to look for"
++msgstr ""
++
+ msgid "There are no selected changes to save."
+ msgstr ""
+ 
+@@ -10303,6 +10381,12 @@ msgstr "Источник неизвестен"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Неизвестная цель; нажмите Tab, чтобы дополнить источник."
  
@@ -1727,7 +2062,17 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "Unknown title"
  msgstr "Неизвестное название"
  
-@@ -11554,6 +11626,9 @@ msgstr "quality принимает lossy, cd, hires или dsd"
+@@ -10441,6 +10525,9 @@ msgstr "Прописные"
+ msgid "Usage"
+ msgstr "Использование"
+ 
++msgid "Use :lyrics, :lyrics reject or :lyrics source"
++msgstr ""
++
+ msgid "Use Import to library for a preset bundle."
+ msgstr ""
+ 
+@@ -11554,6 +11641,9 @@ msgstr "quality принимает lossy, cd, hires или dsd"
  msgid "quarantined"
  msgstr "в карантине"
  
@@ -1737,7 +2082,7 @@ index abdbe1d35..bcd8f74e5 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate принимает герцы или килогерцы вроде 44100 или 44.1k либо диапазон с нижней границей впереди"
  
-@@ -13230,3 +13305,6 @@ msgstr "В «{}» есть несохранённые изменения. При
+@@ -13230,3 +13320,6 @@ msgstr "В «{}» есть несохранённые изменения. При
  
  msgid "“{}” saved"
  msgstr "«{}» сохранён"
@@ -1745,7 +2090,7 @@ index abdbe1d35..bcd8f74e5 100644
 +msgid "↑↓ move · Enter change · / search · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
-index 3ea042877..df9e010b3 100644
+index 3ea042877..1d22b30e3 100644
 --- a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 @@ -66,6 +66,9 @@ msgstr "-18 響度（LUFS） · 回放增益"
@@ -1804,7 +2149,17 @@ index 3ea042877..df9e010b3 100644
  msgid "Choose the connected player and its storage first."
  msgstr "請先選擇已連線的播放器與其儲存空間。"
  
-@@ -5888,6 +5909,9 @@ msgstr "目前沒有可建議的項目。"
+@@ -4838,6 +4859,9 @@ msgstr "正在尋找檔案… 已找到 {}"
+ msgid "Looking for lyrics…"
+ msgstr "正在尋找歌詞…"
+ 
++msgid "Looking for other lyrics"
++msgstr ""
++
+ msgid "Looking for players…"
+ msgstr "正在尋找播放器…"
+ 
+@@ -5888,6 +5912,9 @@ msgstr "目前沒有可建議的項目。"
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "此處無需輸入任何內容。你需要使用一款支援登入 Plex 帳戶的瀏覽器。"
  
@@ -1814,7 +2169,7 @@ index 3ea042877..df9e010b3 100644
  msgid "Nothing was created."
  msgstr "沒有建立任何內容。"
  
-@@ -5918,6 +5942,9 @@ msgstr "正在播放"
+@@ -5918,6 +5945,9 @@ msgstr "正在播放"
  msgid "Now playing: {}"
  msgstr "正在播放：{}"
  
@@ -1824,7 +2179,7 @@ index 3ea042877..df9e010b3 100644
  msgid "Number of tracks"
  msgstr "曲目數量"
  
-@@ -6284,6 +6311,9 @@ msgstr "輸出格式"
+@@ -6284,6 +6314,9 @@ msgstr "輸出格式"
  msgid "Output identity could not be saved."
  msgstr "無法儲存輸出識別。"
  
@@ -1834,7 +2189,7 @@ index 3ea042877..df9e010b3 100644
  msgid "Overture"
  msgstr "序曲"
  
-@@ -6470,6 +6500,9 @@ msgstr "播放"
+@@ -6470,6 +6503,9 @@ msgstr "播放"
  msgid "Play / Pause"
  msgstr "播放 / 暫停"
  
@@ -1844,7 +2199,7 @@ index 3ea042877..df9e010b3 100644
  msgid "Play all"
  msgstr "全部播放"
  
-@@ -6983,6 +7016,9 @@ msgstr "評分"
+@@ -6983,6 +7019,9 @@ msgstr "評分"
  msgid "Ratings are not synced with it."
  msgstr "評分未與其同步。"
  
@@ -1854,7 +2209,7 @@ index 3ea042877..df9e010b3 100644
  msgid "Ratio"
  msgstr "比率"
  
-@@ -7966,6 +8002,12 @@ msgstr "選取圖片..."
+@@ -7966,6 +8005,12 @@ msgstr "選取圖片..."
  msgid "Select a folder to see its contents."
  msgstr "選取資料夾以檢視其內容。"
  
@@ -1867,7 +2222,7 @@ index 3ea042877..df9e010b3 100644
  msgid "Select album files"
  msgstr "選取專輯檔案"
  
-@@ -8113,6 +8155,9 @@ msgstr "設定偏好設定"
+@@ -8113,6 +8158,9 @@ msgstr "設定偏好設定"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "設定整體淺色或深色基調。會影響衍生陰影、邊框與覆蓋層。"
  
@@ -1877,7 +2232,7 @@ index 3ea042877..df9e010b3 100644
  msgid "Set up Mood"
  msgstr "設定 Mood"
  
-@@ -8516,6 +8561,9 @@ msgstr "重新開始"
+@@ -8516,6 +8564,9 @@ msgstr "重新開始"
  msgid "Start silent check"
  msgstr "開始靜音檢查"
  
@@ -1887,7 +2242,7 @@ index 3ea042877..df9e010b3 100644
  msgid "Starting plugins…"
  msgstr "正在啟動外掛…"
  
-@@ -8999,6 +9047,9 @@ msgstr "單集下載已中斷。"
+@@ -8999,6 +9050,9 @@ msgstr "單集下載已中斷。"
  msgid "The episode exceeds the download limit."
  msgstr "單集超過下載限制。"
  
@@ -1897,7 +2252,20 @@ index 3ea042877..df9e010b3 100644
  msgid "The file changed while its metadata was being read."
  msgstr "讀取中繼資料期間，檔案內容已發生變更。"
  
-@@ -9248,6 +9299,9 @@ msgstr "播放器沒有回應。請重新連線後再試一次。"
+@@ -9146,6 +9200,12 @@ msgstr "下限不得高於上限。"
+ msgid "The lyrics API could not save the report. This result is excluded on this device."
+ msgstr "歌詞 API 無法儲存報告。此結果已在此裝置上排除。"
+ 
++msgid "The lyrics answer could not be read"
++msgstr ""
++
++msgid "The lyrics answer is too large"
++msgstr ""
++
+ msgid "The lyrics cache could not be opened."
+ msgstr "無法開啟歌詞快取。"
+ 
+@@ -9248,6 +9308,9 @@ msgstr "播放器沒有回應。請重新連線後再試一次。"
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "播放器仍被其他程式佔用。請關閉該程式後重新整理清單。"
  
@@ -1907,7 +2275,7 @@ index 3ea042877..df9e010b3 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "播放清單已於 {} 發生變更；現在顯示的是伺服器上的內容。請重試。"
  
-@@ -9315,9 +9369,21 @@ msgstr "發佈者未回傳音訊檔案。"
+@@ -9315,9 +9378,21 @@ msgstr "發佈者未回傳音訊檔案。"
  msgid "The publisher did not return the episode audio."
  msgstr "發佈者未回傳單集音訊。"
  
@@ -1929,7 +2297,17 @@ index 3ea042877..df9e010b3 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "接收端未回報其實體 DAC 格式。"
  
-@@ -10279,6 +10345,10 @@ msgstr "未知來源"
+@@ -9538,6 +9613,9 @@ msgstr "主題"
+ msgid "There are no folders inside this one. Choose it from the level above, or go back up."
+ msgstr "此資料夾內無其他資料夾。請從上層進行選擇，或返回上一層。"
+ 
++msgid "There are no other lyrics to look for"
++msgstr ""
++
+ msgid "There are no selected changes to save."
+ msgstr "沒有已選取的變更可儲存。"
+ 
+@@ -10279,6 +10357,10 @@ msgstr "未知來源"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "未知目標；使用 Tab 鍵可自動補全來源。"
  
@@ -1940,7 +2318,17 @@ index 3ea042877..df9e010b3 100644
  msgid "Unknown title"
  msgstr "未知標題"
  
-@@ -11524,6 +11594,9 @@ msgstr "quality 接受 lossy、cd、hires 或 dsd"
+@@ -10417,6 +10499,9 @@ msgstr "大寫"
+ msgid "Usage"
+ msgstr "使用量"
+ 
++msgid "Use :lyrics, :lyrics reject or :lyrics source"
++msgstr ""
++
+ msgid "Use Import to library for a preset bundle."
+ msgstr "預設組合包請使用「匯入至音樂庫」功能。"
+ 
+@@ -11524,6 +11609,9 @@ msgstr "quality 接受 lossy、cd、hires 或 dsd"
  msgid "quarantined"
  msgstr "已隔離"
  
@@ -1950,7 +2338,7 @@ index 3ea042877..df9e010b3 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate 接受赫茲或千赫茲數值（如 44100 或 44.1k），或下限在前的範圍"
  
-@@ -13060,3 +13133,6 @@ msgstr "「{}」有未儲存的變更。開啟此紀錄將會遺失這些變更
+@@ -13060,3 +13148,6 @@ msgstr "「{}」有未儲存的變更。開啟此紀錄將會遺失這些變更
  
  msgid "“{}” saved"
  msgstr "已儲存「{}」"
@@ -1958,7 +2346,7 @@ index 3ea042877..df9e010b3 100644
 +msgid "↑↓ move · Enter change · / search · Esc close"
 +msgstr ""
 diff --git a/tools/lint/arquitectura b/tools/lint/arquitectura
-index 41a030c0d..fa28afde0 100755
+index 41a030c0d..0c0446cb6 100755
 --- a/tools/lint/arquitectura
 +++ b/tools/lint/arquitectura
 @@ -38,6 +38,8 @@ ALLOWED = {
@@ -1970,7 +2358,7 @@ index 41a030c0d..fa28afde0 100755
      # Las letras que vienen con la música. No habla con nadie por la red.
      "chilpa-lyrics": set(),
      # Lo que se puede saber de una pista escuchándola. No toca la salida;
-@@ -71,6 +73,15 @@ ALLOWED = {
+@@ -71,6 +73,17 @@ ALLOWED = {
      # names them.
      "chilpa-servers": set(),
      "chilpa-cast": set(),
@@ -1983,15 +2371,17 @@ index 41a030c0d..fa28afde0 100755
 +    "chilpa-remote": set(),
 +    # What a mouse click and the wheel mean in a terminal window, from where things were drawn.
 +    "chilpa-mouse": set(),
++    # The words of the song as rows for a page: depends on the catalogs only.
++    "chilpa-lyricview": {"chilpa-i18n"},
      # Los catálogos de traducción. No dependen de nada, y viven aparte del
      # shell a propósito: cambiar de ventana no debe poder romper el idioma.
      "chilpa-i18n": set(),
-@@ -120,6 +131,14 @@ ALLOWED = {
+@@ -120,6 +133,14 @@ ALLOWED = {
      "chilpa-web-sign-in": set(),
      "chilpa-core": {"chilpa-models", "chilpa-audio", "chilpa-tags", "chilpa-library", "chilpa-analysis", "chilpa-decode", "chilpa-stream", "chilpa-dsd", "chilpa-sacd", "chilpa-cd", "chilpa-alsa", "chilpa-pipewire", "chilpa-pulse", "chilpa-jack", "chilpa-coreaudio", "chilpa-wasapi", "chilpa-asio"},
      "chilpa-api": {"chilpa-sync", "chilpa-devices", "chilpa-core", "chilpa-theme", "chilpa-cast", "chilpa-models", "chilpa-library", "chilpa-tags", "chilpa-lyrics", "chilpa-plugin", "chilpa-secrets", "chilpa-auth", "chilpa-i18n", "chilpa-meta", "chilpa-servers", "chilpa-appkit", "chilpa-bwrap", "chilpa-mpris", "chilpa-winshell"},
 +    # The terminal frontend: on the facade and the media crate (ADR-001).
-+    "chiltuipa": {"chilpa-api", "chilpa-media", "chilpa-mouse", "chilpa-ratings", "chilpa-copies", "chilpa-outputs", "chilpa-tui-outputs", "chilpa-settings", "chilpa-tui-settings"},
++    "chiltuipa": {"chilpa-api", "chilpa-media", "chilpa-mouse", "chilpa-ratings", "chilpa-copies", "chilpa-outputs", "chilpa-tui-outputs", "chilpa-settings", "chilpa-tui-settings", "chilpa-lyricview"},
 +    # The outputs page: its data on the facade and the catalogs, its drawing on the data.
 +    "chilpa-outputs": {"chilpa-api", "chilpa-i18n"},
 +    "chilpa-tui-outputs": {"chilpa-outputs"},

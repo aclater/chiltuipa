@@ -16,6 +16,7 @@ mod focus;
 mod help;
 mod input;
 mod lists;
+mod lyricpage;
 mod mouse;
 mod outputs;
 mod pages;
@@ -68,6 +69,8 @@ pub struct App {
     pub outputs_watched: bool,
     /// The settings page while it is open; it takes every key.
     pub settings: Option<chilpa_settings::Model>,
+    /// The lyrics page, while it is open.
+    pub(super) lyricpage: Option<lyricpage::LyricPage>,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -159,6 +162,7 @@ impl App {
             outputs_trouble: String::new(),
             outputs_watched: false,
             settings: None,
+            lyricpage: None,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),
