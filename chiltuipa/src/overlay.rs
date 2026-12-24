@@ -28,6 +28,11 @@ const NAME: &str = "chilpa";
 /// left interrupted is not started again from this program.
 const OWN_SETTINGS: &[&str] = &["ui.", "layout", "visualizer", "window.", "library.scanPolicies", "library.scanIntent"];
 
+/// Settings this program saves itself (the output it plays to, its language, the
+/// order of albums, the last folder): they start as Chilpa's value and are
+/// the program's own from then on, or the next start would undo them.
+const SEEDED_SETTINGS: &[&str] = &["output", "language", "album_sort", "last_folder"];
+
 static REAL_CONFIG: OnceLock<PathBuf> = OnceLock::new();
 
 /// Where the program's own `chiltuipa/config` lives: the configuration base
@@ -106,8 +111,12 @@ fn key_of(line: &str) -> &str {
     line.split_once('=').map_or(line, |(key, _)| key).trim()
 }
 
+fn seeded(key: &str) -> bool {
+    SEEDED_SETTINGS.contains(&key)
+}
+
 fn own_setting(key: &str) -> bool {
-    OWN_SETTINGS.iter().any(|own| key == *own || (own.ends_with('.') && key.starts_with(own)))
+    seeded(key) || OWN_SETTINGS.iter().any(|own| key == *own || (own.ends_with('.') && key.starts_with(own)))
 }
 
 /// The program's settings file: Chilpa's, except the settings that are the
@@ -128,6 +137,10 @@ fn settings(real: &Path, own: &Path) -> io::Result<()> {
                 text.push_str(own_line);
                 text.push('\n');
                 seen.push(key_of(line));
+            } else if seeded(key_of(line)) {
+                // Not set here yet: Chilpa's value is where it starts.
+                text.push_str(line);
+                text.push('\n');
             }
             continue;
         }
@@ -208,11 +221,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let (real, own) = (root.join("real.conf"), root.join("own.conf"));
-        std::fs::write(&real, "language = en\nui.tabs = [desktop]\nlibrary.scanPolicies = {\"/m\":\"startup\"}\nplayback.gapless = true\n").unwrap();
-        std::fs::write(&own, "ui.tabs = [mine]\nlanguage = old\n").unwrap();
+        std::fs::write(&real, "playback.volume = 1\nui.tabs = [desktop]\nlibrary.scanPolicies = {\"/m\":\"startup\"}\nplayback.gapless = true\n").unwrap();
+        std::fs::write(&own, "ui.tabs = [mine]\nplayback.volume = old\n").unwrap();
         settings(&real, &own).unwrap();
         let text = std::fs::read_to_string(&own).unwrap();
-        assert!(text.contains("language = en") && text.contains("playback.gapless = true"), "{text}");
+        assert!(text.contains("playback.volume = 1") && text.contains("playback.gapless = true"), "{text}");
         assert!(text.contains("ui.tabs = [mine]") && !text.contains("desktop"), "{text}");
         assert!(!text.contains("scanPolicies"), "a scan is not scheduled from here: {text}");
         // Chilpa's file is not touched.
@@ -242,7 +255,12 @@ pub fn stored_schema(library: &Path) -> Option<u32> {
     };
     let mut wal = String::from(library.to_string_lossy());
     wal.push_str("-wal");
-    if let Ok(log) = std::fs::read(&wal) {
+    let log = match std::fs::read(&wal) {
+        Ok(log) => Some(log),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        Err(_) => return None,
+    };
+    if let Some(log) = log {
         let be = |b: &[u8]| u32::from_be_bytes([b[0], b[1], b[2], b[3]]);
         if log.len() >= 32 && matches!(be(&log[..4]), 0x377f_0682 | 0x377f_0683) {
             let salts = (be(&log[16..20]), be(&log[20..24]));
@@ -290,6 +308,7 @@ pub fn gate(file: &Path) -> Gate {
     match stored_schema(file) {
         None => Gate::Unreadable,
         Some(v) if v > SCHEMA_WE_NEED => Gate::TooNew(v),
+        Some(0) => Gate::Go,
         Some(v) if v < SCHEMA_WE_NEED => Gate::TooOld(v),
         Some(_) => Gate::Go,
     }
@@ -346,6 +365,39 @@ mod schema_tests {
         std::fs::write(&file, &library_with(60)[..50]).unwrap();
         assert_eq!(gate(&file), Gate::Unreadable, "a cut file fails closed");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_library_of_version_zero_is_new_not_old_and_a_refusal_changes_no_byte() {
+        let dir = std::env::temp_dir().join(format!("chiltuipa-gate0-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("library.db");
+        std::fs::write(&file, library_with(0)).unwrap();
+        assert_eq!(gate(&file), Gate::Go);
+        std::fs::write(&file, library_with(61)).unwrap();
+        std::fs::write(dir.join("library.db-wal"), log_with(61, true)).unwrap();
+        std::fs::write(dir.join("library.db-shm"), vec![7u8; 32768]).unwrap();
+        let before: Vec<Vec<u8>> = ["library.db", "library.db-wal", "library.db-shm"].iter().map(|n| std::fs::read(dir.join(n)).unwrap()).collect();
+        assert_eq!(gate(&file), Gate::TooNew(61));
+        let after: Vec<Vec<u8>> = ["library.db", "library.db-wal", "library.db-shm"].iter().map(|n| std::fs::read(dir.join(n)).unwrap()).collect();
+        assert_eq!(before, after);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn settings_the_program_saves_itself_survive_the_next_start() {
+        let root = std::env::temp_dir().join(format!("chiltuipa-overlay-{}-seeded", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let (real, own) = (root.join("real.conf"), root.join("own.conf"));
+        std::fs::write(&real, "output = default\nlanguage = en\nalbum_sort = title\n").unwrap();
+        settings(&real, &own).unwrap();
+        assert!(std::fs::read_to_string(&own).unwrap().contains("output = default"), "starts as Chilpa's value");
+        std::fs::write(&own, "output = alsa:hw1\nlanguage = de\nalbum_sort = title\n").unwrap();
+        settings(&real, &own).unwrap();
+        let text = std::fs::read_to_string(&own).unwrap();
+        assert!(text.contains("output = alsa:hw1") && text.contains("language = de"), "{text}");
     }
 
     #[test]

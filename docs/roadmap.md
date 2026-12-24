@@ -16,7 +16,7 @@ written as "in the next build" is on the main branch but not yet in a release.
 - [x] Arrow keys beside the vi keys, a line with the keys that matter, and every usual way to quit ([#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4))
 - [ ] Play from streaming plugins, such as Qobuz and Spotify; written, in the next build ([#33](https://github.com/aclater/chiltuipa/issues/33))
 - [ ] Network access for the Flatpak, so that servers and streaming work there too ([#45](https://github.com/aclater/chiltuipa/issues/45))
-- [ ] Run beside Chilpa, each with its own window ([#56](https://github.com/aclater/chiltuipa/issues/56))
+- [ ] Run beside Chilpa, each with its own window: written, in review for the next build ([#56](https://github.com/aclater/chiltuipa/issues/56)); media keys that follow the program in use and control of one from the other ([#9](https://github.com/aclater/chiltuipa/issues/9))
 - [ ] One entry for an album you have several copies of, and a choice of the copy ([#5](https://github.com/aclater/chiltuipa/issues/5))
 - [ ] A package repository for Fedora, so that updates come with the system's own
 

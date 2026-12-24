@@ -124,7 +124,7 @@ fn main() {
                     println!("chiltuipa: Chilpa is running. Close it before the library is upgraded; nothing was changed.");
                     std::process::exit(1);
                 }
-                println!("Chilpa's library is version {have}. chiltuipa will upgrade it to {SCHEMA_WE_NEED}; an older Chilpa cannot open it afterwards. A backup is kept beside the library. Type yes to go on:");
+                println!("Chilpa's library is version {have}. chiltuipa will upgrade it to {SCHEMA_WE_NEED}; an older Chilpa cannot open it afterwards. Chilpa's own upgrade keeps a backup of the library beside it (library.db.before-upgrade). Type yes to go on:");
                 let mut answer = String::new();
                 let _ = std::io::stdin().read_line(&mut answer);
                 if answer.trim() != "yes" {
