@@ -75,13 +75,13 @@ jobs:
           snapshot="$(TZ=UTC git log -1 --format=%cd --date=format:%Y%m%d "$sha").$(git rev-list --count "$sha").g$short"
           version=$(git show "$sha:chiltuipa/Cargo.toml" | sed -n 's/^version = "\(.*\)"/\1/p' | head -1)
           test -n "$version"
-          publish=true
+          if [ "$EVENT" = workflow_run ]; then publish=true; else publish=false; fi
           {
             echo "sha=$sha"
             echo "short=$short"
             echo "snapshot=$snapshot"
             echo "version=$version"
-            echo "tag=preview-test"
+            echo "tag=$PREVIEW_TAG"
             echo "publish=$publish"
             echo "commit_date=$(git log -1 --format=%cI "$sha")"
             echo "ci_done=$CI_DONE"

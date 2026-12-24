@@ -233,7 +233,8 @@ jobs:
           cargo cyclonedx --manifest-path crates/chiltuipa/Cargo.toml --format json --override-filename chiltuipa
           ls crates/chiltuipa
           # the file is named after --override-filename, with .json or .cdx.json
-          sbom=$(ls crates/chiltuipa/chiltuipa.cdx.json crates/chiltuipa/chiltuipa.json 2>/dev/null | head -1)
+          sbom=""
+          for c in crates/chiltuipa/chiltuipa.cdx.json crates/chiltuipa/chiltuipa.json; do [ -f "$c" ] && { sbom=$c; break; }; done
           test -n "$sbom"
           cp "$sbom" "$GITHUB_WORKSPACE/chiltuipa.cdx.json"
           jq -e '.components | length > 0' "$GITHUB_WORKSPACE/chiltuipa.cdx.json"
