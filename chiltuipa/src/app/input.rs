@@ -25,6 +25,9 @@ impl App {
             return self.confirm_key(event);
         }
         let pending_z = std::mem::take(&mut self.pending_z);
+        if self.rating_chord(&event) {
+            return;
+        }
         let plain = event.modifiers.is_empty();
         // Escape goes back when nothing else is open; the facade's own
         // meaning (closing what is open) is run first.
@@ -83,6 +86,9 @@ impl App {
             KeyCode::Char('P') => self.pick_playlist(),
             KeyCode::Char('c') if plain => self.new_playlist_key(),
             KeyCode::Char('D') => self.delete_key(),
+            KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
+                self.rate_key(digit);
+            }
             KeyCode::Char('Z') => {
                 if pending_z {
                     self.quit = true;

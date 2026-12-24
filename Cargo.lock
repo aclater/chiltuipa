@@ -865,6 +865,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-ratings"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
+name = "chilpa-remote"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "proptest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "chilpa-resume"
 version = "0.1.0"
 
@@ -984,8 +1001,10 @@ name = "chiltuipa"
 version = "0.1.0"
 dependencies = [
  "chilpa-api",
+ "chilpa-copies",
  "chilpa-media",
  "chilpa-playlists",
+ "chilpa-ratings",
  "crossterm",
  "image",
  "libc",

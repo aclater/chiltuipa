@@ -8,20 +8,27 @@ A ticked line is in a build you can install. Nothing here has a date: a
 feature comes out as soon as it is tested and reviewed.
 
 The list is kept up with the code: every pull request that finishes a feature ticks
-its line in the same change, and a new wish gets a line when it is accepted. A line
-written as "in the next build" is on the main branch but not yet in a release. A ticked line says
+its line in the same change, and a new wish gets a line when it is accepted. A ticked line says
 since which version, as "(since 0.1.0-2)"; a script checks this (see [releasing](releasing.md)).
 When a section grows long, finished lines move to the section "Done" at the end of this page,
 by hand, with their "since" text.
 
 ## Now: easy to use
 
-- [x] Arrow keys beside the vi keys, a line with the keys that matter, and every usual way to quit ([#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4)) (since 0.1.0-demo.3)
+- [x] Arrow keys beside the vi keys, a line with the keys that matter, and every usual way to quit (part of [#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4)) (since 0.1.0-demo.3)
+- [ ] Arrow keys and quit commands, what is left: tests for Backspace, Ctrl+H and the Esc delay; what `:q` does once the remote window exists; the key line and the help from one key table ([#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4))
 - [x] Play from streaming plugins, such as Qobuz and Spotify ([#33](https://github.com/aclater/chiltuipa/issues/33)) (since 0.1.176)
 - [x] Network access for the Flatpak, so that servers and streaming work there too ([#45](https://github.com/aclater/chiltuipa/issues/45)) (since 0.1.176)
-- [ ] Run beside Chilpa, each with its own window: written, in review for the next build ([#56](https://github.com/aclater/chiltuipa/issues/56)); media keys that follow the program in use and control of one from the other ([#9](https://github.com/aclater/chiltuipa/issues/9))
+- [x] Run beside Chilpa on one library, each with its own window, a second chiltuipa told plainly ([#56](https://github.com/aclater/chiltuipa/issues/56)) (since 0.1.217)
+- [x] The lock screen, the media keys and the application menu show Chiltuipa with its own icon, from the rpm, deb and Flatpak ([#109](https://github.com/aclater/chiltuipa/issues/109), [#125](https://github.com/aclater/chiltuipa/issues/125)) (since 0.1.217)
+- [x] The arrow keys speak the row in a screen reader; `j`, `k` and Down at the end of a list not yet (part of [#26](https://github.com/aclater/chiltuipa/issues/26)) (since 0.1.217)
+- [x] A music server that does not answer is named when you play or queue from it (part of [#10](https://github.com/aclater/chiltuipa/issues/10), which stays open) (since 0.1.217)
+- [x] The sound that is calculated is measured in CI with audioproof: DSD to PCM and the volume (part of [#113](https://github.com/aclater/chiltuipa/issues/113)) (since 0.1.217)
+- [ ] Media keys that follow the program in use, and control of one from the other ([#9](https://github.com/aclater/chiltuipa/issues/9))
 - [ ] Say who paused or stopped the music (a headset, a key, another program) and start the track again by itself when the sound output breaks, for example when a Bluetooth headset connects ([#35](https://github.com/aclater/chiltuipa/issues/35)); the rules are written (`chilpa-resume`, in demo 4), the status line and the call are not
-- [ ] One entry for an album you have several copies of, and a choice of the copy ([#5](https://github.com/aclater/chiltuipa/issues/5)); in demo 4 the copies are one entry and the album page shows each copy; choosing one is still to come
+- [x] The copies of an album are one entry and the album page shows each copy (part of [#5](https://github.com/aclater/chiltuipa/issues/5)) (since 0.1.176)
+- [ ] Choose the copy of an album ([#5](https://github.com/aclater/chiltuipa/issues/5))
+- [ ] A compilation from a music server as one album, not one per artist ([#117](https://github.com/aclater/chiltuipa/issues/117))
 - [ ] A package repository for Fedora, so that updates come with the system's own
 
 ## Next: at home in the terminal
@@ -54,7 +61,7 @@ by hand, with their "since" text.
 - [ ] Accessible: WCAG 2.1 AA (which also covers Section 508) and screen readers, tested with a real one ([#26](https://github.com/aclater/chiltuipa/issues/26))
 - [ ] New Chilpa versions supported within a day ([#31](https://github.com/aclater/chiltuipa/issues/31))
 - [ ] More tests with every feature: sound bit for bit, the library never damaged, libraries of 100,000 tracks ([#28](https://github.com/aclater/chiltuipa/issues/28), [#30](https://github.com/aclater/chiltuipa/issues/30))
-- [ ] The sound that is calculated is measured with audioproof in CI, against stored limits: DSD to PCM and the volume first, then sample-rate changes, equaliser, ReplayGain, surround ([#113](https://github.com/aclater/chiltuipa/issues/113))
+- [ ] More of the sound that is calculated measured with audioproof in CI, against stored limits: sample-rate changes, equaliser, ReplayGain, surround ([#113](https://github.com/aclater/chiltuipa/issues/113))
 
 Chilpa has [its own roadmap](https://github.com/vicrodh/chilpa/blob/main/docs/roadmap.md).
 Where both plan the same thing, such as a daemon, a control API or controlling
