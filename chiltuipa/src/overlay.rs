@@ -1,18 +1,18 @@
-//! A profile of its own that shares what is safe to share with Chilpa.
+//! A settings profile of its own, beside Chilpa's data.
 //!
-//! Chilpa and this program can run at the same time. Chilpa keeps its queue,
-//! resume places and scrobbling state in single files that whoever writes
-//! last overwrites, and settings the interface keeps (tabs, keys) next to
-//! the ones that matter to both. So the program does not use Chilpa's folders
-//! directly. It makes its own, in which every shared folder (the library and
-//! its files, plugins, sign-ins, servers, covers) is a link to Chilpa's, and
-//! the state that belongs to one program is its own file. Nothing is written
-//! into Chilpa's files here, and nothing of Chilpa's is moved or removed.
+//! Chilpa and this program can run at the same time. They share Chilpa's data
+//! folder as it is: the library with its write log (the log lies beside the
+//! file it belongs to, so the file is never reached through a link), the
+//! plugins, sign-ins, servers and covers. What one program changes the other
+//! sees. The queue and the resume places are single files that whoever saves
+//! last overwrites.
 //!
-//! A file that is saved by writing a new one and renaming it would replace a
-//! link with a copy of its own, and the two programs would drift apart. So
-//! only folders and the library file are linked; any other file is copied once
-//! and is the program's own from then on.
+//! Only the settings are the program's own. The interface keeps tabs and
+//! keys in the settings file, and a scan Chilpa schedules or has left
+//! interrupted must not start again from this program. So the program works
+//! on a configuration folder of its own, in which every folder of Chilpa's is
+//! a link and the settings file is Chilpa's except for the keys that are the
+//! program's own. Nothing is written into Chilpa's files here.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -23,25 +23,13 @@ use std::sync::OnceLock;
 /// Chilpa's folder name under the data and the config base.
 const NAME: &str = "chilpa";
 
-/// What belongs to one program: its queue and resume places, the counter of
-/// failed starts, what plugins were told is playing, scrobbling (one program
-/// should send a listen, not two) and what only a window starts.
-const OWN_DATA: &[&str] = &[
-    "listenlist.json", "listenlist.tmp", "queue.json", "positions.json", "startup_probe",
-    "native-playback-events.json", "renderer_attempt", "gpu_attempt",
-    "listenbrainz", "lastfm", "koito", "librefm",
-];
-
-/// The files linked, not copied: SQLite finds the log of a database beside
-/// the file the link points to, so Chilpa and this program share one.
-const LINKED_FILES: &[&str] = &["library.db", "library.db.upgrade-lock", "loudness.db"];
-
 /// Settings that are the program's own: how it looks and what it was asked.
 /// The scan settings are here too, so that a scan Chilpa schedules or has
 /// left interrupted is not started again from this program.
 const OWN_SETTINGS: &[&str] = &["ui.", "layout", "visualizer", "window.", "library.scanPolicies", "library.scanIntent"];
 
 static REAL_CONFIG: OnceLock<PathBuf> = OnceLock::new();
+static PROFILE: OnceLock<PathBuf> = OnceLock::new();
 
 /// Where the program's own `chiltuipa/config` lives: the configuration base
 /// the user's session has, not the profile made here.
@@ -49,26 +37,29 @@ pub fn real_config_base() -> Option<&'static Path> {
     REAL_CONFIG.get().map(PathBuf::as_path)
 }
 
-/// Moves the program onto its own profile for this run. Call it before
+/// Moves the program onto its own configuration for this run. Call it before
 /// anything reads `chilpa_api`'s folders and before any thread starts.
 pub fn enter() -> io::Result<()> {
     let data = base("XDG_DATA_HOME", ".local/share")?;
     let config = base("XDG_CONFIG_HOME", ".config")?;
     let root = data.join("chiltuipa").join("profile");
-    let (own_data, own_config) = (root.join("data"), root.join("config"));
-    sync(&data.join(NAME), &own_data.join(NAME), Kind::Data)?;
-    sync(&config.join(NAME), &own_config.join(NAME), Kind::Config)?;
+    sync(&config.join(NAME), &root.join("config").join(NAME))?;
     let _ = REAL_CONFIG.set(config);
-    std::env::set_var("XDG_DATA_HOME", &own_data);
-    std::env::set_var("XDG_CONFIG_HOME", &own_config);
+    let _ = PROFILE.set(root.clone());
+    std::env::set_var("XDG_CONFIG_HOME", root.join("config"));
     Ok(())
 }
 
 /// Holds the profile for this process: a second one on the same profile is
 /// told so in its terminal. The lock goes with the process, however it ends.
 pub fn only_one() -> Result<std::fs::File, String> {
-    let root = std::path::PathBuf::from(std::env::var_os("XDG_DATA_HOME").unwrap_or_default()).parent().map(Path::to_path_buf).unwrap_or_default();
-    std::fs::create_dir_all(&root).map_err(|why| format!("chiltuipa: {} cannot be made: {why}", root.display()))?;
+    lock_at(PROFILE.get().map_or(Path::new("."), PathBuf::as_path))
+}
+
+/// The lock on one profile folder: a flock, which needs no session bus and
+/// goes with the process, however it ends.
+pub fn lock_at(root: &Path) -> Result<std::fs::File, String> {
+    std::fs::create_dir_all(root).map_err(|why| format!("chiltuipa: {} cannot be made: {why}", root.display()))?;
     let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(root.join("running"))
         .map_err(|why| format!("chiltuipa: its lock cannot be opened: {why}"))?;
     use std::os::fd::AsRawFd;
@@ -87,74 +78,29 @@ fn base(variable: &str, under_home: &str) -> io::Result<PathBuf> {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-pub enum Kind {
-    Data,
-    Config,
-}
-
-/// Makes `own` hold a link for each shared entry of `real`, and a copy of
-/// each file that is the program's own.
-pub fn sync(real: &Path, own: &Path, kind: Kind) -> io::Result<()> {
+/// Makes `own` hold a link for each folder of `real` and the settings file.
+pub fn sync(real: &Path, own: &Path) -> io::Result<()> {
     std::fs::create_dir_all(own)?;
-    // What this program made in its own folder while Chilpa had no such
-    // entry (a first start, or a plugin installed from here) moves to
-    // Chilpa's folder and is linked, so that Chilpa sees it too.
-    if real.is_dir() || kind == Kind::Data {
-        std::fs::create_dir_all(real)?;
-    }
-    for entry in std::fs::read_dir(own)? {
-        let entry = entry?;
-        let (name, path) = (entry.file_name(), entry.path());
-        let name = name.to_string_lossy().into_owned();
-        let meta = std::fs::symlink_metadata(&path)?;
-        if meta.file_type().is_symlink() || !shared(&name, meta.is_dir(), kind) || real.join(&name).exists() {
-            continue;
-        }
-        std::fs::rename(&path, real.join(&name))?;
-        symlink(real.join(&name), &path)?;
-    }
-    if !real.is_dir() {
-        return Ok(());
-    }
-    for entry in std::fs::read_dir(real)? {
-        let entry = entry?;
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let target = entry.path();
-        let here = own.join(&name);
-        let is_dir = entry.file_type()?.is_dir();
-        if !shared(&name, is_dir, kind) {
-            // Its own: copied once, never overwritten, never written back.
-            if !is_dir && kind == Kind::Data && !here.exists() {
-                std::fs::copy(&target, &here)?;
+    if real.is_dir() {
+        for entry in std::fs::read_dir(real)? {
+            let entry = entry?;
+            if !entry.file_type()?.is_dir() {
+                continue;
             }
-            continue;
-        }
-        match std::fs::symlink_metadata(&here) {
-            Ok(meta) if meta.file_type().is_symlink() => {
-                if std::fs::read_link(&here)? != target {
-                    std::fs::remove_file(&here)?;
-                    symlink(&target, &here)?;
+            let (target, here) = (entry.path(), own.join(entry.file_name()));
+            match std::fs::symlink_metadata(&here) {
+                Ok(meta) if meta.file_type().is_symlink() => {
+                    if std::fs::read_link(&here)? != target {
+                        std::fs::remove_file(&here)?;
+                        symlink(&target, &here)?;
+                    }
                 }
+                Ok(_) => eprintln!("chiltuipa: {} exists in both profiles and is not shared", here.display()),
+                Err(_) => symlink(&target, &here)?,
             }
-            // A folder or file of its own under a name Chilpa has too: left
-            // as it is, and not shared.
-            Ok(_) => eprintln!("chiltuipa: {} exists in both profiles and is not shared", here.display()),
-            Err(_) => symlink(&target, &here)?,
         }
     }
-    if kind == Kind::Config {
-        settings(&real.join("settings.conf"), &own.join("settings.conf"))?;
-    }
-    Ok(())
-}
-
-/// Whether an entry is shared by a link.
-fn shared(name: &str, is_dir: bool, kind: Kind) -> bool {
-    match kind {
-        Kind::Data => if is_dir { !OWN_DATA.contains(&name) } else { LINKED_FILES.contains(&name) },
-        Kind::Config => is_dir,
-    }
+    settings(&real.join("settings.conf"), &own.join("settings.conf"))
 }
 
 fn key_of(line: &str) -> &str {
@@ -195,64 +141,35 @@ fn settings(real: &Path, own: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
 
-    fn tree(name: &str) -> (PathBuf, PathBuf, PathBuf) {
-        let root = std::env::temp_dir().join(format!("chiltuipa-overlay-{}-{name}", std::process::id()));
+    #[test]
+    fn folders_are_linked_and_the_library_is_never_reached_through_a_link() {
+        let root = std::env::temp_dir().join(format!("chiltuipa-overlay-{}-kinds", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let (real, own) = (root.join("real/chilpa"), root.join("own/chilpa"));
         std::fs::create_dir_all(real.join("plugins/com.test")).unwrap();
         std::fs::write(real.join("plugins/com.test/credential.sealed"), "secret").unwrap();
         std::fs::write(real.join("library.db"), "db").unwrap();
-        std::fs::write(real.join("listenlist.json"), "{\"queue\":1}").unwrap();
-        std::fs::write(real.join("custom_theme.json"), "{}").unwrap();
-        (root, real, own)
-    }
-
-    #[test]
-    fn folders_and_the_library_are_linked_and_the_rest_is_its_own() {
-        let (_root, real, own) = tree("kinds");
-        sync(&real, &own, Kind::Data).unwrap();
+        std::fs::write(real.join("settings.conf"), "language = en\n").unwrap();
+        sync(&real, &own).unwrap();
         assert!(std::fs::symlink_metadata(own.join("plugins")).unwrap().file_type().is_symlink());
-        assert!(std::fs::symlink_metadata(own.join("library.db")).unwrap().file_type().is_symlink());
-        assert_eq!(std::fs::read_to_string(own.join("plugins/com.test/credential.sealed")).unwrap(), "secret");
-        // The queue is copied once, and is a file of its own.
-        assert!(!std::fs::symlink_metadata(own.join("listenlist.json")).unwrap().file_type().is_symlink());
-        assert!(!std::fs::symlink_metadata(own.join("custom_theme.json")).unwrap().file_type().is_symlink());
-        std::fs::write(own.join("listenlist.json"), "{\"queue\":2}").unwrap();
-        sync(&real, &own, Kind::Data).unwrap();
-        assert_eq!(std::fs::read_to_string(own.join("listenlist.json")).unwrap(), "{\"queue\":2}", "not overwritten");
-        assert_eq!(std::fs::read_to_string(real.join("listenlist.json")).unwrap(), "{\"queue\":1}", "nothing written back");
-    }
-
-    #[test]
-    fn a_file_saved_by_renaming_in_a_shared_folder_stays_shared() {
-        let (_root, real, own) = tree("rename");
-        sync(&real, &own, Kind::Data).unwrap();
-        // A program saves a sign-in by writing a new file and renaming it,
-        // seen through the link.
+        assert!(!own.join("library.db").exists(), "no file of the data is made here");
+        // A sign-in saved by writing a new file and renaming it, seen through the link.
         let dir = own.join("plugins/com.test");
         std::fs::write(dir.join("credential.sealed.new"), "renewed").unwrap();
         std::fs::rename(dir.join("credential.sealed.new"), dir.join("credential.sealed")).unwrap();
         assert_eq!(std::fs::read_to_string(real.join("plugins/com.test/credential.sealed")).unwrap(), "renewed");
         assert!(std::fs::symlink_metadata(own.join("plugins")).unwrap().file_type().is_symlink());
+        // A second start leaves the links as they are.
+        sync(&real, &own).unwrap();
+        assert!(std::fs::read_to_string(own.join("settings.conf")).unwrap().contains("language = en"));
     }
 
     #[test]
-    fn what_this_program_made_first_is_moved_to_chilpas_folder_and_linked() {
-        let (_root, real, own) = tree("first");
-        std::fs::create_dir_all(own.join("servers")).unwrap();
-        std::fs::write(own.join("servers/a"), "x").unwrap();
-        sync(&real, &own, Kind::Data).unwrap();
-        assert_eq!(std::fs::read_to_string(real.join("servers/a")).unwrap(), "x");
-        assert!(std::fs::symlink_metadata(own.join("servers")).unwrap().file_type().is_symlink());
-    }
-
-    #[test]
-    fn a_new_start_with_no_chilpa_folder_makes_one_to_share() {
+    fn a_start_with_no_chilpa_folder_makes_a_config_of_its_own() {
         let root = std::env::temp_dir().join(format!("chiltuipa-overlay-{}-none", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let (real, own) = (root.join("real/chilpa"), root.join("own/chilpa"));
-        sync(&real, &own, Kind::Data).unwrap();
-        assert!(real.is_dir() && own.is_dir());
+        sync(&root.join("real/chilpa"), &root.join("own/chilpa")).unwrap();
+        assert!(root.join("own/chilpa").is_dir());
     }
 
     #[test]
@@ -271,5 +188,154 @@ mod tests {
         // Chilpa's file is not touched.
         assert!(std::fs::read_to_string(&real).unwrap().contains("ui.tabs = [desktop]"));
     }
+}
 
+/// The schema of Chilpa that this program is built for (the pin).
+pub const SCHEMA_WE_NEED: u32 = 60;
+
+/// The schema number stored in a library file, read without opening it with
+/// SQLite (so nothing is migrated): the header of the file, then the write
+/// log beside it, whose last committed copy of the first page is the newer one.
+pub fn stored_schema(library: &Path) -> Option<u32> {
+    use std::io::Read;
+    let library = &std::fs::canonicalize(library).ok()?;
+    let mut head = [0u8; 100];
+    std::fs::File::open(library).ok()?.read_exact(&mut head).ok()?;
+    if &head[..15] != b"SQLite format 3" {
+        return None;
+    }
+    let version_of = |page: &[u8]| u32::from_be_bytes([page[60], page[61], page[62], page[63]]);
+    let mut found = version_of(&head);
+    let page_size = match u16::from_be_bytes([head[16], head[17]]) {
+        1 => 65_536usize,
+        n => usize::from(n),
+    };
+    let mut wal = String::from(library.to_string_lossy());
+    wal.push_str("-wal");
+    if let Ok(log) = std::fs::read(&wal) {
+        let be = |b: &[u8]| u32::from_be_bytes([b[0], b[1], b[2], b[3]]);
+        if log.len() >= 32 && matches!(be(&log[..4]), 0x377f_0682 | 0x377f_0683) {
+            let salts = (be(&log[16..20]), be(&log[20..24]));
+            let (mut at, mut pending) = (32usize, None);
+            while at + 24 + page_size <= log.len() {
+                let frame = &log[at..at + 24];
+                if (be(&frame[8..12]), be(&frame[12..16])) != salts {
+                    break;
+                }
+                if be(&frame[..4]) == 1 {
+                    pending = Some(version_of(&log[at + 24..at + 24 + page_size]));
+                }
+                if be(&frame[4..8]) != 0 {
+                    // A commit: what came before it holds.
+                    if let Some(v) = pending.take() {
+                        found = v;
+                    }
+                }
+                at += 24 + page_size;
+            }
+        }
+    }
+    Some(found)
+}
+
+/// Chilpa's library file, when one exists in the data folder already.
+pub fn existing_library() -> Option<PathBuf> {
+    let file = base("XDG_DATA_HOME", ".local/share").ok()?.join(NAME).join("library.db");
+    file.is_file().then_some(file)
+}
+
+/// A copy of the library file (and its log) to go back to, beside the original.
+pub fn backup_library(library: &Path) -> io::Result<PathBuf> {
+    let library = &std::fs::canonicalize(library)?;
+    let target = library.with_file_name("library.db.before-chiltuipa-upgrade");
+    std::fs::copy(library, &target)?;
+    let mut wal = String::from(library.to_string_lossy());
+    wal.push_str("-wal");
+    if Path::new(&wal).exists() {
+        std::fs::copy(&wal, format!("{}-wal", target.display()))?;
+    }
+    Ok(target)
+}
+
+#[cfg(test)]
+mod schema_tests {
+    use super::*;
+
+    fn library_with(version: u32) -> Vec<u8> {
+        let mut page = vec![0u8; 4096];
+        page[..16].copy_from_slice(b"SQLite format 3\0");
+        page[16..18].copy_from_slice(&4096u16.to_be_bytes());
+        page[60..64].copy_from_slice(&version.to_be_bytes());
+        page
+    }
+
+    fn log_with(version: u32, commit: bool) -> Vec<u8> {
+        let mut log = vec![0u8; 32];
+        log[..4].copy_from_slice(&0x377f_0682u32.to_be_bytes());
+        log[16..24].copy_from_slice(&[0, 0, 0, 7, 0, 0, 0, 9]);
+        let mut frame = vec![0u8; 24];
+        frame[..4].copy_from_slice(&1u32.to_be_bytes());
+        frame[4..8].copy_from_slice(&u32::from(commit).to_be_bytes());
+        frame[8..16].copy_from_slice(&[0, 0, 0, 7, 0, 0, 0, 9]);
+        log.extend(frame);
+        log.extend(library_with(version));
+        log
+    }
+
+    #[test]
+    fn the_number_is_read_from_the_file_and_from_a_committed_log_but_not_from_a_cut_one() {
+        let dir = std::env::temp_dir().join(format!("chiltuipa-schema-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("library.db");
+        std::fs::write(&file, library_with(57)).unwrap();
+        assert_eq!(stored_schema(&file), Some(57));
+        std::fs::write(dir.join("library.db-wal"), log_with(60, true)).unwrap();
+        assert_eq!(stored_schema(&file), Some(60));
+        std::fs::write(dir.join("library.db-wal"), log_with(60, false)).unwrap();
+        assert_eq!(stored_schema(&file), Some(57), "a migration that was cut short does not count");
+        std::fs::write(&file, b"not a library").unwrap();
+        assert_eq!(stored_schema(&file), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod lock_tests {
+    use super::*;
+
+    #[test]
+    fn a_second_holder_is_refused_and_a_killed_holder_lets_go_without_any_session_bus() {
+        // The child holds the lock and waits; it is this same test program.
+        if let Some(root) = std::env::var_os("CHILTUIPA_HOLD_LOCK") {
+            let _lock = lock_at(Path::new(&root)).unwrap();
+            println!("held");
+            std::thread::sleep(std::time::Duration::from_secs(60));
+            return;
+        }
+        let root = std::env::temp_dir().join(format!("chiltuipa-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "overlay::lock_tests::a_second_holder_is_refused_and_a_killed_holder_lets_go_without_any_session_bus", "--nocapture"])
+            .env("CHILTUIPA_HOLD_LOCK", &root)
+            .env_remove("DBUS_SESSION_BUS_ADDRESS")
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut out = std::io::BufReader::new(child.stdout.take().unwrap());
+        let mut line = String::new();
+        loop {
+            line.clear();
+            std::io::BufRead::read_line(&mut out, &mut line).unwrap();
+            assert!(!line.is_empty(), "the holder ended before it held the lock");
+            if line.trim() == "held" {
+                break;
+            }
+        }
+        assert!(lock_at(&root).is_err(), "a second holder got the lock");
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(lock_at(&root).is_ok(), "a killed holder kept the lock");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

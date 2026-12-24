@@ -1,6 +1,6 @@
-//! The program on a profile of its own that shares Chilpa's library: the
-//! library is read through the link, its log lies beside Chilpa's file, and
-//! what is Chilpa's is not written.
+//! The program beside Chilpa: it works on the data folder of Chilpa itself,
+//! so the write log of the library lies beside the library file, and only
+//! its settings are its own.
 
 mod common;
 
@@ -8,7 +8,7 @@ use chilpa_api::Chilpa;
 use std::time::Duration;
 
 #[test]
-fn the_library_is_shared_through_the_link_and_its_log_stays_beside_chilpas_file() {
+fn the_library_is_the_real_file_and_only_the_settings_are_its_own() {
     let root = std::env::temp_dir().join(format!("chiltuipa-overlay-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     for (name, folder) in [("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache")] {
@@ -17,7 +17,6 @@ fn the_library_is_shared_through_the_link_and_its_log_stays_beside_chilpas_file(
     std::env::set_var("CHILPA_DEV", "1");
     std::env::set_var("DBUS_SESSION_BUS_ADDRESS", "unix:path=/dev/null");
     common::library(&root.join("music"));
-    // Chilpa's profile: a library that was scanned.
     {
         let mut chilpa = Chilpa::new();
         assert!(chilpa.start_scan(&root.join("music")));
@@ -26,26 +25,16 @@ fn the_library_is_shared_through_the_link_and_its_log_stays_beside_chilpas_file(
             std::thread::sleep(Duration::from_millis(10));
         }
     }
-    let real = root.join("data/chilpa");
-    std::fs::write(real.join("listenlist.json"), "{}").unwrap();
-    let before = std::fs::read(real.join("library.db")).map(|b| b.len()).unwrap();
-
+    std::fs::write(root.join("config/chilpa/settings.conf"), "language = en\nui.tabs = [desktop]\n").unwrap();
     chiltuipa::overlay::enter().unwrap();
-    let own = root.join("data/chiltuipa/profile/data/chilpa");
-    assert_eq!(std::env::var_os("XDG_DATA_HOME").unwrap(), root.join("data/chiltuipa/profile/data"));
-    assert!(std::fs::symlink_metadata(own.join("library.db")).unwrap().file_type().is_symlink());
+    assert_eq!(std::env::var_os("XDG_DATA_HOME").unwrap(), root.join("data"), "the data folder is Chilpa's");
+    assert_eq!(std::env::var_os("XDG_CONFIG_HOME").unwrap(), root.join("data/chiltuipa/profile/config"));
+    assert!(!root.join("data/chiltuipa/profile/data").exists(), "no copy of the data folder");
 
     let mut app = common::app(true, false);
     let screen = common::settle(&mut app, 80, 24);
-    assert!(screen.contains("Morning Field"), "the library was not read through the link\n{screen}");
-    // A write through the link: a rating or a play would do; opening the
-    // library already writes its statistics. The log is Chilpa's, not ours.
-    assert!(!own.join("library.db-wal").exists() && !own.join("library.db-shm").exists(), "a log beside the link");
-    assert!(real.join("library.db-wal").exists() || real.join("library.db").exists());
-    let _ = before;
-    // The queue file is a copy of its own: what the program saves does not reach Chilpa's.
-    app.api.clear_queue();
-    assert_eq!(std::fs::read_to_string(real.join("listenlist.json")).unwrap(), "{}");
-    // Its own settings are not Chilpa's.
-    assert!(!std::fs::symlink_metadata(root.join("data/chiltuipa/profile/data/chilpa/listenlist.json")).unwrap().file_type().is_symlink());
+    assert!(screen.contains("Morning Field"), "the library was not read\n{screen}");
+    let own = root.join("data/chiltuipa/profile/config/chilpa/settings.conf");
+    assert!(std::fs::read_to_string(own).unwrap().contains("language = en"));
+    assert!(std::fs::read_to_string(root.join("config/chilpa/settings.conf")).unwrap().contains("ui.tabs = [desktop]"));
 }

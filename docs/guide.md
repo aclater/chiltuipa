@@ -27,7 +27,7 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 
 No. The player engine is inside chiltuipa. Install the package and run `chiltuipa`.
 
-If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or archive, both use the same setup: library, plugins, music servers and stored passwords; the queue and the tab and key settings are each program's own. Both can run at the same time (see [running next to desktop Chilpa](#running-next-to-desktop-chilpa)).
+If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or archive, both use the same setup: library, plugins, music servers and stored passwords; the tab and key settings are each program's own. Both can run at the same time (see [running next to desktop Chilpa](#running-next-to-desktop-chilpa)).
 
 The Flatpak is different: it has its own profile and shares nothing with desktop Chilpa.
 
@@ -260,7 +260,9 @@ chiltuipa asks your terminal what it can show and picks the best way. `chiltuipa
 
 ### Running next to desktop Chilpa
 
-chiltuipa and desktop Chilpa can run at the same time, open or in the tray. chiltuipa does not ask Chilpa to quit and never shows its window. It works on a profile of its own, under `~/.local/share/chiltuipa/profile` (Flatpak: inside `~/.var/app/io.github.aclater.Chiltuipa`), in which the library, plugins, sign-ins, servers and covers are links to Chilpa's, so both see the same music. What belongs to one program is its own: the queue and where you were in it, the tabs and keys settings, and scrobbling (which stays with Chilpa). A scan that Chilpa scheduled or left unfinished is not started from here. If both programs renew the same sign-in in the same second, a service may ask you to sign in again. A second chiltuipa on the same profile says "chiltuipa is already running in another terminal." and ends. This was checked with the library tests and a link-sharing test; the two-program run is **not tried** yet.
+chiltuipa and desktop Chilpa can run at the same time, open or in the tray. chiltuipa does not ask Chilpa to quit and never shows its window. Both work on Chilpa's own data folder: the library, plugins, sign-ins, servers, covers and the queue are the same, so what one does the other sees. If both save the queue, the one that saves last wins. The settings are chiltuipa's own copy under `~/.local/share/chiltuipa/profile` (Flatpak: inside `~/.var/app/io.github.aclater.Chiltuipa`): Chilpa's, except the tabs and keys that chiltuipa keeps for itself and the scan settings, so a scan that Chilpa scheduled is not started from here. If both programs renew the same sign-in in the same second, a service may ask you to sign in again. A second chiltuipa on the same profile says "chiltuipa is already running in another terminal." and ends.
+
+If Chilpa's library is from an older Chilpa than this chiltuipa needs, chiltuipa does not start and says so: updating Chilpa is the way, or `chiltuipa --upgrade-library`, which asks first and makes a backup (an older Chilpa cannot open the library afterwards). A library from a newer Chilpa is never written to.
 
 ### "chiltuipa needs a terminal"
 
