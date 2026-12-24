@@ -41,10 +41,11 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/install-deps.sh
       - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
-      # actions/cache and not Swatinem/rust-cache: the dependency review reads the
-      # latter as LGPL-3.0 when a workflow adds it. The cache is restored from the
-      # newest entry of the same kind, whatever the lock file says.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      # actions/cache and not Swatinem/rust-cache (used by ci.yml): the dependency review
+      # reads a new use of the latter as LGPL-3.0. It is restored on every run and
+      # saved only on main, so a pull request does not evict main's cache.
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -55,6 +56,14 @@ jobs:
       # These tests are marked ignored so the test job of ci.yml does not run them
       # a second time; this job runs exactly them.
       - run: cargo test --locked --test sound_path -- --ignored --test-threads=1
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   library-safety:
     name: library safety (${{ matrix.name }})
@@ -72,10 +81,11 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/install-deps.sh
       - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
-      # actions/cache and not Swatinem/rust-cache: the dependency review reads the
-      # latter as LGPL-3.0 when a workflow adds it. The cache is restored from the
-      # newest entry of the same kind, whatever the lock file says.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      # actions/cache and not Swatinem/rust-cache (used by ci.yml): the dependency review
+      # reads a new use of the latter as LGPL-3.0. It is restored on every run and
+      # saved only on main, so a pull request does not evict main's cache.
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -89,3 +99,11 @@ jobs:
       # run can set it higher and vary CHILTUIPA_KILL_SEED.
       # Ignored for the same reason as above.
       - run: cargo test --locked --test library_safety -- --ignored --test-threads=1
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}

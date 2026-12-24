@@ -4,7 +4,7 @@
 //! partition, so a decoder has real prediction and real Rice codes to undo,
 //! and every sample can be compared bit for bit with what went in. It is not
 //! made to compress well.
-#![allow(dead_code)]
+#![allow(dead_code)] // each test file uses only part of this writer
 
 struct Bits {
     bytes: Vec<u8>,

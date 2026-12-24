@@ -6,7 +6,7 @@
 //!   music folder;
 //! * the library database passes SQLite's own `integrity_check` after it;
 //! * a process killed (SIGKILL, nothing runs) at random moments of a scan
-//!   and of the start of playback leaves a profile that opens, passes
+//!   (the first 40 % of it; the kills do not reach playback) leaves a profile that opens, passes
 //!   `integrity_check` and reads, and that a new scan completes.
 //!
 //! The kill test runs the `headless` example, which is the real facade doing
@@ -142,24 +142,36 @@ fn a_scan_and_a_play_session_leave_the_music_and_the_database_whole() {
         let albums = api.albums(100, 0);
         assert_eq!(albums.len(), 2, "both albums were found");
         let output = "file:capture";
+        // Paced like a real device, so the tracks are still playing when each action
+        // arrives; every action is checked to have taken effect.
+        std::env::set_var("CHILPA_CAPTURE_REALTIME", "1");
         assert_eq!(api.play_album(albums[0].id, output, false).len(), 3);
         let until = Instant::now() + Duration::from_secs(20);
-        while api.poll().seconds < 0.3 {
-            assert!(Instant::now() < until, "nothing played: {:?}", api.now_playing());
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        let wait = |api: &mut Chilpa, what: &str, done: &dyn Fn(&chilpa_api::NowPlaying) -> bool| {
+            while !done(api.poll()) {
+                assert!(Instant::now() < until, "never: {what}; {:?}", api.now_playing());
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        };
+        wait(&mut api, "the first track playing", &|n| n.playing && n.seconds > 0.3);
         api.seek(5.0);
+        wait(&mut api, "the seek", &|n| n.seconds >= 4.5);
         api.set_paused(true);
+        wait(&mut api, "the pause", &|n| n.paused);
         api.set_paused(false);
+        wait(&mut api, "the resume", &|n| !n.paused && n.playing);
         api.next_track();
+        wait(&mut api, "the next track", &|n| n.index == 1 && n.playing);
         api.enqueue_album(albums[1].id, output, false);
-        api.remove_from_queue(4);
+        assert_eq!(api.queue_paths().len(), 6, "the second album was queued");
+        assert!(api.remove_from_queue(4), "a queued track was removed");
+        // The queue keeps the row, marked as removed: taking it out twice fails.
+        assert!(!api.remove_from_queue(4), "the track was removed once, not twice");
         api.previous_track(output, false);
-        for _ in 0..50 {
-            api.poll();
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        wait(&mut api, "the previous track", &|n| n.playing && n.seconds < 3.0);
         api.stop();
+        wait(&mut api, "the stop", &|n| !n.playing);
+        std::env::remove_var("CHILPA_CAPTURE_REALTIME");
         // A second scan over what is already known must not touch it either.
         scan(&mut api, &music);
     }
@@ -227,7 +239,8 @@ fn copy_all(from: &Path, to: &Path) {
 fn headless() -> PathBuf {
     let bin = PathBuf::from(env!("CARGO_BIN_EXE_chiltuipa"));
     let path = bin.parent().unwrap().join("examples").join("headless");
-    if !path.exists() {
+    // Always built: a file left in target/ by an earlier run may be an older program.
+    {
         let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
         let built = Command::new(cargo).args(["build", "--locked", "--example", "headless"]).status().unwrap();
         assert!(built.success(), "the headless example did not build");
@@ -236,8 +249,32 @@ fn headless() -> PathBuf {
     path
 }
 
-fn child(exe: &Path, profile: &Path, music: &Path, seconds: u32) -> std::process::Child {
-    Command::new(exe)
+/// A child that is killed and collected when it goes out of scope, so a failed
+/// assertion leaves no program running.
+struct Reaped(std::process::Child);
+
+impl std::ops::Deref for Reaped {
+    type Target = std::process::Child;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Reaped {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl Drop for Reaped {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn child(exe: &Path, profile: &Path, music: &Path, seconds: u32) -> Reaped {
+    Reaped(Command::new(exe)
         .arg(music)
         .arg("file:capture")
         .arg(seconds.to_string())
@@ -252,7 +289,7 @@ fn child(exe: &Path, profile: &Path, music: &Path, seconds: u32) -> std::process
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .expect("the headless example starts")
+        .expect("the headless example starts"))
 }
 
 /// The child's stdout lines with the moment each came, read on a thread so a
@@ -282,7 +319,7 @@ fn wait_for(rx: &std::sync::mpsc::Receiver<(Instant, String)>, start: &str) -> I
 
 #[test]
 #[ignore = "run by sound.yml (cargo test --test library_safety -- --ignored), not twice by ci.yml"]
-fn a_kill_in_the_middle_of_a_scan_or_a_queue_change_leaves_a_profile_that_opens() {
+fn a_kill_during_a_scan_leaves_a_profile_that_opens() {
     use std::os::unix::process::ExitStatusExt;
     let runs: u64 = std::env::var("CHILTUIPA_KILL_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
     let seed: u64 = std::env::var("CHILTUIPA_KILL_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
@@ -306,17 +343,21 @@ fn a_kill_in_the_middle_of_a_scan_or_a_queue_change_leaves_a_profile_that_opens(
     // nothing killed, over the same new music: the kills are drawn from the
     // first 40 % of it, so that most of them land while the scan runs.
     let new_albums = 40;
-    let timing = room.dir.join("timing");
-    copy_all(&base, &timing);
     albums(&music, "New", new_albums, 9_000);
-    let scan_ms = {
-        let mut c = child(&exe, &timing, &music, 1);
-        let rx = lines_of(&mut c);
-        let up = wait_for(&rx, "services started");
-        let done = wait_for(&rx, "scan:");
-        assert!(c.wait().unwrap().success(), "the uninterrupted run failed");
-        done.duration_since(up).as_millis().max(50) as u64
-    };
+    // The shortest of three, so one slow start does not make the window too long.
+    let scan_ms = (0..3)
+        .map(|n| {
+            let timing = room.dir.join(format!("timing-{n}"));
+            copy_all(&base, &timing);
+            let mut c = child(&exe, &timing, &music, 1);
+            let rx = lines_of(&mut c);
+            let up = wait_for(&rx, "services started");
+            let done = wait_for(&rx, "scan:");
+            assert!(c.wait().unwrap().success(), "the uninterrupted run failed");
+            done.duration_since(up).as_millis().max(200) as u64
+        })
+        .min()
+        .unwrap();
     let window = scan_ms * 4 / 10;
 
     // The seed fixes the offsets drawn; the child's own timing is not
@@ -382,4 +423,27 @@ fn a_kill_in_the_middle_of_a_scan_or_a_queue_change_leaves_a_profile_that_opens(
 fn base_temp() -> PathBuf {
     static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     BASE.get_or_init(std::env::temp_dir).clone()
+}
+
+/// The check itself: it must fail on a damaged database. Without this the kill
+/// test could pass because the check passes everything.
+#[test]
+#[ignore = "run by sound.yml (cargo test --test library_safety -- --ignored), not twice by ci.yml"]
+#[should_panic(expected = "sqlite3")]
+fn the_integrity_check_fails_on_a_damaged_database() {
+    use std::io::{Seek, Write};
+    let room = room("damaged");
+    let music = room.dir.join("music");
+    common::library(&music);
+    {
+        let mut api = Chilpa::new();
+        scan(&mut api, &music);
+    }
+    let data = room.dir.join("data");
+    integrity(&data);
+    let mut db = std::fs::OpenOptions::new().write(true).open(library_db(&data)).unwrap();
+    db.seek(std::io::SeekFrom::Start(8192)).unwrap();
+    db.write_all(&[0xAB; 4096]).unwrap();
+    drop(db);
+    integrity(&data);
 }

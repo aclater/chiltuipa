@@ -278,6 +278,10 @@ fn dsf_reaches_the_file_output_as_announced_pcm() {
     let (b, _) = play(&room, &[noisy], false);
     assert_eq!(a.len(), first.len());
     assert!(a == b, "two conversions of the same DSD differ");
+    // A stream of random bits is not silence: a conversion that returned zeros would
+    // pass the checks above; this one does not.
+    let peak = a.chunks(width).skip(2 * 8_820).map(sample).map(i64::abs).max().unwrap();
+    assert!(peak * 100 > full, "noisy DSD came out as silence: peak {peak} of {full}");
 }
 
 /// A little-endian signed sample of 2 to 4 bytes.
