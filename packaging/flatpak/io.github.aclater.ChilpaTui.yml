@@ -6,7 +6,7 @@ runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
-  - org.freedesktop.Sdk.Extension.llvm21
+  - org.freedesktop.Sdk.Extension.llvm22
 command: chilpa-tui
 finish-args:
   # Sound through the session's PulseAudio-compatible socket.
@@ -22,12 +22,12 @@ modules:
   - name: chilpa-tui
     buildsystem: simple
     build-options:
-      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm21/bin
-      prepend-ld-library-path: /usr/lib/sdk/llvm21/lib
+      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm22/bin
+      prepend-ld-library-path: /usr/lib/sdk/llvm22/lib
       env:
         CARGO_HOME: /run/build/chilpa-tui/cargo
         CARGO_TARGET_DIR: /run/build/chilpa-tui/target
-        LIBCLANG_PATH: /usr/lib/sdk/llvm21/lib
+        LIBCLANG_PATH: /usr/lib/sdk/llvm22/lib
         RUSTFLAGS: --remap-path-prefix=/run/build/chilpa-tui=.
       # The crates are fetched at build time, as Cargo.lock names them.
       build-args:
