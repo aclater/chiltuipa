@@ -51,7 +51,7 @@ pub fn draw(frame: &mut Frame, app: &App, look: &Look, area: Rect) {
         return;
     }
     if let Some(ask) = &app.confirm {
-        let said = app.api.tf("Delete the playlist {}? Its tracks stay in the library. y deletes, n keeps it", "Delete the playlist {}? Its tracks stay in the library. y deletes, n keeps it", 1, &[&ask.name]);
+        let said = app.api.tf("Delete the playlist {}? y deletes, n keeps it", "Delete the playlist {}? y deletes, n keeps it", 1, &[&ask.name]);
         let line = Rect::new(area.x, area.bottom().saturating_sub(1), area.width, 1);
         frame.render_widget(Clear, line);
         frame.render_widget(Line::styled(fit(&format!(" {said}"), usize::from(area.width)), look.changed), line);
