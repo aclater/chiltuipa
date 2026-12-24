@@ -423,7 +423,7 @@ fn menu(frame: &mut Frame, app: &App, look: &Look, area: Rect) {
 
 fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
     let Some(line) = &app.command else { return };
-    let before = line.text[..line.at].width() as u16;
+    let before = app.focus().command_column.unwrap_or(0);
     let mut spans = vec![Span::styled(":", look.accent), Span::raw(line.text.clone())];
     if !line.error.is_empty() {
         spans.push(Span::styled(format!("  {}", line.error), look.bad));

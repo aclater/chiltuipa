@@ -228,3 +228,23 @@ fn the_sheet_the_queue_and_the_immersive_view_are_drawn() {
     let immersive = settle(&mut app, 80, 24);
     assert!(!immersive.contains("Artists") && !immersive.contains("Morning Field"), "{immersive}");
 }
+
+#[test]
+fn the_terminal_cursor_stands_after_the_text_in_cells() {
+    let _turn = turn();
+    let mut app = app(false, false);
+    assert_eq!(app.focus().command_column, None);
+    code(&mut app, KeyCode::Char(':'));
+    assert_eq!(app.focus().command_column, Some(0));
+    type_in(&mut app, "ab夜é");
+    // a, b, a wide sign of two cells, and one cell for é.
+    assert_eq!(app.focus().command_column, Some(5));
+    code(&mut app, KeyCode::Left);
+    assert_eq!(app.focus().command_column, Some(4));
+    code(&mut app, KeyCode::Left);
+    assert_eq!(app.focus().command_column, Some(2));
+    code(&mut app, KeyCode::Home);
+    assert_eq!(app.focus().command_column, Some(0));
+    code(&mut app, KeyCode::Esc);
+    assert_eq!(app.focus().command_column, None);
+}

@@ -11,6 +11,7 @@ use chilpa_api::navigation::{Route, Screen, Tabs};
 use chilpa_api::{Chilpa, Filter, Marks, QueryWorker, Repeat, VolumeView};
 mod actions;
 mod command;
+mod focus;
 mod help;
 mod input;
 mod lists;
@@ -19,6 +20,7 @@ mod screens;
 mod state;
 mod tick;
 
+pub use focus::Focus;
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
 
