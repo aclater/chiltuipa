@@ -6,6 +6,10 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## 0.1.217, demo 5 (2026-12-24)
+
+Built from commit abb8bce6; the packages are on its [release page](https://github.com/aclater/chiltuipa/releases/tag/v0.1.217).
+
 ### Added
 
 - `chilpa-remote`, the messages and frames of the control protocol of the player process (#38): JSON
