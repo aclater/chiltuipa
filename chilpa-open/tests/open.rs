@@ -61,7 +61,7 @@ fn a_text_is_a_link_or_a_path_and_quotes_and_home_are_undone() {
 
 #[test]
 fn every_error_has_a_sentence() {
-    for e in [OpenError::Empty, OpenError::NotHttps, OpenError::BadLink, OpenError::TooLong, OpenError::TooMany, OpenError::BadPath, OpenError::Missing] {
+    for e in [OpenError::Empty, OpenError::NotHttps, OpenError::BadLink, OpenError::TooLong, OpenError::TooMany, OpenError::BadPath, OpenError::Missing, OpenError::Refused, OpenError::Busy] {
         assert!(!e.to_string().is_empty());
     }
 }
@@ -72,4 +72,57 @@ fn odd_text_never_panics() {
         let _ = parse(text, None);
         let _ = check_link(text);
     }
+}
+
+#[test]
+fn plain_drops_what_hides_or_turns_text_and_cuts_it() {
+    assert_eq!(plain("Dew\u{1b}[2J\n", 50), "Dew[2J");
+    assert_eq!(plain("a\u{202e}b\u{2066}c\u{200b}d\u{feff}e\u{2028}f", 50), "abcdef");
+    assert_eq!(plain("x\u{fe0f}y\u{e0041}z\u{3164}\u{ad}", 50), "xyz");
+    assert_eq!(plain("夜の庭園", 50), "夜の庭園");
+    assert_eq!(plain("abcdef", 6), "abcdef");
+    assert_eq!(plain("abcdefg", 6), "abcde…");
+    assert_eq!(plain("abc", 0), "…");
+    assert_eq!(plain("", 5), "");
+}
+
+#[test]
+fn the_root_and_system_folders_are_refused() {
+    assert_eq!(check_paths(&["/"]), Err(OpenError::Refused));
+    assert_eq!(check_paths(&["/proc"]), Err(OpenError::Refused));
+    assert_eq!(check_paths(&["/sys"]), Err(OpenError::Refused));
+    assert_eq!(check_paths(&["/dev"]), Err(OpenError::Refused));
+    assert_eq!(check_paths(&["/dev/null"]), Err(OpenError::Missing), "a device is no file");
+    assert_eq!(check_paths(&["/usr/../"]), Err(OpenError::Refused), "the root by another way");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_pipe_and_a_link_loop_are_not_music() {
+    let dir = scratch("odd");
+    let fifo = dir.join("pipe");
+    assert!(std::process::Command::new("mkfifo").arg(&fifo).status().unwrap().success());
+    assert_eq!(check_paths(&[fifo.to_string_lossy().into_owned()]), Err(OpenError::Missing));
+    let (a, b) = (dir.join("a"), dir.join("b"));
+    std::os::unix::fs::symlink(&b, &a).unwrap();
+    std::os::unix::fs::symlink(&a, &b).unwrap();
+    assert_eq!(check_paths(&[a.to_string_lossy().into_owned()]), Err(OpenError::Missing));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn lexical_looks_at_the_text_and_not_at_the_disk() {
+    assert_eq!(lexical("/not/there/at/all", None).unwrap(), Target::Paths(vec![PathBuf::from("/not/there/at/all")]));
+    assert_eq!(lexical("\"/a b\"", None).unwrap(), Target::Paths(vec![PathBuf::from("/a b")]));
+    assert_eq!(lexical("https://example.org/x", None).unwrap(), Target::Link("https://example.org/x".into()));
+    assert_eq!(lexical("http://example.org/x", None), Err(OpenError::NotHttps));
+    assert_eq!(lexical("a\nb", None), Err(OpenError::BadPath));
+    assert_eq!(lexical("  ", None), Err(OpenError::Empty));
+}
+
+#[test]
+fn a_launch_text_has_one_path_a_line_and_no_other_break() {
+    let text = launch_text(&[PathBuf::from("/a"), PathBuf::from("/b c")]);
+    assert_eq!(text, "/a\n/b c");
+    assert_eq!(text.lines().count(), 2);
 }

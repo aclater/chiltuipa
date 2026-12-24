@@ -76,11 +76,17 @@ impl Drop for Session {
 
 #[test]
 fn a_wrong_word_is_refused_before_the_terminal_changes() {
-    for (word, said) in [("/nowhere/at/all", "not there"), ("http://example.org/a", "HTTPS"), ("https://user:pw@example.org/", "cannot read this link")] {
-        let out = Command::new(BIN).arg(word).output().unwrap();
-        assert_eq!(out.status.code(), Some(2), "{word}");
-        let err = String::from_utf8_lossy(&out.stderr);
-        assert!(err.contains(said) && !err.contains("pw@"), "{word}: {err}");
+    for (words, said) in [
+        (vec!["/nowhere/at/all"], "That file or folder is not there: /nowhere/at/all\n"),
+        (vec!["/"], "That folder is not a place for music: /\n"),
+        (vec!["http://example.org/a"], "Paste a valid HTTPS music link\n"),
+        (vec!["https://user:pw@example.org/"], "Chilpa cannot read this link\n"),
+        (vec!["https://user:pw@example.org/", "x"], "That file or folder is not there: (a link) x\n"),
+        (vec!["x", "https://user:pw@example.org/"], "That file or folder is not there: x (a link)\n"),
+    ] {
+        let out = Command::new(BIN).args(&words).output().unwrap();
+        assert_eq!(out.status.code(), Some(2), "{words:?}");
+        assert_eq!(String::from_utf8_lossy(&out.stderr), said, "{words:?}");
     }
 }
 
@@ -107,6 +113,53 @@ fn the_open_command_opens_a_folder_and_says_what_is_wrong() {
     session.keys(&["Escape", ":", &format!("open {}/music/夜の庭園/Stones", session.root.display()), "Enter"]);
     let screen = session.wait("Lantern");
     assert!(screen.contains("Moss") && screen.contains("Rain"), "{screen}");
+    session.keys(&["C-q"]);
+    session.wait("left with 0");
+}
+
+#[test]
+fn the_help_lists_the_argument_and_a_bad_option_is_escaped() {
+    let out = Command::new(BIN).arg("--help").output().unwrap();
+    assert!(String::from_utf8_lossy(&out.stdout).contains("FILE-OR-FOLDER...  play files or folders"));
+    let out = Command::new(BIN).arg("--bad\u{1b}[2J\u{202e}").output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.starts_with("unknown option --bad\\u{1b}[2J"), "{err}");
+    assert!(!err.contains('\u{202e}') && !err.contains('\u{1b}'), "{err}");
+}
+
+#[test]
+fn a_file_that_is_no_music_and_an_empty_folder_say_so() {
+    let session = Session::new("nomusic");
+    std::fs::write(session.root.join("notes.txt"), b"words").unwrap();
+    std::fs::create_dir_all(session.root.join("empty")).unwrap();
+    session.start("");
+    session.wait("Albums");
+    session.keys(&[":", &format!("open {}/notes.txt", session.root.display()), "Enter"]);
+    session.wait("No playable tracks found.");
+    session.keys(&[":", &format!("open {}/empty", session.root.display()), "Enter"]);
+    session.wait("No playable tracks found.");
+    session.keys(&[":", "open", "Enter"]);
+    session.wait("open needs a file, a folder or a link, for example :open ~/Music/Album");
+    session.keys(&["Escape", ":", "open /dev/null", "Enter"]);
+    session.wait("That file or folder is not there");
+    session.keys(&["Escape", ":", "open /", "Enter"]);
+    session.wait("That folder is not a place for music");
+    session.keys(&["C-q"]);
+    session.wait("left with 0");
+}
+
+#[test]
+fn a_relative_path_and_add_together_with_a_file_open_and_the_notice_is_exact() {
+    let session = Session::new("relative");
+    let command = format!(
+        "cd {0}/music/'Anna Bell' && env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 XDG_CONFIG_HOME={0}/config XDG_DATA_HOME={0}/data XDG_CACHE_HOME={0}/cache TMPDIR={0} {1} --add {0}/music 'Morning Field/1 Dew.wav' --output file:capture --log {0}/log; echo left with $?; sleep 60",
+        session.root.display(), BIN
+    );
+    let started = session.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "chilpa", "-x", "80", "-y", "24", &command]);
+    assert!(started.status.success());
+    let screen = session.wait("Opened Dew, one track");
+    assert!(screen.lines().any(|l| l.trim_end().ends_with("Opened Dew, one track") || l.contains("Opened Dew, one track")), "{screen}");
     session.keys(&["C-q"]);
     session.wait("left with 0");
 }

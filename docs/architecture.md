@@ -13,6 +13,10 @@ terminal's keys into the ones the facade reads.
 - `chilpa-ratings` (core crate, no terminal code, no dependency): the scale of a rating (whole stars,
   0 is unrated) and what a number key does to it ([README](../chilpa-ratings/README.md)). The terminal
   part is `chiltuipa/src/app/rating.rs`; the rating is read and written through `chilpa-api` only.
+- `chilpa-open` (core crate, no terminal code; depends on `url` only): what a launch or `:open` asks to open,
+  files and folders or an https music link, checked before anything is read, and `plain`, which cleans a text
+  from outside for a notice ([README](../chilpa-open/README.md)). The terminal part is
+  `chiltuipa/src/app/open.rs`; the files are read and the link resolved through `chilpa-api`.
 - `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
   the caller gives, so that the lock screen and the media widget do not say "Chilpa"
   ([README](../chilpa-media/README.md)).

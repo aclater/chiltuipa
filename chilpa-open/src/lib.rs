@@ -15,6 +15,13 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+/// Folders that are never read as music.
+const REFUSED: [&str; 3] = ["/proc", "/sys", "/dev"];
+/// The most tracks one opening may hold.
+pub const MAX_TRACKS: usize = 20_000;
+/// The longest text of outside origin put into a notice, in characters.
+pub const MAX_NOTICE: usize = 200;
+
 /// The longest link taken, in bytes.
 pub const MAX_LINK: usize = 2048;
 /// The longest path taken, in bytes.
@@ -36,6 +43,10 @@ pub enum OpenError {
     BadPath,
     /// The path is not there, or is neither a file nor a folder.
     Missing,
+    /// The filesystem root and the system folders are not music.
+    Refused,
+    /// A reader is still at work on the last request.
+    Busy,
 }
 
 pub type Result<T> = std::result::Result<T, OpenError>;
@@ -50,6 +61,8 @@ impl fmt::Display for OpenError {
             OpenError::TooMany => "That is too many files to open at once",
             OpenError::BadPath => "That path has characters that cannot be opened",
             OpenError::Missing => "That file or folder is not there",
+            OpenError::Refused => "That folder is not a place for music",
+            OpenError::Busy => "Still reading the last one",
         })
     }
 }
@@ -111,8 +124,13 @@ pub fn check_paths<S: AsRef<str>>(texts: &[S]) -> Result<Vec<PathBuf>> {
         let text = text.as_ref();
         check_path_text(text)?;
         let path = Path::new(text);
-        if !path.is_file() && !path.is_dir() {
+        // Resolved first: a link loop, a missing file, a pipe or a device is not a file or a folder.
+        let real = path.canonicalize().map_err(|_| OpenError::Missing)?;
+        if !real.is_file() && !real.is_dir() {
             return Err(OpenError::Missing);
+        }
+        if real.parent().is_none() || REFUSED.iter().any(|folder| real.starts_with(folder)) {
+            return Err(OpenError::Refused);
         }
         paths.push(path.to_path_buf());
     }
@@ -152,4 +170,37 @@ pub fn parse(text: &str, home: Option<&Path>) -> Result<Target> {
 /// path on each line. Paths here have no line break (`check_paths`).
 pub fn launch_text(paths: &[PathBuf]) -> String {
     paths.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("\n")
+}
+
+/// Whether a character may not reach the screen: a control, or one that is invisible or turns the
+/// text round (format characters, line and paragraph separators, fillers, variation selectors, tags).
+fn hidden(c: char) -> bool {
+    c.is_control()
+        || matches!(c as u32,
+            0xAD | 0x34F | 0x61C | 0x115F | 0x1160 | 0x17B4 | 0x17B5 | 0x180B..=0x180F
+            | 0x200B..=0x200F | 0x2028..=0x202E | 0x2060..=0x206F | 0x3164
+            | 0xFE00..=0xFE0F | 0xFEFF | 0xFFA0 | 0xFFF9..=0xFFFB
+            | 0x1BCA0..=0x1BCA3 | 0x1D173..=0x1D17A | 0xE0000..=0xE0FFF)
+}
+
+/// A text from outside (a title, a link, a server's words) made safe for a notice: hidden
+/// characters dropped, at most `max` characters, an ellipsis when it was cut.
+pub fn plain(text: &str, max: usize) -> String {
+    let mut out: String = text.chars().filter(|c| !hidden(*c)).take(max.saturating_add(1)).collect();
+    if out.chars().count() > max {
+        out = out.chars().take(max.saturating_sub(1)).collect();
+        out.push('…');
+    }
+    out
+}
+
+/// What one typed text asks for, without looking at the disk: a link, or a path to be checked
+/// by `check_paths` (on a thread that may wait for a slow disk).
+pub fn lexical(text: &str, home: Option<&Path>) -> Result<Target> {
+    let text = unquote(text, home);
+    if looks_like_link(&text) {
+        return check_link(&text).map(Target::Link);
+    }
+    check_path_text(&text)?;
+    Ok(Target::Paths(vec![PathBuf::from(text)]))
 }

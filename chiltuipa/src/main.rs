@@ -65,7 +65,7 @@ fn options() -> Result<Options, String> {
             Some(word) if !word.starts_with('-') => words.push(word.to_string()),
             Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
             Some("--version") => { println!("chiltuipa {} ({})", env!("CHILTUIPA_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
-            _ => return Err(format!("unknown option {}\n\n{HELP}", arg.to_string_lossy())),
+            _ => return Err(format!("unknown option {}\n\n{HELP}", chilpa_open::plain(&arg.to_string_lossy().escape_debug().to_string(), 100))),
         }
     }
     found.open = given(&words)?;
@@ -386,6 +386,10 @@ fn given(words: &[String]) -> Result<Option<chilpa_open::Target>, String> {
             return chilpa_open::parse(one, home.as_deref()).map(Some).map_err(|why| why.to_string());
         }
     }
-    let shown = |why: chilpa_open::OpenError| format!("{why}: {}", words.join(" ").escape_debug());
+    // Words that look like a link are left out of the message: they may carry a password.
+    let shown = |why: chilpa_open::OpenError| {
+        let seen: Vec<String> = words.iter().map(|w| if chilpa_open::looks_like_link(w) { "(a link)".to_string() } else { w.escape_debug().to_string() }).collect();
+        format!("{why}: {}", chilpa_open::plain(&seen.join(" "), 200))
+    };
     chilpa_open::check_paths(words).map(|paths| Some(chilpa_open::Target::Paths(paths))).map_err(shown)
 }
