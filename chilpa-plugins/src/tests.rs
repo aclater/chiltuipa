@@ -280,6 +280,7 @@ fn a_cut_list_or_text_is_marked_and_a_yes_is_refused() {
 
 #[test]
 fn tag_characters_line_separators_and_fillers_are_stripped() {
+    assert_eq!(clean("a\u{fe0f}b\u{e0100}c", 50), "abc");
     assert_eq!(clean("a\u{e0041}b\u{2028}c\u{3164}d\u{600}e\u{fff9}f\u{ad}g", 50), "abcdefg");
     assert_eq!(clean("ab\u{200d}c", 50), "abc");
 }
