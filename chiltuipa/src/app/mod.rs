@@ -11,6 +11,7 @@ use chilpa_api::navigation::{Route, Screen, Tabs};
 use chilpa_api::{Chilpa, Filter, Marks, QueryWorker, Repeat, VolumeView};
 mod actions;
 mod command;
+mod compilations;
 mod focus;
 mod help;
 mod input;
@@ -77,8 +78,6 @@ pub struct App {
     worker: Option<QueryWorker>,
     /// For each record shown as one entry: how many rows of the library it stands for.
     joined: HashMap<i64, usize>,
-    /// The entries that stand for a compilation a server tore apart (one album for each artist), with its song count.
-    various: HashMap<i64, usize>,
     /// How many folders of the record on the page were left out (the cap).
     more_folders: usize,
     /// Every album of the library, as the page of a record finds its other folders in them.
@@ -152,7 +151,6 @@ impl App {
             filter: Filter::default(),
             worker: None,
             joined: HashMap::new(),
-            various: HashMap::new(),
             more_folders: 0,
             every_album: None,
             torn: None,

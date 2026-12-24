@@ -9,7 +9,6 @@ use super::super::pages::item;
 use super::super::{App, Item, WHOLE_DISC};
 use crate::editions::{self, Song};
 use chilpa_api::format::clock;
-use chilpa_api::Filter;
 
 impl App {
     /// Every edition of a record, best first: those Chilpa keeps apart, and
@@ -30,24 +29,9 @@ impl App {
             let key = crate::copies::key(&this.artist, &this.title);
             if !key.is_empty() {
                 // By the same name as the list joins by, whatever the spelling of the artist.
-                // Read once and kept until the library changes.
-                if self.every_album.is_none() {
-                    let order = self.api.album_order();
-                    let every = self.api.reader().map(|reader| reader.albums_view(&order, "", "", &Filter::default()).ids).unwrap_or_default();
-                    self.every_album = Some(crate::copies::read_in_chunks(&every, |chunk| self.api.albums_by_ids(chunk)));
-                }
-                let albums = self.every_album.as_deref().unwrap_or_default();
+                let albums = self.every();
                 let (all, dropped) = crate::copies::siblings(ids, crate::copies::same_record(albums, &key));
                 (ids, self.more_folders) = (all, dropped);
-            }
-        }
-        // A compilation the server tore into one album for each artist: its parts are one record,
-        // and all its songs are one list in the order of the record.
-        if album > 0 {
-            if let Some(rows) = self.compilation_rows(album) {
-                let first = self.parts_of(album).first().copied().unwrap_or(album);
-                let songs: Vec<Song> = rows.iter().map(Song::of).collect();
-                return editions::split(&songs).into_iter().enumerate().map(|(part, members)| (first, part, members.into_iter().map(|at| rows[at].clone()).collect())).collect();
             }
         }
         let mut found = Vec::new();
@@ -71,47 +55,14 @@ impl App {
         found
     }
 
-    /// The parts of the compilation that holds `album`, or none. The library is read once.
-    pub(in crate::app) fn parts_of(&mut self, album: i64) -> Vec<i64> {
-        if self.torn.is_none() {
-            if self.every_album.is_none() {
-                let order = self.api.album_order();
-                let every = self.api.reader().map(|reader| reader.albums_view(&order, "", "", &Filter::default()).ids).unwrap_or_default();
-                self.every_album = Some(crate::copies::read_in_chunks(&every, |chunk| self.api.albums_by_ids(chunk)));
-            }
-            let every = self.every_album.take().unwrap_or_default();
-            self.torn = Some(crate::copies::compilation_parts(&every, |id| self.api.album_track_rows(id)));
-            self.every_album = Some(every);
-        }
-        crate::copies::parts_with(self.torn.as_deref().unwrap_or_default(), album)
-    }
-
-    /// The songs of all parts of the compilation that holds `album`, in the order of the record.
-    fn compilation_rows(&mut self, album: i64) -> Option<Vec<chilpa_api::TrackRow>> {
-        let parts = self.parts_of(album);
-        if parts.is_empty() {
-            return None;
-        }
-        let mut rows: Vec<chilpa_api::TrackRow> = parts.into_iter().flat_map(|id| self.api.album_track_rows(id)).collect();
-        crate::copies::in_record_order(&mut rows);
-        Some(rows)
-    }
-
-    /// The groups of parts to join among `albums`: those of the library when they were read, else those the albums say.
-    pub(in crate::app) fn torn_groups(&mut self, albums: &[chilpa_api::Album]) -> Vec<Vec<i64>> {
-        let mut groups = self.torn.clone().unwrap_or_default();
-        for group in crate::copies::compilation_parts(albums, |id| self.api.album_track_rows(id)) {
-            if !groups.contains(&group) {
-                groups.push(group);
-            }
-        }
-        groups
-    }
-
     /// The rows of a record's page: its tracks when it has one edition, a
     /// line for each when it has several, and the tracks of one edition
     /// when the key names it ("ed:record:part").
     pub(in crate::app) fn album_items(&mut self, album: i64, key: &str) -> Vec<Item> {
+        // The entry of a compilation, opened as such: all songs of all its parts, as one list.
+        if key == "comp" {
+            return self.compilation_rows(album).into_iter().map(|row| Item::Track { row, key: String::new() }).collect();
+        }
         let wanted = key.strip_prefix("ed:").and_then(|k| k.split_once(':')).and_then(|(id, part)| Some((id.parse::<i64>().ok()?, part.parse::<usize>().ok()?)));
         let all = self.editions_of(wanted.map_or(album, |(id, _)| id));
         let all: Vec<_> = all.into_iter().filter(|(id, ..)| wanted.is_none_or(|(want, _)| *id == want)).collect();
@@ -131,16 +82,12 @@ impl App {
             return lines;
         }
         let Some((id, _, rows)) = shown.into_iter().next() else { return Vec::new() };
-        // The songs of a compilation come from all its parts: in the order of the record, as a list.
-        if !self.parts_of(id).is_empty() {
-            return rows.into_iter().map(|row| Item::Track { row, key: String::new() }).collect();
-        }
-        let keep: std::collections::HashSet<String> = rows.iter().map(|row| row.path.clone()).collect();
+        let keep: std::collections::HashSet<i64> = rows.iter().map(|row| row.id).collect();
         let mut items = Vec::new();
         let mut header: Option<Item> = None;
         for entry in self.api.album_track_entries(id) {
             match item(entry, String::new()) {
-                Item::Track { row, key } if keep.contains(&row.path) => {
+                Item::Track { row, key } if keep.contains(&row.id) => {
                     items.extend(header.take());
                     items.push(Item::Track { row, key });
                 }

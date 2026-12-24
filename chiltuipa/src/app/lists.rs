@@ -103,7 +103,10 @@ impl App {
         }
         match item {
             Item::Heading(_) => {}
-            Item::Album(album) => self.go(route(Screen::Album, album.id, "")),
+            Item::Album(album) => {
+                let key = if self.is_compilation(album.id) { "comp" } else { "" };
+                self.go(route(Screen::Album, album.id, key));
+            }
             Item::Edition { album_id, part, .. } => self.go(route(Screen::Album, album_id, &format!("ed:{album_id}:{part}"))),
             Item::Artist(artist) => self.go(route(Screen::Artist, 0, &artist.name)),
             Item::Source { row, playable, .. } => {
@@ -165,6 +168,7 @@ impl App {
         let cursor = self.page().cursor;
         match self.item(cursor) {
             Some(Item::Track { row, .. }) => vec![row.path],
+            Some(Item::Album(album)) if self.is_compilation(album.id) => self.compilation_rows(album.id).into_iter().map(|r| r.path).collect(),
             Some(Item::Album(album)) => self.best_edition(album.id),
             Some(Item::Edition { album_id, part, .. }) => {
                 let all = self.editions_of(album_id);

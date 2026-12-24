@@ -271,3 +271,16 @@ pub fn torn(root: &Path) {
         wav_as(&place.join(format!("{n:02} {title}.wav")), 2, 44_100, 16, &[("TIT2", &title), ("TPE1", &artist), ("TPE2", &artist), ("TALB", "Now Music"), ("TYER", "1994"), ("TRCK", &n.to_string())]);
     }
 }
+
+/// A compilation torn in two discs: song 1 and 2 of disc 1 and of disc 2, one artist each.
+pub fn torn_discs(root: &Path) {
+    torn_compilation(root);
+    let place = root.join("Double Set");
+    std::fs::create_dir_all(&place).unwrap();
+    // Written with the second disc first, so that the order on the page is the record's.
+    for (disc, number) in [(2u32, 2u32), (2, 1), (1, 2), (1, 1)] {
+        let (artist, title) = (format!("Duo {disc}{number}"), format!("Disc {disc} Song {number}"));
+        wav_as(&place.join(format!("{disc}{number} {title}.wav")), 3, 44_100, 16,
+            &[("TIT2", &title), ("TPE1", &artist), ("TPE2", &artist), ("TALB", "Double Set"), ("TYER", "2010"), ("TRCK", &number.to_string()), ("TPOS", &disc.to_string())]);
+    }
+}

@@ -124,41 +124,10 @@ impl App {
     }
 
     pub(super) fn fill(&mut self, visit: u64, rows: Rows) {
-        // One entry for each record, however many folders hold it.
-        let rows = match rows {
-            Rows::Albums(ids) if ids.len() > 1 => {
-                // In chunks, as the library asks for a few hundred at a time.
-                let albums = crate::copies::read_in_chunks(&ids, |chunk| self.api.albums_by_ids(chunk));
-                // A compilation the server made one album for each artist of is one entry.
-                let groups = self.torn_groups(&albums);
-                let (listed, various) = crate::copies::join_compilations(&ids, &groups, &albums);
-                let (kept, counts) = crate::copies::join_ids(&listed, &albums);
-                // What this read says replaces what an earlier one said of these ids.
-                let these: std::collections::HashSet<i64> = ids.iter().copied().collect();
-                self.joined.retain(|id, _| !these.contains(id));
-                self.joined.extend(counts);
-                self.various.retain(|id, _| !these.contains(id));
-                self.various.extend(various);
-                Rows::Albums(kept)
-            }
-            // A search shows a compilation as one album too.
-            Rows::Mixed(items) if items.iter().filter(|i| matches!(i, Item::Album(_))).count() > 2 => {
-                let found: Vec<chilpa_api::Album> = items.iter().filter_map(|i| if let Item::Album(a) = i { Some(a.clone()) } else { None }).collect();
-                let groups = self.torn_groups(&found);
-                let mut joined = crate::copies::join_albums(found, &groups).into_iter();
-                let mut out = Vec::with_capacity(items.len());
-                for item in items {
-                    match item {
-                        Item::Album(_) => out.extend(joined.next().map(Item::Album)),
-                        other => out.push(other),
-                    }
-                }
-                Rows::Mixed(out)
-            }
-            other => other,
-        };
+        let (rows, various) = self.join_rows(rows);
         let Some(page) = self.pages.get_mut(&visit) else { return };
         page.rows = rows;
+        page.various = various;
         page.albums.clear();
         page.tracks.clear();
         page.cursor = page.cursor.min(page.rows.len().saturating_sub(1));
@@ -197,7 +166,7 @@ impl App {
                 }
                 let id = ids.get(at)?;
                 let mut album = page.albums[&slot].iter().find(|album| album.id == *id).cloned()?;
-                if let Some(songs) = self.various.get(id) {
+                if let Some(songs) = page.various.get(id) {
                     album.artist = crate::copies::VARIOUS_ARTISTS.to_string();
                     album.track_count = *songs;
                 } else if let Some(rows) = self.joined.get(id) {
