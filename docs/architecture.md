@@ -25,7 +25,7 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | Module | What it does |
 | --- | --- |
 | `main.rs` | Starts the program: options (`--add`, `--probe`, `--art`), the log file, the terminal's raw mode and alternate screen, the event loop, and putting the terminal back. |
-| `app.rs` | The state of the window (tabs, lists, search, queue, command line) and what each action does to it. Asks the facade; keeps no copy of the library. |
+| `app/` | (a directory since the split; files and lanes in [app-files](app-files.md)) The state of the window (tabs, lists, search, queue, command line) and what each action does to it. Asks the facade; keeps no copy of the library. |
 | `ui.rs` | Draws that state with ratatui: lists, the playing line, the key line, help. Text is cut to the column width and stripped of control characters. |
 | `keys.rs` | Turns the terminal's key events into the key numbers, modifiers and text the facade reads. Which key does what stays in Chilpa. |
 | `term.rs` | Asks the terminal what it can show (picture protocol, colour depth, cell size) and how the listener wants it (`--art`, `NO_COLOR`). |

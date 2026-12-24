@@ -30,6 +30,7 @@ All notable changes are documented here. The format follows
 
 ### Changed
 
+- `app.rs` is now the `app/` module, one file for each part of the window; no change in behaviour.
 - chiltuipa no longer asks Chilpa to show its window or to quit: both can run at the same time on
   Chilpa's own data folder, with settings of its own for tabs, keys and scans. An older Chilpa library is
   not upgraded unless `--upgrade-library` is given (it asks; Chilpa's own upgrade keeps a backup). A lock
