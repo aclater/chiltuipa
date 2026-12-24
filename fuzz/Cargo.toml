@@ -1,0 +1,96 @@
+[package]
+name = "chiltuipa-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "cargo-fuzz targets for the inputs chiltuipa takes from outside (docs/fuzzing.md)."
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+chiltuipa = { path = "../chiltuipa" }
+chilpa-api = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b", version = "0.1.5" }
+crossterm = "0.29"
+ratatui = { version = "0.30.1", default-features = false, features = ["crossterm"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+serde_json = "1"
+unicode-width = "0.2"
+
+# Its own workspace and its own lock file (copied from the root's, so the
+# versions are the ones the program is built with): the root lock is not
+# touched by cargo-fuzz.
+[workspace]
+
+# The same five vendored crates as the root manifest, at the same commit:
+# [patch] is read from the root of the build only.
+[patch.crates-io]
+oxideav-core = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
+symphonia-format-isomp4 = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
+symphonia-format-ogg = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
+rupnp = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
+ureq-proto = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
+
+[[bin]]
+name = "make_seeds"
+path = "src/bin/make_seeds.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "keys"
+path = "fuzz_targets/keys.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "terminal_answers"
+path = "fuzz_targets/terminal_answers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config"
+path = "fuzz_targets/config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ui_text"
+path = "fuzz_targets/ui_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "editions"
+path = "fuzz_targets/editions.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "picture"
+path = "fuzz_targets/picture.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cover"
+path = "fuzz_targets/cover.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "command_line"
+path = "fuzz_targets/command_line.rs"
+test = false
+doc = false
+bench = false
