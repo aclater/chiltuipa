@@ -125,3 +125,25 @@ fn from_an_empty_profile_to_the_right_samples() {
     drop(pane);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn two_add_options_in_one_start_add_both_folders() {
+    let root = std::env::temp_dir().join(format!("chiltuipa-two-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    // The test library has two artists; each folder gets one of them.
+    common::library(&root.join("first"));
+    std::fs::create_dir_all(root.join("second")).unwrap();
+    std::fs::rename(root.join("first/夜の庭園"), root.join("second/夜の庭園")).unwrap();
+    let socket = root.join("tmux");
+    let pane = Pane { socket: &socket };
+    let command = format!(
+        "env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 XDG_CONFIG_HOME={0}/config XDG_DATA_HOME={0}/data XDG_CACHE_HOME={0}/cache TMPDIR={0} {1} --add {0}/first --add {0}/second --output file:capture --log {0}/log; sleep 60",
+        root.display(), env!("CARGO_BIN_EXE_chiltuipa")
+    );
+    let started = pane.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "chilpa", "-x", "80", "-y", "24", &command]);
+    assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
+    pane.wait("Morning Field");
+    pane.wait("Stones");
+    drop(pane);
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -5,6 +5,19 @@ Chiltuipa is a terminal frontend for [Chilpa](https://github.com/vicrodh/chilpa)
 does. This crate holds the state of the window, draws it in character cells and turns the
 terminal's keys into the ones the facade reads.
 
+## Crates
+
+- `chiltuipa`: the program and its library, described below.
+- `chilpa-resume` (core crate, no terminal code, no dependency): the rules for who paused or ended
+  playback and when to start it again after a broken output ([README](../chilpa-resume/README.md)).
+- `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
+  the caller gives, so that the lock screen and the media widget do not say "Chilpa"
+  ([README](../chilpa-media/README.md)).
+- `chilpa-remote` (core crate, no terminal code, no Chilpa crate): the control protocol of the player
+  process of [#38](https://github.com/aclater/chiltuipa/issues/38): JSON messages, length-prefixed
+  frames, limits and the version rule, the state model and the mirror (snapshot plus changes, stable item ids, stale answers; the socket comes in a later change). It
+  depends on `serde`, `serde_json` and `base64`, all in Chilpa's lock ([README](../chilpa-remote/README.md)).
+
 ## Modules
 
 All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
@@ -12,15 +25,25 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | Module | What it does |
 | --- | --- |
 | `main.rs` | Starts the program: options (`--add`, `--probe`, `--art`), the log file, the terminal's raw mode and alternate screen, the event loop, and putting the terminal back. |
-| `app.rs` | The state of the window (tabs, lists, search, queue, command line) and what each action does to it. Asks the facade; keeps no copy of the library. |
+| `app/` | (a directory since the split; files and lanes in [app-files](app-files.md)) The state of the window (tabs, lists, search, queue, command line) and what each action does to it. Asks the facade; keeps no copy of the library. |
 | `ui.rs` | Draws that state with ratatui: lists, the playing line, the key line, help. Text is cut to the column width and stripped of control characters. |
 | `keys.rs` | Turns the terminal's key events into the key numbers, modifiers and text the facade reads. Which key does what stays in Chilpa. |
 | `term.rs` | Asks the terminal what it can show (picture protocol, colour depth, cell size) and how the listener wants it (`--art`, `NO_COLOR`). |
 | `art.rs` | Covers: read, resized and encoded on a thread of its own at a lower priority than the player, kept in memory (32 at most). The window draws only what is ready. |
 | `cells.rs` | A cover as coloured characters (octants, quadrants, half blocks) for terminals with no picture protocol. |
 | `scale.rs` | Resizing in linear light with Lanczos. |
-| `editions.rs` | Tells apart editions of one record that sit in the same folder (by format and a repeated track number), so a list does not play songs twice. |
+| `copies.rs` | Joins the rows a library keeps for one record in several folders (same artist and title) into one list entry, and finds the file that holds a whole disc. |
+| `editions.rs` | Tells apart editions of one record that sit in the same folder (by folder, format and a track that comes again with another length), so a list does not play songs twice. |
 | `config.rs` | The program's own settings, `key = value` a line, in its own folder. |
+| `media.rs` | The desktop's media controls (the lock screen, the media widget, the media keys) under the name `chiltuipa`, through `chilpa-media`: the desktop's commands run the actions of the keys, and what plays, its status, its position and the volume are told back on each tick. `main` starts it; Chilpa's own media controls are not started (see Media controls below). |
+
+## Other crates
+
+| Crate | What it does |
+| --- | --- |
+| `chilpa-copies` | The copies of an album (formats, resolutions, rips, an SACD image with its files) as one entry, and the best copy by a written rule. Plain data, no terminal code, no dependency (only `proptest` for its tests, see [dependencies](dependencies.md)); [README](../chilpa-copies/README.md). The terminal part that shows it comes after the split of `app.rs`. It carries no user-visible text, so no `.po` msgid comes with it. |
+
+A core crate is copied into Chilpa by `setup.sh` and added to the workspace and to `tools/lint/arquitectura` by the patch in `patches/`.
 
 ## Invariants
 
@@ -43,3 +66,7 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
    ([dependencies](dependencies.md)).
 
 How each is checked, and what is not yet checked, is in [test-plan.md](test-plan.md).
+
+## Media controls
+
+The facade starts Chilpa's own media controls (MPRIS, the panel icon and the sleep inhibitor) inside `start_services`, under the name Chilpa. So `main` calls `start_plugins`, `start_scrobbling` and `start_servers` itself, after the library gate, and starts `chilpa-media` as `chiltuipa` with the desktop entry `io.github.aclater.Chiltuipa`. Chilpa's code is not changed. What this loses against Chilpa's own: no inhibit of idle suspend while playing, no tray icon, no portal. The facade offers no call that starts everything except the media controls, so the one run that upgrades an old library (`--upgrade-library`) must use `start_services`, because the upgrade starts only there and the facade starts its own media controls at the end of it; that run upgrades and leaves, and the next start is a normal one. The smallest Chilpa-side change would be a flag on `Chilpa` that `start_services` and the end of an upgrade honour. A `.desktop` file and an icon with that name are not in the rpm, deb or flatpak yet, so the shell shows the name with a generic icon.

@@ -1,12 +1,16 @@
 #!/bin/sh
 # In the Ubuntu 24.04 container: the program and the deb.
 set -eu
+. /packaging/version.sh
 cd /src
 export RUSTFLAGS="--remap-path-prefix=/src=. --remap-path-prefix=/cargo=/cargo"
 cargo build --release --locked -p chiltuipa -j "$JOBS"
 root=/tmp/deb; rm -rf $root /tmp/shl; mkdir -p $root/usr/bin $root/usr/share/doc/chiltuipa $root/DEBIAN /tmp/shl/debian
 install -m755 /target/release/chiltuipa $root/usr/bin/chiltuipa
 strip --strip-unneeded $root/usr/bin/chiltuipa
+for s in 16 32 48 64 128 256; do install -Dm644 /packaging/desktop/icons/$s.png $root/usr/share/icons/hicolor/${s}x${s}/apps/io.github.aclater.Chiltuipa.png; done
+install -Dm644 /packaging/desktop/io.github.aclater.Chiltuipa.svg $root/usr/share/icons/hicolor/scalable/apps/io.github.aclater.Chiltuipa.svg
+install -Dm644 /packaging/desktop/io.github.aclater.Chiltuipa.desktop $root/usr/share/applications/io.github.aclater.Chiltuipa.desktop
 d=$root/usr/share/doc/chiltuipa
 cp /repo/README.md /out/licenses/THIRD-PARTY-LICENSES.txt $d/
 cp /out/licenses/LICENSE $d/LICENSE
@@ -32,7 +36,7 @@ echo "Depends: $deps"
 size=$(du -sk --exclude=DEBIAN $root | cut -f1)
 cat > $root/DEBIAN/control <<EOT
 Package: chiltuipa
-Version: 0.1.0-2
+Version: $DEB_VERSION
 Architecture: amd64
 Maintainer: aclater <105859+aclater@users.noreply.github.com>
 Section: sound
@@ -49,16 +53,16 @@ Description: terminal interface for the Chilpa music player
  file with the Chilpa packages.
 EOT
 find $root -type d -exec chmod 755 {} +
-dpkg-deb --root-owner-group -Zxz --build $root /out/chiltuipa_0.1.0-2_amd64.deb
-dpkg-deb -I /out/chiltuipa_0.1.0-2_amd64.deb
-lintian /out/chiltuipa_0.1.0-2_amd64.deb || true
+dpkg-deb --root-owner-group -Zxz --build $root "/out/$DEB_FILE"
+dpkg-deb -I "/out/$DEB_FILE"
+lintian "/out/$DEB_FILE" || true
 
 # The plain archive, built on the same old glibc.
-t=chiltuipa-0.1.0-x86_64-linux
+t=${TAR_FILE%.tar.gz}
 rm -rf /tmp/$t; mkdir -p /tmp/$t/licenses
 install -m755 $root/usr/bin/chiltuipa /tmp/$t/chiltuipa
 cp /repo/README.md /tmp/$t/
 cp /out/licenses/LICENSE /out/licenses/LICENSE.chilpa /out/licenses/THIRD-PARTY-LICENSES.txt /tmp/$t/licenses/
-tar -C /tmp --owner=0 --group=0 -czf /out/$t.tar.gz $t
+tar -C /tmp --owner=0 --group=0 -czf "/out/$TAR_FILE" $t
 objdump -T /tmp/$t/chiltuipa | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1 | sed 's/^/oldest glibc that runs it: /'
 readelf -d /tmp/$t/chiltuipa | grep NEEDED

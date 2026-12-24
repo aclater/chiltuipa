@@ -4,28 +4,77 @@ What a release is, and how it is made. Where a step has no workflow yet, it says
 packages are built and proved by hand with `packaging/build.sh` and the proof scripts, and
 published as GitHub prereleases. Everything marked planned is not done by anything.
 
+## Version numbers
+
+Every build has the version `0.1.N`, and the rpm and the deb are `0.1.N-1`. N is the number of
+commits in the history of the commit that is built (`git rev-list --count HEAD`), so it rises with
+every change on main, and one commit has one version everywhere: the COPR rpm and the release page
+(the preview, planned in a separate change, will too). The date and the commit are not in the
+version; `chiltuipa --version` prints `chiltuipa 0.1.N (1a2b3c4d)` with the short commit, and the
+commit is in the package text.
+
+`packaging/version.sh` is the only place that makes the number. Today `.copr/srpm.sh`,
+`packaging/build.sh` and the proof scripts read it, and the build containers get its values in the
+environment; the workflows that build previews and releases will read the same file. A test of the
+script (`packaging/proof/version-test.sh`, run by the job `workflow lint` of `ci.yml`) checks the
+count, the refusal of a shallow clone, the override from the environment and the file names.
+
+A release is the build of the commit that is tagged `v0.1.N` (an annotated tag on a green commit of
+main that all packages were built from); `.copr/srpm.sh` refuses a tag whose number is not the commit
+count of the tagged commit, so the COPR rpm and the release page cannot differ. The release page is
+called "Chiltuipa 0.1.N" and says which demo or release it is. Later releases are `0.2.0` and so on:
+change `BASE` in `version.sh` (and the check of the number in `srpm.sh`), and `0.2.N` sorts above every
+`0.1.N`.
+
+Pull requests are merged by squash, so one change is one commit on main and N rises by one per
+change. Releases and tags are made on main only: the count of a side branch is not the count of
+main, so a fix for a release is a new build of main, never of a branch.
+
+The order is proved with the package managers themselves (`packaging/prove-versions.sh`): in Fedora
+`0.1.0-2` < `0.1.0^20261224.150.gfa78d967-1` (the first COPR builds) < `0.1.171-1` < `0.1.200-1` < `0.2.0-1`, the same
+without the caret in Debian and Ubuntu, and a real `dnf upgrade` from the demo 3 package and from a
+COPR build to the new one. Because the number is made from the commit that is tagged, files of the
+repository cannot contain it: after a release, the README links, the CHANGELOG heading and the
+roadmap's "since demo N" are changed to the number in a follow-up change.
+
 ## Steps
 
-1. **Version.** The crate version and the package versions (`packaging/`) are set, the README's
-   install table and `CHANGELOG.md` name it, and `Unreleased` becomes the new version with a date.
-2. **Candidate.** An annotated tag `vX.Y.Z-rc.N` on a commit of `main` builds a candidate: the
-   rpm, deb, Flatpak and plain archive, and the checks below. (planned: a tag workflow. Today
-   `packaging/build.sh` builds the rpm, deb and Flatpak on one machine, in podman; the plain
-   archive is made by `packaging/inside/deb.sh` in the same run as the deb.)
-3. **Release.** After the candidate passes everything, the release is the same commit with a tag
-   `vX.Y.Z`. Only the version lines differ from the candidate, so what was proved is what ships.
-   (planned)
-4. **Publish.** The packages, the archive and `SHA256SUMS` go on the GitHub release.
-   Until the checksum gap in the checks below is closed, the archive has no entry in `SHA256SUMS`.
+1. **Content.** Everything for the release is merged and main is green. The README and the roadmap
+   say "demo N" or "Unreleased" until the number is known. `changelog.sh check` passes (see
+   [Changelog fragments](#changelog-fragments)).
+2. **Build.** Packages are built from exactly the commit that will be tagged, with
+   `packaging/build.sh` (rpm, deb with the plain archive, Flatpak), and proved on fresh systems.
+   (planned: a tag workflow does this; a release candidate `-rc.N` tag and the rule that the final
+   tag is the same commit as its candidate belong to it.)
+3. **Tag.** The annotated tag `v0.1.N` on that commit, N from `packaging/version.sh`; GitHub prerelease
+   for a demo.
+4. **Publish.** The packages, the archive and `SHA256SUMS` go on the GitHub release. `SHA256SUMS` is
+   written by hand over all four files until `build.sh` includes the archive.
+
+## Changelog fragments
+
+A change does not edit `CHANGELOG.md`; it adds one file, `changelog/<number>-<slug>.md` (the issue or
+pull request number, then a short slug). The first line is `type: ` and one of `Added`, `Changed`,
+`Fixed`, `Removed`, `Security`; the other lines are the entry, one paragraph. Two changes then never
+touch the same lines. `.github/scripts/changelog.sh` (tests: `.github/scripts/tests/changelog-test.sh`):
+
+- `changelog.sh check` stops on a bad name, an unknown type or an empty entry (job `changelog
+  fragments` of `docs-check.yml`, not a required check; for a pull request that changes source code
+  without a fragment or the words "no changelog" in title or body it only warns).
+- `changelog.sh notes` prints the unreleased entries grouped by type, for the release notes.
+- `changelog.sh assemble VERSION DATE` (for example `0.1.177 2026-12-25`), run in the release change
+  once the number is known, writes `## [VERSION] - DATE` below `## [Unreleased]`, groups by type
+  (Added, Changed, Fixed, Removed, Security) and by file name, and deletes the fragments. It stops, and
+  changes nothing, if a fragment is bad or lines are left under `[Unreleased]`.
 
 ## What is built
 
 | File | For |
 | --- | --- |
-| `chiltuipa-X.Y.Z-N.x86_64.rpm` | Fedora |
-| `chiltuipa_X.Y.Z-N_amd64.deb` | Debian, Ubuntu (built on Ubuntu 24.04 so its glibc is the oldest it must run on) |
-| `io.github.aclater.Chiltuipa-X.Y.Z.x86_64.flatpak` | Any distribution with Flatpak |
-| `chiltuipa-X.Y.Z-x86_64-linux.tar.gz` | Any Linux with a new enough glibc |
+| `chiltuipa-0.1.N-1.x86_64.rpm` | Fedora |
+| `chiltuipa_0.1.N-1_amd64.deb` | Debian, Ubuntu (built on Ubuntu 24.04 so its glibc is the oldest it must run on) |
+| `io.github.aclater.Chiltuipa-0.1.N.x86_64.flatpak` | Any distribution with Flatpak |
+| `chiltuipa-0.1.N-x86_64-linux.tar.gz` | Any Linux with a new enough glibc |
 | `SHA256SUMS` | Checksums of the rpm, deb and Flatpak (written by `build.sh`); not the archive, see the checks below |
 
 x86_64 only today. Every package carries Chilpa's licence and the licences of the Rust crates
@@ -44,8 +93,56 @@ linked in (`THIRD-PARTY-LICENSES.txt`).
 
 The release notes say what was proved on which system, and say plainly what was not.
 
+## Tested before release
+
+The workflow [`audioproof.yml`](https://github.com/aclater/chiltuipa/actions/workflows/audioproof.yml) measures the sound that is calculated (DSD64 to PCM, and the volume below 100 %) with [audioproof](https://github.com/dsd-toolbox/audioproof) against the [stored limits](../tools/sound/limits); the full set runs on the release tag and nightly. The figures of that run go into the release notes under "Tested before release": the dynamic range, noise, THD+N, level and worst alias image of DSD64 to PCM, and for each volume tested the gain error, noise and harmonics. Say which audioproof version measured them (the pin is in `tools/sound/pin.env`), say that this is the calculation and not a DAC or loudspeakers, and name what the run did not cover (today: equaliser, sample-rate changes, ReplayGain and surround).
+
 ## After the release
 
 - Update the install links in the README to the new tag.
 - Open an issue for anything the proofs showed that is not fixed yet.
 - A fix is a new version; a published tag is never changed.
+
+## The roadmap in step with the code
+
+[roadmap.md](roadmap.md) is updated with every release, and `.github/scripts/roadmap-check.sh`
+checks it, with no network, from files (tests: `.github/scripts/tests/roadmap-check-test.sh`, on
+saved examples; the job `roadmap line ticked` runs them on every pull request). The job is not a
+required check yet: it reports, and a merge is not blocked by it until it is added to the branch rules.
+
+- **On a pull request** (workflow `roadmap`, job `roadmap line ticked`): when the pull request body
+  or one of its commits says `Closes #n` (or Fixes, Resolves) and issue n is on a roadmap line, that
+  line must be ticked in the same change. A line with several issues is ticked with the last of them: the
+  job asks for the tick only when every issue on the line is closed by this change or (release check) is
+  already closed. The body is read from the event file, so no text of the
+  pull request reaches a shell, and the job needs only read access. A pull request that closes no
+  roadmap issue passes.
+- **On every ticked line**: it must say `(since <version>)`.
+- **For a release** (`.github/scripts/roadmap-release.sh VERSION PREVIOUS_TAG`, before anything is
+  published): an issue on the roadmap that is closed needs its line ticked; a ticked line needs all
+  its issues closed, except an issue written as `(part of [#26](https://github.com/aclater/chiltuipa/issues/26))` (several: `(part of [#2](link), [#3](link))`), which may stay open while the line is ticked (a malformed form fails); no line, ticked or not, may say "in review" or "next build"; an issue named in a `feat(...)` commit subject since the previous tag needs a
+  roadmap line (a number that is a pull request, as squash merges write, is not an issue and is
+  skipped); a line ticked since the previous tag must say `(since VERSION)`. The release stops and
+  prints the lines that break a rule.
+- **Release notes**: the lines ticked since the previous tag (the roadmap now against the roadmap
+  of that tag) are written to `roadmap-notes.txt` for the release page.
+- **Done**: when a section gets long, finished lines are moved by hand to the section "Done" at the
+  end of the roadmap, keeping their "since" text. Nothing moves them automatically.
+
+State: the pull request job and the script are in place; the tag workflow that calls
+`roadmap-release.sh` is planned with the rest of the release workflow above.
+
+## Fedora: COPR
+
+The rpm for Fedora is built from source in COPR (`aclater/chiltuipa`, chroots `fedora-44-x86_64` and
+`fedora-45-x86_64`, package type SCM, build method `make_srpm`, committish `main`, spec `packaging/rpm/chiltuipa.spec`; `.copr/Makefile` makes
+the source rpm). Nothing but a commit of `main` is built:
+
+- After `ci` has passed on a push to `main`, `.github/workflows/copr.yml` calls the COPR webhook
+  (secret `COPR_WEBHOOK` in the environment `copr`, which only `main` and `v*` tags may use) with
+  the commit that passed. The workflow refuses a commit that is not in `main`.
+- Every build, of `main` or of a tag, has the version `0.1.N-1` (see Version numbers above). A tag
+  `v0.1.N` is built as the same version as the commit would be without the tag; the workflow refuses a
+  tag whose commit has no successful `ci` run on `main`, and `.copr/srpm.sh` refuses a tag whose N is
+  not the commit count of the tagged commit.
+- A build takes 16 to 26 minutes (cargo-about and the program are built in the COPR builder, the chroots in parallel).

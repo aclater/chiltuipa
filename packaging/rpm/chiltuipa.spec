@@ -25,11 +25,20 @@ Source1:        LICENSE
 Source2:        LICENSE.chilpa
 Source3:        THIRD-PARTY-LICENSES.txt
 Source4:        README.md
+Source5:        io.github.aclater.Chiltuipa.desktop
+Source6:        io.github.aclater.Chiltuipa.svg
+Source7:        icon-16.png
+Source8:        icon-32.png
+Source9:        icon-48.png
+Source10:       icon-64.png
+Source11:       icon-128.png
+Source12:       icon-256.png
 %else
 Source0:        %{name}-%{commit}.tar.gz
 BuildRequires:  rust cargo gcc gcc-c++ clang clang-devel cmake nasm pkgconf-pkg-config
 BuildRequires:  alsa-lib-devel jack-audio-connection-kit-devel pulseaudio-libs-devel pipewire-devel
 BuildRequires:  dbus-devel openssl-devel sqlite-devel make perl-core git-core jq binutils
+BuildRequires:  desktop-file-utils
 %endif
 
 %description
@@ -47,6 +56,7 @@ with the Chilpa packages.
 export CARGO_HOME=%{_builddir}/cargo
 export CARGO_TARGET_DIR=%{_builddir}/target
 export CHILTUIPA_COMMIT=%{commit}
+export CHILTUIPA_VERSION=%{version}
 export RUSTFLAGS="--remap-path-prefix=%{_builddir}=."
 # Fedora does not package cargo-about; the licence list of the crates linked is made here.
 cargo install cargo-about --version 0.9.3 --locked --features cli --root %{_builddir}/tools
@@ -65,24 +75,35 @@ cp "$(find "$CARGO_HOME/git/checkouts" -maxdepth 3 -name LICENSE -path '*/chilpa
 
 %check
 %if %{without prebuilt}
-# The program starts, and knows the commit it was built from.
-%{_builddir}/target/release/chiltuipa --version | grep -F "(commit %{commit})"
+# The program starts, and knows its version and the commit it was built from.
+%{_builddir}/target/release/chiltuipa --version | grep -Fx "chiltuipa %{version} (%{commit})"
 %endif
 
 %install
 %if %{with prebuilt}
 install -Dm755 %{SOURCE0} %{buildroot}%{_bindir}/chiltuipa
 install -Dm644 %{SOURCE4} %{buildroot}%{_docdir}/%{name}/README.md
+d=%{_sourcedir}
+for s in 16 32 48 64 128 256; do install -Dm644 $d/icon-$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/io.github.aclater.Chiltuipa.png; done
+install -Dm644 $d/io.github.aclater.Chiltuipa.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/io.github.aclater.Chiltuipa.svg
+install -Dm644 $d/io.github.aclater.Chiltuipa.desktop %{buildroot}%{_datadir}/applications/io.github.aclater.Chiltuipa.desktop
 for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 %{_sourcedir}/$f %{buildroot}%{_licensedir}/%{name}/$f; done
 %else
 install -Dm755 %{_builddir}/target/release/chiltuipa %{buildroot}%{_bindir}/chiltuipa
 install -Dm644 README.md %{buildroot}%{_docdir}/%{name}/README.md
+d=packaging/desktop
+for s in 16 32 48 64 128 256; do install -Dm644 $d/icons/$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/io.github.aclater.Chiltuipa.png; done
+install -Dm644 $d/io.github.aclater.Chiltuipa.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/io.github.aclater.Chiltuipa.svg
+install -Dm644 $d/io.github.aclater.Chiltuipa.desktop %{buildroot}%{_datadir}/applications/io.github.aclater.Chiltuipa.desktop
 for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 $f %{buildroot}%{_licensedir}/%{name}/$f; done
 %endif
 strip --strip-unneeded %{buildroot}%{_bindir}/chiltuipa
+desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.aclater.Chiltuipa.desktop
 
 %files
 %{_bindir}/chiltuipa
+%{_datadir}/applications/io.github.aclater.Chiltuipa.desktop
+%{_datadir}/icons/hicolor/*/apps/io.github.aclater.Chiltuipa.*
 %doc %{_docdir}/%{name}/README.md
 %dir %{_licensedir}/%{name}
 %license %{_licensedir}/%{name}/LICENSE
@@ -90,6 +111,8 @@ strip --strip-unneeded %{buildroot}%{_bindir}/chiltuipa
 %license %{_licensedir}/%{name}/THIRD-PARTY-LICENSES.txt
 
 %changelog
+* Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - %{version}-%{release}
+- Every build is 0.1.N, N the number of commits (packaging/version.sh); the commit is in "chiltuipa --version".
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-2
 - Arrow keys, quit commands, key line, editions, empty-library hint.
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-1
