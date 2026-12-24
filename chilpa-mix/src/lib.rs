@@ -89,6 +89,9 @@ pub struct Options {
     pub max_per_artist: usize,
     /// At most this many songs of one album, the seed's included. 0 is no cap.
     pub max_per_album: usize,
+    /// Too few fitting songs for the length: give up to three times the two
+    /// limits instead of a short list. False keeps to them whatever comes.
+    pub loosen: bool,
     /// Songs played less than this many hours ago stay out. 0 keeps all.
     pub min_hours_since_played: u32,
     /// A song needs at least this many points of fit (before likes and ratings); never less than 1.
@@ -105,6 +108,7 @@ impl Default for Options {
             include_seed: true,
             max_per_artist: 2,
             max_per_album: 1,
+            loosen: true,
             min_hours_since_played: 6,
             min_score: score::MIN_SCORE,
             skip: Vec::new(),
@@ -191,9 +195,10 @@ impl Library {
         // Equal points are the rule where tags are coarse. In order of id they
         // would come out by the alphabet, so a fixed mixing decides.
         let shuffle = mixing(opts.variation, seed);
+        let mut only_year: Vec<(u32, u64, &Row)> = Vec::new();
         let mut scored: Vec<(u32, u64, &Row)> = Vec::new();
         for r in self.rows.iter().filter(fits) {
-            let Some(points) = scoring.score(r, opts.min_score) else {
+            let Some((points, weak)) = scoring.score(r, opts.min_score) else {
                 continue;
             };
             let chance = mixing(shuffle, r.id);
@@ -202,20 +207,35 @@ impl Library {
             } else {
                 (chance % (VARIATION + 1)) as u32
             };
-            scored.push((points + more, chance, r));
+            let list = if weak { &mut only_year } else { &mut scored };
+            list.push((points + more, chance, r));
         }
-        scored.sort_unstable_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.id.cmp(&b.2.id)));
+        let best = |a: &(u32, u64, &Row), b: &(u32, u64, &Row)| {
+            b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.id.cmp(&b.2.id))
+        };
+        scored.sort_unstable_by(best);
+        only_year.sort_unstable_by(best);
 
         let mut limits = Limits::new(start, opts);
         let with_seed = usize::from(opts.include_seed && len > 0);
         let mut chosen: Vec<(u32, &Row)> = Vec::new();
-        for (points, _, r) in scored {
-            if chosen.len() + with_seed >= len {
-                break;
-            }
-            if limits.take(r) {
-                chosen.push((points, r));
-            }
+        let room = len - with_seed;
+        let loosened = if opts.loosen { 3 } else { 1 };
+        for times in 1..=loosened + 1 {
+            // What only shares the year comes last, under the limits as they were.
+            let list = if times > loosened {
+                &mut only_year
+            } else {
+                &mut scored
+            };
+            limits.times = if times > loosened { 1 } else { times };
+            list.retain(|&(points, _, r)| {
+                let take = chosen.len() < room && limits.take(r);
+                if take {
+                    chosen.push((points, r));
+                }
+                !take
+            });
         }
         let mut picks = Vec::with_capacity(chosen.len() + with_seed);
         if with_seed == 1 {
@@ -236,6 +256,8 @@ impl Library {
 /// How often an artist, an album and a song may still come.
 struct Limits<'a> {
     opts: &'a Options,
+    /// How many times the limits hold just now.
+    times: usize,
     artists: HashMap<u32, usize>,
     albums: HashMap<u32, usize>,
     songs: HashSet<u32>,
@@ -245,6 +267,7 @@ impl<'a> Limits<'a> {
     fn new(seed: &Row, opts: &'a Options) -> Self {
         Limits {
             opts,
+            times: 1,
             artists: HashMap::from([(seed.artist(), 1)]),
             albums: HashMap::from([(seed.album, 1)]),
             songs: HashSet::from([seed.song]),
@@ -254,7 +277,7 @@ impl<'a> Limits<'a> {
     /// Whether the song may come; then it counts. What is not known (0) has no limit.
     fn take(&mut self, r: &Row) -> bool {
         let full = |n: u32, cap: usize, seen: &HashMap<u32, usize>| {
-            n != 0 && cap > 0 && seen.get(&n).is_some_and(|&c| c >= cap)
+            n != 0 && cap > 0 && seen.get(&n).is_some_and(|&c| c >= cap * self.times)
         };
         if (r.song != 0 && self.songs.contains(&r.song))
             || full(r.artist(), self.opts.max_per_artist, &self.artists)

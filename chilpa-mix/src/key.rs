@@ -27,6 +27,46 @@ pub fn artist_key(s: &str) -> String {
 /// The artists of a credit, the first one first: "A feat. B" is A and B.
 /// "A & B" stays one: it is as often a name as a list.
 pub fn credits(s: &str) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for p in parts(s) {
+        if !names.contains(&p) {
+            names.push(p);
+        }
+    }
+    names
+}
+
+/// The name before "& The Band", "and Friends", ", Somebody" or "Quintet", the
+/// shortest first. Where the library also has that name by itself, both are
+/// one artist, or one person would fill a list under four spellings.
+pub fn leaders(name: &str) -> Vec<String> {
+    const JOINS: [&str; 14] = [
+        "&",
+        "and",
+        "with",
+        "und",
+        "et",
+        "y",
+        "+",
+        "trio",
+        "quartet",
+        "quintet",
+        "sextet",
+        "septet",
+        "orchestra",
+        "band",
+    ];
+    let words: Vec<&str> = name.split_whitespace().collect();
+    (1..words.len())
+        .filter(|&i| {
+            words[i - 1].ends_with(',') || JOINS.contains(&words[i].to_lowercase().as_str())
+        })
+        .map(|i| artist_key(&words[..i].join(" ")))
+        .filter(|k| !k.is_empty())
+        .collect()
+}
+
+fn parts(s: &str) -> Vec<String> {
     let mut parts = vec![String::new()];
     for word in s
         .replace([';', '(', ')', '[', ']'], " ; ")
@@ -40,13 +80,11 @@ pub fn credits(s: &str) -> Vec<String> {
             p.push_str(word);
         }
     }
-    let mut keys: Vec<String> = Vec::new();
-    for k in parts.iter().map(|p| artist_key(p)) {
-        if !k.is_empty() && !keys.contains(&k) {
-            keys.push(k);
-        }
-    }
-    keys
+    parts
+        .into_iter()
+        .map(|p| p.trim().to_string())
+        .filter(|p| !norm(p).is_empty())
+        .collect()
 }
 
 const EDITION: [&str; 12] = [
@@ -113,19 +151,27 @@ pub fn is_no_genre(key: &str) -> bool {
 }
 
 /// Music for a few weeks of the year: it fits only a seed that is the same.
-pub fn is_seasonal(key: &str) -> bool {
-    [
+pub fn is_seasonal(title: &str, genres: &[String]) -> bool {
+    const WORDS: [&str; 12] = [
         "christmas",
         "xmas",
+        "santaclaus",
+        "jinglebell",
+        "silentnight",
+        "winterwonderland",
         "weihnacht",
         "kerstmuziek",
         "navidad",
-        "navideña",
         "natale",
         "noël",
-    ]
-    .iter()
-    .any(|s| key.contains(s))
+        "feliznavidad",
+    ];
+    genres
+        .iter()
+        .map(String::as_str)
+        .chain([title])
+        .map(norm)
+        .any(|k| WORDS.iter().any(|w| k.contains(w)))
 }
 
 /// What a track is, as far as its tags and length say. A length of zero means unknown.

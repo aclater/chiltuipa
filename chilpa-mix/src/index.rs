@@ -1,5 +1,5 @@
 //! The library, read once: names as numbers, and for every artist which genres its songs carry.
-use crate::key::{artist_key, credits, is_no_genre, is_seasonal, norm, song_key};
+use crate::key::{artist_key, credits, is_no_genre, is_seasonal, leaders, norm, song_key};
 use crate::{Kind, Track};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -30,6 +30,11 @@ impl Names {
             self.shown.push(shown.trim().to_string());
         }
         n
+    }
+
+    /// Another spelling of a name that is already there.
+    fn also(&mut self, key: String, n: u32) {
+        self.map.entry(key).or_insert(n);
     }
 
     pub fn find(&self, key: &str) -> Option<u32> {
@@ -132,21 +137,41 @@ impl Library {
         let mut by_id = HashMap::with_capacity(tracks.len());
         let mut group_of: HashMap<(u32, Vec<u32>), u32> = HashMap::new();
         let mut group_keys: Vec<(u32, Vec<u32>)> = Vec::new();
+        let credit = |t: &Track| {
+            if norm(&t.artist).is_empty() {
+                t.album_artist.clone()
+            } else {
+                t.artist.clone()
+            }
+        };
+        let credited: HashMap<String, Vec<String>> = tracks
+            .iter()
+            .map(credit)
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .map(|c| (c.clone(), credits(&c)))
+            .collect();
+        let known: HashSet<String> = credited.values().flatten().map(|a| artist_key(a)).collect();
         for t in tracks {
             if by_id.contains_key(&t.id) {
                 continue;
             }
             by_id.insert(t.id, rows.len());
             // The album's artist only where the song names nobody: "Various Artists" is no artist.
-            let credit = if norm(&t.artist).is_empty() {
-                &t.album_artist
-            } else {
-                &t.artist
-            };
-            let artists: Vec<u32> = credits(credit)
-                .into_iter()
-                .map(|k| artist_names.add(k, credit))
-                .collect();
+            let credit = credit(t);
+            let mut artists: Vec<u32> = Vec::new();
+            for name in &credited[&credit] {
+                let key = artist_key(name);
+                let leader = leaders(name)
+                    .into_iter()
+                    .find(|k| known.contains(k))
+                    .unwrap_or_else(|| key.clone());
+                let n = artist_names.add(leader, name);
+                artist_names.also(key, n);
+                if !artists.contains(&n) {
+                    artists.push(n);
+                }
+            }
             let artist = artists.first().copied().unwrap_or(0);
             let mut genres: Vec<u32> = t
                 .genres
@@ -160,7 +185,7 @@ impl Library {
             let title = song_key(&t.title);
             let album = norm(&t.album);
             let owner = if norm(&t.album_artist).is_empty() {
-                credit
+                &credit
             } else {
                 &t.album_artist
             };
@@ -190,7 +215,7 @@ impl Library {
                     .collect(),
                 label: label_names.add(norm(&t.label), &t.label),
                 kind: t.kind,
-                seasonal: t.genres.iter().any(|g| is_seasonal(&norm(g))),
+                seasonal: is_seasonal(&t.title, &t.genres),
                 liked: t.liked,
                 rating: t.rating,
                 hours_since_played: t.hours_since_played,

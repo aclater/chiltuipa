@@ -9,7 +9,7 @@ pub enum Why {
     /// Both artists are on this album (a compilation, a soundtrack).
     SharedAlbum(String),
     SameComposer(String),
-    /// A genre both songs have, the rarest first.
+    /// A genre of the song that the seed, or other songs of its artist, have too.
     SameGenre(String),
     /// A genre of the song that artists with the seed's genres also play.
     NearGenre(String),
@@ -22,7 +22,7 @@ pub enum Why {
         year: u16,
         apart: u16,
     },
-    /// One of the two songs has no year; its artist's songs are from around then.
+    /// The song has no year; its artist's songs are from around then.
     ArtistYear(u16),
     SameLabel(String),
     Liked,

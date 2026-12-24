@@ -6,6 +6,8 @@ use std::collections::{HashMap, HashSet};
 /// The least points of fit a song needs to be in a list.
 pub const MIN_SCORE: u32 = 150;
 const GENRE: f32 = 1000.0;
+/// Genres less near than this disagree.
+const NEAR: f32 = 0.1;
 const YEAR: f32 = 300.0;
 /// At this many years apart a year is worth half.
 const YEARS: f32 = 8.0;
@@ -26,7 +28,7 @@ const ALBUMS_FULL: f32 = 3.46;
 const LIKED: f32 = 100.0;
 const RATED_HIGH: f32 = 60.0;
 /// More reasons than this are not read.
-const MAX_WHY: usize = 3;
+const MAX_WHY: usize = 2;
 
 /// What of the seed the scoring needs, worked out once.
 pub struct Seed<'a> {
@@ -82,10 +84,16 @@ impl<'a> Seed<'a> {
     }
 
     /// Points of fit without likes, ratings and albums, or `None` under the bar;
-    /// then the points in all.
-    pub fn score(&self, r: &Row, min: u32) -> Option<u32> {
+    /// then the points in all, and whether the year is all there is although
+    /// the seed's genres are known.
+    pub fn score(&self, r: &Row, min: u32) -> Option<(u32, bool)> {
         let mut fit = 0.0;
-        self.parts(r, &mut |points, _| fit += points);
+        let mut only_year = true;
+        self.parts(r, &mut |points, part| {
+            fit += points;
+            only_year &= matches!(part, Part::Year(_))
+                || (matches!(part, Part::Genre) && points < GENRE * NEAR);
+        });
         // A song that fits by nothing is never chosen, whatever the bar: it would have no reason.
         if fit < min.max(1) as f32 {
             return None;
@@ -98,7 +106,10 @@ impl<'a> Seed<'a> {
         if (4..=5).contains(&r.rating) {
             fit += RATED_HIGH;
         }
-        Some(fit as u32)
+        Some((
+            fit as u32,
+            only_year && self.genres.iter().any(|&g| g > 0.0),
+        ))
     }
 
     /// The reasons of a song that was chosen, the strongest first.
@@ -156,7 +167,10 @@ impl<'a> Seed<'a> {
             );
         }
         let y = year(self.lib, r);
-        if y > 0 && self.year > 0 {
+        // The year alone brings songs together only where a genre is not known, not where the genres disagree.
+        let known =
+            self.genres.iter().any(|&g| g > 0.0) && self.lib.groups[r.group as usize].norm > 0.0;
+        if y > 0 && self.year > 0 && (near >= NEAR || !known) {
             let d = y.abs_diff(self.year) as f32 / YEARS;
             add(YEAR / (1.0 + d * d), Part::Year(y));
         }
@@ -174,7 +188,7 @@ impl<'a> Seed<'a> {
             Part::Composer(c) => Why::SameComposer(lib.composer_names.shown[c as usize].clone()),
             Part::Label(l) => Why::SameLabel(lib.label_names.shown[l as usize].clone()),
             Part::Together(n) => Why::PlayedTogether(n),
-            Part::Year(y) if r.year == 0 || self.row.year == 0 => Why::ArtistYear(y),
+            Part::Year(y) if r.year == 0 => Why::ArtistYear(y),
             Part::Year(y) if y == self.year => Why::SameYear(y),
             Part::Year(y) => Why::NearYear {
                 year: y,
@@ -184,11 +198,11 @@ impl<'a> Seed<'a> {
         })
     }
 
-    /// The genre that says most: one both songs carry, else one of the song's
+    /// The genre that says most: one of the song that the seed or its artist has, else one of the song's
     /// own that is near, else one its artist plays.
     fn genre(&self, r: &Row) -> Option<Why> {
         let g = &self.lib.groups[r.group as usize];
-        let own = &self.lib.groups[self.row.group as usize].genres;
+        let own = &self.lib.groups[self.row.group as usize].base;
         let points = |x: u32| self.genres[x as usize] * self.lib.rarity[x as usize];
         let best = |it: &mut dyn Iterator<Item = (u32, f32)>| {
             it.filter(|p| p.1 > 0.0)
@@ -200,7 +214,7 @@ impl<'a> Seed<'a> {
             &mut g
                 .genres
                 .iter()
-                .filter(|x| own.contains(x))
+                .filter(|x| own.iter().any(|o| o.0 == **x))
                 .map(|&x| (x, points(x))),
         ) {
             return Some(Why::SameGenre(shown(x)));

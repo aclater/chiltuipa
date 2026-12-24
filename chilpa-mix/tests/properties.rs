@@ -53,6 +53,7 @@ fn opts() -> impl Strategy<Value = Options> {
                 include_seed,
                 max_per_artist,
                 max_per_album,
+                loosen: variation % 2 == 0,
                 min_hours_since_played: h,
                 min_score,
                 skip: vec![3, 4],

@@ -69,11 +69,24 @@ fn caps_per_artist_and_album() {
         &Context::default(),
         &Options {
             len: 10,
+            loosen: false,
             ..Options::default()
         },
     )
     .unwrap();
     assert_eq!(m.picks.len(), 2);
+    // Nothing else fits: up to three times the limits rather than a short list.
+    let m = mix(
+        0,
+        &lib,
+        &Context::default(),
+        &Options {
+            len: 10,
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(m.picks.len(), 6);
     let m = mix(
         0,
         &lib,
@@ -325,7 +338,7 @@ fn every_reason_is_true_and_short() {
             .unwrap_or("not in the list")
     };
     assert_eq!(why(1), "Artists share an album (Sampler)");
-    assert_eq!(why(2), "Same genre (Punk), same artist, from 1978");
+    assert_eq!(why(2), "Same genre (Punk), same artist");
     assert_eq!(why(3), "Same genre (Punk), from 1980");
     assert_eq!(why(4), "Related genre (Ska), from 1980");
     assert_eq!(why(5), "Same year (1977)");
@@ -343,4 +356,78 @@ fn what_a_track_is() {
         Kind::Music
     );
     assert_eq!(kind_of("No length", &[], 0), Kind::Music);
+}
+
+#[test]
+fn one_person_under_many_spellings_is_one_artist() {
+    let names = [
+        "Joe Doe",
+        "Joe Doe & The Doers",
+        "JOE DOE AND THE DOERS",
+        "Joe Doe Quintet",
+        "Joe Doe, Ann Other",
+        "Joe Doerr",
+        "Ann & Bert",
+    ];
+    let lib: Vec<Track> = (0i64..)
+        .zip(names)
+        .map(|(i, n)| t(i, n, &format!("b{i}"), &format!("s{i}"), "Jazz", 1960))
+        .collect();
+    let m = mix(
+        0,
+        &lib,
+        &Context::default(),
+        &Options {
+            loosen: false,
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        m.picks.len(),
+        4,
+        "the seed, one more of Joe Doe, and the two others"
+    );
+    assert!(ids(&m).contains(&5) && ids(&m).contains(&6));
+}
+
+#[test]
+fn a_song_for_christmas_is_known_by_its_title_too() {
+    let lib = [
+        t(0, "a", "x", "s", "Punk", 1980),
+        t(1, "b", "y", "Merry Christmas Baby", "Punk", 1980),
+    ];
+    assert_eq!(
+        ids(&mix(0, &lib, &Context::default(), &Options::default()).unwrap()),
+        vec![0]
+    );
+}
+
+#[test]
+fn the_same_year_alone_comes_last_and_not_where_the_genres_disagree() {
+    let lib = [
+        t(0, "a", "x", "s0", "Reggae", 1988),
+        t(1, "b", "y", "s1", "Metal", 1988),
+        t(2, "c", "z", "s2", "", 1988),
+        t(3, "d", "u", "s3", "Reggae", 1950),
+        t(4, "d", "v", "s4", "Reggae", 1950),
+        t(5, "d", "w", "s5", "Reggae", 1950),
+    ];
+    let m = mix(0, &lib, &Context::default(), &Options::default()).unwrap();
+    assert_eq!(m.picks.len(), 5);
+    assert!(!ids(&m).contains(&1));
+    let m = mix(
+        0,
+        &lib,
+        &Context::default(),
+        &Options {
+            len: 4,
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        !ids(&m).contains(&2),
+        "a third song of a fitting artist comes before one that only has the year"
+    );
 }

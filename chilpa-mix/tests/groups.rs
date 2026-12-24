@@ -74,6 +74,7 @@ fn precision(seed: i64, variation: u64, ctx: &Context) -> (usize, usize) {
     let opts = Options {
         len: 8,
         variation,
+        loosen: false,
         ..Options::default()
     };
     let m = mix(seed, &lib, ctx, &opts).unwrap();
