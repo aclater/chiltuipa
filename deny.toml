@@ -1,0 +1,66 @@
+# cargo-deny: licences, advisories, bans and sources of every dependency.
+# Locally: cargo deny check advisories bans licenses sources
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+# Advisories in versions that Chilpa's own Cargo.lock holds (we start from it,
+# see docs/dependencies.md) and that cannot be moved inside the version range
+# chilpa-api asks for: wasmtime 49 (needs 50.0.4 or later), zip 8 (needs 9),
+# rusqlite 0.40 with libsqlite3-sys 0.38 (needs 0.39), quick-xml 0.38 (a
+# dependency of a dependency), and the unmaintained paste, zbus_names and
+# zvariant. chiltuipa itself reads no zip file, runs no plugin and opens no
+# network connection of its own; the exposure is through chilpa-api and is
+# tracked in issue #33. Every line is removed when the pin moves.
+ignore = [
+    "RUSTSEC-2024-0436",
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+    "RUSTSEC-2026-0367",
+    "RUSTSEC-2026-0368",
+    "RUSTSEC-2026-0369",
+    "RUSTSEC-2026-0370",
+    "RUSTSEC-2026-0371",
+    "RUSTSEC-2026-0372",
+    "RUSTSEC-2026-0429",
+    "RUSTSEC-2026-0459",
+    "RUSTSEC-2026-0545",
+    "RUSTSEC-2026-0546",
+    "RUSTSEC-2026-0547",
+    "RUSTSEC-2026-0548",
+    "RUSTSEC-2026-0633",
+    "RUSTSEC-2026-0634",
+    "RUSTSEC-2026-0635",
+    "RUSTSEC-2026-0636",
+    "RUSTSEC-2026-0637",
+    "RUSTSEC-2026-0638",
+    "RUSTSEC-2026-0639",
+    "RUSTSEC-2026-0640",
+    "RUSTSEC-2026-0641",
+    "RUSTSEC-2026-0642",
+    "RUSTSEC-2026-0643",
+    "RUSTSEC-2026-0646",
+    "RUSTSEC-2026-0647",
+    "RUSTSEC-2026-0648",
+    "RUSTSEC-2026-0691",
+    "RUSTSEC-2026-0692",
+    "RUSTSEC-2026-0693",
+]
+
+[licenses]
+version = 2
+allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "MPL-2.0", "Unicode-3.0", "Zlib", "BSD-2-Clause", "BSD-3-Clause", "ISC", "CDLA-Permissive-2.0", "Unlicense"]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = ["https://github.com/vicrodh/chilpa"]
