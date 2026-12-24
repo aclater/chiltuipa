@@ -29,6 +29,9 @@ written or not running).
 | Leaks and slow growth in long use | Soak: hours of playing and key input, memory and threads counted | before a release | planned |
 | Slowness or memory with a large library | A library of 100,000 tracks: start, scroll, search, queue | before a release | planned |
 | A terminal draws wrongly or reads keys differently | A matrix of terminals (kitty, xterm, VTE, iTerm2, WezTerm, tmux, a Linux console) with a recorded result for each | before a release; by hand today, as the README's Covers table | partial: three terminals seen working by hand; the rest not tried |
+| A screen reader says nothing, or garbage, for a page or a key | `tests/screen_reader/run.sh`: Orca, speech-dispatcher writing to a file, a VTE terminal and AT-SPI in a rootless container; keys by `xdotool`, the spoken text and the terminal caret asserted for library, album, search, queue, help, command line, errors, settings and play ([screen-reader-bench.md](screen-reader-bench.md)) | `screen-reader.yml`, nightly (not yet run on GitHub); by hand with `tests/screen_reader/run.sh` | partial: runs locally; known bugs ([#99](https://github.com/aclater/chiltuipa/issues/99), partly fixed, to [#103](https://github.com/aclater/chiltuipa/issues/103)) are marked and expected to fail |
+| Contrast, colour-only meaning, motion | Contrast of the theme colours; a check that nothing is told by colour alone | CI | planned |
+| Braille displays, other screen readers (NVDA, VoiceOver) | Not tried | by hand | planned |
 | The terminal is left in raw mode or the alternate screen | Exit by quit command, signal, panic and killed child, then check the terminal's state | CI | planned |
 | A damaged library, an unreadable folder, a removed music file during play | Library-damage checks | CI | planned |
 | The sound path changes the samples | Bit-identical proof of the first seconds of a track against the source file, on every package | release install proofs, and a CI test | partial: done by the packaging proof for the packages, not a gate on every change |
@@ -48,5 +51,5 @@ written or not running).
   local library; no server is contacted.
 - Libraries of 100,000 tracks and more, until the large-library row above exists.
 - The mouse (not implemented, [#1](https://github.com/aclater/chiltuipa/issues/1)).
-- Accessibility with screen readers and braille displays.
+- Braille displays, and screen readers other than Orca (see the screen reader rows above).
 - Chilpa itself. Its faults are Chilpa's; this plan covers the frontend and the packages.
