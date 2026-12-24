@@ -14,6 +14,7 @@ permissions:
   contents: read
 
 jobs:
+  # Not a required check yet: it reports on every pull request; it blocks a merge only once it is added to the branch rules.
   roadmap-guard:
     name: roadmap line ticked
     runs-on: ubuntu-24.04

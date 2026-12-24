@@ -90,11 +90,14 @@ The workflow [`audioproof.yml`](https://github.com/aclater/chiltuipa/actions/wor
 
 [roadmap.md](roadmap.md) is updated with every release, and `.github/scripts/roadmap-check.sh`
 checks it, with no network, from files (tests: `.github/scripts/tests/roadmap-check-test.sh`, on
-saved examples; the job `roadmap line ticked` runs them on every pull request).
+saved examples; the job `roadmap line ticked` runs them on every pull request). The job is not a
+required check yet: it reports, and a merge is not blocked by it until it is added to the branch rules.
 
 - **On a pull request** (workflow `roadmap`, job `roadmap line ticked`): when the pull request body
   or one of its commits says `Closes #n` (or Fixes, Resolves) and issue n is on a roadmap line, that
-  line must be ticked in the same change. The body is read from the event file, so no text of the
+  line must be ticked in the same change. A line with several issues is ticked with the last of them: the
+  job asks for the tick only when every issue on the line is closed by this change or (release check) is
+  already closed. The body is read from the event file, so no text of the
   pull request reaches a shell, and the job needs only read access. A pull request that closes no
   roadmap issue passes.
 - **On every ticked line**: it must say `(since <version>)`.

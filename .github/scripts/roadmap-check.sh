@@ -53,31 +53,38 @@ case $mode in
 pr)
     [ -f "$text" ] || { echo "no text file: $text" >&2; exit 2; }
     # "Closes #n" and the other keywords GitHub knows, in any case, also "Closes: #n".
-    closed=$(grep -ioE '(close[sd]?|fix(e[sd])?|resolve[sd]?):? +#[0-9]+' "$text" | grep -oE '[0-9]+$' | sort -un || true)
-    for n in $closed; do
-        while IFS= read -r line; do
-            [ -n "$line" ] || continue
-            if ! ticked "$line" && grep -qxF "$n" <<< "$(numbers "$line")"; then
-                bad "this change closes #$n, so its roadmap line must be ticked in the same change: $line"
+    closed=$(grep -ioE '(^|[^[:alnum:]])(close[sd]?|fix(e[sd])?|resolve[sd]?):? +#[0-9]+' "$text" | grep -oE '[0-9]+$' | sort -un || true)
+    # A line with several issues is ticked with the last of them: it must be ticked in this change
+    # when every issue on it is closed by this change or (with --issues) was closed before.
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        ticked "$line" && continue
+        open=""; hit=""
+        for n in $(numbers "$line"); do
+            if grep -qxF "$n" <<< "$closed"; then hit=$n
+            elif [ -n "$issues" ] && [ -f "$issues" ] && [ -n "$(state_of "$n")" ]; then
+                [ "$(state_of "$n")" = closed ] || open="$open $n"
+            elif [ -z "$issues" ]; then open="$open $n"
             fi
-        done <<< "$(lines "$roadmap")"
-    done
+        done
+        [ -n "$hit" ] && [ -z "$open" ] && bad "this change closes #$hit, so its roadmap line must be ticked in the same change: $line"
+    done <<< "$(lines "$roadmap")"
     ;;
 release)
     [ -f "$issues" ] && [ -f "$subjects" ] || { echo "release needs --issues and --subjects" >&2; exit 2; }
     all=""
     while IFS= read -r line; do
         [ -n "$line" ] || continue
+        nclosed=0; nopen=0
         for n in $(numbers "$line"); do
             all="$all $n"
             s=$(state_of "$n")
             [ -n "$s" ] || continue                       # not an issue (a label link, a pull request)
-            if ticked "$line"; then
-                [ "$s" = closed ] || bad "ticked, but #$n is $s: $line"
-            else
-                [ "$s" != closed ] || bad "#$n is closed, so the line must be ticked: $line"
-            fi
+            if [ "$s" = closed ]; then nclosed=$((nclosed + 1)); else nopen=$((nopen + 1)); fi
+            if ticked "$line" && [ "$s" != closed ]; then bad "ticked, but #$n is $s: $line"; fi
         done
+        # A line with several issues is ticked when the last one is closed, not before.
+        if ! ticked "$line" && [ $nclosed -gt 0 ] && [ $nopen -eq 0 ]; then bad "every issue on the line is closed, so the line must be ticked: $line"; fi
     done <<< "$(lines "$roadmap")"
     # A feature merged since the last release needs a line. Only numbers that are issues count:
     # a squash merge names its pull request in the subject.
