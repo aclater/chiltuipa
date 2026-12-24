@@ -29,7 +29,7 @@ On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build o
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
 
-On other systems, download the file of your system from the [prerelease](https://github.com/aclater/chiltuipa/releases/tag/v0.1.217), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The files are called after the version `0.1.N` (the number of commits, see [releasing](docs/releasing.md)); the names below are demo 5 (0.1.217).
+On other systems, download the file of your system from the [prerelease](https://github.com/aclater/chiltuipa/releases/tag/v0.1.217), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The files are called after the version `0.1.N` (the number of commits, see [releasing](docs/releasing.md)); the names below are test version 5 (0.1.217).
 
 | System | Command |
 | --- | --- |

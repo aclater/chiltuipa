@@ -6,8 +6,6 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
-<!-- RELEASE 0.2.0: the entries below the heading "0.2.0" are written when the release candidate is cut; fragments in changelog/ become this section. -->
-
 ## 0.1.217, test version 5 (2026-12-24)
 
 Built from commit abb8bce6; the packages are on its [release page](https://github.com/aclater/chiltuipa/releases/tag/v0.1.217).
@@ -38,7 +36,7 @@ Built from commit abb8bce6; the packages are on its [release page](https://githu
 
 ## 0.1.176, test version 4 (2026-12-24)
 
-Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releasing.md)); demo 4 is the build of the commit tagged `v0.1.176`, on its release page. x86_64 only.
+Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releasing.md)); test version 4 is the build of the commit tagged `v0.1.176`, on its release page. x86_64 only.
 
 ### Fixed
 
@@ -84,6 +82,7 @@ Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releas
 
 The first prereleases, `v0.1.0-demo.2` and `v0.1.0-demo.3`, built on Chilpa 0.1.5 (commit
 `13cd9b4b`). All packages are x86_64 only.
+<!-- the tag names v0.1.0-demo.2 and v0.1.0-demo.3 are literal and stay -->
 
 ### Added
 

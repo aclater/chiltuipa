@@ -1,12 +1,12 @@
 # Known limits
 
-What chiltuipa 0.2.0 cannot do or has not been tried on. Each line links the open issue where there is one, so you can see where it stands or add what you saw.
+What chiltuipa today cannot do or has not been tried on. Each line links the open issue where there is one, so you can see where it stands or add what you saw.
 
-<!-- RELEASE 0.2.0: worked through on the release candidate. A line leaves this page only when the feature is in the candidate and proven; a feature that did not make it stays here with its issue. -->
+<!-- RELEASE 0.2.0: worked through on the release candidate; the heading and the first sentence say "0.2.0" then. Hedged lines to settle at rc1: the mouse line (#1) and the compilation line (#117), both "unless the guide says...". A line leaves this page only when the feature is in the candidate and proven; a feature that did not make it stays here with its issue. -->
 
 ## Not there yet
 
-- Playlists, ratings views, a home page, a settings page and choosing the sound output from inside the program: what is in 0.2.0 is in the [guide](guide.md); the rest is in the [roadmap](roadmap.md) with its issues ([#12](https://github.com/aclater/chiltuipa/issues/12), [#15](https://github.com/aclater/chiltuipa/issues/15), [#40](https://github.com/aclater/chiltuipa/issues/40), [#11](https://github.com/aclater/chiltuipa/issues/11), [#17](https://github.com/aclater/chiltuipa/issues/17)).
+- Playlists, ratings views, a home page, a settings page and choosing the sound output from inside the program: what is in the program today is in the [guide](guide.md); the rest is in the [roadmap](roadmap.md) with its issues ([#12](https://github.com/aclater/chiltuipa/issues/12), [#15](https://github.com/aclater/chiltuipa/issues/15), [#40](https://github.com/aclater/chiltuipa/issues/40), [#11](https://github.com/aclater/chiltuipa/issues/11), [#17](https://github.com/aclater/chiltuipa/issues/17)).
 - The mouse ([#1](https://github.com/aclater/chiltuipa/issues/1)), unless the guide says it works.
 - Running in the background and coming back to it ([#38](https://github.com/aclater/chiltuipa/issues/38)).
 - Genres, years and saved filters, folders, other languages, colour themes, lyrics ([#14](https://github.com/aclater/chiltuipa/issues/14), [#27](https://github.com/aclater/chiltuipa/issues/27), [#25](https://github.com/aclater/chiltuipa/issues/25), [#21](https://github.com/aclater/chiltuipa/issues/21)).
