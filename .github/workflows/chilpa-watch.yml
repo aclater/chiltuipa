@@ -4,6 +4,11 @@
 # is committed). When a variant breaks, ONE issue in this repository, labelled
 # chilpa-watch, per Chilpa revision (a later run adds a comment). Nothing is ever opened,
 # commented or mentioned in Chilpa's repositories, and nothing is closed automatically.
+#
+# GitHub switches a scheduled workflow off after 60 days without activity in the repository.
+# While this project is developed that does not happen; if the repository goes quiet, run
+# the workflow by hand now and then (a weekly self-check is not planned). A variant the
+# watch could not test (network or setup failure) turns the report job red.
 name: chilpa-watch
 
 on:

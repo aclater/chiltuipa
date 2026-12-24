@@ -62,8 +62,8 @@ jobs:
         run: |
           # Compared with the floor on main, so that a change cannot lower it to pass.
           git fetch --quiet --no-tags origin main
-          if main_floor=$(git show origin/main:.github/coverage-floor 2>/dev/null | tr -d '[:space:]'); then
-            floor=$(tr -d '[:space:]' < .github/coverage-floor)
+          if main_floor=$(git show origin/main:.github/coverage-floor 2>/dev/null | sed -n 1p | tr -d '[:space:]'); then
+            floor=$(sed -n 1p .github/coverage-floor | tr -d '[:space:]')
             echo "floor on main ${main_floor}, in this change ${floor}"
             if awk -v n="$floor" -v m="$main_floor" 'BEGIN { exit !(n + 0 < m + 0) }'; then
               echo "::error::.github/coverage-floor goes down (${main_floor} on main, ${floor} here); it may only rise"
@@ -76,7 +76,7 @@ jobs:
         env:
           REF_NAME: ${{ github.ref }}
         run: |
-          floor=$(tr -d '[:space:]' < .github/coverage-floor)
+          floor=$(sed -n 1p .github/coverage-floor | tr -d '[:space:]')
           cov=$(jq -r '.data[0].totals.lines.percent' summary.json)
           # Rounded down to one decimal: the floor is a fraction too, so no slack builds up.
           tenth=$(awk -v c="$cov" 'BEGIN { printf "%.1f", int(c * 10) / 10 }')

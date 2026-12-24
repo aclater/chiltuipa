@@ -1,1 +1,3 @@
 81.0
+# Line coverage floor in percent (first line). It only rises. Lowering it takes a review
+# comment on the pull request that starts "floor lowered because ...".

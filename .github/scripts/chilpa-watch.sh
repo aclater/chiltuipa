@@ -36,6 +36,11 @@ finish() {
   exit 0
 }
 
+if [ "$forced" = true ]; then
+  echo "forced failure (test of this workflow)" | tee "result/$variant.log"
+  finish fail
+fi
+
 if [[ "$rev" == "$old"* ]]; then
   echo "the pinned commit: nothing newer to test" | tee "result/$variant.log"
   finish unchanged
@@ -53,15 +58,13 @@ if [ "$moved" -ne 6 ]; then
   finish error
 fi
 
-if [ "$forced" = true ]; then
-  echo "forced failure (test of this workflow)" | tee "result/$variant.log"
-  finish fail
-fi
 
 # No --locked: the pin moved, so the lock has to move with it. The fetch first, so that a
 # network or registry failure is not reported as a break of Chilpa.
 if ! (cd "$scratch" && cargo fetch 2>&1) | tee "result/$variant.fetch.txt"; then
-  if grep -qiE 'network failure|spurious network error|could not resolve host|couldn.t connect|timed out|ssl|connection (reset|refused)|failed to download|502|503|504' "result/$variant.fetch.txt"; then
+  # Whole error lines of cargo and git about the network (not words that a crate name or a
+  # version could hold).
+  if grep -qE '^(error|warning): .*(spurious network error|network failure|Could not resolve host|Couldn.t connect to server|Operation timed out|SSL (connect|peer|certificate)|Connection (reset|refused|timed out)|failed to get successful HTTP response.* 5[0-9][0-9])' "result/$variant.fetch.txt"; then
     echo "network failure while fetching, not a break" | tee "result/$variant.log"
     finish error
   fi

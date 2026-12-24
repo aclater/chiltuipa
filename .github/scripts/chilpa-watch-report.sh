@@ -25,6 +25,7 @@ fence='```'
 gh label create chilpa-watch --description "A newer Chilpa breaks the build" --color FBCA04 2>/dev/null || true
 
 seen=""
+errors=0
 for variant in release main; do
   envfile="result/$variant.env"
   [ -f "$envfile" ] && [ ! -L "$envfile" ] || continue
@@ -38,7 +39,12 @@ for variant in release main; do
     continue
   fi
   echo "$variant: $tag $rev $status"
-  if [ "$status" = error ]; then echo "::warning::$variant: network or setup failure, not reported as a break"; fi
+  if [ "$status" = error ]; then
+    # Not a break of Chilpa, but the watch did not watch: the job goes red, so a lasting error
+    # cannot hide behind a green run.
+    echo "::error::$variant: the watch could not test this variant (network or setup failure)"
+    errors=$((errors + 1))
+  fi
   [ "$status" = fail ] || continue
   case " $seen " in *" $rev "*) echo "$rev already handled in this run"; continue ;; esac
   seen="$seen $rev"
@@ -69,8 +75,7 @@ if [ -f "$statefile" ] && [ ! -L "$statefile" ] && [ -s "$statefile" ]; then
   n=$(gh issue list --label chilpa-watch --state all --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
   if [ -z "$n" ]; then
     gh issue create --title "$title" --label chilpa-watch --body "$(printf 'First state seen. Later changes are added as comments.\n\n%s' "$body")"
-    exit 0
-  fi
+  else
   # Our own marker only: a whole line, the last one of the last body that has one. The
   # state text cannot hold such a line ('<' is removed from it).
   last=$(gh issue view "$n" --json body,comments --jq '[.body, (.comments[].body)] | map(split("\n")[] | select(test("^<!-- roadmap-state:[0-9a-f]{16} -->\r?$")) | capture("roadmap-state:(?<h>[0-9a-f]{16})").h) | last // empty')
@@ -78,4 +83,7 @@ if [ -f "$statefile" ] && [ ! -L "$statefile" ] && [ -s "$statefile" ]; then
   if [ "$last" != "$hash" ]; then
     gh issue comment "$n" --body "$(printf 'The state changed.\n\n%s' "$body")"
   fi
+  fi
 fi
+
+if [ "$errors" -ne 0 ]; then exit 1; fi
