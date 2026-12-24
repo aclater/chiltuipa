@@ -58,7 +58,8 @@ impl App {
             return None;
         }
         if self.rating.playing.as_ref().is_none_or(|(path, _)| *path != self.now.path) {
-            let id = self.api.queue_rows().into_iter().find(|row| row.path == self.now.path).map(|row| row.id).filter(|id| *id != 0);
+            let path = self.now.path.clone();
+            let id = self.playing_id(&path);
             self.rating.playing = Some((self.now.path.clone(), id));
         }
         let id = self.rating.playing.as_ref().and_then(|(_, id)| *id)?;

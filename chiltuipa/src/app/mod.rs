@@ -17,12 +17,14 @@ mod help;
 mod input;
 mod lists;
 mod pages;
+mod playback;
 mod rating;
 mod screens;
 mod state;
 mod tick;
 
 pub use focus::Focus;
+pub use playback::Playback;
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
 
@@ -41,6 +43,8 @@ type Loaded = (u64, Rows);
 
 pub struct App {
     pub api: Chilpa,
+    /// Who makes the sound.
+    pub playback: Playback,
     pub terminal: Terminal,
     pub gallery: Gallery,
     pub tabs: Tabs,
@@ -105,7 +109,11 @@ fn route(screen: Screen, id: i64, key: &str) -> Route {
 }
 
 impl App {
-    pub fn new(mut api: Chilpa, terminal: Terminal, every_key: bool) -> App {
+    pub fn new(api: Chilpa, terminal: Terminal, every_key: bool) -> App {
+        App::with_playback(api, terminal, every_key, Playback::Own)
+    }
+
+    pub fn with_playback(mut api: Chilpa, terminal: Terminal, every_key: bool, playback: Playback) -> App {
         // Vi unless the listener chose a keymap. Choosing one through the
         // facade also writes it down, and the desktop reads the same
         // setting; it is put back to "never chosen".
@@ -124,6 +132,7 @@ impl App {
             repeat: api.repeat(),
             art_revision: api.artwork_rev(),
             api,
+            playback,
             terminal,
             gallery,
             tabs,

@@ -10,7 +10,6 @@
 use super::{App, Item, Page, Rows, PAGE};
 use crate::editions;
 use chilpa_api::navigation::{Route, Screen};
-use chilpa_api::TrackEntry;
 
 impl App {
     /// The list the cursor is in: the queue while it is open, or the page.
@@ -218,25 +217,5 @@ impl App {
         self.marks.as_ref().is_some_and(|marks| marks.favorite("track", &id.to_string()))
     }
 
-    pub(super) fn read_queue(&mut self) {
-        let (rows, keys) = self.api.listen_rows(self.api.listen_selected(), "", true);
-        let items: Vec<Item> = rows.into_iter().zip(keys).map(|(entry, key)| item(entry, key)).collect();
-        let playing = self.api.listen_playing_key();
-        let first = self.queue.is_none();
-        let page = self.queue.get_or_insert_with(Page::default);
-        if first {
-            page.cursor = items.iter().position(|i| matches!(i, Item::Track { key, .. } if *key == playing)).unwrap_or(0);
-        }
-        page.cursor = page.cursor.min(items.len().saturating_sub(1));
-        page.rows = Rows::Mixed(items);
-        page.settle(1);
-    }
-}
-
-pub(super) fn item(entry: TrackEntry, key: String) -> Item {
-    match entry {
-        TrackEntry::Header(header) => Item::Heading([header.label, header.meta].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")),
-        TrackEntry::Track(row) => Item::Track { row, key },
-    }
 }
 
