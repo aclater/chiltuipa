@@ -2,7 +2,7 @@
 
 mod common;
 
-use chilpa_tui::app::App;
+use chiltuipa::app::App;
 use common::{app, settle, turn, wait};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -152,7 +152,7 @@ fn it_holds_without_color_or_art_and_at_any_size() {
         }
         if !color {
             let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
-            screen.draw(|frame| chilpa_tui::ui::draw(frame, &mut app)).unwrap();
+            screen.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
             let plain = screen.backend().buffer().content.iter().all(|cell| cell.fg == ratatui::style::Color::Reset && cell.bg == ratatui::style::Color::Reset);
             assert!(plain, "a color got through NO_COLOR");
         }

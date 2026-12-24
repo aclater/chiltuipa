@@ -1,5 +1,5 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index 9d0caa3f..d18bb138 100644
+index 9d0caa3f..86170402 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -93,6 +93,15 @@ version = "1.0.104"
@@ -129,13 +129,13 @@ index 9d0caa3f..d18bb138 100644
  [[package]]
  name = "cbc"
  version = "0.1.2"
-@@ -1284,6 +1344,20 @@ dependencies = [
-  "serde_json",
+@@ -1311,6 +1371,20 @@ dependencies = [
+  "windows-sys 0.61.2",
  ]
  
 +[[package]]
-+name = "chilpa-tui"
-+version = "0.1.5"
++name = "chiltuipa"
++version = "0.1.0"
 +dependencies = [
 + "chilpa-api",
 + "crossterm",
@@ -148,8 +148,8 @@ index 9d0caa3f..d18bb138 100644
 +]
 +
  [[package]]
- name = "chilpa-wasapi"
- version = "0.1.5"
+ name = "chunked_transfer"
+ version = "1.5.0"
 @@ -1441,6 +1515,20 @@ dependencies = [
   "memchr",
  ]
@@ -1261,14 +1261,14 @@ index 9d0caa3f..d18bb138 100644
   "serde_repr",
   "tracing",
 diff --git a/Cargo.toml b/Cargo.toml
-index 780f5802..af0886f2 100644
+index 780f5802..bcf45d5e 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -40,6 +40,7 @@ members = [
      "crates/chilpa-winshell",
      "crates/chilpa-core",
      "crates/chilpa-api",
-+    "crates/chilpa-tui",
++    "crates/chiltuipa",
      "crates/chilpa-qt-kit",
      "crates/chilpa-qt-sources",
      "crates/chilpa-qt-pages",

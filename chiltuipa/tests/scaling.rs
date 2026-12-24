@@ -4,7 +4,7 @@
 //! `magick detail.png -colorspace RGB -filter Lanczos -resize 80x80! -colorspace sRGB reference.png`
 //! made of it (tools/make-reference.sh).
 
-use chilpa_tui::scale;
+use chiltuipa::scale;
 use image::{imageops, RgbImage};
 
 fn open(name: &str) -> RgbImage {

@@ -3,8 +3,8 @@
 mod common;
 
 use chilpa_api::{Chilpa, Pressed, Scope};
-use chilpa_tui::app::{key_rows, KeyRow};
-use chilpa_tui::keys::{plain_terminal_sends, same_byte, to_qt};
+use chiltuipa::app::{key_rows, KeyRow};
+use chiltuipa::keys::{plain_terminal_sends, same_byte, to_qt};
 use common::turn;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -96,12 +96,12 @@ fn what_a_terminal_without_a_keyboard_protocol_loses_is_known() {
 fn vi_is_only_the_default_and_leaves_no_choice_behind() {
     let _turn = turn();
     Chilpa::new().remember_preference("ui.keys.keymap", "");
-    let mut app = chilpa_tui::app::App::new(Chilpa::new(), common::terminal(true, false), true);
+    let mut app = chiltuipa::app::App::new(Chilpa::new(), common::terminal(true, false), true);
     assert_eq!(app.api.shortcut_shown("list.down"), "J");
     assert_eq!(app.api.preference("ui.keys.keymap").as_deref(), Some(""), "the desktop's own default stands");
     drop(app);
     Chilpa::new().keys_command("keymap", "letters");
-    app = chilpa_tui::app::App::new(Chilpa::new(), common::terminal(true, false), true);
+    app = chiltuipa::app::App::new(Chilpa::new(), common::terminal(true, false), true);
     assert_eq!(app.api.shortcut_shown("list.down"), "", "the listener's own choice is kept");
     app.api.keys_command("keymap", "vi");
 }

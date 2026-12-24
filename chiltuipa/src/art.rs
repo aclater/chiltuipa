@@ -186,7 +186,7 @@ impl Gallery {
         let (made, taken) = channel();
         let with = kind.clone();
         std::thread::Builder::new()
-            .name("chilpa-tui-art".into())
+            .name("chiltuipa-art".into())
             .spawn(move || {
                 give_way();
                 while let Ok(first) = asked.recv() {

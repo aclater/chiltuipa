@@ -48,13 +48,13 @@ impl Drop for Pane<'_> {
 
 #[test]
 fn it_ends_when_its_terminal_is_closed() {
-    let root = std::env::temp_dir().join(format!("chilpa-tui-close-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("chiltuipa-close-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     let socket = root.join("tmux");
     let pane = Pane { socket: &socket };
     let command = format!(
         "echo $$ > {0}/pid; exec env DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 XDG_CONFIG_HOME={0}/config XDG_DATA_HOME={0}/data XDG_CACHE_HOME={0}/cache {1} --output file:capture --log {0}/log",
-        root.display(), env!("CARGO_BIN_EXE_chilpa-tui")
+        root.display(), env!("CARGO_BIN_EXE_chiltuipa")
     );
     pane.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "other", "sleep 100"]);
     pane.tmux(&["new-session", "-d", "-s", "chilpa", "-x", "80", "-y", "24", &command]);
@@ -73,14 +73,14 @@ fn it_ends_when_its_terminal_is_closed() {
 
 #[test]
 fn from_an_empty_profile_to_the_right_samples() {
-    let root = std::env::temp_dir().join(format!("chilpa-tui-e2e-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("chiltuipa-e2e-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     common::library(&root.join("music"));
     let socket = root.join("tmux");
     let pane = Pane { socket: &socket };
     let command = format!(
         "env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 CHILPA_CAPTURE_REALTIME=1 XDG_CONFIG_HOME={0}/config XDG_DATA_HOME={0}/data XDG_CACHE_HOME={0}/cache TMPDIR={0} {1} --add {0}/music --output file:capture --log {0}/log; echo left with $?; sleep 60",
-        root.display(), env!("CARGO_BIN_EXE_chilpa-tui")
+        root.display(), env!("CARGO_BIN_EXE_chiltuipa")
     );
     let started = pane.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "chilpa", "-x", "80", "-y", "24", &command]);
     assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));

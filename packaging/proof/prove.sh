@@ -4,7 +4,7 @@
 #   /library  the synthetic library (read only)
 #   /proof    this folder (read only)
 # Arguments: rpm | deb | flatpak
-# Installs the package with the system's own tool, runs chilpa-tui in tmux,
+# Installs the package with the system's own tool, runs chiltuipa in tmux,
 # plays one track to the file output, compares the first samples with the
 # file, quits, removes the package and looks for what is left.
 set -u
@@ -31,20 +31,20 @@ cp -r /library/music "$root/music"
 say "install"
 snapshot /tmp/before.txt
 case $kind in
-  rpm) dnf -y install /pkg/chilpa-tui-0.1.0-1.x86_64.rpm 2>&1 | tail -15; rpm -q chilpa-tui && ok "rpm installed" || bad "install"
-       rpm -ql chilpa-tui; run="chilpa-tui" ;;
-  deb) apt-get -y install /pkg/chilpa-tui_0.1.0-1_amd64.deb 2>&1 | tail -15; dpkg -s chilpa-tui | grep -E '^(Status|Version|Depends)' && ok "deb installed" || bad "install"
-       dpkg -L chilpa-tui; run="chilpa-tui" ;;
+  rpm) dnf -y install /pkg/chiltuipa-0.1.0-1.x86_64.rpm 2>&1 | tail -15; rpm -q chiltuipa && ok "rpm installed" || bad "install"
+       rpm -ql chiltuipa; run="chiltuipa" ;;
+  deb) apt-get -y install /pkg/chiltuipa_0.1.0-1_amd64.deb 2>&1 | tail -15; dpkg -s chiltuipa | grep -E '^(Status|Version|Depends)' && ok "deb installed" || bad "install"
+       dpkg -L chiltuipa; run="chiltuipa" ;;
   flatpak) flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-       flatpak install --user -y --noninteractive --bundle /pkg/io.github.aclater.ChilpaTui-0.1.0.x86_64.flatpak 2>&1 | tail -15
-       flatpak info --user io.github.aclater.ChilpaTui | head -12 && ok "flatpak installed" || bad "install"
-       flatpak info --user --show-permissions io.github.aclater.ChilpaTui
-       run="flatpak run --filesystem=$root --env=DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null --env=CHILPA_DEV=1 --env=CHILPA_CAPTURE_REALTIME=1 --env=TMPDIR=$root io.github.aclater.ChilpaTui" ;;
+       flatpak install --user -y --noninteractive --bundle /pkg/io.github.aclater.Chiltuipa-0.1.0.x86_64.flatpak 2>&1 | tail -15
+       flatpak info --user io.github.aclater.Chiltuipa | head -12 && ok "flatpak installed" || bad "install"
+       flatpak info --user --show-permissions io.github.aclater.Chiltuipa
+       run="flatpak run --filesystem=$root --env=DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null --env=CHILPA_DEV=1 --env=CHILPA_CAPTURE_REALTIME=1 --env=TMPDIR=$root io.github.aclater.Chiltuipa" ;;
 esac
 export TERM=xterm-256color
 
 say "version and probe"
-case $kind in flatpak) flatpak run io.github.aclater.ChilpaTui --version ;; *) chilpa-tui --version ;; esac
+case $kind in flatpak) flatpak run io.github.aclater.Chiltuipa --version ;; *) chiltuipa --version ;; esac
 tmux -f /dev/null kill-server 2>/dev/null
 tmux -f /dev/null new-session -d -s probe -x 80 -y 24 "$run --probe > $root/probe.out 2>&1; echo done >> $root/probe.out; sleep 30"
 i=0; while ! grep -q '^done' "$root/probe.out" 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done
@@ -83,9 +83,9 @@ grep -q "first frame after" "$root/log" && ok "log has first frame" || bad "log"
 
 say "remove"
 case $kind in
-  rpm) dnf -y remove chilpa-tui 2>&1 | tail -5; rpm -q chilpa-tui >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
-  deb) apt-get -y purge chilpa-tui 2>&1 | tail -3; apt-get -y autoremove --purge 2>&1 | tail -2; dpkg -s chilpa-tui >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
-  flatpak) flatpak uninstall --user -y --noninteractive io.github.aclater.ChilpaTui 2>&1 | tail -5; flatpak list --user --app | grep -q ChilpaTui && bad "still installed" || ok "removed" ;;
+  rpm) dnf -y remove chiltuipa 2>&1 | tail -5; rpm -q chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
+  deb) apt-get -y purge chiltuipa 2>&1 | tail -3; apt-get -y autoremove --purge 2>&1 | tail -2; dpkg -s chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
+  flatpak) flatpak uninstall --user -y --noninteractive io.github.aclater.Chiltuipa 2>&1 | tail -5; flatpak list --user --app | grep -q Chiltuipa && bad "still installed" || ok "removed" ;;
 esac
 snapshot /tmp/after.txt
 say "leftovers (files only in the after list, outside package manager and cache folders)"

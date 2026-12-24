@@ -2,10 +2,10 @@
 #![allow(dead_code)]
 
 use chilpa_api::Chilpa;
-use chilpa_tui::app::App;
-use chilpa_tui::art::Kind;
-use chilpa_tui::cells::{Depth, Shapes};
-use chilpa_tui::term::Terminal;
+use chiltuipa::app::App;
+use chiltuipa::art::Kind;
+use chiltuipa::cells::{Depth, Shapes};
+use chiltuipa::term::Terminal;
 use ratatui::backend::TestBackend;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 pub fn turn() -> MutexGuard<'static, PathBuf> {
     static PROFILE: OnceLock<Mutex<PathBuf>> = OnceLock::new();
     PROFILE.get_or_init(|| {
-        let root = std::env::temp_dir().join(format!("chilpa-tui-test-{}-{}", std::process::id(), env!("CARGO_CRATE_NAME")));
+        let root = std::env::temp_dir().join(format!("chiltuipa-test-{}-{}", std::process::id(), env!("CARGO_CRATE_NAME")));
         let _ = std::fs::remove_dir_all(&root);
         for (name, folder) in [("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache")] {
             std::env::set_var(name, root.join(folder));
@@ -116,7 +116,7 @@ pub fn settle(app: &mut App, width: u16, height: u16) -> String {
     let until = Instant::now() + Duration::from_secs(20);
     loop {
         app.tick();
-        screen.draw(|frame| chilpa_tui::ui::draw(frame, app)).unwrap();
+        screen.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
         if !app.busy() { break; }
         assert!(Instant::now() < until, "still busy");
         std::thread::sleep(Duration::from_millis(10));

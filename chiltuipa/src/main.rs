@@ -1,8 +1,8 @@
-//! `chilpa-tui`: Chilpa in a terminal.
+//! `chiltuipa`: Chilpa in a terminal.
 
 use chilpa_api::Chilpa;
-use chilpa_tui::app::App;
-use chilpa_tui::{term, ui};
+use chiltuipa::app::App;
+use chiltuipa::{term, ui};
 use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::execute;
@@ -55,7 +55,7 @@ fn options() -> Result<Options, String> {
             Some("--probe") => found.probe = true,
             Some("--log") => found.log = Some(value()?.into()),
             Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
-            Some("--version") => { println!("chilpa-tui {}", env!("CARGO_PKG_VERSION")); std::process::exit(0) }
+            Some("--version") => { println!("chiltuipa {}", env!("CARGO_PKG_VERSION")); std::process::exit(0) }
             _ => return Err(format!("unknown option {}\n\n{HELP}", arg.to_string_lossy())),
         }
     }
@@ -79,13 +79,13 @@ fn main() {
         return;
     }
     if !options.outputs && !(stdin().is_terminal() && stdout().is_terminal()) {
-        eprintln!("chilpa-tui needs a terminal");
+        eprintln!("chiltuipa needs a terminal");
         std::process::exit(2);
     }
     // The facade and what it is built on write to stderr, which is the screen.
     let log = options.log.clone().unwrap_or_else(default_log);
     if let Err(why) = stderr_to(&log) {
-        eprintln!("chilpa-tui: {} cannot be written: {why}", log.display());
+        eprintln!("chiltuipa: {} cannot be written: {why}", log.display());
         std::process::exit(1);
     }
     // One library, one queue, one card: the desktop's Chilpa and this one
@@ -114,11 +114,11 @@ fn main() {
     for folder in &options.add {
         let folder = folder.canonicalize().unwrap_or_else(|_| folder.clone());
         if !api.start_scan(&folder) {
-            eprintln!("chilpa-tui: {} was not added: {}", folder.display(), api.now_playing().error);
+            eprintln!("chiltuipa: {} was not added: {}", folder.display(), api.now_playing().error);
         }
     }
     if let Err(why) = window(api, &options, started) {
-        let _ = writeln!(stdout(), "chilpa-tui: {why}");
+        let _ = writeln!(stdout(), "chiltuipa: {why}");
         std::process::exit(1);
     }
 }
@@ -134,7 +134,7 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
     }));
     let terminal = term::probe(options.art);
     let every_key = crossterm::terminal::supports_keyboard_enhancement().unwrap_or(false);
-    eprintln!("chilpa-tui: {} every_key={every_key}", terminal.said());
+    eprintln!("chiltuipa: {} every_key={every_key}", terminal.said());
     execute!(stdout(), EnterAlternateScreen, EnableBracketedPaste)?;
     if every_key {
         execute!(stdout(), PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES))?;
@@ -166,7 +166,7 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
             if first {
                 first = false;
                 chilpa_api::startup_chain::mark_healthy();
-                eprintln!("chilpa-tui: first frame after {} ms", started.elapsed().as_millis());
+                eprintln!("chiltuipa: first frame after {} ms", started.elapsed().as_millis());
             }
         }
         if again.is_some_and(|at| Instant::now() >= at) {
@@ -260,7 +260,7 @@ fn default_log() -> PathBuf {
     let base = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from).filter(|p| p.is_absolute())
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")))
         .unwrap_or_else(std::env::temp_dir);
-    base.join("chilpa/chilpa-tui.log")
+    base.join("chiltuipa/chiltuipa.log")
 }
 
 #[cfg(unix)]

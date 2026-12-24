@@ -1,13 +1,13 @@
 # Unofficial terminal frontend for Chilpa. Run it with:
-#   flatpak run io.github.aclater.ChilpaTui
-app-id: io.github.aclater.ChilpaTui
+#   flatpak run io.github.aclater.Chiltuipa
+app-id: io.github.aclater.Chiltuipa
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
   - org.freedesktop.Sdk.Extension.llvm22
-command: chilpa-tui
+command: chiltuipa
 finish-args:
   # Sound through the session's PulseAudio-compatible socket.
   - --socket=pulseaudio
@@ -19,27 +19,27 @@ finish-args:
   # The music folder, read only.
   - --filesystem=xdg-music:ro
 modules:
-  - name: chilpa-tui
+  - name: chiltuipa
     buildsystem: simple
     build-options:
       append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm22/bin
       prepend-ld-library-path: /usr/lib/sdk/llvm22/lib
       env:
-        CARGO_HOME: /run/build/chilpa-tui/cargo
-        CARGO_TARGET_DIR: /run/build/chilpa-tui/target
+        CARGO_HOME: /run/build/chiltuipa/cargo
+        CARGO_TARGET_DIR: /run/build/chiltuipa/target
         LIBCLANG_PATH: /usr/lib/sdk/llvm22/lib
-        RUSTFLAGS: --remap-path-prefix=/run/build/chilpa-tui=.
+        RUSTFLAGS: --remap-path-prefix=/run/build/chiltuipa=.
       # The crates are fetched at build time, as Cargo.lock names them.
       build-args:
         - --share=network
     build-commands:
-      - cargo build --locked --release -j "$FLATPAK_BUILDER_N_JOBS" -p chilpa-tui
-      - install -Dm755 /run/build/chilpa-tui/target/release/chilpa-tui /app/bin/chilpa-tui
-      - install -Dm644 _pkg/LICENSE /app/share/licenses/io.github.aclater.ChilpaTui/LICENSE
-      - install -Dm644 _pkg/LICENSE.chilpa /app/share/licenses/io.github.aclater.ChilpaTui/LICENSE.chilpa
-      - install -Dm644 _pkg/THIRD-PARTY-LICENSES.txt /app/share/licenses/io.github.aclater.ChilpaTui/THIRD-PARTY-LICENSES.txt
-      - install -Dm644 _pkg/README.md /app/share/doc/io.github.aclater.ChilpaTui/README.md
-      - install -Dm644 _pkg/io.github.aclater.ChilpaTui.metainfo.xml /app/share/metainfo/io.github.aclater.ChilpaTui.metainfo.xml
+      - cargo build --locked --release -j "$FLATPAK_BUILDER_N_JOBS" -p chiltuipa
+      - install -Dm755 /run/build/chiltuipa/target/release/chiltuipa /app/bin/chiltuipa
+      - install -Dm644 _pkg/LICENSE /app/share/licenses/io.github.aclater.Chiltuipa/LICENSE
+      - install -Dm644 _pkg/LICENSE.chilpa /app/share/licenses/io.github.aclater.Chiltuipa/LICENSE.chilpa
+      - install -Dm644 _pkg/THIRD-PARTY-LICENSES.txt /app/share/licenses/io.github.aclater.Chiltuipa/THIRD-PARTY-LICENSES.txt
+      - install -Dm644 _pkg/README.md /app/share/doc/io.github.aclater.Chiltuipa/README.md
+      - install -Dm644 _pkg/io.github.aclater.Chiltuipa.metainfo.xml /app/share/metainfo/io.github.aclater.Chiltuipa.metainfo.xml
     sources:
       - type: dir
         path: chilpa-src
