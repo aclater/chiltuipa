@@ -79,14 +79,17 @@ impl App {
                 self.repeat = self.api.repeat();
             }
             "playback.favorite" => {
-                self.api.like_playing();
-                self.marks = None;
+                self.like_playing_said();
             }
             "playback.seekForward" | "focus.seekForward" => self.nudge(5.0),
             "playback.seekBack" | "focus.seekBack" => self.nudge(-5.0),
             "focus.seekForwardLong" => self.nudge(10.0),
             "focus.seekBackLong" => self.nudge(-10.0),
-            "settings.set" => self.set(args["key"].as_str().unwrap_or_default(), argument.unwrap_or_default()),
+            "settings.set" => {
+                self.set(args["key"].as_str().unwrap_or_default(), argument.unwrap_or_default());
+                // A setting may be the switch for ratings: read the marks and the switch again.
+                self.marks = None;
+            }
             "library.filter" => self.apply_filter(argument.unwrap_or_default()),
             "nav.go" => match argument.unwrap_or_default() {
                 "album" => {

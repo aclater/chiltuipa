@@ -81,6 +81,7 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `/` | search; `n` and `N` go to the next and previous result |
 | `Space` | play or pause |
 | `a`, `o`, `f` | for the marked track: add to the queue, menu, like |
+| `*` then `0` to `5` | rate the track (0 or the same number again clears it; Esc cancels) |
 | `q`, `z` | show the queue, full-screen view |
 | `?` | all keys |
 | `:` | command line |
@@ -105,7 +106,7 @@ The rpm and deb version uses Chilpa's own data folder in place, so it shows the 
 
 ## What is missing
 
-Settings, playlists, folders, genres, ratings and translations are not there. It plays, searches, queues and shows covers; it is not a replacement for Chilpa.
+Settings, playlists, folders, genres and translations are not there. Stars can be set, cleared and seen on a track; sorting and filtering by them are not there yet. It plays, searches, queues and shows covers; it is not a replacement for Chilpa.
 
 ## Made for everybody
 
