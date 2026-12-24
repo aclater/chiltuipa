@@ -88,7 +88,7 @@ impl App {
         for (at, section) in sections.iter().enumerate() {
             let (kind, limit) = match section.request(ROWS) {
                 Request::Albums { kind, limit } => (kind, limit),
-                Request::Tracks { limit } => ("mostPlayed", limit),
+                Request::Tracks { limit } => (section.spec.source, limit),
                 Request::Playlists { .. } => ("", 0),
             };
             let tell = self.home.tell.clone();
@@ -124,6 +124,21 @@ impl App {
         false
     }
 
+    /// The heading of a section, from the catalog; literals, so that the extractor sees them.
+    fn title(&self, section: &Section) -> String {
+        match section.spec.id {
+            "library.recentlyPlayed" => self.api.t("Recently played albums in the library"),
+            "library.recentlyAdded" => self.api.t("Recently added albums"),
+            "library.mostPlayed" => self.api.t("Most played tracks"),
+            _ => String::new(),
+        }
+    }
+
+    /// True when every section is turned off, so an empty page is the choice and not an empty library.
+    pub fn home_all_off(&self) -> bool {
+        self.home.sections.is_empty()
+    }
+
     /// The page's rows from the shelves as they are now.
     fn build_home(&mut self, visit: u64) {
         // Until the first answer the page says it is reading, as every page does.
@@ -133,7 +148,7 @@ impl App {
         let mut rows: Vec<Item> = Vec::new();
         for (section, shelf) in self.home.sections.iter().zip(&self.home.shelves) {
             if let Some(shelf) = shelf {
-                rows.extend(items(&self.api.t(section.spec.title), shelf));
+                rows.extend(items(&self.title(section), shelf));
             }
         }
         let Some(page) = self.pages.get_mut(&visit) else { return };
@@ -148,8 +163,10 @@ fn keep_cursor(page: &mut Page, rows: Vec<Item>) {
         Rows::Mixed(old) => old.get(page.cursor).cloned(),
         _ => None,
     };
+    // An album may be in two shelves: the nearest row of the same record, so the cursor does not jump to the first shelf.
     if let Some(on) = before {
-        if let Some(at) = rows.iter().position(|row| same(row, &on)) {
+        let old = page.cursor;
+        if let Some(at) = (0..rows.len()).filter(|at| same(&rows[*at], &on)).min_by_key(|at| at.abs_diff(old)) {
             page.cursor = at;
         }
     }
@@ -193,6 +210,24 @@ mod tests {
         assert!(items("x", &HomeRows::Albums(Vec::new())).is_empty());
         assert!(items("x", &HomeRows::Tracks(Vec::new())).is_empty());
         assert!(items("x", &HomeRows::Json("[]".into())).is_empty());
+    }
+
+    #[test]
+    fn an_album_in_two_shelves_keeps_the_cursor_in_the_shelf_it_was_in() {
+        let two = |first: &[i64], second: &[i64]| -> Vec<Item> {
+            let mut rows = items("First", &HomeRows::Albums(first.iter().map(|i| album(*i, "t")).collect()));
+            rows.extend(items("Second", &HomeRows::Albums(second.iter().map(|i| album(*i, "t")).collect())));
+            rows
+        };
+        // Album 5 is row 1 of the first shelf and row 6 of the second.
+        let mut page = Page { rows: Rows::Mixed(two(&[5, 1], &[2, 3, 5])), cursor: 6, ..Page::default() };
+        keep_cursor(&mut page, two(&[5, 1], &[2, 3, 5]));
+        assert_eq!(page.cursor, 6, "the same row, not the first shelf");
+        keep_cursor(&mut page, two(&[5, 1], &[9, 2, 3, 5]));
+        assert_eq!(page.cursor, 7, "the second shelf moved one down and the cursor with it");
+        page.cursor = 1;
+        keep_cursor(&mut page, two(&[9, 5, 1], &[2, 5]));
+        assert_eq!(page.cursor, 2, "in the first shelf it stays in the first shelf");
     }
 
     #[test]

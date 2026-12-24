@@ -140,7 +140,7 @@ impl App {
                 (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
-                (":start home | albums".to_string(), "Choose the page the program opens on".to_string()),
+                (":start home | albums".to_string(), self.api.t("Choose the page the program opens on")),
             ]);
             self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0 });
             return;
@@ -176,14 +176,17 @@ impl App {
                 }
                 _ => Some(Err("keyline on or keyline off".into())),
             },
-            "start" => match chilpa_home::Start::parse(rest).filter(|s| matches!(s, chilpa_home::Start::Home | chilpa_home::Start::Albums)) {
+            "start" => match chilpa_home::Start::parse(rest) {
                 Some(start) => {
                     self.config.start = start;
-                    self.config.save();
-                    self.notice = format!("The program opens on the {} page next time", start.name());
+                    self.notice = match (self.config.save(), start) {
+                        (false, _) => self.api.t("The choice of the first page could not be saved"),
+                        (true, chilpa_home::Start::Home) => self.api.t("The program opens on the home page next time"),
+                        (true, chilpa_home::Start::Albums) => self.api.t("The program opens on the albums page next time"),
+                    };
                     Some(Ok(()))
                 }
-                None => Some(Err("start home or start albums".into())),
+                None => Some(Err(self.api.t("start home or start albums"))),
             },
             _ => None,
         }

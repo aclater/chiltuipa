@@ -35,8 +35,7 @@ impl Config {
             let Some((key, value)) = line.split_once('=') else { continue };
             match key.trim() {
                 "keyline" => config.keyline = !matches!(value.trim(), "off" | "false" | "no" | "0"),
-                // "left" (the page you left) is a later slice and is read as home.
-                "start" => config.start = Start::parse(value).filter(|s| *s == Start::Albums).unwrap_or_default(),
+                "start" => config.start = Start::parse(value).unwrap_or_default(),
                 _ => {}
             }
         }
@@ -47,12 +46,13 @@ impl Config {
         format!("keyline = {}\nstart = {}\n", if self.keyline { "on" } else { "off" }, self.start.name())
     }
 
-    pub fn save(&self) {
-        let Some(path) = Self::path() else { return };
+    /// Writes the file; false when it could not be written.
+    pub fn save(&self) -> bool {
+        let Some(path) = Self::path() else { return false };
         if let Some(folder) = path.parent() {
             let _ = std::fs::create_dir_all(folder);
         }
-        let _ = std::fs::write(path, self.write());
+        std::fs::write(path, self.write()).is_ok()
     }
 }
 

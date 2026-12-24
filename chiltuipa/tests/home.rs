@@ -24,6 +24,20 @@ fn home(color: bool) -> App {
     app(color, false)
 }
 
+/// The rows of the page as plain lines: a heading, an album or a track each.
+fn lines(app: &mut App) -> Vec<String> {
+    let Rows::Mixed(items) = &app.page().rows else { panic!("the page has no rows") };
+    items.iter().map(|item| match item {
+        Item::Heading(title) => format!("# {title}"),
+        Item::Album(album) => format!("album {}", album.title),
+        Item::Track { row, .. } => format!("track {}", row.title),
+        _ => "other".to_string(),
+    }).collect()
+}
+
+const EXPECT_FIRST: [&str; 3] = ["# Recently added albums", "album Morning Field", "album Stones"];
+const EXPECT_ONE: [&str; 2] = ["# Recently added albums", "album Morning Field"];
+
 fn shows(screen: &str, words: &[&str]) {
     for word in words {
         assert!(screen.contains(word), "{word:?} is not on\n{screen}");
@@ -42,6 +56,7 @@ fn the_program_opens_on_the_home_page_with_what_came_in() {
     // The cursor is on the first album, not on the heading.
     assert_eq!(app.page().cursor, 1);
     assert!(matches!(app.item(1), Some(Item::Album(_))));
+    assert_eq!(lines(&mut app), EXPECT_FIRST);
 }
 
 #[test]
@@ -99,15 +114,16 @@ fn the_choice_of_chilpa_decides_the_sections_and_their_size() {
     app.api.remember_preference(chilpa_home::PREFERENCE, kept);
     drop(app);
     let mut app = app_again();
-    let Rows::Mixed(items) = &app.page().rows else { panic!("not read") };
-    assert_eq!(items.len(), 2, "one heading and one row of size 1");
+    assert_eq!(lines(&mut app), EXPECT_ONE, "one heading and one row of size 1");
     assert_eq!(app.api.preference(chilpa_home::PREFERENCE).as_deref(), Some(kept), "the choice was not written to");
     // Everything off: the page says so, in words.
     let off = r#"[{"id":"library.recentlyAdded","enabled":false,"size":0,"mode":""},{"id":"library.recentlyPlayed","enabled":false,"size":0,"mode":""},{"id":"library.mostPlayed","enabled":false,"size":0,"mode":""}]"#;
     app.api.remember_preference(chilpa_home::PREFERENCE, off);
     drop(app);
     let mut app = app_again();
-    shows(&settle(&mut app, 80, 24), &["Nothing here"]);
+    let screen = settle(&mut app, 80, 24);
+    assert_eq!(screen.lines().nth(1).map(str::trim), Some("Nothing here"), "all sections off is the choice, not an empty library:\n{screen}");
+    assert!(!screen.contains("No music yet"), "{screen}");
 }
 
 fn app_again() -> App {
@@ -122,6 +138,8 @@ fn an_idle_page_is_not_redrawn() {
     let mut app = home(false);
     settle(&mut app, 80, 24);
     // The first answers of the sections may still be on their way; once they are in, it is quiet.
+    // Every answer of a section comes from one read that was asked for when the page opened,
+    // and a read that is slow on a busy machine still lands within a second of the last one.
     // Quiet for a whole second first: on a busy machine an answer may land late.
     let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
     let mut quiet = std::time::Instant::now();
@@ -153,11 +171,15 @@ fn the_first_page_can_be_chosen_with_a_command_and_is_kept_in_the_own_config() {
     let _turn = turn();
     let mut app = app(false, false);
     let own = chiltuipa::config::Config::path().expect("a config folder");
-    for (typed, kept) in [("start home", "start = home"), ("start albums", "start = albums")] {
+    for (typed, kept, said) in [
+        ("start home", "start = home", "The program opens on the home page next time"),
+        ("start albums", "start = albums", "The program opens on the albums page next time"),
+    ] {
         for step in [":", typed, "\n"] {
             press(&mut app, step);
         }
         settle(&mut app, 80, 24);
+        assert_eq!(app.notice, said);
         let text = std::fs::read_to_string(&own).unwrap();
         assert!(text.lines().any(|l| l == kept), "{typed}: {text}");
     }
