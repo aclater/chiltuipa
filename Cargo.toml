@@ -11,7 +11,9 @@ rust-version = "1.96"
 chilpa-api = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b", version = "0.1.5" }
 
 # Chilpa's own [patch.crates-io] is not read from a git dependency, so the same
-# five vendored crates are named here, at the same commit (docs/dependencies.md).
+# five vendored crates are named here, at the same commit. Chilpa also patches
+# qt-build-utils, which only its Qt window uses and chilpa-api does not link.
+# The job "pin agrees" checks that the pin and this list stay in step with Chilpa.
 [patch.crates-io]
 oxideav-core = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
 symphonia-format-isomp4 = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
