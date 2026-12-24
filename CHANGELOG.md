@@ -10,6 +10,8 @@ All notable changes are documented here. The format follows
 
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.
+- `chilpa-copies`: the copies of an album as one entry, with the best copy chosen by a written
+  rule (core crate, no terminal part yet; part of #5).
 
 ## 0.1.0 (demo)
 

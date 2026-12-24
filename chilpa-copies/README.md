@@ -1,0 +1,29 @@
+# chilpa-copies
+
+The copies of an album as one entry, and the best copy of it. Plain rows in, plain data out: no terminal code, no I/O, no Chilpa crate. Named like Chilpa's core crates so that Chilpa could take it as it is; it is not Chilpa's and is not published (`publish = false`).
+
+## What it does
+
+`group(&[Track]) -> Vec<Album>`. Each `Album` holds its `Copy`s, best first. A copy is one folder in one format (or the folders of the discs of one set, or an SACD image with its extracted files). `pick(&album, remembered_id)` gives the copy the listener chose, or the best one when none was chosen or the chosen one is gone. Remembering the choice is the caller's: the copy `id` (folder and format) is what to store.
+
+- Same album: title and credit compared with case, punctuation and apostrophes ignored, edition and format notes dropped (`Deluxe Edition`, `Remastered`, `[24-96]`, `[SACD]`, `(Disc 1)`), a leading year and "the" dropped. Live and remix notes are kept: another record. This mirrors `album_group` in `chilpa-library` (kept in step by hand) and adds disc markers and apostrophes.
+- Album artist missing: the other files of the folder decide; a folder with several artists and no place twice is a compilation (`Various Artists`, `V.A.` and the like are one credit); a guest (`feat. ...`) is not part of the credit.
+- One copy: one folder and one format. Formats in a folder that hold different places of the record (a bonus track, a second disc) are one copy; formats that hold the same place are separate copies. Disc folders (`CD1`, `Disc 2`, `Album CD2`) belong to the folder of the set. Parts in different folders that share no disc (disc 1 in FLAC, disc 2 in DSD) are one copy, as good as its weakest disc.
+- SACD image: its tracks and the extracted files in or under its folder are one copy. The extracted file is in `tracks`; the image's track of the same song is in `also`. Every track is in exactly one of `tracks` or `also`.
+- Best copy (`compare`, best first, each step only when the one before is level): not partial before partial (fewer than 3/4 of the tracks of the fullest copy); higher grade (tier DSD > hi-res > lossless > lossy > unknown, the order of Chilpa's quality icon; then bit depth; then sample rate; lossy files are their tier alone); more tracks; smaller id.
+
+## What it does not cover
+
+- What an output can play. DSD ranks over PCM here, as in Chilpa's tiers; a caller that knows its output cannot play DSD takes `copies` and picks by its own rule.
+- Anything beyond what the tags and paths say: no fingerprints, no durations, no MusicBrainz. Two different albums spelled the same, by the same artist, in different folders are one album. A track with no album tag is one entry for each folder.
+- Albums whose title differs by more than the notes above (a translated title, "&" against "and", a different Unicode form of the same letters).
+- An extracted SACD in a folder that is neither the image's folder nor under it is its own copy.
+- Reading the library or the files, the choice's storage, drawing, and the text a user reads (the crate returns data; there is no user-visible string, so no `chilpa_i18n`).
+
+## Needed from Chilpa
+
+Nothing at build time. The terminal part reads `chilpa_api::TrackRow` and fills `Track` (`quality.tier` is `Tier` of `chilpa_api::Quality`, same order).
+
+## How it is tested
+
+`cargo test -p chilpa-copies`: unit tests of the spelling and ranking rules (tables), fixtures of tag mess in `tests/fixtures`, and property tests (`proptest`): the answer does not depend on the order of the rows, every track is once in the answer, different albums are never merged, one album is never split, every copy is found and the order is `compare`'s. `proptest` is a dev-dependency Chilpa's lock does not have; it is only for the tests.
