@@ -45,11 +45,21 @@ fn the_cursor_stays_on_outputs_between_the_ends() {
 fn the_page_repeats_what_the_engine_said_and_marks_in_words() {
     let mut p = page();
     let (lines, at) = p.lines(20);
-    let text = format!("{lines:?}");
-    assert!(text.contains("not here: jackd is not running"), "{text}");
-    assert!(text.contains("[depends]") && text.contains("in use"), "{text}");
-    assert!(matches!(lines[at.unwrap()], Line::Row { selected: true, .. }));
-    assert!(p.summary().contains("ALSA · direct"));
+    let row = |selected: bool, text: &str, marks: &str| Line::Row { selected, text: text.into(), marks: marks.into() };
+    assert_eq!(
+        lines,
+        vec![
+            Line::Heading("ALSA (Chilpa says: exact)".into()),
+            row(false, "A · usb [exact]", ""),
+            row(true, "B · usb [exact]", "in use"),
+            Line::Heading("JACK (not here: jackd is not running)".into()),
+            Line::Heading("PipeWire (Chilpa says: depends)".into()),
+            Line::Note("shared with other programs".into()),
+            row(false, "C · usb [depends]", ""),
+        ]
+    );
+    assert_eq!(at, Some(2));
+    assert_eq!(p.summary(), "In use: B · ALSA · direct");
 }
 
 #[test]
@@ -79,4 +89,36 @@ fn an_update_keeps_the_cursor_on_the_same_output() {
     g[0].outputs.remove(0);
     p.update(g, "c".into(), Default::default());
     assert_eq!(p.current().unwrap().id, "c");
+}
+
+#[test]
+fn enter_on_an_empty_list_says_so() {
+    let mut p = Model::new(vec![], String::new(), Default::default());
+    assert_eq!(p.input(Input::Enter), Request::Nothing);
+    assert_eq!(p.notice, "There is no output to use.");
+}
+
+#[test]
+fn when_the_output_under_the_cursor_goes_away_the_cursor_moves_to_the_one_in_use_and_says_so() {
+    let mut p = page();
+    p.input(Input::Down);
+    assert_eq!(p.current().unwrap().id, "c");
+    let mut g = groups();
+    g[2].outputs.clear();
+    p.update(g, "b".into(), Default::default());
+    assert_eq!(p.current().unwrap().id, "b");
+    assert_eq!(p.notice, "The output you were on is gone; the cursor is now on \"B\".");
+    // Nothing is left to stand on.
+    let mut q = page();
+    q.update(vec![], String::new(), Default::default());
+    assert!(q.current().is_none());
+    assert_eq!(q.notice, "The output you were on is gone.");
+}
+
+#[test]
+fn an_update_that_keeps_the_output_says_nothing() {
+    let mut p = page();
+    p.update(groups(), "b".into(), Default::default());
+    assert_eq!(p.notice, "");
+    assert_eq!(p.current().unwrap().id, "b");
 }

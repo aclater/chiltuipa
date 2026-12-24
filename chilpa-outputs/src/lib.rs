@@ -120,14 +120,30 @@ impl Model {
         self.groups = groups;
         self.chosen = chosen;
         self.route = route;
-        let at = keep.and_then(|id| self.items().position(|i| i.id == id));
-        self.cursor = at.or(if self.count() > 0 { Some(0) } else { None });
+        let at = keep.as_ref().and_then(|id| self.items().position(|i| i.id == *id));
+        // The output under the cursor went away: go to the one in use (or the first) and say so, so Enter never picks a device that was not seen.
+        let fallback = self.items().position(|i| i.id == self.chosen).or(if self.count() > 0 { Some(0) } else { None });
+        self.cursor = at.or(fallback);
+        if keep.is_some() && at.is_none() {
+            self.notice = match self.current() {
+                Some(item) => t_args("The output you were on is gone; the cursor is now on \"{}\".", &[&item.label]),
+                None => t("The output you were on is gone."),
+            };
+        }
     }
 
     pub fn input(&mut self, input: Input) -> Request {
         let last = self.count().saturating_sub(1);
         let jump = self.room.max(1);
-        let Some(at) = self.cursor else { return if input == Input::Esc { Request::Close } else { Request::Nothing } };
+        let Some(at) = self.cursor else {
+            if input == Input::Esc {
+                return Request::Close;
+            }
+            if input == Input::Enter {
+                self.notice = t("There is no output to use.");
+            }
+            return Request::Nothing;
+        };
         match input {
             Input::Esc => return Request::Close,
             Input::Up => self.cursor = Some(at.saturating_sub(1)),

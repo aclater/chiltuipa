@@ -2,52 +2,78 @@
 //! what it asks through the facade.
 //!
 //! Invariants: the page is `Some` exactly while it is open and then takes
-//! every key; a choice goes through `use_output_as_chosen`, so the facade
-//! alone writes Chilpa's settings and moves what is playing; while the page
-//! is open the facade keeps the list current (`watch_outputs`); a failure to
-//! list outputs is kept in `outputs_trouble` and drawn in the bar.
+//! every key it uses; a key it does not use leaves it open, and the quit
+//! chords pass through; a choice goes through `use_output_as_chosen`, so the
+//! facade alone writes Chilpa's settings and moves what is playing; the
+//! facade watches the outputs only while the page is open (`close_outputs`
+//! is the one place that ends it); a failure to list outputs is kept in
+//! `outputs_trouble` and drawn in the bar.
 
 use super::App;
 use chilpa_outputs::{Model, Request};
-use crossterm::event::KeyEvent;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
     pub(super) fn open_outputs(&mut self) {
         self.sheet = None;
         self.menu = None;
         self.queue = None;
+        self.outputs_asked = None;
         self.api.watch_outputs(true);
+        self.outputs_watched = true;
         let (chosen, _) = self.api.chosen_output();
         self.outputs = Some(Model::new(chilpa_outputs::read(&self.api), chosen, self.api.output_route()));
     }
 
+    /// Closes the page and lets the facade stop watching the devices.
+    pub(super) fn close_outputs(&mut self) {
+        self.outputs = None;
+        self.outputs_asked = None;
+        self.api.watch_outputs(false);
+        self.outputs_watched = false;
+    }
+
+    /// Whether a key leaves the open page alone: the global quit chords, so the program can always be left.
+    pub fn outputs_passes(&mut self, event: &KeyEvent) -> bool {
+        use chilpa_api::{Pressed, Scope};
+        if event.code == KeyCode::Char('c') && event.modifiers == KeyModifiers::CONTROL {
+            return true;
+        }
+        let chord = event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+        chord && matches!(self.pressed(if self.immersive { Scope::Immersive } else { Scope::Window }, event), Pressed::Run("nav.quit"))
+    }
+
     pub(super) fn outputs_key(&mut self, event: KeyEvent) {
-        let (Some(input), Some(mut page)) = (chilpa_tui_outputs::input(event), self.outputs.take()) else { return };
+        let Some(input) = chilpa_tui_outputs::input(event) else { return };
+        let Some(mut page) = self.outputs.take() else { return };
         match page.input(input) {
             Request::Nothing => {}
-            Request::Close => {
-                self.api.watch_outputs(false);
-                return;
-            }
+            Request::Close => return self.close_outputs(),
             Request::Use(id) => {
                 let name = page.current().map(|i| i.label.clone()).unwrap_or_default();
                 self.api.use_output_as_chosen(&id);
                 self.outputs_seen = u64::MAX;
                 page.notice = chilpa_i18n::t_args("Asked Chilpa to use \"{}\".", &[&name]);
+                // An error already showing belongs to something before this choice.
+                self.outputs_asked = Some((id, name, self.now.error.clone()));
             }
         }
         self.outputs = Some(page);
     }
 
     /// The lists, the choice and the route again, from the facade; what the engine said about the last choice goes under the list.
-    pub(super) fn outputs_refresh(&mut self) {
+    pub fn outputs_refresh(&mut self) {
         let (chosen, _) = self.api.chosen_output();
         let (groups, route, error) = (chilpa_outputs::read(&self.api), self.api.output_route(), self.now.error.clone());
-        if let Some(page) = &mut self.outputs {
-            page.update(groups, chosen, route);
-            if !error.is_empty() {
-                page.notice = error;
-            }
+        let Some(page) = &mut self.outputs else { return };
+        page.update(groups, chosen.clone(), route);
+        let Some((id, name, stale)) = self.outputs_asked.clone() else { return };
+        if !error.is_empty() && error != stale {
+            page.notice = error;
+            self.outputs_asked = None;
+        } else if chosen == id {
+            page.notice = chilpa_i18n::t_args("Now using \"{}\".", &[&name]);
+            self.outputs_asked = None;
         }
     }
 }

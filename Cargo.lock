@@ -981,6 +981,7 @@ dependencies = [
 name = "chilpa-tui-outputs"
 version = "0.1.0"
 dependencies = [
+ "chilpa-i18n",
  "chilpa-outputs",
  "crossterm",
  "ratatui",
