@@ -40,7 +40,7 @@ for wanted in '^shared=.*network' '^sockets=.*pulseaudio' '^org\.freedesktop\.Re
 done
 
 say "network: a server on the machine is reached from the sandbox"
-X '(ncat -l 127.0.0.1 8089 --send-only -c "printf \"HTTP/1.0 200 OK\\r\\n\\r\\nserver-says-hello\"" >/dev/null 2>&1 &) ; sleep 1'
+X '(ncat -lk 127.0.0.1 8089 -c "printf \"HTTP/1.0 200 OK\\r\\n\\r\\nserver-says-hello\"" >/dev/null 2>&1 &) ; sleep 1'
 answer=$(X "flatpak run --command=bash $id -c 'exec 3<>/dev/tcp/127.0.0.1/8089; printf \"GET / HTTP/1.0\\r\\n\\r\\n\" >&3; cat <&3'" 2>&1)
 echo "$answer" | tail -2
 echo "$answer" | grep -q server-says-hello && ok "the sandbox reached the server" || bad "no network in the sandbox"
