@@ -31,6 +31,7 @@ for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 %{_s
 %files
 %{_bindir}/chilpa-tui
 %doc %{_docdir}/%{name}/README.md
+%dir %{_licensedir}/%{name}
 %license %{_licensedir}/%{name}/LICENSE
 %license %{_licensedir}/%{name}/LICENSE.chilpa
 %license %{_licensedir}/%{name}/THIRD-PARTY-LICENSES.txt

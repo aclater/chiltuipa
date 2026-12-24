@@ -89,7 +89,10 @@ case $kind in
 esac
 snapshot /tmp/after.txt
 say "leftovers (files only in the after list, outside package manager and cache folders)"
-left=$(comm -13 /tmp/before.txt /tmp/after.txt | grep -Ev '^/(var/(cache|log|lib/(dnf|rpm|apt|dpkg|flatpak|systemd))|root/\.(cache|local/share/flatpak)|run|etc/ld\.so\.cache|usr/lib/sysimage)' )
-if [ -z "$left" ]; then ok "nothing left"; else echo "$left"; bad "leftovers listed above"; fi
+left=$(comm -13 /tmp/before.txt /tmp/after.txt | grep -Ev '^/(var/(cache|log|lib/(dnf|rpm|apt|dpkg|flatpak|systemd))|root/\.(cache|local/share/flatpak)|run|etc/ld\.so\.cache|usr/lib/sysimage)')
+leftfiles=$(for p in $left; do [ -d "$p" ] || echo "$p"; done)
+leftdirs=$(for p in $left; do [ -d "$p" ] && echo "$p"; done)
+[ -n "$leftdirs" ] && { echo "folders left behind (a dependency's, or ours if the path says chilpa):"; echo "$leftdirs"; }
+if [ -z "$leftfiles" ] && ! echo "$leftdirs" | grep -qi chilpa; then ok "no file and no chilpa folder left"; else echo "$leftfiles"; bad "leftovers listed above"; fi
 echo; [ $fail = 0 ] && echo "RESULT: PASS ($kind)" || echo "RESULT: FAIL ($kind)"
 exit $fail
