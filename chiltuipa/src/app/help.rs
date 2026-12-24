@@ -18,6 +18,10 @@ impl App {
     /// way to leave is on every one.
     pub fn hints(&mut self) -> String {
         let quit = format!("quit {} or :q", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
+        if self.outputs.is_some() {
+            let quit = format!("quit {}", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
+            return format!("↑↓ move · Enter use · Esc close · {quit}");
+        }
         if self.sheet.is_some() {
             return format!("↑↓ scroll · Esc close · {quit}");
         }

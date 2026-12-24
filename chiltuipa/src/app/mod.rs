@@ -17,6 +17,7 @@ mod help;
 mod input;
 mod lists;
 mod mouse;
+mod outputs;
 mod pages;
 mod queue_edit;
 mod rating;
@@ -58,6 +59,12 @@ pub struct App {
     pub command: Option<CommandLine>,
     pub sheet: Option<Sheet>,
     pub menu: Option<Menu>,
+    /// The outputs page while it is open; it takes every key.
+    pub outputs: Option<chilpa_outputs::Model>,
+    /// Why Chilpa could not list the outputs, when it could not; drawn in the bar.
+    pub outputs_trouble: String,
+    /// Whether the facade was told to keep the outputs current: true exactly while the page is open.
+    pub outputs_watched: bool,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -103,6 +110,8 @@ pub struct App {
     lyrics_seen: u64,
     volume_seen: u64,
     outputs_seen: u64,
+    /// The choice made on the outputs page and the error showing then, until the engine answers: (id, name, stale error).
+    outputs_asked: Option<(String, String, String)>,
     scan_seen: u64,
     /// The folder `:add` is reading, until the scan ends and the bar says so.
     reading: Option<std::path::PathBuf>,
@@ -143,6 +152,9 @@ impl App {
             command: None,
             sheet: None,
             menu: None,
+            outputs: None,
+            outputs_trouble: String::new(),
+            outputs_watched: false,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),
@@ -174,6 +186,7 @@ impl App {
             lyrics_seen: 0,
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,
+            outputs_asked: None,
             scan_seen: u64::MAX,
             reading: None,
         };

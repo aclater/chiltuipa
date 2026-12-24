@@ -87,7 +87,11 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         return immersive(frame, app, &look, area);
     }
     tabs(frame, app, &look, top);
-    if app.sheet.is_some() {
+    if let Some(outputs) = &mut app.outputs {
+        let looks = chilpa_tui_outputs::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
+        chilpa_tui_outputs::draw(frame, body, outputs, &looks, fit);
+        app.room = usize::from(body.height.saturating_sub(2));
+    } else if app.sheet.is_some() {
         sheet(frame, app, &look, body);
     } else {
         page(frame, app, &look, body);
@@ -332,7 +336,7 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     }
     text = Rect { x: text.x + 1, width: text.width - 2, ..text };
     let width = usize::from(text.width);
-    let trouble = [if app.rating_waits() { &app.notice } else { &app.now.error }, &app.notice, &app.scan].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_default();
+    let trouble = [if app.rating_waits() { &app.notice } else { &app.now.error }, &app.outputs_trouble, &app.notice, &app.scan].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_default();
     let mut lines = vec![];
     if app.now.path.is_empty() {
         lines.push(Line::styled("Nothing playing", look.dim));

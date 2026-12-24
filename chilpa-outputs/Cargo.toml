@@ -1,0 +1,13 @@
+[package]
+name = "chilpa-outputs"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The outputs page as data: Chilpa's audio stacks and their outputs, which one is chosen, and what Chilpa itself says about each. No terminal code."
+# Named like Chilpa's crates so that Chilpa could take it as it is; it is not Chilpa's and is never published.
+publish = false
+
+[dependencies]
+chilpa-api.workspace = true
+chilpa-i18n.workspace = true
