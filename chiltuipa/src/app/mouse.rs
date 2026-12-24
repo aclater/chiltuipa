@@ -148,10 +148,13 @@ impl App {
         // A line being typed, a menu or a sheet is answered by its own keys.
         let Some(act) = act.filter(|_| self.command.is_none() && self.menu.is_none() && self.sheet.is_none()) else { return false };
         match act {
-            Act::Select(row) => self.select(row),
-            Act::Open(row) => {
+            Act::Select(row) => {
                 self.select(row);
-                self.list("play");
+            }
+            Act::Open(row) => {
+                if self.select(row) {
+                    self.list("play");
+                }
             }
             Act::Tab(at) => {
                 if at < self.tabs.routes().len() {
@@ -183,10 +186,12 @@ impl App {
         true
     }
 
-    /// The cursor on a row, as the arrow keys put it. A heading is not a row.
-    fn select(&mut self, row: usize) {
-        if row < self.page().rows.len() && !matches!(self.item(row), None | Some(Item::Heading(_))) {
+    /// The cursor on a row, as the arrow keys put it; false for a heading, which is not a row.
+    fn select(&mut self, row: usize) -> bool {
+        let is_row = row < self.page().rows.len() && !matches!(self.item(row), None | Some(Item::Heading(_)));
+        if is_row {
             self.page().move_to(row, 1);
         }
+        is_row
     }
 }
