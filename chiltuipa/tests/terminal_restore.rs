@@ -80,7 +80,7 @@ impl Job {
         let pane = Pane { socket: root.join("tmux") };
         let started = pane.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "chilpa", "-x", "80", "-y", "24", "env PS1='$ ' bash --norc --noprofile -i"]);
         assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
-        pane.wait("$ ");
+        pane.wait("$");
         let command = format!(
             "sh -c 'echo $$ > {0}/pid; exec env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 XDG_CONFIG_HOME={0}/config XDG_DATA_HOME={0}/data XDG_CACHE_HOME={0}/cache {1} --output file:capture --log {0}/log'; echo left with $?",
             root.display(), env!("CARGO_BIN_EXE_chiltuipa")

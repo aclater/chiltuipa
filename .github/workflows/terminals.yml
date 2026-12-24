@@ -10,6 +10,8 @@
 # "terminals: xterm (sixel)" and "terminals: VTE (xfce4-terminal)". The kitty and
 # foot jobs are not to be required: they depend on a graphics stack and on a
 # compositor with no screen.
+# The build is cached with actions/cache and not Swatinem/rust-cache: the
+# dependency review rejects the latter's licence (LGPL-3.0) in a new file.
 name: terminals
 
 on:
@@ -43,10 +45,16 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/install-deps.sh
       - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
-          shared-key: terminals
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: terminals-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            terminals-${{ hashFiles('Cargo.lock') }}-
+            terminals-
       # The three test programs are built only with this feature, which also
       # makes the window panic on request, to see the terminal put back. Without
       # it cargo says so, and the job fails.
@@ -63,10 +71,16 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/install-deps.sh
       - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
-          shared-key: terminals
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: terminals-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            terminals-${{ hashFiles('Cargo.lock') }}-
+            terminals-
       # Every test that is ignored for a fault in the program has to fail. One
       # that passes means the fault is fixed: remove its #[ignore].
       - name: the ignored tests still fail
@@ -104,10 +118,16 @@ jobs:
           # shellcheck disable=SC2086
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends xvfb xdotool $TERMINAL_PACKAGES
       - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
-          shared-key: terminals-bin
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: emulators-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            emulators-${{ hashFiles('Cargo.lock') }}-
+            emulators-
       - run: cargo build --locked -p chiltuipa
       - name: probe and a session in the terminal
         env:

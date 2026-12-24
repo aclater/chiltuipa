@@ -24,12 +24,22 @@ export HOME="$work" XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XD
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 CHILPA_CAPTURE_REALTIME=1
 unset DISPLAY WAYLAND_DISPLAY
 stty -g > termios.before
+stty -a > stty.before
+# What the terminal says to the question every terminal answers (for the log).
+saved=$(stty -g)
+stty raw -echo
+printf '\033[c' > /dev/tty
+IFS= read -r -s -t 3 -d c reply < /dev/tty
+stty "$saved"
+printf '%s\n' "$reply" | cat -v > da.txt
 "$bin" --probe > /dev/tty
 echo $? > probe.status
 stty -g > termios.probe
+stty -a > stty.probe
 "$bin" --output file:capture --log "$work/log"
 echo $? > status
 stty -g > termios.after
+stty -a > stty.after
 # Which modes the terminal has now, asked of it (DECRQM): 1 is set, 2 is reset.
 saved=$(stty -g)
 stty raw -echo
@@ -110,6 +120,9 @@ echo "--- log"
 cat "$work/log" 2> /dev/null || true
 echo "--- terminal"
 cat "$work/terminal.log"
+echo "--- device attributes: $(cat "$work/da.txt" 2> /dev/null)"
+diff "$work/stty.before" "$work/stty.probe" > "$work/stty.diff" 2>&1 || { echo "--- stty before and after --probe"; cat "$work/stty.diff"; }
+diff "$work/stty.before" "$work/stty.after" > "$work/stty.diff" 2>&1 || { echo "--- stty before and after the session"; cat "$work/stty.diff"; }
 echo "--- checks"
 grep -a 'chiltuipa: terminal=' "$work/log" > /dev/null 2>&1 || fail "the program never said what the terminal is"
 grep -aE "chiltuipa: $expect" "$work/log" > /dev/null 2>&1 || fail "its line about the terminal does not match $expect"
