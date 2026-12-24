@@ -20,6 +20,13 @@ const BESIDE_FROM: u16 = 64;
 /// The cover next to what plays, in cells.
 const THUMB: (u16, u16) = (8, 4);
 
+/// Puts the terminal cursor at the start of a row. A screen reader follows the cursor, so it must sit
+/// on the selected row of a list (#99). The one place that does this.
+fn focus(frame: &mut Frame, row: Rect) {
+    let x = (row.x + 2).min(row.right().saturating_sub(1));
+    frame.set_cursor_position((x, row.y));
+}
+
 struct Look {
     accent: Style,
     dim: Style,
@@ -224,7 +231,9 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 left = if numbered && track.number > 0 { format!("{:>2}  {}", track.number, track.title) } else { track.title };
                 if !numbered { under = track.artist; }
                 let heart = if app.favorite(track.id) { "♥ " } else { "" };
-                right = format!("{heart}{}  {:>5}", if width >= 44 { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
+                let stars = app.stars(track.id).compact();
+                let stars = if stars.is_empty() { stars } else { format!("{stars} ") };
+                right = format!("{stars}{heart}{}  {:>5}", if width >= 44 { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
             }
             Item::Edition { label, detail, .. } => {
                 left = label;
@@ -244,6 +253,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         let rest = room.saturating_sub(name);
         let under = if rest > 6 && !under.is_empty() { format!("  {}", fit(&under, rest - 2)) } else { " ".repeat(rest) };
         let (style, dim) = if at == cursor { (look.chosen, look.chosen) } else { (style, look.dim) };
+        if at == cursor { focus(frame, row); }
         frame.render_widget(Line::from(vec![
             Span::styled(format!("{mark} "), if at == cursor { style } else { look.accent }),
             Span::styled(fit(&left, name), style),
@@ -320,7 +330,7 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     }
     text = Rect { x: text.x + 1, width: text.width - 2, ..text };
     let width = usize::from(text.width);
-    let trouble = [&app.now.error, &app.notice, &app.scan].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_default();
+    let trouble = [if app.rating_waits() { &app.notice } else { &app.now.error }, &app.notice, &app.scan].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_default();
     let mut lines = vec![];
     if app.now.path.is_empty() {
         lines.push(Line::styled("Nothing playing", look.dim));
@@ -347,11 +357,21 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         path.push(Span::styled(fit(&format!(" → {}", if app.now.output.is_empty() { &route } else { &app.now.output }), left), look.dim));
     }
     lines.push(Line::from(path));
-    let state = transport(app);
+    let state = [transport(app), app.playing_marks()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
     let rest = width.saturating_sub(state.width() + 2);
     let (last, style) = if trouble.is_empty() { (format!("{device} · {route}"), look.dim) } else { (trouble, look.bad) };
-    lines.push(Line::from(vec![Span::raw(state), Span::styled(format!("  {}", fit(&last, rest)), style)]));
+    if app.rating_waits() {
+        // A question that waits comes first and alone: the rest of the line gives way, so it fits in 40 columns.
+        lines.push(Line::styled(fit(&app.notice, width), look.accent.add_modifier(Modifier::BOLD)));
+    } else {
+        lines.push(Line::from(vec![Span::raw(state), Span::styled(format!("  {}", fit(&last, rest)), style)]));
+    }
+    let at = lines.len().saturating_sub(1) as u16;
     frame.render_widget(Paragraph::new(lines), text);
+    if app.rating_waits() {
+        // The prompt is what the listener is on; the next frame puts the cursor back on the row.
+        frame.set_cursor_position((text.x, text.y + at.min(text.height.saturating_sub(1))));
+    }
 }
 
 /// The cover as large as the window allows, and what plays.
@@ -423,7 +443,7 @@ fn menu(frame: &mut Frame, app: &App, look: &Look, area: Rect) {
 
 fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
     let Some(line) = &app.command else { return };
-    let before = line.text[..line.at].width() as u16;
+    let before = app.focus().command_column.unwrap_or(0);
     let mut spans = vec![Span::styled(":", look.accent), Span::raw(line.text.clone())];
     if !line.error.is_empty() {
         spans.push(Span::styled(format!("  {}", line.error), look.bad));

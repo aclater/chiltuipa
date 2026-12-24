@@ -17,6 +17,7 @@ const HELP: &str = "Chilpa in a terminal.
   --output ID     play to this output from now on
   --outputs       list the outputs and leave
   --art HOW       auto, kitty, iterm, sixel, cells or off
+  --upgrade-library  upgrade an older Chilpa library (asks first), then end: start chiltuipa again
   --probe         say what the terminal can show and leave
   --log FILE      where Chilpa's messages go
 
@@ -39,6 +40,8 @@ struct Options {
     outputs: bool,
     art: term::Wanted,
     probe: bool,
+    upgrade_library: bool,
+    #[cfg_attr(not(unix), allow(dead_code))]
     log: Option<PathBuf>,
 }
 
@@ -53,9 +56,10 @@ fn options() -> Result<Options, String> {
             Some("--outputs") => found.outputs = true,
             Some("--art") => found.art = value()?.to_str().and_then(term::Wanted::named).ok_or("--art takes auto, kitty, iterm, sixel, cells or off")?,
             Some("--probe") => found.probe = true,
+            Some("--upgrade-library") => found.upgrade_library = true,
             Some("--log") => found.log = Some(value()?.into()),
             Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
-            Some("--version") => { println!("chiltuipa {} (commit {})", env!("CARGO_PKG_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
+            Some("--version") => { println!("chiltuipa {} ({})", env!("CHILTUIPA_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
             _ => return Err(format!("unknown option {}\n\n{HELP}", arg.to_string_lossy())),
         }
     }
@@ -83,16 +87,63 @@ fn main() {
         std::process::exit(2);
     }
     // The facade and what it is built on write to stderr, which is the screen.
-    let log = options.log.clone().unwrap_or_else(default_log);
-    if let Err(why) = stderr_to(&log) {
-        eprintln!("chiltuipa: {} cannot be written: {why}", log.display());
-        std::process::exit(1);
+    // Refused with exit code 1 when it cannot be opened safely (see docs/guide.md).
+    #[cfg(unix)]
+    {
+        let own_folder = options.log.is_none();
+        let Some(log) = options.log.clone().or_else(chiltuipa::log::default_from_env) else {
+            eprintln!("chiltuipa: no private folder for the log; name one with --log FILE");
+            std::process::exit(1);
+        };
+        if let Err(why) = stderr_to(&log, own_folder) {
+            eprintln!("chiltuipa: {} cannot be written: {why}", log.to_string_lossy().escape_debug());
+            std::process::exit(1);
+        }
     }
-    // One library, one queue, one card: the desktop's Chilpa and this one
-    // are the same application.
-    if !Chilpa::only_instance() {
-        println!("Chilpa is already open; its window was asked to come to the front.");
-        std::process::exit(1);
+    // Chilpa itself may be open, in a window or in the tray: it is not asked
+    // for anything. Two of these programs on one profile are one too many, so
+    // the profile is locked first.
+    let _only = match chiltuipa::overlay::enter() {
+        Ok(lock) => lock,
+        Err(why) => {
+            println!("{why}");
+            std::process::exit(1);
+        }
+    };
+    // Chilpa's library is looked at before anything opens it, and is never
+    // upgraded from here unless that was asked for.
+    let mut upgrading = false;
+    if let Some(file) = chiltuipa::overlay::existing_library() {
+        use chiltuipa::overlay::{Gate, SCHEMA_WE_NEED};
+        match chiltuipa::overlay::gate(&file) {
+            Gate::Go => {}
+            Gate::Unreadable => {
+                println!("chiltuipa: Chilpa's library {} cannot be read (empty, cut short or not a library). Nothing was changed. Start Chilpa once, or restore the library from a backup.", file.display());
+                std::process::exit(1);
+            }
+            Gate::TooNew(have) => {
+                println!("chiltuipa: Chilpa's library is from a newer Chilpa (library version {have}; this chiltuipa understands up to {SCHEMA_WE_NEED}). Nothing was changed. Update chiltuipa.");
+                std::process::exit(1);
+            }
+            Gate::TooOld(have) => {
+                if !options.upgrade_library {
+                    println!("chiltuipa: Chilpa's library is from an older Chilpa (library version {have}; this chiltuipa needs {SCHEMA_WE_NEED}).\nUpdate Chilpa, or run `chiltuipa --upgrade-library`: it asks first, Chilpa's own upgrade keeps a backup beside the library, and an older Chilpa cannot open the library afterwards.");
+                    std::process::exit(1);
+                }
+                if chiltuipa::overlay::chilpa_running() {
+                    println!("chiltuipa: Chilpa is running. Close it before the library is upgraded; nothing was changed.");
+                    std::process::exit(1);
+                }
+                println!("Chilpa's library is version {have}. chiltuipa will upgrade it to {SCHEMA_WE_NEED}; an older Chilpa cannot open it afterwards. Chilpa's own upgrade keeps a backup of the library beside it (library.db.before-upgrade). Type yes to go on:");
+                let mut answer = String::new();
+                let _ = std::io::stdin().read_line(&mut answer);
+                if answer.trim() != "yes" {
+                    println!("Nothing was changed.");
+                    std::process::exit(1);
+                }
+                upgrading = true;
+            }
+        }
     }
     chilpa_api::startup_chain::arm();
     let mut api = Chilpa::new();
@@ -107,15 +158,16 @@ fn main() {
         chilpa_api::startup_chain::mark_healthy();
         return;
     }
-    api.start_services();
+    if upgrading {
+        upgrade_and_leave(api);
+    }
+    // Not start_services: it also starts Chilpa's own media controls, which call themselves Chilpa.
+    // The library is current here (the gate above); each of these returns at once while the facade says the library is upgrading.
+    api.start_plugins();
+    api.start_scrobbling();
+    api.start_servers();
     if let Some(output) = &options.output {
         api.use_output(output, false);
-    }
-    for folder in &options.add {
-        let folder = folder.canonicalize().unwrap_or_else(|_| folder.clone());
-        if !api.start_scan(&folder) {
-            eprintln!("chiltuipa: {} was not added: {}", folder.display(), api.now_playing().error);
-        }
     }
     if let Err(why) = window(api, &options, started) {
         let _ = writeln!(stdout(), "chiltuipa: {why}");
@@ -141,10 +193,12 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
     }
     let mut screen = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(stdout()))?;
     let mut app = App::new(api, terminal, every_key);
+    let mut media = chiltuipa::media::start();
     let mut drawn = Vec::new();
     let mut draw = true;
     let mut first = true;
     let mut again = None;
+    let mut adding: std::collections::VecDeque<PathBuf> = options.add.iter().cloned().collect();
     while !app.quit && !LEAVE.load(Ordering::Relaxed) {
         if draw {
             screen.draw(|frame| ui::draw(frame, &mut app))?;
@@ -203,6 +257,10 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
             resized(&mut app, options);
         }
         draw |= app.tick();
+        if let Some(media) = media.as_mut() {
+            media.sync(&mut app);
+        }
+        draw |= chiltuipa::adding::next(&mut app.api, &mut adding);
     }
     let _ = write!(stdout(), "{}", app.gallery.kind().farewell());
     let _ = stdout().flush();
@@ -261,29 +319,14 @@ fn put_back() {
     let _ = disable_raw_mode();
 }
 
-fn default_log() -> PathBuf {
-    let base = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from).filter(|p| p.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")))
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("chiltuipa/chiltuipa.log")
-}
-
 #[cfg(unix)]
-fn stderr_to(path: &std::path::Path) -> std::io::Result<()> {
+fn stderr_to(path: &std::path::Path, own_folder: bool) -> std::io::Result<()> {
     use std::os::fd::AsRawFd;
-    if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    let file = std::fs::File::create(path)?;
+    let file = chiltuipa::log::open(path, own_folder)?;
     // SAFETY: both descriptors are open; stderr is replaced, not closed.
     if unsafe { libc::dup2(file.as_raw_fd(), 2) } < 0 {
         return Err(std::io::Error::last_os_error());
     }
-    Ok(())
-}
-
-#[cfg(not(unix))]
-fn stderr_to(_: &std::path::Path) -> std::io::Result<()> {
     Ok(())
 }
 
@@ -302,3 +345,24 @@ fn on_signals() {
 
 #[cfg(not(unix))]
 fn on_signals() {}
+
+/// The one run that upgrades an older library. The facade starts the upgrade only through
+/// `start_services`, and at the end of an upgrade it starts its own media controls, under the name
+/// Chilpa. So this run does the upgrade and leaves; the next start is a normal one.
+fn upgrade_and_leave(mut api: Chilpa) -> ! {
+    api.start_services();
+    loop {
+        let view: serde_json::Value = serde_json::from_str(&api.library_upgrade_view()).unwrap_or_default();
+        if view["failed"] == true {
+            println!("chiltuipa: the library upgrade failed: {}", view["message"].as_str().unwrap_or_default());
+            std::process::exit(1);
+        }
+        if view["active"] != true {
+            break;
+        }
+        std::thread::sleep(SOON);
+    }
+    chilpa_api::startup_chain::mark_healthy();
+    println!("chiltuipa: the library is upgraded. Start chiltuipa again.");
+    std::process::exit(0);
+}

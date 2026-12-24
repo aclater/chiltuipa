@@ -23,12 +23,13 @@ Chiltuipa is an independent project, not part of Chilpa. Faults in Chilpa itself
 - Every change has tests, or says why it has none. [docs/test-plan.md](docs/test-plan.md) says
   what is tested today and what is only planned.
 - Update the README and the docs in the same pull request where the change needs it, and add a
-  line under Unreleased in [CHANGELOG.md](CHANGELOG.md) for what a user can notice.
+  fragment `changelog/<number>-<slug>.md` (see [releasing](docs/releasing.md#changelog-fragments)) for
+  what a user can notice. Do not edit `CHANGELOG.md` in a change.
 - Every change gets two reviews, and both are recorded on the pull request: a security review
   (anything that reads from outside, the terminal, files, `unsafe`, dependencies) and a general
   review (correctness, tests, readability, docs).
 - `main` is protected: changes arrive only through a pull request, and the required checks must
-  be green on the pull request: `clippy + docs`, `test (x86-64)`, `test (arm64)`,
+  be green on the pull request: `clippy + docs`, `test (x86-64)`,
   `minimum Rust version`, `cargo deny`, `workflow lint`, `pin agrees`, and the two review
   statuses `review/security` and `review/general`.
 

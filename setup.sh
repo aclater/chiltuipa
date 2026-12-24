@@ -6,4 +6,9 @@ cd "${1:?a clone of Chilpa}"
 git checkout --quiet 13cd9b4b
 git apply "$here"/patches/*.patch
 cp -r "$here/chiltuipa" crates/chiltuipa
+cp -r "$here/chilpa-copies" crates/chilpa-copies
+cp -r "$here/chilpa-resume" crates/chilpa-resume
+cp -r "$here/chilpa-media" crates/chilpa-media
+cp -r "$here/chilpa-ratings" crates/chilpa-ratings
+cp -r "$here/chilpa-remote" crates/chilpa-remote
 echo "ready: cargo build --release -p chiltuipa"

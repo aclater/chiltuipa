@@ -4,12 +4,19 @@
 //! did to the samples; this crate draws it in cells and turns the
 //! terminal's keys into the ones the facade reads.
 
+pub mod adding;
 pub mod app;
 pub mod art;
 pub mod cells;
 pub mod config;
+pub mod copies;
 pub mod editions;
 pub mod keys;
+pub mod log;
+pub mod media;
+pub mod overlay;
+pub mod reach;
 pub mod scale;
 pub mod term;
+pub mod torn;
 pub mod ui;

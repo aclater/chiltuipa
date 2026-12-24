@@ -3,6 +3,7 @@
 #   - spelling of the Markdown files (typos, .typos.toml)
 #   - links of the Markdown files (lychee, .lychee.toml): relative links and anchors (offline,
 #     required), and the https links (online, informative: third-party sites flake)
+#   - changelog fragments (changelog/, .github/scripts/changelog.sh): well formed, advisory rule for a PR
 #   - unused dependencies (cargo-shear, which reads the workspace and also finds unused
 #     [workspace.dependencies] entries)
 name: docs-check
@@ -16,7 +17,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # On main every commit has its own group, so a newer push never replaces a queued run.
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -93,3 +95,29 @@ jobs:
       # source. If chilpa-api ever needs a crate named only to set a feature of a transitive
       # dependency, list it with a reason under [package.metadata.cargo-shear] ignored.
       - run: cargo shear
+
+  # Not a required check: the fragments are validated and the tool passes its own tests; the
+  # "fragment or no changelog" rule for a pull request is advisory (a warning, never a failure).
+  changelog:
+    name: changelog fragments
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: the tool passes its own tests
+        run: .github/scripts/tests/changelog-test.sh
+      - name: the fragments are well formed
+        run: .github/scripts/changelog.sh check
+      - name: a change to the source has a fragment or says "no changelog"
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          git diff --name-only "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/files.txt"
+          jq -r '.pull_request.title, (.pull_request.body // "")' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/text.txt"
+          .github/scripts/changelog.sh pr --files "$RUNNER_TEMP/files.txt" --text "$RUNNER_TEMP/text.txt" --advisory

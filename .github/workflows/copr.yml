@@ -1,6 +1,6 @@
 # The Fedora package: after every merge to main whose checks are green, and for
 # every release tag whose commit passed the checks on main, COPR
-# (aclater/chiltuipa) builds the rpm for Fedora 45 and 44 (and aarch64). Users get
+# (aclater/chiltuipa) builds the rpm for Fedora 45 and 44 (x86_64). Users get
 # it with "dnf update". COPR clones this repository itself and builds
 # .copr/Makefile (package type SCM, method make_srpm); this workflow only starts
 # it, for the commit that passed, over the GitHub-style address of the COPR webhook
