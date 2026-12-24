@@ -6,7 +6,7 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 
 ## Not there yet
 
-- Playlists, sorting and filtering by ratings, and installing or updating plugins: what is in the program today is in the [guide](guide.md); the rest is in the [roadmap](roadmap.md) with its issues ([#12](https://github.com/chiltuipa/chiltuipa/issues/12), [#15](https://github.com/chiltuipa/chiltuipa/issues/15), [#20](https://github.com/chiltuipa/chiltuipa/issues/20)).
+- Renaming and reordering playlists, taking a track out of one, their import and export, and the playlists of music servers and plugins; sorting and filtering by ratings; and installing or updating plugins: what is in the program today is in the [guide](guide.md); the rest is in the [roadmap](roadmap.md) with its issues ([#12](https://github.com/chiltuipa/chiltuipa/issues/12), [#15](https://github.com/chiltuipa/chiltuipa/issues/15), [#20](https://github.com/chiltuipa/chiltuipa/issues/20)).
 - With the mouse: right click, the cover grid, clicks on the lyrics and the buttons of the player ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)).
 - Running in the background and coming back to it ([#38](https://github.com/chiltuipa/chiltuipa/issues/38)).
 - Genres, years and saved filters, folders, other languages ([#14](https://github.com/chiltuipa/chiltuipa/issues/14), [#27](https://github.com/chiltuipa/chiltuipa/issues/27)); the new pages show English in every language until their texts are translated.

@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 impl App {
     pub fn key(&mut self, event: KeyEvent) {
         if self.reader.on {
-            let typing = self.command.is_some() || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search);
+            let typing = self.command.is_some() || self.picker.is_some() || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search);
             self.reader.key(&event, typing);
             // What was said for the key before is over; a question that waits for a key stays.
             if !self.rating_waits() {
