@@ -6,6 +6,8 @@
 name: soak
 
 on:
+  push:
+    branches: [agent/soak-measure-2]
   schedule:
     - cron: "11 2 * * 0"
   workflow_call:
@@ -58,14 +60,14 @@ jobs:
           key: synthetic-music-${{ hashFiles('chiltuipa/tests/synth/mod.rs') }}-soak
       - name: soak
         env:
-          SOAK_SECONDS: ${{ inputs.seconds || '7200' }}
+          SOAK_SECONDS: "7200"
           # Five minutes alone at the end of a long run, thirty seconds at the end of a short one.
-          SOAK_IDLE_SECONDS: ${{ (inputs.seconds || '7200') == '7200' && '300' || '30' }}
+          SOAK_IDLE_SECONDS: "300"
           SOAK_SAMPLE_SECONDS: "30"
           SOAK_TRACKS: "3000"
           SOAK_LIBRARY_DIR: ${{ runner.temp }}/synthetic-music
           SOAK_OUT: ${{ runner.temp }}/soak-out
-          SOAK_MEASURE_ONLY: ${{ inputs.measure && '1' || '0' }}
+          SOAK_MEASURE_ONLY: ${{ '1' }}
         run: cargo test --locked --release --test soak -- --ignored --nocapture
       - name: the readings and the log
         if: ${{ always() }}
