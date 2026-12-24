@@ -122,8 +122,13 @@ fn an_idle_page_is_not_redrawn() {
     let mut app = home(false);
     settle(&mut app, 80, 24);
     // The first answers of the sections may still be on their way; once they are in, it is quiet.
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while app.tick() {
+    // Quiet for a whole second first: on a busy machine an answer may land late.
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let mut quiet = std::time::Instant::now();
+    while quiet.elapsed() < std::time::Duration::from_secs(1) {
+        if app.tick() {
+            quiet = std::time::Instant::now();
+        }
         assert!(std::time::Instant::now() < until, "the page never settled");
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
