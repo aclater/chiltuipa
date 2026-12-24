@@ -15,7 +15,7 @@ fn act(command: &Command) -> (&'static str, Value) {
 #[test]
 fn the_desktop_sees_this_program_and_not_chilpa() {
     let who = identity();
-    assert_eq!((who.name.as_str(), who.identity.as_str(), who.desktop_entry.as_str()), ("chiltuipa", "chiltuipa", "io.github.aclater.Chiltuipa"));
+    assert_eq!((who.name.as_str(), who.identity.as_str(), who.desktop_entry.as_str()), ("chiltuipa", "Chiltuipa", "io.github.aclater.Chiltuipa"));
     for text in [BUS_NAME, IDENTITY, DESKTOP_ENTRY] {
         assert!(!text.to_lowercase().replace("chiltuipa", "").contains("chilpa"), "{text}");
     }
