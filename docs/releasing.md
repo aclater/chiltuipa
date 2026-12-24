@@ -6,7 +6,7 @@ published as GitHub prereleases. Everything marked planned is not done by anythi
 
 ## Version numbers
 
-Every build has the version `0.1.N`, and the rpm and the deb are `0.1.N-1`. N is the number of
+Until the first full release every build has the version `0.1.N`, and the rpm and the deb are `0.1.N-1` (release tags: see Release tags below). N is the number of
 commits in the history of the commit that is built (`git rev-list --count HEAD`), so it rises with
 every change on main, and one commit has one version everywhere: the COPR rpm and the release page
 (the preview, planned in a separate change, will too). The date and the commit are not in the
@@ -22,8 +22,8 @@ count, the refusal of a shallow clone, the override from the environment and the
 A release is the build of the commit that is tagged `v0.1.N` (an annotated tag on a green commit of
 main that all packages were built from); `.copr/srpm.sh` refuses a tag whose number is not the commit
 count of the tagged commit, so the COPR rpm and the release page cannot differ. The release page is
-called "Chiltuipa 0.1.N" and says which demo or release it is. Later releases are `0.2.0` and so on:
-change `BASE` in `version.sh` (and the check of the number in `srpm.sh`), and `0.2.N` sorts above every
+called "Chiltuipa 0.1.N" and says which demo or release it is. Later releases are `0.2.0` and so on (see Release tags below):
+the tag decides the base and `0.2.N` sorts above every
 `0.1.N`.
 
 Pull requests are merged by squash, so one change is one commit on main and N rises by one per
@@ -37,6 +37,20 @@ COPR build to the new one. Because the number is made from the commit that is ta
 repository cannot contain it: after a release, the README links, the CHANGELOG heading and the
 roadmap's "since demo N" are changed to the number in a follow-up change.
 
+## Release tags
+
+Until the first full release every build is `0.1.N`. The release tags then change the number
+(`packaging/version.sh`, proved by `packaging/proof/version-test.sh` and `versions.sh`):
+
+| On the commit | Version | Order |
+| --- | --- | --- |
+| no tag (before 0.2.0) | `0.1.N` | below every candidate |
+| tag `v0.2.0-rcN` | `0.2.0~rcN` | the tilde sorts below `0.2.0` in rpm and dpkg, above every `0.1.N` |
+| tag `v0.2.0` | `0.2.0` | above every candidate |
+| main after `v0.2.0` | `0.2.N` | N is the number of commits since the tag: `0.2.1`, `0.2.2`, ... |
+
+The same holds for a later `v0.3.0`. A candidate is a GitHub pre-release; the final tag goes on the
+same commit when no repair was needed, otherwise on the repaired commit after a new candidate.
 ## Steps
 
 1. **Content.** Everything for the release is merged and main is green. The README and the roadmap

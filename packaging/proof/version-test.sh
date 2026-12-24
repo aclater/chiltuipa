@@ -39,4 +39,19 @@ case $out in *"is not v0.1.5"*) echo "ok:   srpm.sh refuses the tag v0.1.99 on c
 git tag -d v0.1.99 >/dev/null; git tag v0.1.5
 out=$(sh .copr/srpm.sh "$dir/o" /nonexistent.spec 2>&1 || true)
 case $out in *"is not v0.1"*) echo "FAIL: srpm.sh refused the right tag: $out"; fail=1;; *) echo "ok:   srpm.sh takes the tag v0.1.5 on commit 5";; esac
+# release tags: candidate, final, and builds of main after the final tag
+git tag -d v0.1.5 >/dev/null
+git tag v0.2.0-rc1
+check "tag v0.2.0-rc1 is 0.2.0~rc1" '0.2.0~rc1' "$(. "$here/version.sh" && echo "$PKG_VERSION")"
+check "rc rpm name" 'chiltuipa-0.2.0~rc1-1.x86_64.rpm' "$(. "$here/version.sh" && echo "$RPM_FILE")"
+out=$(sh .copr/srpm.sh "$dir/o" /nonexistent.spec 2>&1 || true)
+case $out in *"is not 0.M.N"*) echo "FAIL: srpm.sh refused an rc version: $out"; fail=1;; *) echo "ok:   srpm.sh takes the version 0.2.0~rc1";; esac
+echo 6 > f; git commit -q -am c6
+check "a build after the candidate is still 0.1.N" 0.1.6 "$(. "$here/version.sh" && echo "$PKG_VERSION")"
+git tag v0.2.0
+check "tag v0.2.0 is 0.2.0" 0.2.0 "$(. "$here/version.sh" && echo "$PKG_VERSION")"
+echo 7 > f; git commit -q -am c7
+check "first build after v0.2.0 is 0.2.1" 0.2.1 "$(. "$here/version.sh" && echo "$PKG_VERSION")"
+echo 8 > f; git commit -q -am c8
+check "second build after v0.2.0 is 0.2.2" 0.2.2 "$(. "$here/version.sh" && echo "$PKG_VERSION")"
 if [ "$fail" = 0 ]; then echo "version.sh: all tests passed"; else echo "version.sh: tests failed"; exit 1; fi
