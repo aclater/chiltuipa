@@ -122,6 +122,8 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint"
       - run: zizmor --pedantic --no-progress .github/workflows
+      # The script that makes the version of every build (docs/releasing.md).
+      - run: packaging/proof/version-test.sh
 
   pin:
     name: pin agrees

@@ -59,7 +59,7 @@ fn options() -> Result<Options, String> {
             Some("--upgrade-library") => found.upgrade_library = true,
             Some("--log") => found.log = Some(value()?.into()),
             Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
-            Some("--version") => { println!("chiltuipa {} (commit {})", env!("CARGO_PKG_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
+            Some("--version") => { println!("chiltuipa {} ({})", env!("CHILTUIPA_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
             _ => return Err(format!("unknown option {}\n\n{HELP}", arg.to_string_lossy())),
         }
     }

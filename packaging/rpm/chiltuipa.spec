@@ -47,6 +47,7 @@ with the Chilpa packages.
 export CARGO_HOME=%{_builddir}/cargo
 export CARGO_TARGET_DIR=%{_builddir}/target
 export CHILTUIPA_COMMIT=%{commit}
+export CHILTUIPA_VERSION=%{version}
 export RUSTFLAGS="--remap-path-prefix=%{_builddir}=."
 # Fedora does not package cargo-about; the licence list of the crates linked is made here.
 cargo install cargo-about --version 0.9.3 --locked --features cli --root %{_builddir}/tools
@@ -65,8 +66,8 @@ cp "$(find "$CARGO_HOME/git/checkouts" -maxdepth 3 -name LICENSE -path '*/chilpa
 
 %check
 %if %{without prebuilt}
-# The program starts, and knows the commit it was built from.
-%{_builddir}/target/release/chiltuipa --version | grep -F "(commit %{commit})"
+# The program starts, and knows its version and the commit it was built from.
+%{_builddir}/target/release/chiltuipa --version | grep -Fx "chiltuipa %{version} (%{commit})"
 %endif
 
 %install
@@ -90,6 +91,8 @@ strip --strip-unneeded %{buildroot}%{_bindir}/chiltuipa
 %license %{_licensedir}/%{name}/THIRD-PARTY-LICENSES.txt
 
 %changelog
+* Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - %{version}-%{release}
+- Every build is 0.1.N, N the number of commits (packaging/version.sh); the commit is in "chiltuipa --version".
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-2
 - Arrow keys, quit commands, key line, editions, empty-library hint.
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-1
