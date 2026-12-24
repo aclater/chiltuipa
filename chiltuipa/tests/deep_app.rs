@@ -194,7 +194,7 @@ fn alive(app: &mut App) {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: cases(48), failure_persistence: None, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: cases(48), ..ProptestConfig::default() })]
 
     /// Any keys, in any order, with any screen size drawn in between, never
     /// panic, and never put a control character on the screen.
@@ -279,7 +279,7 @@ fn cover(dir: &Path, name: &str, bytes: &[u8]) -> String {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: cases(32), failure_persistence: None, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: cases(32), ..ProptestConfig::default() })]
 
     /// A cover of any shape comes out as cells that fit the room asked for,
     /// and draws inside the area given.

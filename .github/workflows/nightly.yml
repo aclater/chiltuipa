@@ -1,7 +1,6 @@
-# The long runs (docs/deep-testing.md), daily, by hand, and called by the release. Each kind
-# of run is a workflow of its own that this one calls (fuzz.yml, sanitizers.yml, miri.yml,
-# mutants.yml); the property tests at a high case count are here.
-# Not here: soak, the 100k-library run, the terminal matrix and the sound path.
+# The property tests of deep.yml at a high case count (PROPTEST_CASES, 5000 by default),
+# daily, by hand, and callable from another workflow. Fuzzing, sanitizers, Miri and mutation
+# runs are not part of this workflow yet.
 name: nightly
 
 on:

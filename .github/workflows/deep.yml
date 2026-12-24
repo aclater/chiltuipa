@@ -1,5 +1,5 @@
-# The deep checks that are fast enough for every pull request (docs/deep-testing.md): the
-# property tests at proptest's default case count. The long runs are in nightly.yml.
+# The property tests (docs/test-plan.md, "Odd input from outside") at proptest's default case
+# count, on every pull request. The same tests at a high case count run in nightly.yml.
 name: deep
 
 on:
@@ -35,10 +35,13 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # deep_pure: the pure modules; deep_app: hostile tags, random keys and command
       # lines on a real facade, random covers; deep_cli: the program's arguments.
+      # A failing case is written next to the test file (chiltuipa/tests/*.proptest-regressions) and uploaded below; commit that
+      # file to pin it. The faults that are known are also plain tests (pinned_*), so no random run
+      # decides whether they are still there.
       - run: cargo test --locked -p chiltuipa --test deep_pure --test deep_app --test deep_cli
-      - name: The kept faults still fail (they are ignored, not fixed)
+      - name: The pinned faults still fail (they are ignored, not fixed)
         run: |
-          if cargo test --locked -p chiltuipa --test deep_pure --test deep_app -- --ignored >"$RUNNER_TEMP/ignored.log" 2>&1; then
+          if cargo test --locked -p chiltuipa --test deep_pure -- --ignored pinned_ >"$RUNNER_TEMP/ignored.log" 2>&1; then
             echo "::error::an ignored fault test passes: fix it and remove its #[ignore]"
             exit 1
           fi
@@ -47,6 +50,8 @@ jobs:
         if: failure()
         with:
           name: property-test-log
-          path: ${{ runner.temp }}/ignored.log
+          path: |
+            ${{ runner.temp }}/ignored.log
+            chiltuipa/tests/*.proptest-regressions
           if-no-files-found: ignore
           retention-days: 14
