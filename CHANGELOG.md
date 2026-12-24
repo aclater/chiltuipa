@@ -8,7 +8,6 @@ All notable changes are documented here. The format follows
 
 ### Added
 
-- Stars and hearts of a track (#15): the keys `*` then `0` to `5` rate the track under the cursor (a lone digit does it where the keymap leaves digits free; the vi keymap takes them as counts), or the one that plays when the cursor is not on a track; the same number again clears it. The rating shows as "3★" in track lists and as words ("3 stars · Favorite") beside the transport, a change is said in the notice line with the track's name (also for the like key), and the keys sheet lists the keys. The rating is Chilpa's own, kept through `chilpa-api`, never written into a music file, and hidden while Chilpa has ratings turned off. New core crate `chilpa-ratings` (scale and key rule, with property tests). New texts, not yet in the nine catalogs of Chilpa (they fall back to English): "Select a track to rate it", "Ratings are turned off in the settings", "Not a favorite", "Stars: press 0 to 5", "Set the rating; the same number again clears it".
 - A check that the roadmap is ticked with the code: `roadmap-check.sh` on every pull request (job `roadmap line ticked`, not a required check yet) and `roadmap-release.sh` for a release, with tests on saved examples.
 - The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % (#113). It measures the calculation, not a DAC or loudspeakers.
 
