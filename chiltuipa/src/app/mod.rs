@@ -17,6 +17,7 @@ mod help;
 mod input;
 mod lists;
 mod pages;
+mod rating;
 mod screens;
 mod state;
 mod tick;
@@ -88,6 +89,8 @@ pub struct App {
     told: Receiver<Loaded>,
     /// The listener's marks as last read; none after a change.
     marks: Option<Marks>,
+    /// What `rating.rs` keeps between keys.
+    rating: rating::RatingState,
     art_revision: i32,
     lyrics_seen: u64,
     volume_seen: u64,
@@ -157,6 +160,7 @@ impl App {
             tell,
             told,
             marks: None,
+            rating: Default::default(),
             lyrics_seen: 0,
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,
