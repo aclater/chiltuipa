@@ -22,7 +22,7 @@ pub fn key(artist: &str, title: &str) -> String {
         // Exact unit words, alone or after a number ("24bit", "96khz"): not "Rabbit" or "Orbit".
         let unit = |w: &str| {
             let rest = w.trim_start_matches(|c: char| c.is_ascii_digit());
-            matches!(rest, "bit" | "bits" | "khz" | "hz") && (rest.len() == w.len() || w.len() > rest.len())
+            matches!(rest, "bit" | "bits" | "khz" | "hz")
         };
         let number = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_ascii_digit());
         // A depth first (16, 20, 24, 32), then a rate: "24-96", "16/44.1"; not "1990-2000" or "1/2".
@@ -81,7 +81,7 @@ pub fn with_count(artist: &str, rows: usize) -> String {
 pub const CHUNK: usize = 500;
 
 pub fn read_in_chunks(ids: &[i64], mut read: impl FnMut(&[i64]) -> Vec<Album>) -> Vec<Album> {
-    ids.chunks(CHUNK).flat_map(|chunk| read(chunk)).collect()
+    ids.chunks(CHUNK).flat_map(read).collect()
 }
 
 /// No record is in more than this many folders; more is a name, not a record.
