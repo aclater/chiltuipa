@@ -204,6 +204,8 @@ fn in_the_program_a_playlist_is_made_played_and_deleted() {
     }
     assert!(all_in, "the three tracks of the first record never all came");
     wait("Morning Field");
+    // Let the window settle: a key sent while the program is still answering the terminal can be lost.
+    std::thread::sleep(Duration::from_millis(2500));
     keys(&["P"]);
     wait("Add 3 tracks to a playlist");
     keys(&["Evening", "Enter"]);
