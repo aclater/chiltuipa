@@ -142,7 +142,7 @@ impl App {
                 (":lyrics [reject|source]".to_string(), "Show the words of the song; ask for other lyrics".to_string()),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
             ]);
-            self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0 });
+            self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0, mark: None });
             return;
         }
         // An empty argument is no argument, as the desktop's bar has it for

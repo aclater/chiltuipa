@@ -48,3 +48,36 @@ fn odd_answers_never_panic() {
     assert_eq!(page.lines.len(), 2);
     assert!(rows(&page, 99).focus < rows(&page, 99).rows.len());
 }
+
+#[test]
+fn a_document_without_lines_says_so_in_one_row() {
+    let page = parse(r#"{"status":"found","document":{"lines":[]}}"#).unwrap();
+    let out = rows(&page, 0);
+    assert_eq!(out.rows.last().unwrap().1, "These lyrics have no words");
+    assert!(out.rows.iter().all(|(k, _)| !k.is_empty()));
+}
+
+#[test]
+fn lines_and_translations_are_capped_and_each_line_finds_its_own() {
+    let lines: Vec<String> = (0..MAX_LINES + 500).map(|i| format!(r#"{{"text":"l{i}"}}"#)).collect();
+    let layer: Vec<String> = (0..MAX_LINES + 500).map(|i| format!(r#"{{"line":{i},"text":"t{i}"}}"#)).collect();
+    let said = format!(r#"{{"status":"found","translation":0,"document":{{"lines":[{}],"layers":[{{"lines":[{}]}}]}}}}"#, lines.join(","), layer.join(","));
+    let page = parse(&said).unwrap();
+    assert_eq!(page.lines.len(), MAX_LINES);
+    assert_eq!(page.lines[1999].translation.as_deref(), Some("t1999"));
+    assert_eq!(page.lines[7].translation.as_deref(), Some("t7"));
+    assert!(rows(&page, 5).rows.len() <= MAX_ROWS);
+}
+
+#[test]
+fn a_very_long_line_is_cut_and_a_huge_answer_is_refused() {
+    let page = parse(&format!(r#"{{"status":"found","document":{{"lines":[{{"text":"{}"}}]}}}}"#, "x".repeat(10_000))).unwrap();
+    assert_eq!(page.lines[0].text.chars().count(), MAX_TEXT);
+    assert_eq!(parse(&"1".repeat(MAX_INPUT + 1)), Err(Error::TooLarge));
+}
+
+#[test]
+fn wide_text_is_kept_whole_up_to_the_cap() {
+    let page = parse(r#"{"status":"found","document":{"lines":[{"text":"夜の庭園"}]}}"#).unwrap();
+    assert_eq!(rows(&page, 0).rows.last().unwrap().1, "夜の庭園");
+}

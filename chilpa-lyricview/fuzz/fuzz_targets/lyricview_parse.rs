@@ -2,7 +2,7 @@
 //! the sung line is always inside the rows.
 #![no_main]
 
-use chilpa_lyricview::{parse, rows};
+use chilpa_lyricview::{parse, rows, MAX_LINES, MAX_ROWS};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
@@ -14,4 +14,6 @@ fuzz_target!(|data: &[u8]| {
         assert!(!(key.is_empty() && (said.contains(':') || said.contains("  "))));
     }
     assert!(out.focus < out.rows.len().max(1));
+    assert!(out.rows.len() <= MAX_ROWS);
+    assert!(page.lines.len() <= MAX_LINES);
 });

@@ -424,6 +424,10 @@ fn sheet(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         })
         .collect();
     frame.render_widget(Paragraph::new(lines), inside);
+    // A screen reader follows the cursor: it sits on the sung line while one is marked.
+    if let Some(at) = sheet.mark.and_then(|m| m.checked_sub(sheet.top)).filter(|at| *at < usize::from(inside.height)) {
+        focus(frame, Rect::new(inside.x + 1, inside.y + at as u16, inside.width.saturating_sub(1), 1));
+    }
     app.room = usize::from(inside.height);
 }
 

@@ -9,6 +9,16 @@
 //! with `>` in its key, so it is never told by colour alone.
 
 use serde_json::Value;
+use std::collections::HashMap;
+
+/// Most lines read from one answer; the rest is left out.
+pub const MAX_LINES: usize = 2000;
+/// Most characters kept of one line.
+pub const MAX_TEXT: usize = 500;
+/// Most bytes of an answer that is read at all.
+pub const MAX_INPUT: usize = 4 << 20;
+/// Most rows `rows` gives: a line and its translation, and the head.
+pub const MAX_ROWS: usize = 2 * MAX_LINES + 4;
 
 /// A row of the page: `(key, text)`.
 pub type Row = (String, String);
@@ -49,12 +59,14 @@ pub struct Page {
 #[derive(Debug, PartialEq)]
 pub enum Error {
     NotAnObject,
+    TooLarge,
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::NotAnObject => f.write_str(&chilpa_i18n::t("The lyrics answer could not be read")),
+            Error::TooLarge => f.write_str(&chilpa_i18n::t("The lyrics answer is too large")),
         }
     }
 }
@@ -63,6 +75,9 @@ impl std::fmt::Display for Error {
 pub fn parse(said: &str) -> Result<Page, Error> {
     if said.trim().is_empty() {
         return Ok(Page::default());
+    }
+    if said.len() > MAX_INPUT {
+        return Err(Error::TooLarge);
     }
     let value: Value = serde_json::from_str(said).map_err(|_| Error::NotAnObject)?;
     let object = value.as_object().ok_or(Error::NotAnObject)?;
@@ -88,22 +103,22 @@ pub fn parse(said: &str) -> Result<Page, Error> {
             .get("translation")
             .and_then(Value::as_u64)
             .and_then(|at| document?.get("layers")?.as_array()?.get(usize::try_from(at).ok()?));
-        let translated = |index: usize| {
-            layer?
-                .get("lines")?
-                .as_array()?
-                .iter()
-                .find(|l| l.get("line").and_then(Value::as_u64) == u64::try_from(index).ok())?
-                .get("text")?
-                .as_str()
-                .map(str::to_string)
-        };
+        let translated: HashMap<usize, String> = layer
+            .and_then(|l| l.get("lines")?.as_array())
+            .map(|all| {
+                all.iter()
+                    .filter_map(|l| Some((usize::try_from(l.get("line")?.as_u64()?).ok()?, l.get("text")?.as_str()?.trim())))
+                    .filter(|(at, said)| *at < MAX_LINES && !said.is_empty())
+                    .map(|(at, said)| (at, said.chars().take(MAX_TEXT).collect()))
+                    .collect()
+            })
+            .unwrap_or_default();
         if let Some(lines) = document.and_then(|d| d.get("lines")).and_then(Value::as_array) {
-            for (index, line) in lines.iter().enumerate() {
+            for (index, line) in lines.iter().take(MAX_LINES).enumerate() {
                 page.lines.push(Line {
                     start_ms: line.get("start_ms").and_then(Value::as_u64),
-                    text: line.get("text").and_then(Value::as_str).unwrap_or_default().to_string(),
-                    translation: translated(index).filter(|t| !t.trim().is_empty()),
+                    text: line.get("text").and_then(Value::as_str).unwrap_or_default().chars().take(MAX_TEXT).collect(),
+                    translation: translated.get(&index).cloned(),
                 });
             }
         }
@@ -128,9 +143,9 @@ fn clock(ms: u64) -> String {
 pub fn rows(page: &Page, current: i32) -> Rows {
     let t = chilpa_i18n::t;
     let mut out = Rows::default();
-    let note = |out: &mut Rows, key: &str, said: &str| {
+    let note = |out: &mut Rows, key: String, said: &str| {
         if !said.trim().is_empty() {
-            out.rows.push((t(key), said.trim().to_string()));
+            out.rows.push((key, said.trim().chars().take(MAX_TEXT).collect()));
         }
     };
     match page.status {
@@ -139,13 +154,17 @@ pub fn rows(page: &Page, current: i32) -> Rows {
         Status::Failed => out.rows.push((t("Lyrics"), t("The search failed"))),
         Status::None => out.rows.push((t("Lyrics"), t("No lyrics"))),
         Status::Found => {
-            note(&mut out, "Source", &page.source);
-            let kind = if page.synced { "Follows the music" } else { "Does not follow the music" };
-            out.rows.push((t("Timing"), t(kind)));
+            note(&mut out, t("Source"), &page.source);
+            let kind = if page.synced { t("Follows the music") } else { t("Does not follow the music") };
+            out.rows.push((t("Timing"), kind));
         }
     }
-    note(&mut out, "Notice", &page.notice);
+    note(&mut out, t("Notice"), &page.notice);
     if page.status != Status::Found {
+        return out;
+    }
+    if page.lines.is_empty() {
+        out.rows.push((t("Lyrics"), t("These lyrics have no words")));
         return out;
     }
     let head = out.rows.len();
