@@ -215,14 +215,6 @@ impl App {
         self.folders_read(dir, cursor);
         true
     }
-
-    /// `:folders`.
-    pub(super) fn folders_command(&mut self, word: &str, rest: &str) -> Option<Result<(), String>> {
-        if word == "folders" && rest.is_empty() {
-            self.open_folders();
-            return Some(Ok(()));
-        }
-        None
     }
 }
 
