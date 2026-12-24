@@ -82,6 +82,25 @@ pub fn delete_refusal(mixed: bool, writable: bool, origin: &str) -> Option<Delet
     Some(if mixed || origin.is_empty() { DeleteRefusal::Source } else { DeleteRefusal::Of(origin) })
 }
 
+impl DeleteRefusal {
+    /// The English msgid of the refusal; `{}` stands for the playlist's name, then the owner's.
+    pub fn msgid(&self) -> &'static str {
+        match self {
+            DeleteRefusal::Of(_) => "{} is a playlist of {}; it is not deleted from here",
+            DeleteRefusal::Source => "{} belongs to its source and cannot be deleted here",
+        }
+    }
+}
+
+/// What is said after a delete, which returns nothing: "Deleted" only when the playlist is gone.
+pub fn deleted_msgid(gone: bool) -> &'static str {
+    if gone {
+        "Deleted the playlist {}"
+    } else {
+        "{} was not deleted; it is still there"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,5 +122,9 @@ mod tests {
         assert_eq!(delete_refusal(false, true, "Home"), Some(DeleteRefusal::Of("Home".into())));
         assert_eq!(delete_refusal(false, true, "  \u{1b}\n"), Some(DeleteRefusal::Source));
         assert_eq!(delete_refusal(false, false, ""), Some(DeleteRefusal::Source));
+        assert_eq!(DeleteRefusal::Of("Home".into()).msgid(), "{} is a playlist of {}; it is not deleted from here");
+        assert_eq!(DeleteRefusal::Source.msgid(), "{} belongs to its source and cannot be deleted here");
+        assert_eq!(deleted_msgid(true), "Deleted the playlist {}");
+        assert_eq!(deleted_msgid(false), "{} was not deleted; it is still there");
     }
 }

@@ -150,11 +150,7 @@ impl App {
                 }
                 self.pages.clear();
                 self.load();
-                self.notice = if gone {
-                    self.say("Deleted the playlist {}", &[&ask.name])
-                } else {
-                    self.say("{} was not deleted; it is still there", &[&ask.name])
-                };
+                self.notice = self.say(chilpa_playlists::deleted_msgid(gone), &[&ask.name]);
             }
         }
     }

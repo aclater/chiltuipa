@@ -26,6 +26,11 @@ impl App {
         said.into_iter().filter_map(|(key, server)| Some((key, plain(server["name"].as_str()?, MAX_ORIGIN)))).collect()
     }
 
+    /// A playlist's name as drawn: the library's own as it is, a server's or plugin's made plain.
+    fn shown_name(playlist: &Playlist) -> String {
+        if playlist.mixed { playlist.name.clone() } else { plain(&playlist.name, 120) }
+    }
+
     /// Whose a playlist is: empty for the library's own.
     fn origin_of(playlist: &Playlist, names: &HashMap<String, String>) -> String {
         if playlist.mixed || playlist.source.is_empty() {
@@ -44,7 +49,7 @@ impl App {
         if !playlist.writable {
             detail = format!("{detail} · {}", self.api.t("read only"));
         }
-        let name = if playlist.mixed { playlist.name } else { plain(&playlist.name, 120) };
+        let name = Self::shown_name(&playlist);
         Item::Playlist { id: playlist.id, name, detail }
     }
 
@@ -74,7 +79,7 @@ impl App {
         let origin = Self::origin_of(&playlist, &names);
         let rows = self.playlist_rows_of(id);
         let count = self.say_n("{} track", "{} tracks", rows.len(), &[]);
-        let shown = if playlist.mixed { playlist.name.clone() } else { plain(&playlist.name, 120) };
+        let shown = Self::shown_name(&playlist);
         let mut heading = format!("{} · {}", shown, marked(&count, &origin));
         if !playlist.writable {
             heading = format!("{heading} · {}", self.api.t("read only"));
@@ -130,10 +135,11 @@ impl App {
         let Some(playlist) = self.api.playlist(id) else { return Some(self.api.t("That playlist is gone")) };
         let names = self.origin_names();
         let origin = Self::origin_of(&playlist, &names);
-        match delete_refusal(playlist.mixed, playlist.writable, &origin)? {
-            DeleteRefusal::Of(origin) => Some(self.say("{} is a playlist of {}; it is not deleted from here", &[name, &origin])),
-            DeleteRefusal::Source => Some(self.say("{} belongs to its source and cannot be deleted here", &[name])),
-        }
+        let refusal = delete_refusal(playlist.mixed, playlist.writable, &origin)?;
+        Some(match &refusal {
+            DeleteRefusal::Of(origin) => self.say(refusal.msgid(), &[name, origin]),
+            DeleteRefusal::Source => self.say(refusal.msgid(), &[name]),
+        })
     }
 
     /// The playlists the picker offers for these tracks: those that take them, and every
@@ -149,7 +155,7 @@ impl App {
             .map(|t| {
                 seen.insert(t.playlist.id);
                 let why = (!t.accepts).then_some(if t.playlist.writable { Why::OtherSource } else { Why::ReadOnly });
-                Target { id: t.playlist.id, origin: Self::origin_of(&t.playlist, &names), name: t.playlist.name, present: t.exact, accepts: t.accepts, why }
+                Target { id: t.playlist.id, origin: Self::origin_of(&t.playlist, &names), name: Self::shown_name(&t.playlist), present: t.exact, accepts: t.accepts, why }
             })
             .collect();
         for playlist in self.api.cached_playlists() {
@@ -157,7 +163,7 @@ impl App {
                 continue;
             }
             let why = if playlist.id < 0 { Why::NotHere } else if playlist.writable { Why::NotNow } else { Why::ReadOnly };
-            targets.push(Target { id: playlist.id, origin: Self::origin_of(&playlist, &names), name: playlist.name, present: 0, accepts: false, why: Some(why) });
+            targets.push(Target { id: playlist.id, origin: Self::origin_of(&playlist, &names), name: Self::shown_name(&playlist), present: 0, accepts: false, why: Some(why) });
         }
         targets.sort_by_key(|t| (t.name.to_lowercase(), t.id));
         targets
@@ -181,6 +187,6 @@ impl App {
         }
         let names = self.origin_names();
         let origin = Self::origin_of(&playlist, &names);
-        Some((playlist.name, origin))
+        Some((Self::shown_name(&playlist), origin))
     }
 }
