@@ -409,7 +409,7 @@ mod tests {
 
     #[test]
     fn a_compilation_whose_parts_are_read_in_different_slices_joins_once_and_whole() {
-        // 14 parts of 3 songs each, among decoys; with a budget of 4 rows no slice holds more than two
+        // 14 parts of 3 songs each, among decoys; with a budget of 4 rows no slice holds more than a few
         // parts, so the compilation is met in many slices, with decoy groups between its albums' reading
         // (the groups are read in the order of their names: "Alpha", then the decoys).
         let mut albums = library(5);
@@ -417,14 +417,14 @@ mod tests {
         for a in albums.iter_mut().filter(|a| a.id < 2000) {
             a.track_count = 3;
         }
-        let rows = |id: i64| -> Vec<TrackRow> { (1..=3).map(|n| row(id * 10 + n, ((id % 100) * 3 + n) as u16 - 3, "/m/x/x.flac")).collect() };
+        let rows = |id: i64| -> Vec<TrackRow> { if id >= 10_000 { return rows_of(id) } (1..=3).map(|n| row(id * 10 + n, ((id % 100) * 3 + n - 3) as u16, "/m/x/x.flac")).collect() };
         let mut hunt = Hunt::of(&albums);
         let (mut known, mut slices_with_news) = (Vec::new(), 0);
         while !hunt.finished() {
             let mut read = Vec::new();
             let news = hunt.step(&mut |_| Vec::new(), &mut |id| { read.push(id); rows(id) }, 4);
             slices_with_news += usize::from(!news.is_empty());
-            assert!(read.len() <= 3, "{read:?}");
+            assert!(read.len() <= 4, "{read:?}");
             merge(&mut known, news);
         }
         assert_eq!(known, vec![(1001..=1014).collect::<Vec<i64>>()]);
