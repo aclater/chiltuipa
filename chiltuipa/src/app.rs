@@ -50,6 +50,9 @@ pub enum Item {
     Track { row: TrackRow, key: String },
     /// A result of a source, by its place among the results.
     Hit { at: usize, title: String, detail: String, playable: bool },
+    /// A result of a source that speaks the native protocol, as the window of
+    /// Chilpa takes it: by its found row, and acted on through that.
+    Source { row: chilpa_api::FoundRow, title: String, detail: String, playable: bool },
     /// One edition of a record, when it has several: opens that edition alone.
     Edition { album_id: i64, part: usize, label: String, detail: String },
 }
@@ -608,11 +611,23 @@ impl App {
         if self.tabs.current().screen != Screen::Search {
             return;
         }
-        let hits: Vec<Item> = self.api.found().iter().enumerate().filter(|(_, hit)| hit.source != "local")
+        // A native source's results are the rows Chilpa's window reads; the
+        // older kinds (radio, worker and wasm plugins) are the hits.
+        let native: Vec<Item> = self.api.source_found_rows("all").into_iter().filter_map(|row| match &row {
+            chilpa_api::FoundRow::Remote(r) if r.item.is_some() && matches!(r.entity.as_str(), "track" | "album" | "playlist") => {
+                let kind = match r.entity.as_str() { "album" => "Album", "playlist" => "Playlist", _ => "" };
+                let detail = [kind.to_string(), r.detail.clone(), r.name.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+                Some(Item::Source { title: r.title.clone(), detail, playable: !r.no_audio, row: row.clone() })
+            }
+            _ => None,
+        }).collect();
+        let natives: Vec<String> = native.iter().filter_map(|i| match i { Item::Source { row: chilpa_api::FoundRow::Remote(r), .. } => Some(r.source.clone()), _ => None }).collect();
+        let mut hits: Vec<Item> = self.api.found().iter().enumerate().filter(|(_, hit)| hit.source != "local" && !natives.contains(&hit.source))
             .map(|(at, hit)| Item::Hit { at, title: hit.title.clone(), detail: format!("{} · {}", hit.artist, hit.source_name), playable: hit.playable })
             .collect();
+        hits.extend(native);
         if let Some(Page { rows: Rows::Mixed(items), .. }) = self.pages.get_mut(&self.tabs.visit()) {
-            items.retain(|item| !matches!(item, Item::Hit { .. }) && !matches!(item, Item::Heading(name) if name == "Sources"));
+            items.retain(|item| !matches!(item, Item::Hit { .. } | Item::Source { .. }) && !matches!(item, Item::Heading(name) if name == "Sources"));
             if !hits.is_empty() {
                 items.push(Item::Heading("Sources".into()));
                 items.extend(hits);
@@ -1025,6 +1040,18 @@ impl App {
             Item::Album(album) => self.go(route(Screen::Album, album.id, "")),
             Item::Edition { album_id, part, .. } => self.go(route(Screen::Album, album_id, &format!("ed:{album_id}:{part}"))),
             Item::Artist(artist) => self.go(route(Screen::Artist, 0, &artist.name)),
+            Item::Source { row, playable, .. } => {
+                if !playable {
+                    self.notice = "That source does not deliver audio".into();
+                    return;
+                }
+                let act = if matches!(&row, chilpa_api::FoundRow::Remote(r) if r.collection) { "open" } else { "play" };
+                match self.api.act_on_found(&[row], 0, act) {
+                    chilpa_api::Leads::Screen("album" | "playlist", id) => self.go(route(Screen::Album, id, "")),
+                    chilpa_api::Leads::Nowhere => {}
+                    _ => self.notice = "That page of a source is not here yet".into(),
+                }
+            }
             Item::Hit { at, playable, .. } => {
                 if playable {
                     let (device, exact) = self.api.chosen_output();
