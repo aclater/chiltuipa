@@ -2,6 +2,8 @@
 
 **Chilpa in your terminal: your library, your music servers and your plugins, with vi keys and real album covers.**
 
+Runs on its own; Chilpa doesn't have to be installed. If you have it, your setup is simply there. **[User guide](docs/guide.md):** settings, music folders and servers, plugins, keys, problems.
+
 Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open an issue here](https://github.com/aclater/chiltuipa/issues).
 
 ![An album page of chiltuipa in the kitty terminal: the track list on the left, the cover in full resolution on the right, and the playing track with its format at the bottom](docs/chiltuipa-kitty.png)
