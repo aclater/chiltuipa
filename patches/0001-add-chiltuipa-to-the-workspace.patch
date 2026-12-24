@@ -170,7 +170,7 @@ index 9d0caa3..defd519 100644
  [[package]]
  name = "chilpa-sacd"
  version = "0.1.5"
-@@ -1311,6 +1391,21 @@ dependencies = [
+@@ -1311,6 +1391,22 @@ dependencies = [
   "windows-sys 0.61.2",
  ]
  
@@ -187,6 +187,7 @@ index 9d0caa3..defd519 100644
 + "ratatui-image",
 + "serde_json",
 + "unicode-width 0.2.2",
++ "url",
 +]
 +
  [[package]]

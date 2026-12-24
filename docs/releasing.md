@@ -4,28 +4,60 @@ What a release is, and how it is made. Where a step has no workflow yet, it says
 packages are built and proved by hand with `packaging/build.sh` and the proof scripts, and
 published as GitHub prereleases. Everything marked planned is not done by anything.
 
+## Version numbers
+
+Every build has the version `0.1.N`, and the rpm and the deb are `0.1.N-1`. N is the number of
+commits in the history of the commit that is built (`git rev-list --count HEAD`), so it rises with
+every change on main, and one commit has one version everywhere: the COPR rpm and the release page
+(the preview, planned in a separate change, will too). The date and the commit are not in the
+version; `chiltuipa --version` prints `chiltuipa 0.1.N (1a2b3c4d)` with the short commit, and the
+commit is in the package text.
+
+`packaging/version.sh` is the only place that makes the number. Today `.copr/srpm.sh`,
+`packaging/build.sh` and the proof scripts read it, and the build containers get its values in the
+environment; the workflows that build previews and releases will read the same file. A test of the
+script (`packaging/proof/version-test.sh`, run by the job `workflow lint` of `ci.yml`) checks the
+count, the refusal of a shallow clone, the override from the environment and the file names.
+
+A release is the build of the commit that is tagged `v0.1.N` (an annotated tag on a green commit of
+main that all packages were built from); `.copr/srpm.sh` refuses a tag whose number is not the commit
+count of the tagged commit, so the COPR rpm and the release page cannot differ. The release page is
+called "Chiltuipa 0.1.N" and says which demo or release it is. Later releases are `0.2.0` and so on:
+change `BASE` in `version.sh` (and the check of the number in `srpm.sh`), and `0.2.N` sorts above every
+`0.1.N`.
+
+Pull requests are merged by squash, so one change is one commit on main and N rises by one per
+change. Releases and tags are made on main only: the count of a side branch is not the count of
+main, so a fix for a release is a new build of main, never of a branch.
+
+The order is proved with the package managers themselves (`packaging/prove-versions.sh`): in Fedora
+`0.1.0-2` < `0.1.0^20261224.150.gfa78d967-1` (the first COPR builds) < `0.1.171-1` < `0.1.200-1` < `0.2.0-1`, the same
+without the caret in Debian and Ubuntu, and a real `dnf upgrade` from the demo 3 package and from a
+COPR build to the new one. Because the number is made from the commit that is tagged, files of the
+repository cannot contain it: after a release, the README links, the CHANGELOG heading and the
+roadmap's "since demo N" are changed to the number in a follow-up change.
+
 ## Steps
 
-1. **Version.** The crate version and the package versions (`packaging/`) are set, the README's
-   install table and `CHANGELOG.md` name it, and `Unreleased` becomes the new version with a date.
-2. **Candidate.** An annotated tag `vX.Y.Z-rc.N` on a commit of `main` builds a candidate: the
-   rpm, deb, Flatpak and plain archive, and the checks below. (planned: a tag workflow. Today
-   `packaging/build.sh` builds the rpm, deb and Flatpak on one machine, in podman; the plain
-   archive is made by `packaging/inside/deb.sh` in the same run as the deb.)
-3. **Release.** After the candidate passes everything, the release is the same commit with a tag
-   `vX.Y.Z`. Only the version lines differ from the candidate, so what was proved is what ships.
-   (planned)
-4. **Publish.** The packages, the archive and `SHA256SUMS` go on the GitHub release.
-   Until the checksum gap in the checks below is closed, the archive has no entry in `SHA256SUMS`.
+1. **Content.** Everything for the release is merged and main is green. The README, `CHANGELOG.md`
+   and the roadmap say "demo N" or "Unreleased" until the number is known.
+2. **Build.** Packages are built from exactly the commit that will be tagged, with
+   `packaging/build.sh` (rpm, deb with the plain archive, Flatpak), and proved on fresh systems.
+   (planned: a tag workflow does this; a release candidate `-rc.N` tag and the rule that the final
+   tag is the same commit as its candidate belong to it.)
+3. **Tag.** The annotated tag `v0.1.N` on that commit, N from `packaging/version.sh`; GitHub prerelease
+   for a demo.
+4. **Publish.** The packages, the archive and `SHA256SUMS` go on the GitHub release. `SHA256SUMS` is
+   written by hand over all four files until `build.sh` includes the archive.
 
 ## What is built
 
 | File | For |
 | --- | --- |
-| `chiltuipa-X.Y.Z-N.x86_64.rpm` | Fedora |
-| `chiltuipa_X.Y.Z-N_amd64.deb` | Debian, Ubuntu (built on Ubuntu 24.04 so its glibc is the oldest it must run on) |
-| `io.github.aclater.Chiltuipa-X.Y.Z.x86_64.flatpak` | Any distribution with Flatpak |
-| `chiltuipa-X.Y.Z-x86_64-linux.tar.gz` | Any Linux with a new enough glibc |
+| `chiltuipa-0.1.N-1.x86_64.rpm` | Fedora |
+| `chiltuipa_0.1.N-1_amd64.deb` | Debian, Ubuntu (built on Ubuntu 24.04 so its glibc is the oldest it must run on) |
+| `io.github.aclater.Chiltuipa-0.1.N.x86_64.flatpak` | Any distribution with Flatpak |
+| `chiltuipa-0.1.N-x86_64-linux.tar.gz` | Any Linux with a new enough glibc |
 | `SHA256SUMS` | Checksums of the rpm, deb and Flatpak (written by `build.sh`); not the archive, see the checks below |
 
 x86_64 only today. Every package carries Chilpa's licence and the licences of the Rust crates
@@ -49,3 +81,18 @@ The release notes say what was proved on which system, and say plainly what was 
 - Update the install links in the README to the new tag.
 - Open an issue for anything the proofs showed that is not fixed yet.
 - A fix is a new version; a published tag is never changed.
+
+## Fedora: COPR
+
+The rpm for Fedora is built from source in COPR (`aclater/chiltuipa`, chroots `fedora-44-x86_64` and
+`fedora-45-x86_64`, package type SCM, build method `make_srpm`, committish `main`, spec `packaging/rpm/chiltuipa.spec`; `.copr/Makefile` makes
+the source rpm). Nothing but a commit of `main` is built:
+
+- After `ci` has passed on a push to `main`, `.github/workflows/copr.yml` calls the COPR webhook
+  (secret `COPR_WEBHOOK` in the environment `copr`, which only `main` and `v*` tags may use) with
+  the commit that passed. The workflow refuses a commit that is not in `main`.
+- Every build, of `main` or of a tag, has the version `0.1.N-1` (see Version numbers above). A tag
+  `v0.1.N` is built as the same version as the commit would be without the tag; the workflow refuses a
+  tag whose commit has no successful `ci` run on `main`, and `.copr/srpm.sh` refuses a tag whose N is
+  not the commit count of the tagged commit.
+- A build takes 16 to 26 minutes (cargo-about and the program are built in the COPR builder, the chroots in parallel).

@@ -985,6 +985,7 @@ dependencies = [
  "ratatui-image",
  "serde_json",
  "unicode-width",
+ "url",
 ]
 
 [[package]]

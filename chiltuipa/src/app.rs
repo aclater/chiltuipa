@@ -7,6 +7,9 @@
 use crate::art::Gallery;
 use crate::config::Config;
 use crate::editions::{self, Song};
+
+/// The part of a record that is its whole disc in one file.
+const WHOLE_DISC: usize = 1000;
 use crate::keys;
 use crate::term::Terminal;
 use chilpa_api::navigation::{Route, Screen, Tabs};
@@ -178,6 +181,12 @@ pub struct App {
     pub drawn: Vec<(String, ratatui::layout::Rect)>,
     filter: Filter,
     worker: Option<QueryWorker>,
+    /// For each record shown as one entry: how many rows of the library it stands for.
+    joined: HashMap<i64, usize>,
+    /// How many folders of the record on the page were left out (the cap).
+    more_folders: usize,
+    /// Every album of the library, as the page of a record finds its other folders in them.
+    every_album: Option<Vec<Album>>,
     tell: Sender<Loaded>,
     told: Receiver<Loaded>,
     /// The listener's marks as last read; none after a change.
@@ -187,8 +196,8 @@ pub struct App {
     volume_seen: u64,
     outputs_seen: u64,
     scan_seen: u64,
-    /// The desktop's media controls, once main has started them.
-    pub media: Option<crate::media::Media>,
+    /// The folder `:add` is reading, until the scan ends and the bar says so.
+    reading: Option<std::path::PathBuf>,
 }
 
 fn route(screen: Screen, id: i64, key: &str) -> Route {
@@ -243,6 +252,9 @@ impl App {
             drawn: Vec::new(),
             filter: Filter::default(),
             worker: None,
+            joined: HashMap::new(),
+            more_folders: 0,
+            every_album: None,
             tell,
             told,
             marks: None,
@@ -250,7 +262,7 @@ impl App {
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,
             scan_seen: u64::MAX,
-            media: None,
+            reading: None,
         };
         app.load();
         app.tick();
@@ -318,7 +330,7 @@ impl App {
                             }
                         };
                         part("Artists", found.artists.into_iter().map(Item::Artist).collect());
-                        part("Albums", found.albums.into_iter().map(Item::Album).collect());
+                        part("Albums", crate::copies::collapse(found.albums).into_iter().map(Item::Album).collect());
                         // By record, in the record's order, so that a song which is on
                         // several records says which one each is.
                         if !found.tracks.is_empty() {
@@ -370,6 +382,20 @@ impl App {
     }
 
     fn fill(&mut self, visit: u64, rows: Rows) {
+        // One entry for each record, however many folders hold it.
+        let rows = match rows {
+            Rows::Albums(ids) if ids.len() > 1 => {
+                // In chunks, as the library asks for a few hundred at a time.
+                let albums = crate::copies::read_in_chunks(&ids, |chunk| self.api.albums_by_ids(chunk));
+                let (kept, counts) = crate::copies::join_ids(&ids, &albums);
+                // What this read says replaces what an earlier one said of these ids.
+                let these: std::collections::HashSet<i64> = ids.iter().copied().collect();
+                self.joined.retain(|id, _| !these.contains(id));
+                self.joined.extend(counts);
+                Rows::Albums(kept)
+            }
+            other => other,
+        };
         let Some(page) = self.pages.get_mut(&visit) else { return };
         page.rows = rows;
         page.albums.clear();
@@ -380,6 +406,7 @@ impl App {
 
     /// The library changed underneath: every page is read again, in place.
     fn reload(&mut self) {
+        self.every_album = None;
         self.marks = None;
         let active = self.tabs.visit();
         self.pages.retain(|visit, _| *visit == active);
@@ -407,7 +434,12 @@ impl App {
                     page.albums.insert(slot, api.albums_by_ids(wanted));
                 }
                 let id = ids.get(at)?;
-                page.albums[&slot].iter().find(|album| album.id == *id).cloned().map(Item::Album)
+                let mut album = page.albums[&slot].iter().find(|album| album.id == *id).cloned()?;
+                if let Some(rows) = self.joined.get(id) {
+                    // Said on the row: the page shows each of them.
+                    album.artist = crate::copies::with_count(&album.artist, *rows);
+                }
+                Some(Item::Album(album))
             }
             Rows::Tracks(ids) => {
                 let (slot, from) = (at / PAGE, at / PAGE * PAGE);
@@ -426,6 +458,7 @@ impl App {
     /// those that share a folder. Each is (record id, part, rows).
     fn editions_of(&mut self, album: i64) -> Vec<(i64, usize, Vec<chilpa_api::TrackRow>)> {
         let mut ids = vec![album];
+        self.more_folders = 0;
         if album > 0 {
             if let Some(page) = self.api.reader().and_then(|reader| reader.album_page_with_credits(album, false, false)) {
                 let versions: Vec<i64> = page.versions.iter().map(|v| v.id).collect();
@@ -434,15 +467,38 @@ impl App {
                 }
             }
         }
+        // The rows of the same record in other folders: same artist and title.
+        if let Some(this) = self.api.album(album).filter(|_| album > 0) {
+            let key = crate::copies::key(&this.artist, &this.title);
+            if !key.is_empty() {
+                // By the same name as the list joins by, whatever the spelling of the artist.
+                // Read once and kept until the library changes.
+                if self.every_album.is_none() {
+                    let order = self.api.album_order();
+                    let every = self.api.reader().map(|reader| reader.albums_view(&order, "", "", &Filter::default()).ids).unwrap_or_default();
+                    self.every_album = Some(crate::copies::read_in_chunks(&every, |chunk| self.api.albums_by_ids(chunk)));
+                }
+                let albums = self.every_album.as_deref().unwrap_or_default();
+                let (all, dropped) = crate::copies::siblings(ids, crate::copies::same_record(albums, &key));
+                (ids, self.more_folders) = (all, dropped);
+            }
+        }
         let mut found = Vec::new();
         for id in ids {
-            let rows = self.api.album_track_rows(id);
+            let mut rows = self.api.album_track_rows(id);
+            // The file that holds the whole disc is the disc again: not played after it, but a line of its own.
+            let lengths: Vec<u64> = rows.iter().map(|row| row.duration_ms).collect();
+            let whole_file = crate::copies::whole_disc_file(&lengths).map(|at| rows.remove(at));
             if rows.is_empty() {
                 continue;
             }
             let songs: Vec<Song> = rows.iter().map(Song::of).collect();
             for (part, members) in editions::split(&songs).into_iter().enumerate() {
                 found.push((id, part, members.into_iter().map(|at| rows[at].clone()).collect()));
+            }
+            // Left out of the copy, but not lost: a line of its own that plays it.
+            if let Some(row) = whole_file {
+                found.push((id, WHOLE_DISC, vec![row]));
             }
         }
         found
@@ -460,12 +516,15 @@ impl App {
             None => all,
         };
         if wanted.is_none() && shown.len() > 1 {
-            return shown.iter().map(|(id, part, rows)| {
+            let note = crate::copies::more_note(self.more_folders).map(Item::Heading);
+            let lines = shown.iter().map(|(id, part, rows)| {
                 let songs: Vec<Song> = rows.iter().map(Song::of).collect();
                 let all: Vec<usize> = (0..songs.len()).collect();
                 let ms: u64 = rows.iter().map(|row| row.duration_ms).sum();
-                Item::Edition { album_id: *id, part: *part, label: editions::label(&songs, &all), detail: clock(ms) }
-            }).collect();
+                let label = if *part == WHOLE_DISC { "whole disc in one file".to_string() } else { editions::label(&songs, &all) };
+                Item::Edition { album_id: *id, part: *part, label, detail: clock(ms) }
+            }).chain(note).collect();
+            return lines;
         }
         let Some((id, _, rows)) = shown.into_iter().next() else { return Vec::new() };
         let keep: std::collections::HashSet<String> = rows.iter().map(|row| row.path.clone()).collect();
@@ -523,7 +582,7 @@ impl App {
     /// Collects what happened since the last one. True when something that
     /// is drawn changed.
     pub fn tick(&mut self) -> bool {
-        let before = (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone());
+        let before = (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone());
         let lyrics_seen = self.lyrics_seen;
         let now = chilpa_api::playback_view::PlaybackView::read(self.api.poll(), lyrics_seen);
         let moved = (now.index, now.queue_len, now.path != self.now.path) != (self.now.index, self.now.count, false);
@@ -568,11 +627,21 @@ impl App {
         if self.api.scan_revision() != self.scan_seen || self.api.scan_status().running {
             self.scan_seen = self.api.scan_revision();
             let status = self.api.scan_status();
-            self.scan = if status.running {
+            let (running, error, read, unchanged) = (status.running, status.error.clone(), status.summary.read, status.summary.unchanged);
+            self.scan = if running {
                 format!("Scanning {}/{}", status.done, status.total.max(status.found))
             } else {
-                status.error.clone()
+                error.clone()
             };
+            // The end of a scan is said in words, as a sentence a screen reader reads whole, and the
+            // change is drawn without a key.
+            if let (false, Some(folder)) = (running, self.reading.take_if(|_| !running)) {
+                self.notice = if error.is_empty() {
+                    format!("Finished reading {}: {read} files read, {unchanged} unchanged", folder.display())
+                } else {
+                    format!("Reading {} stopped: {error}", folder.display())
+                };
+            }
         }
         if self.api.library_changed() {
             self.reload();
@@ -601,8 +670,7 @@ impl App {
             changed = true;
         }
         changed |= self.gallery.collect();
-        self.sync_media();
-        changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone())
+        changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone())
     }
 
     /// Whether something is on its way that should not wait for a slow tick.
@@ -1368,6 +1436,7 @@ impl App {
             return Err(self.api.now_playing().error.clone());
         }
         self.notice = format!("Reading {}", path.display());
+        self.reading = Some(path);
         Ok(())
     }
 
@@ -1398,8 +1467,8 @@ impl App {
         let mut lines = Vec::new();
         let mut group = String::new();
         for row in key_rows(&self.api.keys_json()) {
-            // The mini player is another window; there is none here.
-            if row.id.starts_with("mini.") || (row.shown.is_empty() && row.command.is_empty()) {
+            // The mini player and the sidebar are other windows, and a link opens in the desktop: not here.
+            if row.id.starts_with("mini.") || NOT_HERE.contains(&row.id.as_str()) || (row.shown.is_empty() && row.command.is_empty()) {
                 continue;
             }
             if row.group != group {
@@ -1413,7 +1482,7 @@ impl App {
             if !self.every_key && !keys::plain_terminal_sends(&row.shown) {
                 said.push_str("  (this terminal cannot send the key)");
             }
-            lines.push((row.shown, said));
+            lines.push((keys::typed(&row.shown), said));
         }
         self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0 });
     }
@@ -1448,6 +1517,9 @@ fn item(entry: TrackEntry, key: String) -> Item {
         TrackEntry::Track(row) => Item::Track { row, key },
     }
 }
+
+/// Actions of the facade's table that this program does not have, and so does not list.
+pub const NOT_HERE: [&str; 3] = ["ui.sidebar", "ui.openLink", "ui.miniPlayer"];
 
 /// One line of the facade's table of keys.
 #[derive(Clone, Debug, PartialEq, Eq)]
