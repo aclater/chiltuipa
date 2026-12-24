@@ -297,3 +297,25 @@ fn in_the_vi_keymap_a_lone_digit_is_a_count_and_the_star_key_is_free_in_every_ke
     assert_eq!(app.page().cursor, start + 2, "2j still moves two rows");
     assert_eq!(stars_of(&mut app, "Lark"), 0);
 }
+
+#[test]
+fn a_rating_set_by_another_program_shows_while_the_window_is_open() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    app.follow_marks_every(std::time::Duration::from_millis(100));
+    press(&mut app, "\n");
+    let page = screen(&mut app);
+    assert!(!line_of(&page, " 1  Dew").contains('\u{2605}'), "{page}");
+    // Nothing changed: after the interval a tick says nothing is to be drawn again.
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    app.tick();
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    assert!(!app.tick(), "an idle window is not drawn again");
+    // The desktop Chilpa rates the track: written through the library, not through this window's keys.
+    let id = app.api.track_rows(&(1..=6).collect::<Vec<_>>()).into_iter().flatten().find(|row| row.title == "Dew").expect("the track").id;
+    assert!(app.api.rate_as("track", id, 4));
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    assert!(app.tick(), "a changed mark is drawn");
+    let shown = screen(&mut app);
+    assert!(line_of(&shown, " 1  Dew").contains("4\u{2605}"), "{shown}");
+}
