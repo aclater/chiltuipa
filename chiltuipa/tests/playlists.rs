@@ -187,8 +187,34 @@ fn in_the_program_a_playlist_is_made_played_and_deleted() {
     assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
 
     wait("Morning Field");
-    // The first record goes whole into a playlist that is made on the way.
-    keys(&["P"]);
+    // The scan is still committing tracks when the first record is drawn, and P reads the library at
+    // the keypress. Open the record until all three tracks are listed (Esc between tries), go back,
+    // then press P once.
+    let mut all_in = false;
+    for _ in 0..40 {
+        keys(&["Enter"]);
+        std::thread::sleep(Duration::from_millis(750));
+        let screen = String::from_utf8_lossy(&tmux(&["capture-pane", "-p", "-t", "chilpa"]).stdout).into_owned();
+        keys(&["Escape"]);
+        std::thread::sleep(Duration::from_millis(300));
+        if screen.contains(" 3  ") {
+            all_in = true;
+            break;
+        }
+    }
+    assert!(all_in, "the three tracks of the first record never all came");
+    wait("Morning Field");
+    // Let the window settle: a key sent while the program is still answering the terminal can be lost.
+    std::thread::sleep(Duration::from_millis(2500));
+    // P again only while no picker is open (a key lost at the start); never into an open picker.
+    for _ in 0..10 {
+        keys(&["P"]);
+        std::thread::sleep(Duration::from_millis(1500));
+        let screen = String::from_utf8_lossy(&tmux(&["capture-pane", "-p", "-t", "chilpa"]).stdout).into_owned();
+        if screen.contains("to a playlist") {
+            break;
+        }
+    }
     wait("Add 3 tracks to a playlist");
     keys(&["Evening", "Enter"]);
     wait("Added 3 tracks to Evening");
