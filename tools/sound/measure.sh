@@ -42,7 +42,7 @@ fi
 echo "== volume =="
 if ! "$ap" pcm-stage --help >/dev/null 2>&1; then
   skipped="volume"
-  echo "SKIPPED: volume (1000 10 985 1000"$ap" --version) has no pcm-stage)"
+  echo "SKIPPED: volume ($("$ap" --version) has no pcm-stage)"
   echo "(pcm-stage comes with audioproof 0.3.0; change tools/sound/pin.env)"
 else
   lim=$here/limits/volume.json
