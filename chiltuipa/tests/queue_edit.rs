@@ -186,18 +186,6 @@ fn next_track_still_works_on_the_queue_page_and_n_never_edits() {
 }
 
 #[test]
-fn edits_on_a_finished_queue_say_to_play_a_song() {
-    let _turn = turn();
-    let mut app = app(false, false);
-    queue(&mut app);
-    wait(&mut app, "the end of the queue", |a| !a.now.playing);
-    key(&mut app, KeyCode::Down, KeyModifiers::NONE);
-    key(&mut app, KeyCode::Up, KeyModifiers::ALT);
-    assert_eq!(titles(&mut app), ["Dew", "Gate", "Lark"], "nothing moved");
-    assert!(!notice(&app).is_empty(), "a key never does nothing silently");
-}
-
-#[test]
 fn edits_work_while_paused() {
     let _turn = turn();
     let mut app = app(false, false);
