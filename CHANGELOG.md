@@ -6,6 +6,10 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % once audioproof 0.3.0 is pinned (#113). It measures the calculation, not a DAC or loudspeakers.
+
 ### Fixed
 
 - After `:add FOLDER` has been read, the bar says "Finished reading FOLDER: N files read, M unchanged" and is
