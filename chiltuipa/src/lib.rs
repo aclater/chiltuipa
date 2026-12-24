@@ -22,3 +22,4 @@ pub mod term;
 pub mod torn;
 pub mod typed;
 pub mod ui;
+pub mod whole;

@@ -206,7 +206,10 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
     if every_key {
         execute!(stdout(), PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES))?;
     }
-    let mut screen = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(stdout()))?;
+    // Each frame reaches the terminal in one write, so nobody sees or hears half of one.
+    let whole = chiltuipa::whole::Whole::default();
+    let mut out = chiltuipa::whole::terminal()?;
+    let mut screen = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(whole.clone()))?;
     let mut app = App::new(api, terminal, every_key);
     app.reader = reader;
     if app.reader.woke() || app.reader.on {
@@ -232,6 +235,7 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
                 }
                 drawn.clone_from(&app.drawn);
             }
+            whole.send(&mut out)?;
             // tmux may pass a picture on after the cells that show it, and
             // kitty looks for one only when it draws a cell.
             if app.gallery.kind().overtaken() && app.drawn != drawn {
