@@ -34,7 +34,7 @@ The home page, the album list, an album page, search, the queue and its editing,
 
 Read in the source of Orca 51 (`scripts/terminal`, `ax_utilities_event.py`) and seen in its log; the screen reader mode (`chiltuipa/src/reader.rs`) is built on it:
 
-- The terminal reports one span of new text, from the first to the last character that differs. A sentence that shares letters with the one before arrives in pieces.
+- The terminal reports one span of new text, from the first to the last character that differs. A sentence that shares letters with the one before arrives without them: "laying" where "Paused" becomes "Playing".
 - After Up and Down the line the cursor went to is spoken.
 - After a letter all new text of more than one character is spoken, but only down to the line of the cursor.
 - After Enter and Tab all new text is spoken.

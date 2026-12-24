@@ -161,3 +161,27 @@ fn a_start_is_said_with_the_title_even_when_it_comes_a_moment_later() {
     app.now.title = "Dew".into();
     assert!(shown(&mut app).contains("Playing: Dew"));
 }
+
+#[test]
+fn an_error_that_stops_a_second_try_is_said_again() {
+    let _turn = turn();
+    let mut app = reading();
+    look(&mut app);
+    let mut screen = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
+    let mut shown = |app: &mut App| {
+        screen.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
+        let text = common::text(screen.backend());
+        text.lines().skip(usize::from(app.reader.place.y)).map(str::trim).collect::<String>()
+    };
+    let stopped = chiltuipa::app::Playing { path: "/x.wav".into(), error: "the device is gone".into(), ..Default::default() };
+    app.now = stopped.clone();
+    assert!(shown(&mut app).contains("the device is gone"));
+    for _ in 0..2 {
+        press(&mut app, KeyCode::Enter);
+        app.now = chiltuipa::app::Playing { playing: true, ..stopped.clone() };
+        shown(&mut app);
+        app.now = stopped.clone();
+        let said = shown(&mut app);
+        assert_eq!(said.matches("the device is gone").count(), 1, "{said}");
+    }
+}
