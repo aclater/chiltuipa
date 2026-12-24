@@ -3,6 +3,7 @@
 
 mod common;
 
+use chiltuipa::app::Item;
 use common::{app, settle, turn};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::os::unix::fs::PermissionsExt;
@@ -20,7 +21,7 @@ while IFS= read -r line; do
  method=$(printf '%s' "$line" | sed -E 's/.*"method":"([^"]*)".*/\1/')
  case "$method" in
  initialize) result='{{"protocol":1,"capabilities":{{"search":true,"pages":true,"audio":true}},"name":"Search fixture"}}' ;;
- search) result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Song","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}}]}}' ;;
+ search) result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Song","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}}],"albums":[{{"kind":"album","ref":"album:one","title":"Fixture Record","artist":"Fixture Band"}}],"playlists":[{{"kind":"playlist","ref":"playlist:one","title":"Fixture List"}}]}}' ;;
  track.resolve) result='{{"url":"{url}","format":{{"codec":"flac"}}}}' ;;
  *) result='{{}}' ;;
  esac
@@ -40,7 +41,9 @@ fn a_native_source_result_is_played_through_its_plugin() {
     app.api.approve_plugin(ID);
     // Process plugins run in a sandbox that needs bubblewrap and a user that is not root.
     if app.api.plugins().iter().any(|p| p.id == ID && p.state == "unavailable") {
-        eprintln!("skipped: the plugin sandbox is not available here");
+        let why = app.api.plugins().iter().find(|p| p.id == ID).map(|p| p.problem.clone()).unwrap_or_default();
+        assert!(std::env::var_os("CI").is_none(), "the plugin sandbox is not available in CI: {why}");
+        eprintln!("skipped: the plugin sandbox is not available here: {why}");
         return;
     }
     for c in "/dew\n".chars() {
@@ -48,7 +51,6 @@ fn a_native_source_result_is_played_through_its_plugin() {
         app.key(KeyEvent::new(code, KeyModifiers::NONE));
     }
     settle(&mut app, 100, 30);
-    app.api.search_source_catalogs_filtered("dew", ID, "", false);
     let until = Instant::now() + Duration::from_secs(15);
     let mut screen = String::new();
     while !screen.contains("Streamed Song") {
@@ -57,8 +59,23 @@ fn a_native_source_result_is_played_through_its_plugin() {
         screen = settle(&mut app, 100, 30);
     }
     assert!(screen.contains("Fixture Band"), "{screen}");
-    // To the result: the last row.
-    app.key(KeyEvent::new(KeyCode::End, KeyModifiers::NONE));
+    assert!(screen.contains("Fixture List") && screen.contains("Playlist"), "{screen}");
+
+    // A playlist of the source opens its page.
+    select(&mut app, "Fixture List");
+    app.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    settle(&mut app, 100, 30);
+    assert_eq!(app.tabs.current().screen, chilpa_api::navigation::Screen::Album, "a playlist did not open");
+    app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    settle(&mut app, 100, 30);
+    let until = Instant::now() + Duration::from_secs(15);
+    while !settle(&mut app, 100, 30).contains("Streamed Song") {
+        assert!(Instant::now() < until, "the results did not come back");
+        std::thread::sleep(Duration::from_millis(30));
+    }
+
+    // A song plays.
+    select(&mut app, "Streamed Song");
     app.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     let until = Instant::now() + Duration::from_secs(15);
     while !app.now.playing {
@@ -66,6 +83,7 @@ fn a_native_source_result_is_played_through_its_plugin() {
         app.tick();
         std::thread::sleep(Duration::from_millis(30));
     }
+    assert_eq!(app.api.now_playing().title, "Streamed Song");
     let error = app.api.now_playing().error.clone();
     assert!(!error.contains("chilpa_resolver") && !error.contains("does not export"), "{error}");
 }
@@ -116,5 +134,22 @@ fn a_wav(root: &std::path::Path) -> std::path::PathBuf {
         }
     }
     found.sort();
-    found.remove(0)
+    found.into_iter().next().expect("the library has a WAV file")
+}
+
+/// Moves the marker to the row with that title.
+fn select(app: &mut chiltuipa::app::App, title: &str) {
+    app.key(KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
+    for _ in 0..40 {
+        let at = app.page().cursor;
+        let here = match app.item(at) {
+            Some(Item::Source { title, .. } | Item::Hit { title, .. }) => title,
+            _ => String::new(),
+        };
+        if here == title {
+            return;
+        }
+        app.key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    }
+    panic!("no row {title}");
 }
