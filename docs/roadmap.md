@@ -22,7 +22,7 @@ written as "in the next build" is on the main branch but not yet in a release.
 
 ## Next: at home in the terminal
 
-- [ ] Leave it playing in the background and come back to it, like tmux but simpler; also without any window, for a music computer without a screen ([#38](https://github.com/aclater/chiltuipa/issues/38))
+- [ ] A headless player: leave it playing in the background and come back to it, like tmux but simpler; also with no window at all, for a music computer without a screen ([#38](https://github.com/aclater/chiltuipa/issues/38))
 - [ ] Control Chilpa from chiltuipa and the other way round ([#9](https://github.com/aclater/chiltuipa/issues/9)), with a setup of its own or in sync with Chilpa's ([#8](https://github.com/aclater/chiltuipa/issues/8))
 - [ ] A home page: what you played last, what is new, with the view you choose, and a side bar ([#40](https://github.com/aclater/chiltuipa/issues/40))
 - [ ] Mouse support ([#1](https://github.com/aclater/chiltuipa/issues/1))
