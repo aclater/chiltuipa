@@ -80,7 +80,7 @@ pub fn with_count(artist: &str, rows: usize) -> String {
 /// asked for thousands of ids at once.
 pub const CHUNK: usize = 500;
 
-pub fn read_in_chunks(ids: &[i64], mut read: impl FnMut(&[i64]) -> Vec<Album>) -> Vec<Album> {
+pub fn read_in_chunks(ids: &[i64], read: impl FnMut(&[i64]) -> Vec<Album>) -> Vec<Album> {
     ids.chunks(CHUNK).flat_map(read).collect()
 }
 
