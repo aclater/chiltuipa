@@ -139,3 +139,5 @@ The deb is built on Ubuntu 24.04 so that its glibc is the oldest it has to run o
 ## Licences
 
 `LICENSE` is the MIT text with the Chilpa copyright line. Every package also carries Chilpa's licence and the licences of the Rust crates linked into the program (`THIRD-PARTY-LICENSES.txt`).
+
+This sentense has teh typo. See [missing page](docs/does-not-exist.md).
