@@ -63,7 +63,7 @@ fn wav(path: &Path, seconds: u32, tags: &[(&str, &str)]) {
 }
 
 /// A stereo tone, at a rate and a depth of 16 or 24 bits.
-fn wav_as(path: &Path, seconds: u32, rate: u32, bits: u16, tags: &[(&str, &str)]) {
+pub fn wav_as(path: &Path, seconds: u32, rate: u32, bits: u16, tags: &[(&str, &str)]) {
     let mut sound = Vec::new();
     for i in 0..rate * seconds {
         let v = ((f64::from(i) * 440.0 / f64::from(rate) * std::f64::consts::TAU).sin() * 3000.0) as i16;

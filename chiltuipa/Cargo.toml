@@ -20,3 +20,8 @@ unicode-width = "0.2"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[features]
+# A panic in the window on request, so that the terminal tests can see it put
+# back. Off in every build that is shipped.
+inject-panic = []
