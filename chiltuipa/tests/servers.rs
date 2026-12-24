@@ -66,3 +66,21 @@ fn closing_the_page_ends_the_setup_and_quit_chords_pass() {
     press(&mut app, KeyCode::Esc);
     assert!(app.servers_page.is_none());
 }
+
+#[test]
+fn the_page_opens_over_the_immersive_view_and_a_held_key_answers_nothing() {
+    use crossterm::event::{KeyEventKind, KeyEventState};
+    let _turn = turn();
+    let mut app = app(true, false);
+    app.immersive = true;
+    open(&mut app);
+    assert!(!app.immersive, "the page would be drawn under the immersive view");
+    let screen = settle(&mut app, 100, 24);
+    assert!(screen.contains("Music servers"), "{screen}");
+    assert!(!app.hints().contains(":q"), "{}", app.hints());
+    let mut held = KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE);
+    held.kind = KeyEventKind::Repeat;
+    held.state = KeyEventState::NONE;
+    app.key(held);
+    assert_eq!(app.servers_page.as_ref().unwrap().keys(), "↑↓ move · a add · s sync · d turn off or on · x remove · Esc close");
+}

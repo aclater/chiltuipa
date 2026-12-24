@@ -98,13 +98,13 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     // The line with the keys needs room to be worth its row.
     let keyline = u16::from(app.config.keyline && area.height >= 14);
     let [top, body, bar, hint, line] = Layout::vertical([Constraint::Length(1), Constraint::Min(1), Constraint::Length(1 + THUMB.1), Constraint::Length(keyline), Constraint::Length(input)]).areas(area);
-    if app.immersive && app.sheet.is_none() && app.command.is_none() {
+    if app.immersive && app.sheet.is_none() && app.command.is_none() && app.servers_page.is_none() {
         return immersive(frame, app, &look, area);
     }
     tabs(frame, app, &look, top);
     if let Some(servers) = &app.servers_page {
         let looks = chilpa_tui_serverlist::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
-        chilpa_tui_serverlist::draw(frame, body, servers, &looks, fit);
+        chilpa_tui_serverlist::draw(frame, body, servers, &looks, fit, &app.notice);
         app.room = usize::from(body.height.saturating_sub(2));
     } else if app.sheet.is_some() {
         sheet(frame, app, &look, body);

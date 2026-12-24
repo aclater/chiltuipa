@@ -19,7 +19,7 @@ impl App {
     pub fn hints(&mut self) -> String {
         let quit = format!("quit {} or :q", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
         if self.servers_page.is_some() {
-            return format!("Esc cancel or close · {quit}");
+            return quit.replace(" or :q", "");
         }
         if self.sheet.is_some() {
             return format!("↑↓ scroll · Esc close · {quit}");

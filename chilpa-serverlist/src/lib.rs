@@ -6,20 +6,27 @@
 //! action is returned as a [`Request`] for the program to carry out through
 //! the facade.
 //!
-//! Invariants: a password lives only in a [`Secret`], which has no `Debug`
-//! text, no `Clone`, no `Display` and is wiped when dropped; it leaves the
-//! page only through [`Model::with_secret`], into the facade's own call, and
-//! is cleared as soon as the setup is past the sign-in, fails, ends or the
-//! page closes; no request, notice or row carries it. The cursor is on a
-//! row or a field, never nowhere while there is one.
+//! Invariants: a password lives only in a [`Secret`], a buffer of fixed size
+//! that never grows (so it is never copied by a reallocation), has no `Debug`
+//! text, no `Clone`, no `Display`, and is wiped when dropped or emptied; it
+//! leaves the page only through [`Model::with_secret`], into the facade's own
+//! call, and is cleared as soon as the setup is past the sign-in, fails, ends
+//! or the page closes; no request, notice or row carries it. Every text that
+//! came from a server (names, products, addresses, errors, choices) is
+//! stripped of control, bidirectional and zero-width characters, and an
+//! address is drawn without its user, password, query and fragment, before
+//! the page holds it. The typed address is cleared once the step is past.
 
 use chilpa_api::{ServerRow, ServerSetup};
 use chilpa_i18n::{t, t_args};
 
-/// A typed password. It cannot be printed, cloned or compared, and its
-/// bytes are overwritten when it is dropped.
+/// The most a typed field or password may hold, in bytes.
+pub const MAX_FIELD: usize = 512;
+
+/// A typed password. It cannot be printed, cloned or compared, never
+/// reallocates, and its bytes are overwritten when it is dropped or emptied.
 #[derive(Default)]
-pub struct Secret(String);
+pub struct Secret(Vec<u8>);
 
 impl std::fmt::Debug for Secret {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -29,26 +36,78 @@ impl std::fmt::Debug for Secret {
 
 impl Drop for Secret {
     fn drop(&mut self) {
-        let mut bytes = std::mem::take(&mut self.0).into_bytes();
-        bytes.fill(0);
-        std::hint::black_box(&bytes);
+        self.wipe();
     }
 }
 
 impl Secret {
-    pub fn push(&mut self, c: char) {
-        self.0.push(c);
+    fn wipe(&mut self) {
+        let mut bytes = std::mem::take(&mut self.0);
+        let all = bytes.capacity();
+        bytes.resize(all, 0);
+        bytes.fill(0);
+        std::hint::black_box(&bytes);
     }
+    /// False when there is no more room: the character is refused.
+    pub fn push(&mut self, c: char) -> bool {
+        if self.0.capacity() == 0 {
+            self.0 = Vec::with_capacity(MAX_FIELD);
+        }
+        if self.0.len() + c.len_utf8() > MAX_FIELD {
+            return false;
+        }
+        let mut buf = [0u8; 4];
+        self.0.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
+        buf.fill(0);
+        true
+    }
+    /// Takes the last character away and overwrites its bytes.
     pub fn pop(&mut self) {
-        self.0.pop();
+        let mut at = self.0.len();
+        while at > 0 {
+            at -= 1;
+            if self.0[at] & 0xC0 != 0x80 {
+                break;
+            }
+        }
+        self.0[at..].fill(0);
+        self.0.truncate(at);
     }
-    /// How many characters, for the dots.
+    pub fn as_str(&self) -> &str {
+        std::str::from_utf8(&self.0).unwrap_or("")
+    }
+    /// How many characters, for the count.
     pub fn len(&self) -> usize {
-        self.0.chars().count()
+        self.as_str().chars().count()
     }
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
+}
+
+/// Whether a character may not reach the screen: controls, bidirectional controls, zero-width and soft-hyphen characters.
+fn hidden(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}' | '\u{00AD}' | '\u{061C}')
+}
+
+/// A text from a server or a file, without what could change how the screen reads.
+pub fn clean(text: &str) -> String {
+    text.chars().filter(|c| !hidden(*c)).collect()
+}
+
+/// An address without its user, password, query and fragment.
+pub fn redact(address: &str) -> String {
+    let (scheme, rest) = address.split_once("://").map_or(("", address), |(s, r)| (s, r));
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (authority, path) = rest.split_at(end);
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    let path = path.split(['?', '#']).next().unwrap_or("");
+    if scheme.is_empty() { format!("{host}{path}") } else { format!("{scheme}://{host}{path}") }
+}
+
+/// A sentence with every address in it redacted.
+pub fn redact_text(text: &str) -> String {
+    text.split(' ').map(|w| if w.contains("://") { redact(w) } else { w.to_string() }).collect::<Vec<_>>().join(" ")
 }
 
 /// A key of the page, independent of the terminal.
@@ -120,11 +179,14 @@ pub struct Row {
 #[derive(Debug, Default)]
 pub struct Model {
     pub rows: Vec<Row>,
+    /// The row under the cursor on the list.
     pub at: usize,
+    /// The choice under the cursor on the servers and libraries steps.
+    pub choice: usize,
     pub mode: Option<Mode>,
     pub step: Step,
     pub notice: String,
-    /// Text typed at the address or the user step.
+    /// Text typed at the address step; cleared once the step is past.
     pub field: String,
     pub user: String,
     secret: Secret,
@@ -149,10 +211,18 @@ pub fn rows(servers: &[ServerRow]) -> Vec<Row> {
             if s.unencrypted {
                 marks.push(t("plain http"));
             }
-            let what = if s.product.is_empty() { s.address.clone() } else { format!("{} · {}", s.product, s.address) };
-            Row { id: s.id, enabled: s.enabled, name: s.name.clone(), text: format!("{} · {}", what, s.state), marks: marks.join(", ") }
+            let (product, address) = (clean(&s.product), redact(&clean(&s.address)));
+            let what = if product.is_empty() { address } else { format!("{product} · {address}") };
+            Row { id: s.id, enabled: s.enabled, name: clean(&s.name), text: format!("{what} · {}", redact_text(&clean(&s.state))), marks: marks.join(", ") }
         })
         .collect()
+}
+
+/// A typed character into a field, refused when the field is full or the character cannot be shown.
+fn typed(field: &mut String, c: char) {
+    if !hidden(c) && field.len() + c.len_utf8() <= MAX_FIELD {
+        field.push(c);
+    }
 }
 
 impl Model {
@@ -168,47 +238,66 @@ impl Model {
         self.rows.get(self.at)
     }
 
+    /// The name of a server for a notice.
+    pub fn name_of(&self, id: i64) -> String {
+        self.rows.iter().find(|r| r.id == id).map(|r| r.name.clone()).unwrap_or_default()
+    }
+
     /// The password, to hand to the facade's own call and nowhere else.
     pub fn with_secret<R>(&self, f: impl FnOnce(&str) -> R) -> R {
-        f(&self.secret.0)
+        f(self.secret.as_str())
     }
 
     pub fn secret_len(&self) -> usize {
         self.secret.len()
     }
 
-    /// The servers again, from the facade.
-    pub fn update(&mut self, servers: &[ServerRow]) {
+    /// The servers again, from the facade. A removal being asked about for a server that is gone is dropped.
+    pub fn update(&mut self, servers: &[ServerRow]) -> bool {
         let id = self.current().map(|r| r.id);
-        self.rows = rows(servers);
+        let rows = rows(servers);
+        if rows == self.rows {
+            return false;
+        }
+        self.rows = rows;
         self.at = id.and_then(|id| self.rows.iter().position(|r| r.id == id)).unwrap_or(self.at).min(self.rows.len().saturating_sub(1));
+        if let Mode::Remove(asked, _) = self.mode() {
+            if !self.rows.iter().any(|r| r.id == *asked) {
+                self.mode = Some(Mode::List);
+                self.notice = t("The server is gone from the list.");
+            }
+        }
+        true
     }
 
     /// The setup as the facade reports it. A setup that ended brings the list
     /// back; one past the sign-in lets go of the password.
-    pub fn follow(&mut self, setup: &ServerSetup) {
+    pub fn follow(&mut self, setup: &ServerSetup) -> bool {
         if !matches!(self.mode(), Mode::Setup) {
-            return;
+            return false;
         }
         let step = Step {
             name: setup.step.clone(),
-            error: setup.error.clone(),
+            error: redact_text(&clean(&setup.error)),
             busy: setup.busy,
-            product: setup.product.clone(),
-            code: setup.code.clone(),
-            link: setup.link.clone(),
+            product: clean(&setup.product),
+            code: clean(&setup.code),
+            link: redact(&clean(&setup.link)),
             api_key: setup.api_key,
-            choices: setup.choices.clone(),
+            choices: setup.choices.iter().map(|(a, b, c)| (a.clone(), clean(b), clean(c))).collect(),
         };
-        if step.name == "libraries" && self.step.name != "libraries" {
+        if step == self.step {
+            return false;
+        }
+        if matches!(step.name.as_str(), "servers" | "libraries") && self.step.name != step.name {
             self.picked = vec![true; step.choices.len()];
-            self.at = 0;
+            self.choice = 0;
         }
-        if !step.error.is_empty() && step.error != self.step.error {
-            self.secret = Secret::default();
+        if (!step.error.is_empty() && step.error != self.step.error) || !matches!(step.name.as_str(), "signin" | "password") {
+            self.secret.wipe();
         }
-        if !matches!(step.name.as_str(), "signin" | "password") {
-            self.secret = Secret::default();
+        if step.name != "address" {
+            self.field.clear();
         }
         match step.name.as_str() {
             "idle" => self.mode = Some(Mode::List),
@@ -219,20 +308,27 @@ impl Model {
             _ => {}
         }
         self.step = step;
+        true
     }
 
     /// What removing the server takes with it, from `Chilpa::server_removal` (JSON), asked for before it goes.
     pub fn confirm_removal(&mut self, id: i64, json: &str) {
-        let v: Vec<i64> = ["tracks", "albums", "playlists"].iter().map(|k| json_number(json, k)).collect();
-        let name = self.rows.iter().find(|r| r.id == id).map(|r| r.name.clone()).unwrap_or_default();
-        let text = t_args("Remove \"{}\"? {} tracks, {} albums and {} playlists leave the library. y removes, any other key keeps it.", &[&name, &v[0].to_string(), &v[1].to_string(), &v[2].to_string()]);
+        let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+        let n = |k: &str| v.get(k).and_then(serde_json::Value::as_i64).unwrap_or(0).to_string();
+        let mut text = t_args("Remove \"{}\"? These leave the library: tracks {}, albums {}, playlists {}, plays {}.", &[&self.name_of(id), &n("tracks"), &n("albums"), &n("playlists"), &n("plays")]);
+        if v.get("touched").and_then(serde_json::Value::as_i64).unwrap_or(0) > 0 {
+            text.push(' ');
+            text.push_str(&t("Playlists of yours that hold its songs lose them."));
+        }
+        text.push(' ');
+        text.push_str(&t("y removes, any other key keeps it."));
         self.mode = Some(Mode::Remove(id, text));
     }
 
     fn start(&mut self, provider: &'static str) -> Request {
         self.field.clear();
         self.user.clear();
-        self.secret = Secret::default();
+        self.secret.wipe();
         self.focus = 0;
         self.as_key = false;
         self.step = Step { name: if provider == "plex" { "code" } else { "address" }.into(), ..Step::default() };
@@ -262,9 +358,9 @@ impl Model {
             Mode::Remove(id, _) => {
                 self.mode = Some(Mode::List);
                 if input == Input::Char('y') {
-                    self.notice = t("Removing the server.");
                     Request::Remove(id)
                 } else {
+                    self.notice = t_args("Kept \"{}\".", &[&self.name_of(id)]);
                     Request::Nothing
                 }
             }
@@ -276,7 +372,6 @@ impl Model {
     }
 
     fn list_input(&mut self, input: Input) -> Request {
-        self.notice.clear();
         let last = self.rows.len().saturating_sub(1);
         let id = self.current().map(|r| (r.id, r.enabled));
         match input {
@@ -294,17 +389,20 @@ impl Model {
 
     fn setup_input(&mut self, input: Input) -> Request {
         if input == Input::Esc {
-            self.secret = Secret::default();
+            self.secret.wipe();
             self.mode = Some(Mode::List);
             return Request::CancelSetup;
         }
         if self.step.busy {
             return Request::Nothing;
         }
+        let last = self.step.choices.len().saturating_sub(1);
         match self.step.name.as_str() {
             "address" => match input {
-                Input::Char(c) => self.field.push(c),
-                Input::Backspace => drop(self.field.pop()),
+                Input::Char(c) => typed(&mut self.field, c),
+                Input::Backspace => {
+                    self.field.pop();
+                },
                 Input::Enter if !self.field.trim().is_empty() => return Request::Address(self.field.trim().to_string()),
                 _ => {}
             },
@@ -314,9 +412,15 @@ impl Model {
                     (Input::Tab | Input::Down, _) => self.focus = (self.focus + 1) % slots,
                     (Input::Up, _) => self.focus = (self.focus + slots - 1) % slots,
                     (Input::Char(' '), 2) => self.as_key = !self.as_key,
-                    (Input::Char(c), 0) => self.user.push(c),
-                    (Input::Char(c), 1) => self.secret.push(c),
-                    (Input::Backspace, 0) => drop(self.user.pop()),
+                    (Input::Char(c), 0) => typed(&mut self.user, c),
+                    (Input::Char(c), 1) => {
+                        if !hidden(c) {
+                            self.secret.push(c);
+                        }
+                    },
+                    (Input::Backspace, 0) => {
+                        self.user.pop();
+                    },
                     (Input::Backspace, 1) => self.secret.pop(),
                     (Input::Enter, _) if !self.secret.is_empty() => return Request::SignIn { user: self.user.clone(), as_key: self.as_key },
                     _ => {}
@@ -325,38 +429,36 @@ impl Model {
             "password" => match input {
                 Input::Char('y') => return Request::SendPassword { user: self.user.clone(), only_here: true },
                 Input::Char('n') => {
-                    self.secret = Secret::default();
+                    self.secret.wipe();
                     self.mode = Some(Mode::List);
                     return Request::CancelSetup;
                 }
                 _ => {}
             },
-            "servers" => {
-                let last = self.step.choices.len().saturating_sub(1);
-                match input {
-                    Input::Up => self.at = self.at.saturating_sub(1),
-                    Input::Down => self.at = (self.at + 1).min(last),
-                    Input::Enter => return self.step.choices.get(self.at).map_or(Request::Nothing, |c| Request::Pick(c.0.clone())),
-                    _ => {}
-                }
-            }
-            "libraries" => {
-                let last = self.step.choices.len().saturating_sub(1);
-                match input {
-                    Input::Up => self.at = self.at.saturating_sub(1),
-                    Input::Down => self.at = (self.at + 1).min(last),
-                    Input::Char(' ') => {
-                        if let Some(p) = self.picked.get_mut(self.at) {
-                            *p = !*p;
-                        }
+            "servers" => match input {
+                Input::Up => self.choice = self.choice.saturating_sub(1),
+                Input::Down => self.choice = (self.choice + 1).min(last),
+                Input::Enter => return self.step.choices.get(self.choice).map_or(Request::Nothing, |c| Request::Pick(c.0.clone())),
+                _ => {}
+            },
+            "libraries" => match input {
+                Input::Up => self.choice = self.choice.saturating_sub(1),
+                Input::Down => self.choice = (self.choice + 1).min(last),
+                Input::Char(' ') => {
+                    if let Some(p) = self.picked.get_mut(self.choice) {
+                        *p = !*p;
                     }
-                    Input::Enter => {
-                        let ids = self.step.choices.iter().zip(&self.picked).filter(|(_, p)| **p).map(|(c, _)| c.0.clone()).collect();
+                }
+                Input::Enter => {
+                    let ids: Vec<String> = self.step.choices.iter().zip(&self.picked).filter(|(_, p)| **p).map(|(c, _)| c.0.clone()).collect();
+                    if ids.is_empty() {
+                        self.notice = t("Choose at least one library.");
+                    } else {
                         return Request::Libraries(ids);
                     }
-                    _ => {}
                 }
-            }
+                _ => {}
+            },
             _ => {}
         }
         Request::Nothing
@@ -371,15 +473,10 @@ impl Model {
             (Mode::Setup, "libraries") => t("↑↓ move · Space choose · Enter add the server · Esc cancel"),
             (Mode::Setup, "servers") => t("↑↓ move · Enter choose · Esc cancel"),
             (Mode::Setup, "password") => t("y sends the password · n cancels"),
+            (Mode::Setup, "code") => t("Waiting for the code to be entered · Esc cancel"),
             (Mode::Setup, _) => t("Enter go on · Tab next field · Esc cancel"),
         }
     }
-}
-
-/// A whole number under a key of the flat JSON `server_removal` gives; 0 when it is not there.
-fn json_number(json: &str, key: &str) -> i64 {
-    let pattern = format!("\"{key}\":");
-    json.find(&pattern).map(|i| json[i + pattern.len()..].chars().take_while(char::is_ascii_digit).collect::<String>()).and_then(|n| n.parse().ok()).unwrap_or(0)
 }
 
 #[cfg(test)]
