@@ -222,8 +222,8 @@ proptest! {
             o.volume = vol;
             let ev = s.observe(&o, now);
             // seq has no gap.
-            let mut expect = s.model().seq - ev.len() as u64;
-            for e in &ev { expect += 1; prop_assert_eq!(e.seq, expect); }
+            let before = s.model().seq - ev.len() as u64;
+            for (k, e) in ev.iter().enumerate() { prop_assert_eq!(e.seq, before + 1 + k as u64); }
             if ev.iter().any(|e| matches!(e.change, Change::Transport(_))) { anchor_at = now; }
             feed(&mut mirror, ev);
             let m = mirror.model().unwrap();
