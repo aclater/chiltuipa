@@ -11,17 +11,17 @@ use crate::keys;
 use crate::term::Terminal;
 use chilpa_api::navigation::{Route, Screen, Tabs};
 use chilpa_api::format::clock;
-use chilpa_api::{Chilpa, Filter, Marks, Pressed, QueryWorker, Repeat, Scope, TrackEntry, VolumeView};
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use chilpa_api::{Chilpa, Filter, Marks, QueryWorker, Repeat, TrackEntry, VolumeView};
 use serde_json::Value;
 mod command;
+mod input;
 mod state;
 
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
 
 use std::collections::HashMap;
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// The keymap a console starts with until the listener chooses one.
 const KEYMAP: &str = "ui.keys.keymap";
@@ -527,86 +527,6 @@ impl App {
 
     // --- keys ------------------------------------------------------------
 
-    pub fn key(&mut self, event: KeyEvent) {
-        if self.command.is_some() {
-            return self.type_command(event);
-        }
-        let pending_z = std::mem::take(&mut self.pending_z);
-        let plain = event.modifiers.is_empty();
-        // Escape goes back when nothing else is open; the facade's own
-        // meaning (closing what is open) is run first.
-        if event.code == KeyCode::Esc && plain {
-            return self.back_or_close();
-        }
-        let scope = if self.immersive { Scope::Immersive } else { Scope::Window };
-        let mut pressed = self.pressed(scope, &event);
-        if pressed == Pressed::Pass && !self.every_key {
-            if let Some(other) = keys::same_byte(&event) {
-                pressed = self.pressed(scope, &other);
-            }
-        }
-        match pressed {
-            Pressed::Run(action) => {
-                self.notice.clear();
-                for _ in 0..self.api.key_repeat() {
-                    self.run(action, &Value::Null);
-                }
-            }
-            Pressed::Taken => {}
-            Pressed::Pass if event.code == KeyCode::Char('c') && event.modifiers == KeyModifiers::CONTROL => {
-                // The key itself is nobody's: a second one within two
-                // seconds leaves, as in any program that takes it.
-                if self.ctrl_c.is_some_and(|at| at.elapsed() < Duration::from_secs(2)) {
-                    self.quit = true;
-                } else {
-                    self.ctrl_c = Some(Instant::now());
-                    self.notice = format!("Press Ctrl+C again to quit, or {} or :q", self.api.shortcut_shown("nav.quit"));
-                }
-            }
-            Pressed::Pass => self.extra_key(&event, pending_z),
-        }
-    }
-
-    /// The keys every list answers to whatever the keymap, when the keymap
-    /// has no use of its own for them. Never written into Chilpa's keymap.
-    fn extra_key(&mut self, event: &KeyEvent, pending_z: bool) {
-        let plain = event.modifiers.is_empty();
-        let list = |app: &mut App, step: &str| {
-            app.notice.clear();
-            app.run(&format!("list.{step}"), &Value::Null);
-        };
-        match event.code {
-            KeyCode::Up if plain => list(self, "up"),
-            KeyCode::Down if plain => list(self, "down"),
-            KeyCode::PageUp if plain => list(self, "pageUp"),
-            KeyCode::PageDown if plain => list(self, "pageDown"),
-            KeyCode::Home if plain => list(self, "first"),
-            KeyCode::End if plain => list(self, "last"),
-            KeyCode::Enter if plain => list(self, "play"),
-            KeyCode::Right if plain => list(self, "play"),
-            KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
-            KeyCode::Tab if plain => self.group(1),
-            KeyCode::BackTab => self.group(-1),
-            KeyCode::Char('Z') => {
-                if pending_z {
-                    self.quit = true;
-                } else {
-                    self.pending_z = true;
-                }
-            }
-            _ => {}
-        }
-    }
-
-    /// Closes what is open over the page; with nothing open, goes back one page.
-    fn back_or_close(&mut self) {
-        if self.menu.is_some() || self.sheet.is_some() || self.queue.is_some() || self.immersive {
-            self.run("ui.escape", &Value::Null);
-        } else {
-            self.run("nav.back", &Value::Null);
-        }
-    }
-
     /// To the first row of the next group (artists, albums, tracks, an
     /// edition's record), or the previous one.
     fn group(&mut self, by: isize) {
@@ -620,14 +540,6 @@ impl App {
         };
         if let Some(head) = target {
             page.move_to(head, 1);
-        }
-    }
-
-    fn pressed
-(&mut self, scope: Scope, event: &KeyEvent) -> Pressed {
-        match keys::to_qt(event) {
-            Some(key) => self.api.key_pressed_in(scope, key.key, key.modifiers, &key.text, false),
-            None => Pressed::Pass,
         }
     }
 
