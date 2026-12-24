@@ -92,7 +92,7 @@ The mouse does not work yet ([#1](https://github.com/aclater/chiltuipa/issues/1)
 
 `chiltuipa --probe` says what the terminal can show, `--art cells` or `--art off` overrides it, and `NO_COLOR` is respected. Chilpa's messages go to `~/.local/state/chiltuipa/chiltuipa.log`.
 
-The rpm and deb version uses Chilpa's own profile, so it shares the library, the queue and the settings with an installed desktop Chilpa, and only one of the two should run at a time.
+The rpm and deb version works on a profile of its own that links to Chilpa's library, plugins and sign-ins, so it shows the same music as an installed desktop Chilpa and both can run at the same time; the queue and the tab and key settings are each program's own.
 
 ## What is missing
 

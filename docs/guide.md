@@ -27,7 +27,7 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 
 No. The player engine is inside chiltuipa. Install the package and run `chiltuipa`.
 
-If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or archive, both use the same setup: library, queue, settings, plugins, music servers and stored passwords. What you set up in one is there in the other. Only one of the two can run at a time (see [only one program at a time](#only-one-program-at-a-time)); [#9](https://github.com/aclater/chiltuipa/issues/9) is about running both.
+If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or archive, both use the same setup: library, plugins, music servers and stored passwords; the queue and the tab and key settings are each program's own. Both can run at the same time (see [running next to desktop Chilpa](#running-next-to-desktop-chilpa)).
 
 The Flatpak is different: it has its own profile and shares nothing with desktop Chilpa.
 
