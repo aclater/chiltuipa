@@ -206,7 +206,15 @@ fn in_the_program_a_playlist_is_made_played_and_deleted() {
     wait("Morning Field");
     // Let the window settle: a key sent while the program is still answering the terminal can be lost.
     std::thread::sleep(Duration::from_millis(2500));
-    keys(&["P"]);
+    // P again only while no picker is open (a key lost at the start); never into an open picker.
+    for _ in 0..10 {
+        keys(&["P"]);
+        std::thread::sleep(Duration::from_millis(1500));
+        let screen = String::from_utf8_lossy(&tmux(&["capture-pane", "-p", "-t", "chilpa"]).stdout).into_owned();
+        if screen.contains("to a playlist") {
+            break;
+        }
+    }
     wait("Add 3 tracks to a playlist");
     keys(&["Evening", "Enter"]);
     wait("Added 3 tracks to Evening");
