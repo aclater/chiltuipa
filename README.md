@@ -46,9 +46,11 @@ Flatpak permissions, each with its reason:
 | `--socket=pulseaudio` | sound through the session's PulseAudio-compatible socket |
 | `--filesystem=xdg-run/pipewire-0:ro` | PipeWire's own socket, which Chilpa's PipeWire output connects to |
 | `--device=all` | the sound cards in `/dev/snd` for the direct ALSA output; this also allows the graphics device nodes, which a terminal program does not use |
+| `--share=network` | music servers, radio and the streaming plugins are reached over the network |
+| `--own-name=org.freedesktop.ReserveDevice1.*` | Chilpa's exclusive mode asks the session bus for the sound card's reservation name |
 | `--filesystem=xdg-music:ro` | the music folder, read only; other folders need an override such as `flatpak override --user --filesystem=/path/to/folder:ro io.github.aclater.Chiltuipa` |
 
-No network, no home directory, no session bus names beyond Flatpak's defaults. Chilpa's exclusive mode asks the session bus for the sound card's reservation name (`org.freedesktop.ReserveDevice1.*`); the Flatpak does not have it and Chilpa then opens the card without a reservation.
+No home directory. Besides Flatpak's defaults, the only session bus name is the sound card reservation. The network permission and the reservation name are the ones Chilpa's own Flatpak has (Chilpa notes that Flathub refuses the reservation name, so a build for Flathub would leave that one out); its window, display, Discord and tray permissions are left out.
 
 ## Use
 

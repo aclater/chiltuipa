@@ -12,6 +12,8 @@ All notable changes are documented here. The format follows
   in its place; with no such folder chiltuipa asks for `--log FILE` instead of using the
   temporary folder (#58). A log or folder left open to others by an earlier version is closed
   (0600 and 0700).
+- The Flatpak could not reach a music server, radio or a streaming plugin because it had no
+  network permission. It has the network and the sound card reservation name now ([#45](https://github.com/aclater/chiltuipa/issues/45)).
 - Two or more `--add` options in one start add every folder, one after the other, not only the
   first (#44).
 

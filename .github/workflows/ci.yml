@@ -154,3 +154,5 @@ jobs:
             [ "$name" = qt-build-utils ] && continue
             grep -q "^$name = " Cargo.toml || { echo "missing patch: $name"; exit 1; }
           done
+      - name: Flatpak keeps its permissions
+        run: sh .github/scripts/check-flatpak-permissions.sh
