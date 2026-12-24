@@ -236,3 +236,14 @@ pub fn same_name(root: &Path) {
         }
     }
 }
+
+/// A record of seven songs of 3 s and one file of 21 s that holds the whole disc.
+pub fn whole_disc(root: &Path) {
+    let place = root.join("Band").join("Whole");
+    std::fs::create_dir_all(&place).unwrap();
+    for n in 1..=7u32 {
+        let title = format!("Part {n}");
+        wav_as(&place.join(format!("{n:02} {title}.wav")), 3, 44_100, 16, &[("TIT2", &title), ("TPE1", "Band"), ("TPE2", "Band"), ("TALB", "Whole"), ("TRCK", &n.to_string())]);
+    }
+    wav_as(&place.join("00 Whole disc.wav"), 21, 44_100, 16, &[("TIT2", "Whole disc"), ("TPE1", "Band"), ("TPE2", "Band"), ("TALB", "Whole"), ("TRCK", "8")]);
+}

@@ -13,7 +13,7 @@ written or not running).
 | A page draws wrongly: album page, search, queue, help, small windows, no colours | `tests/views.rs`: renders views to a buffer and checks them | `cargo test --locked` | exists |
 | A key does the wrong thing in one of the three keymaps | `tests/keys.rs` | `cargo test --locked` | exists |
 | Cover resizing darkens or distorts | `tests/scaling.rs` | `cargo test --locked` | exists |
-| One record in several folders is one list entry; records of one name stay apart on its page | `tests/samename.rs`, `copies::tests` | `cargo test --locked` | exists |
+| One record in several folders is one list entry; records of one name stay apart on its page | `tests/samename.rs`, `tests/wholedisc.rs`, `copies::tests` | `cargo test --locked` | exists |
 | Several copies of a record (also in one folder) play songs twice | `tests/editions.rs`, `tests/copies.rs` | `cargo test --locked` | exists |
 | The whole program fails in a real terminal, or plays the wrong thing | `tests/end_to_end.rs`: the program in a `tmux` pane, keys in, screen out, plays to Chilpa's file output; the played samples are compared with the file | `cargo test --locked` (needs `tmux`) | exists |
 | A pause from a headset or a broken output ends playback and nobody sees why, or the program restarts in a loop | `chilpa-resume` unit tests and the generated-sequence test `tests/sequences.rs` (no two automatic starts under 10 s apart, none after a pause or stop); the real-session harness (MPRIS pause on a private bus, a sink removed during play) comes with the terminal change | `cargo test --locked` | exists (rules); harness planned |

@@ -356,6 +356,14 @@ mod tests {
     }
 
     #[test]
+    fn a_disc_image_counts_as_its_folder_and_a_dot_in_a_name_is_not_an_extension() {
+        assert_eq!(image_as_folder("a/Elephant.iso".into()), "a/Elephant");
+        assert_eq!(image_as_folder("a/Elephant.ISO".into()), "a/Elephant");
+        assert_eq!(image_as_folder("a.b/Elephant".into()), "a.b/Elephant");
+        assert_eq!(image_as_folder("a/Vol. 2".into()), "a/Vol. 2");
+    }
+
+    #[test]
     fn the_same_songs_twice_in_one_folder_and_format_are_one_copy() {
         // A disc image beside the files it was made into.
         let rows = alternate(album(14, "DSD", 64), album(14, "DSD", 64));

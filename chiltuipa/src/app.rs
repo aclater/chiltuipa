@@ -181,6 +181,8 @@ pub struct App {
     pub drawn: Vec<(String, ratatui::layout::Rect)>,
     filter: Filter,
     worker: Option<QueryWorker>,
+    /// For each record shown as one entry: how many rows of the library it stands for.
+    joined: HashMap<i64, usize>,
     tell: Sender<Loaded>,
     told: Receiver<Loaded>,
     /// The listener's marks as last read; none after a change.
@@ -244,6 +246,7 @@ impl App {
             drawn: Vec::new(),
             filter: Filter::default(),
             worker: None,
+            joined: HashMap::new(),
             tell,
             told,
             marks: None,
@@ -373,8 +376,11 @@ impl App {
         // One entry for each record, however many folders hold it.
         let rows = match rows {
             Rows::Albums(ids) if ids.len() > 1 => {
-                let kept: std::collections::HashSet<i64> = crate::copies::collapse(self.api.albums_by_ids(&ids)).iter().map(|album| album.id).collect();
-                Rows::Albums(ids.into_iter().filter(|id| kept.contains(id)).collect())
+                // In chunks, as the library asks for a few hundred at a time.
+                let albums: Vec<Album> = ids.chunks(500).flat_map(|chunk| self.api.albums_by_ids(chunk)).collect();
+                let (kept, counts) = crate::copies::join_ids(&ids, &albums);
+                self.joined.extend(counts);
+                Rows::Albums(kept)
             }
             other => other,
         };
@@ -415,7 +421,12 @@ impl App {
                     page.albums.insert(slot, api.albums_by_ids(wanted));
                 }
                 let id = ids.get(at)?;
-                page.albums[&slot].iter().find(|album| album.id == *id).cloned().map(Item::Album)
+                let mut album = page.albums[&slot].iter().find(|album| album.id == *id).cloned()?;
+                if let Some(rows) = self.joined.get(id) {
+                    // Said on the row: the page shows each of them.
+                    album.artist = format!("{} · {rows} folders", album.artist);
+                }
+                Some(Item::Album(album))
             }
             Rows::Tracks(ids) => {
                 let (slot, from) = (at / PAGE, at / PAGE * PAGE);
@@ -446,17 +457,20 @@ impl App {
         if let Some(this) = self.api.album(album).filter(|_| album > 0) {
             let key = crate::copies::key(&this.artist, &this.title);
             if !key.is_empty() {
+                let mut have: std::collections::HashSet<i64> = ids.iter().copied().collect();
                 for other in self.api.artist_albums(&this.artist) {
-                    if crate::copies::key(&other.artist, &other.title) == key && !ids.contains(&other.id) {
+                    if crate::copies::key(&other.artist, &other.title) == key && have.insert(other.id) {
                         ids.push(other.id);
                     }
                 }
             }
         }
+        // No record is in more than 32 folders; more is a name, not a record.
+        ids.truncate(32);
         let mut found = Vec::new();
         for id in ids {
             let mut rows = self.api.album_track_rows(id);
-            // The file that holds the whole disc is the disc again: it does not play after it.
+            // The file that holds the whole disc is the disc again: not played after it, but a line of its own.
             let lengths: Vec<u64> = rows.iter().map(|row| row.duration_ms).collect();
             let whole_file = crate::copies::whole_disc_file(&lengths).map(|at| rows.remove(at));
             if rows.is_empty() {
@@ -490,7 +504,7 @@ impl App {
                 let songs: Vec<Song> = rows.iter().map(Song::of).collect();
                 let all: Vec<usize> = (0..songs.len()).collect();
                 let ms: u64 = rows.iter().map(|row| row.duration_ms).sum();
-                let label = if *part == WHOLE_DISC { format!("whole disc in one file, {} min", ms / 60_000) } else { editions::label(&songs, &all) };
+                let label = if *part == WHOLE_DISC { "whole disc in one file".to_string() } else { editions::label(&songs, &all) };
                 Item::Edition { album_id: *id, part: *part, label, detail: clock(ms) }
             }).collect();
         }

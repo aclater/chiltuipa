@@ -42,3 +42,4 @@ fn copies_in_two_folders_are_one_entry_and_different_records_of_one_name_stay_ap
     assert_eq!(page.lines().filter(|l| l.contains("3 songs")).count(), 2, "{page}");
     assert!(!page.contains("Old A") && !page.contains("New A"), "{page}");
 }
+
