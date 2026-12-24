@@ -82,7 +82,7 @@ impl Job {
         assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
         pane.wait("$");
         let command = format!(
-            "sh -c 'echo $$ > {0}/pid; exec env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 XDG_CONFIG_HOME={0}/config XDG_DATA_HOME={0}/data XDG_CACHE_HOME={0}/cache {1} --output file:capture --log {0}/log'; echo left with $?",
+            "sh -c 'echo $$ > {0}/pid; exec env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 XDG_CONFIG_HOME={0}/config XDG_DATA_HOME={0}/data XDG_CACHE_HOME={0}/cache {1} --output file:capture --log {0}/log'",
             root.display(), env!("CARGO_BIN_EXE_chiltuipa")
         );
         pane.keys(&["-l", &command]);
@@ -118,6 +118,10 @@ fn it_goes_on_after_a_stop_and_a_continue() {
     job.pane.keys(&["Escape"]);
     job.pane.wait_gone("Keyboard Shortcuts");
     job.pane.keys(&["C-q"]);
+    job.pane.wait_gone("Nothing playing");
+    // The program was a job of the shell, so its end is told by asking for the status.
+    job.pane.keys(&["-l", "echo left with $?"]);
+    job.pane.keys(&["Enter"]);
     job.pane.wait("left with 0");
     assert_eq!(job.pane.flags(), "0|1|0", "the pane was not put back");
 }

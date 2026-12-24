@@ -111,10 +111,11 @@ fn a_linux_console_starts() {
     try_out(Run::new().window().term("linux").start(), Some("Nothing playing"), true, 0);
 }
 
+/// A terminal that shows pictures, reached over ssh: no picture is sent. The other test below has the same terminal near by.
 #[test]
 fn over_ssh_with_no_pictures() {
     let ssh = [("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22"), ("SSH_TTY", "/dev/pts/0")];
-    let mut run = Run::new().window();
+    let mut run = Run::new().profile(Profile::KITTY).window();
     for (key, value) in ssh {
         run = run.env(key, value);
     }
