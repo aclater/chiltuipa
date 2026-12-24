@@ -40,6 +40,15 @@ for wanted in '^shared=.*network' '^sockets=.*pulseaudio' '^org\.freedesktop\.Re
   echo "$permissions" | grep -q -- "$wanted" && ok "permission $wanted" || bad "permission $wanted is missing"
 done
 
+
+say "desktop entry and icon in the sandbox and exported to the host"
+X "flatpak run --command=sh $id -c 'test -f /app/share/applications/$id.desktop && test -s /app/share/icons/hicolor/scalable/apps/$id.svg'" && ok "desktop file and scalable icon in /app/share" || bad "desktop file or icon missing in /app/share"
+for s in 16 32 48 64 128 256; do
+  X "flatpak run --command=sh $id -c 'test -s /app/share/icons/hicolor/${s}x${s}/apps/$id.png'" && ok "icon ${s}x${s}" || bad "icon ${s}x${s} missing"
+done
+X "grep -qx 'Terminal=true' ~/.local/share/flatpak/exports/share/applications/$id.desktop" && ok "exported desktop file has Terminal=true" || bad "desktop file not exported with Terminal=true"
+X "test -e ~/.local/share/flatpak/exports/share/icons/hicolor/scalable/apps/$id.svg" && ok "icon exported to the host" || bad "icon not exported"
+
 say "network: a server on the machine is reached from the sandbox"
 X '(ncat -lk 127.0.0.1 8089 -c "printf \"HTTP/1.0 200 OK\\r\\n\\r\\nserver-says-hello\"" >/dev/null 2>&1 &) ; sleep 1'
 answer=$(X "flatpak run --command=bash $id -c 'exec 3<>/dev/tcp/127.0.0.1/8089; printf \"GET / HTTP/1.0\\r\\n\\r\\n\" >&3; cat <&3'" 2>&1)

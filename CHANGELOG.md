@@ -12,6 +12,7 @@ All notable changes are documented here. The format follows
   over length-prefixed frames, limits on frame, string, list and depth, the version rule, property
   tests and fuzz targets. The envelope is provisional until the player process ships. Nothing uses it
   yet (the state model, the socket and the player come in later changes).
+- A check that the roadmap is ticked with the code: `roadmap-check.sh` on every pull request (job `roadmap line ticked`, not a required check yet) and `roadmap-release.sh` for a release, with tests on saved examples.
 - The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % (#113). It measures the calculation, not a DAC or loudspeakers.
 
 ### Fixed
@@ -21,10 +22,11 @@ All notable changes are documented here. The format follows
   the label you gave it, with "check it and try again". Source and search-hit rows are not checked.
   Chilpa still marks a server that came back as available only at its once-a-minute check, so the
   first Enter right after an outage can still be skipped; #10 stays open.
+- The cursor now sits on the selected row in lists, so a screen reader follows Up and Down on the album list (#99); it is also a visible cursor in terminals that show one. `j`, `k` and Down at the end of a list are still not spoken. A test with ratatui's test backend checks where the cursor is.
 
 ### Fixed
 
-- The lock screen and the media widget say chiltuipa, not Chilpa ([#109](https://github.com/aclater/chiltuipa/issues/109)). The program starts its own media controls (`chilpa-media`, bus name `chiltuipa`, desktop entry `io.github.aclater.Chiltuipa`) and not Chilpa's. Chilpa's also kept the system awake while playing and could show a panel icon; the program no longer inhibits idle suspend while playing, and starts no tray icon and no portal. A `.desktop` file and an icon for the new name are not packaged yet, so the shell shows a generic icon. The one run of `--upgrade-library` upgrades and ends; start chiltuipa again afterwards.
+- The lock screen and the media widget say chiltuipa, not Chilpa ([#109](https://github.com/aclater/chiltuipa/issues/109)). The program starts its own media controls (`chilpa-media`, bus name `chiltuipa`, desktop entry `io.github.aclater.Chiltuipa`) and not Chilpa's. Chilpa's also kept the system awake while playing and could show a panel icon; the program no longer inhibits idle suspend while playing, and starts no tray icon and no portal. The rpm, deb and Flatpak install a desktop file and an icon under that desktop entry id (#125). The one run of `--upgrade-library` upgrades and ends; start chiltuipa again afterwards.
 
 ### Changed
 

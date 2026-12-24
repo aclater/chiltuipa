@@ -305,3 +305,39 @@ fn isolation_one_leaves_a_track_playing() {
 fn isolation_two_leaves_a_track_playing() {
     starts_quiet_and_leaves_a_track_playing();
 }
+
+/// Draws once more and gives the terminal cursor, with the rows drawn in reverse (the chosen row, without color).
+fn cursor_and_chosen(app: &mut App, width: u16, height: u16) -> ((u16, u16), Vec<u16>) {
+    settle(app, width, height);
+    let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
+    screen.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
+    let cursor = screen.get_cursor_position().unwrap();
+    let buffer = screen.backend().buffer();
+    let chosen = (0..height).filter(|&y| buffer[(3, y)].modifier.contains(ratatui::style::Modifier::REVERSED)).collect();
+    ((cursor.x, cursor.y), chosen)
+}
+
+#[test]
+fn the_cursor_sits_on_the_selected_row_so_a_screen_reader_follows_it() {
+    let _turn = turn();
+    let mut app = app(false, false);
+    // The first row, then one down.
+    let ((x, y), chosen) = cursor_and_chosen(&mut app, 80, 24);
+    assert_eq!(chosen, vec![y], "the cursor is not on the chosen row");
+    assert_eq!(x, 2, "the cursor is at the start of the name");
+    code(&mut app, KeyCode::Down);
+    let (at, chosen) = cursor_and_chosen(&mut app, 80, 24);
+    assert_eq!(chosen, vec![at.1], "the cursor did not follow Down");
+    assert_eq!(at.1, y + 1);
+    // A list that scrolls: the row index is not the item index.
+    press(&mut app, "gtgt");
+    settle(&mut app, 80, 24);
+    code(&mut app, KeyCode::End);
+    let (at, chosen) = cursor_and_chosen(&mut app, 40, 9);
+    assert_eq!(chosen, vec![at.1], "the cursor is not on the chosen row of a scrolled list");
+    assert!(app.page().cursor > usize::from(at.1), "the list did not scroll");
+    // The command line wins while it is open.
+    press(&mut app, ":");
+    let (at, _) = cursor_and_chosen(&mut app, 40, 9);
+    assert_eq!(at, (1, 8), "the command line must hold the cursor");
+}

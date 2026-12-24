@@ -105,8 +105,9 @@ impl FrameDecoder {
         Self::default()
     }
 
-    /// Adds bytes. They are kept only while a frame is incomplete, and never more than one
-    /// frame plus this call's bytes.
+    /// Adds bytes. `push` has no cap of its own: the buffer grows with what is pushed. Push in
+    /// small pieces (a socket read) and drain with `next_message` after each; the length prefix
+    /// is checked as soon as 4 bytes are there, so what is held is under one frame plus one push.
     pub fn push(&mut self, bytes: &[u8]) {
         if !self.failed {
             self.buf.extend_from_slice(bytes);
@@ -181,9 +182,6 @@ fn check_depth(bytes: &[u8]) -> Result<()> {
 }
 
 fn check_value(v: &Value, depth: usize, key: Option<&str>) -> Result<()> {
-    if depth > MAX_DEPTH {
-        return Err(Error::TooDeep);
-    }
     match v {
         Value::String(s) => {
             let cap = if key == Some("data_b64") { MAX_COVER_B64 } else { MAX_STRING };
@@ -192,6 +190,9 @@ fn check_value(v: &Value, depth: usize, key: Option<&str>) -> Result<()> {
             }
         }
         Value::Array(a) => {
+            if depth > MAX_DEPTH {
+                return Err(Error::TooDeep);
+            }
             if a.len() > MAX_LIST {
                 return Err(Error::ListTooLong);
             }
@@ -200,6 +201,9 @@ fn check_value(v: &Value, depth: usize, key: Option<&str>) -> Result<()> {
             }
         }
         Value::Object(o) => {
+            if depth > MAX_DEPTH {
+                return Err(Error::TooDeep);
+            }
             if o.len() > MAX_LIST {
                 return Err(Error::ListTooLong);
             }
