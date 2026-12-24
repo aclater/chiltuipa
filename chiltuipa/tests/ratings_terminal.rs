@@ -1,4 +1,4 @@
-//! The number keys on a real terminal (tmux): a rating is set, shown in the
+//! The star key and the number keys on a real terminal (tmux): a rating is set, shown in the
 //! list, said in words and cleared, from an empty profile.
 
 mod common;
@@ -20,6 +20,19 @@ impl Pane<'_> {
         let mut args = vec!["send-keys", "-t", "chilpa"];
         args.extend(keys);
         assert!(self.tmux(&args).status.success());
+    }
+
+    /// Waits until `word` is no longer on the screen.
+    fn wait_gone(&self, word: &str) -> String {
+        let until = Instant::now() + Duration::from_secs(40);
+        loop {
+            let screen = String::from_utf8_lossy(&self.tmux(&["capture-pane", "-p", "-t", "chilpa"]).stdout).into_owned();
+            if !screen.contains(word) {
+                return screen;
+            }
+            assert!(Instant::now() < until, "{word:?} never went:\n{screen}");
+            std::thread::sleep(Duration::from_millis(100));
+        }
     }
 
     fn wait(&self, word: &str) -> String {
@@ -63,6 +76,14 @@ fn a_listener_rates_a_track_and_takes_the_rating_back() {
     pane.keys(&["*", "3"]);
     let cleared = pane.wait("Dew: Unrated");
     assert!(!cleared.contains('\u{2605}'), "{cleared}");
+    pane.keys(&["*"]);
+    pane.wait("0 to 5 stars, Esc cancels");
+    pane.keys(&["Escape"]);
+    let gone = pane.wait_gone("0 to 5 stars");
+    assert!(gone.contains("1  Dew") && !gone.contains('\u{2605}'), "{gone}");
+    pane.keys(&["*", "x"]);
+    let other = pane.wait_gone("0 to 5 stars");
+    assert!(!other.contains('\u{2605}'), "{other}");
     pane.keys(&["f"]);
     pane.wait("Dew: Favorite");
     pane.keys(&["C-q"]);

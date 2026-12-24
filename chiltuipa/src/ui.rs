@@ -330,7 +330,7 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     }
     text = Rect { x: text.x + 1, width: text.width - 2, ..text };
     let width = usize::from(text.width);
-    let trouble = [&app.now.error, &app.notice, &app.scan].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_default();
+    let trouble = [if app.rating_waits() { &app.notice } else { &app.now.error }, &app.notice, &app.scan].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_default();
     let mut lines = vec![];
     if app.now.path.is_empty() {
         lines.push(Line::styled("Nothing playing", look.dim));
@@ -361,7 +361,12 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let rest = width.saturating_sub(state.width() + 2);
     let (last, style) = if trouble.is_empty() { (format!("{device} · {route}"), look.dim) } else { (trouble, look.bad) };
     lines.push(Line::from(vec![Span::raw(state), Span::styled(format!("  {}", fit(&last, rest)), style)]));
+    let at = lines.len().saturating_sub(1) as u16;
     frame.render_widget(Paragraph::new(lines), text);
+    if app.rating_waits() {
+        // The prompt is what the listener is on; the next frame puts the cursor back on the row.
+        frame.set_cursor_position((text.x, text.y + at.min(text.height.saturating_sub(1))));
+    }
 }
 
 /// The cover as large as the window allows, and what plays.

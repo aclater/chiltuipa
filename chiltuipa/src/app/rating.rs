@@ -78,29 +78,36 @@ impl App {
     /// takes the digits for counts ("5j"), so a lone digit never reaches a rating there. True when the key
     /// was used here and goes no further.
     pub(super) fn rating_chord(&mut self, event: &KeyEvent) -> bool {
-        let KeyCode::Char(key) = event.code else {
-            // Escape drops a chord that waits; every other key does too, and goes on its way.
-            return std::mem::take(&mut self.rating.waiting) && event.code == KeyCode::Esc && self.say_cancelled();
-        };
         let plain = (event.modifiers - KeyModifiers::SHIFT).is_empty();
         if std::mem::take(&mut self.rating.waiting) {
-            let used = plain && self.rate_key(key);
-            if !used {
-                self.notice.clear();
-            }
-            return used;
+            // The prompt is over whatever comes: a rating key rates, Escape only cancels, and any other key
+            // cancels and then acts as itself (it is never swallowed; none of them can do harm that the key
+            // would not do without the star before it).
+            self.notice.clear();
+            return match event.code {
+                KeyCode::Esc => true,
+                KeyCode::Char(key) => plain && self.rate_key(key),
+                _ => false,
+            };
         }
-        if key == '*' && plain && self.menu.is_none() && self.sheet.is_none() {
+        if event.code == KeyCode::Char('*') && plain && self.menu.is_none() && self.sheet.is_none() {
             self.rating.waiting = true;
-            self.notice = self.api.t("Stars: press 0 to 5");
+            self.notice = self.api.t("0 to 5 stars, Esc cancels");
             return true;
         }
         false
     }
 
-    fn say_cancelled(&mut self) -> bool {
-        self.notice.clear();
-        true
+    /// Whether the star key was pressed and a number is awaited: the prompt is on the notice line and
+    /// the terminal cursor stands on it, which is where a screen reader looks.
+    pub fn rating_waits(&self) -> bool {
+        self.rating.waiting
+    }
+
+    /// The keys line's words for the rating keys, with the separator, or nothing while ratings are off.
+    pub(super) fn rating_hint(&mut self) -> &'static str {
+        self.marks_now();
+        if self.rating.shown { "* 0-5 stars · " } else { "" }
     }
 
     /// A number key. False when the key is not one for ratings here, so the caller can leave it alone.

@@ -81,6 +81,7 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `/` | search; `n` and `N` go to the next and previous result |
 | `Space` | play or pause |
 | `a`, `o`, `f` | for the marked track: add to the queue, menu, like |
+| `*` then `0` to `5` | rate the track (0 or the same number again clears it; Esc cancels) |
 | `q`, `z` | show the queue, full-screen view |
 | `?` | all keys |
 | `:` | command line |

@@ -173,22 +173,87 @@ fn where_the_keymap_leaves_the_digits_free_a_lone_digit_rates() {
     app.api.keys_command("keymap", "vi");
 }
 
+const PROMPT: &str = "0 to 5 stars, Esc cancels";
+
+/// Draws once and gives the screen with the place of the terminal cursor.
+fn drawn(app: &mut App) -> (String, (u16, u16)) {
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
+    terminal.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
+    let at = terminal.get_cursor_position().unwrap();
+    (common::text(terminal.backend()), (at.x, at.y))
+}
+
 #[test]
-fn the_star_key_waits_for_a_number_and_any_other_key_drops_it() {
+fn the_star_key_asks_for_a_number_and_escape_cancels_it() {
     let _turn = turn();
     let mut app = app(true, false);
     press(&mut app, "\n");
     screen(&mut app);
     press(&mut app, "*");
-    assert!(screen(&mut app).contains("Stars: press 0 to 5"));
-    // Escape only drops the wait: it does not go back a page.
+    assert!(screen(&mut app).contains(PROMPT));
+    // Escape only cancels: it does not go back a page and rates nothing.
     press(&mut app, "\u{1b}");
     let dropped = screen(&mut app);
-    assert!(!dropped.contains("Stars: press 0 to 5") && dropped.contains(" 1  Dew"), "{dropped}");
-    // A key that is not a number goes on its way, and the wait is over.
-    press(&mut app, "*j3");
+    assert!(!dropped.contains(PROMPT) && dropped.contains(" 1  Dew"), "{dropped}");
+    assert_eq!(stars_of(&mut app, "Dew"), 0);
+}
+
+#[test]
+fn the_star_key_then_a_number_rates_and_the_prompt_goes() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    press(&mut app, "\n");
+    screen(&mut app);
+    press(&mut app, "*3");
+    let rated = screen(&mut app);
+    assert!(rated.contains("Dew: 3 stars") && !rated.contains(PROMPT), "{rated}");
+    assert_eq!(stars_of(&mut app, "Dew"), 3);
+}
+
+#[test]
+fn another_key_cancels_the_prompt_and_acts_as_itself() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    press(&mut app, "\n");
+    screen(&mut app);
+    let before = app.page().cursor;
+    press(&mut app, "*j");
     let after = screen(&mut app);
-    assert!(!after.contains("stars") && !after.contains("Stars: press"), "{after}");
+    assert!(!after.contains(PROMPT), "{after}");
+    assert_ne!(app.page().cursor, before, "the key moved the cursor as it does without the star");
+    // A number after that is not a rating: the wait is over.
+    press(&mut app, "3");
+    assert!(!screen(&mut app).contains('\u{2605}'));
     assert_eq!(stars_of(&mut app, "Dew"), 0);
     assert_eq!(stars_of(&mut app, "Gate"), 0);
+    // A key that is not a character (an arrow) cancels too.
+    press(&mut app, "*");
+    app.key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    assert!(!screen(&mut app).contains(PROMPT));
+}
+
+#[test]
+fn the_cursor_stands_on_the_prompt_while_it_waits_and_returns_to_the_row_after() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    press(&mut app, "\n");
+    screen(&mut app);
+    let (_, on_row) = drawn(&mut app);
+    press(&mut app, "*");
+    let (waiting, at) = drawn(&mut app);
+    let line = waiting.lines().nth(usize::from(at.1)).unwrap();
+    assert!(line.contains(PROMPT), "the cursor is on {line:?}\n{waiting}");
+    // Nothing is on its way, so an idle tick draws nothing again.
+    assert!(!app.tick(), "an idle tick must not redraw");
+    press(&mut app, "\u{1b}");
+    let (_, back) = drawn(&mut app);
+    assert_eq!(back, on_row, "the cursor is on the selected row again");
+}
+
+#[test]
+fn the_keys_line_names_the_star_key() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    press(&mut app, "\n");
+    assert!(screen(&mut app).contains("* 0-5 stars"));
 }
