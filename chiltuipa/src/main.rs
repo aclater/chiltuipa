@@ -55,7 +55,7 @@ fn options() -> Result<Options, String> {
             Some("--probe") => found.probe = true,
             Some("--log") => found.log = Some(value()?.into()),
             Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
-            Some("--version") => { println!("chiltuipa {}", env!("CARGO_PKG_VERSION")); std::process::exit(0) }
+            Some("--version") => { println!("chiltuipa {} (commit {})", env!("CARGO_PKG_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
             _ => return Err(format!("unknown option {}\n\n{HELP}", arg.to_string_lossy())),
         }
     }
@@ -119,12 +119,6 @@ fn main() {
     if let Some(output) = &options.output {
         api.use_output(output, false);
     }
-    for folder in &options.add {
-        let folder = folder.canonicalize().unwrap_or_else(|_| folder.clone());
-        if !api.start_scan(&folder) {
-            eprintln!("chiltuipa: {} was not added: {}", folder.display(), api.now_playing().error);
-        }
-    }
     if let Err(why) = window(api, &options, started) {
         let _ = writeln!(stdout(), "chiltuipa: {why}");
         std::process::exit(1);
@@ -153,6 +147,7 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
     let mut draw = true;
     let mut first = true;
     let mut again = None;
+    let mut adding: std::collections::VecDeque<PathBuf> = options.add.iter().cloned().collect();
     while !app.quit && !LEAVE.load(Ordering::Relaxed) {
         if draw {
             screen.draw(|frame| ui::draw(frame, &mut app))?;
@@ -206,6 +201,7 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
             resized(&mut app, options);
         }
         draw |= app.tick();
+        draw |= chiltuipa::adding::next(&mut app.api, &mut adding);
     }
     let _ = write!(stdout(), "{}", app.gallery.kind().farewell());
     let _ = stdout().flush();

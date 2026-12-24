@@ -4,6 +4,7 @@
 //! did to the samples; this crate draws it in cells and turns the
 //! terminal's keys into the ones the facade reads.
 
+pub mod adding;
 pub mod app;
 pub mod art;
 pub mod cells;

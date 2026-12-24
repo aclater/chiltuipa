@@ -1,0 +1,96 @@
+# Checks of the docs and the manifests, on every pull request and push to main, and weekly
+# (links rot without a change):
+#   - spelling of the Markdown files (typos, .typos.toml)
+#   - links of the Markdown files (lychee, .lychee.toml): relative links and anchors (offline,
+#     required), and the https links (online, informative: third-party sites flake)
+#   - unused dependencies (cargo-shear, which reads the workspace and also finds unused
+#     [workspace.dependencies] entries)
+name: docs-check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 7 * * 1"  # weekly
+  workflow_dispatch:
+
+concurrency:
+  # On main every commit has its own group, so a newer push never replaces a queued run.
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  spelling:
+    name: spelling
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        with:
+          tool: typos@1.53.0
+      - name: typos on every Markdown file
+        run: |
+          files=$(git ls-files -z '*.md' | tr -d '\000' | wc -c)
+          [ "$files" -gt 0 ] || { echo "::error::no Markdown file found, nothing was checked"; exit 1; }
+          git ls-files -z '*.md' | xargs -0r typos
+
+  links-offline:
+    name: links (offline)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: lychee 0.24.2
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/lychee.tgz" https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz
+          echo "1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a  $RUNNER_TEMP/lychee.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/lychee.tgz" -C "$RUNNER_TEMP" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
+      - name: Relative links and anchors
+        run: '"$RUNNER_TEMP/lychee" --config .lychee.toml --offline --include-fragments --no-progress "**/*.md"'
+
+  # Third-party sites time out, refuse bots and rate-limit: informative, not a required check.
+  links-online:
+    name: links (online)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: lychee 0.24.2
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/lychee.tgz" https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz
+          echo "1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a  $RUNNER_TEMP/lychee.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/lychee.tgz" -C "$RUNNER_TEMP" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .lycheecache
+          key: lychee-${{ github.run_id }}
+          restore-keys: lychee-
+      - name: https links
+        run: '"$RUNNER_TEMP/lychee" --config .lychee.toml --scheme https --cache --max-cache-age 1d --no-progress "**/*.md"'
+
+  unused:
+    name: unused dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        with:
+          tool: cargo-shear@1.14.1
+      # No allowlist is needed today: the dependencies chiltuipa names are all used in its
+      # source. If chilpa-api ever needs a crate named only to set a feature of a transitive
+      # dependency, list it with a reason under [package.metadata.cargo-shear] ignored.
+      - run: cargo shear

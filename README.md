@@ -1,8 +1,10 @@
 # chiltuipa
 
+*chil-TWEE-pah*
+
 **Chilpa in your terminal: your library, your music servers and your plugins, with vi keys and real album covers.**
 
-Runs on its own; Chilpa doesn't have to be installed. If you have it, your setup is simply there. **[User guide](docs/guide.md):** settings, music folders and servers, plugins, keys, problems.
+Runs on its own; Chilpa doesn't have to be installed. If you have it, your setup is simply there. **[User guide](docs/guide.md):** settings, music folders and servers, plugins, keys, problems. **[Roadmap](docs/roadmap.md):** what comes next.
 
 Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open an issue here](https://github.com/aclater/chiltuipa/issues).
 
@@ -10,7 +12,9 @@ Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open 
 
 *An album page in kitty. Terminals without a picture protocol draw the cover with coloured characters.*
 
-The name is Chilpa with a tui inside. A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github.com/vicrodh/chilpa), a music player under the MIT licence. It is built on Chilpa's `chilpa-api` crate and on nothing else of Chilpa's. The Chilpa copyright line and licence text are kept in `LICENSE`.
+The name is Chilpa with a tui inside.
+
+A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github.com/vicrodh/chilpa), a music player under the MIT licence. It is built on Chilpa's `chilpa-api` crate and on nothing else of Chilpa's. The Chilpa copyright line and licence text are kept in `LICENSE`.
 
 - `chiltuipa/`: the crate. It belongs in Chilpa's workspace as `crates/chiltuipa`.
 - `patches/`: the whole change to Chilpa: one line in the workspace's member list, and the lock file.
@@ -93,6 +97,15 @@ The rpm and deb version uses Chilpa's own profile, so it shares the library, the
 ## What is missing
 
 Settings, playlists, folders, genres, ratings and translations are not there. It plays, searches, queues and shows covers; it is not a replacement for Chilpa.
+
+## Made for everybody
+
+Chiltuipa is being built to meet WCAG 2.1 AA (which also covers Section 508) and to work with a screen reader, as part of every feature and not as an extra at the end.
+
+- **Today:** everything works from the keyboard alone, in three sets of keys, and without any colour (`NO_COLOR`), which a test checks.
+- **In progress ([#26](https://github.com/aclater/chiltuipa/issues/26)):** a plain mode in one column, a cursor a screen reader can follow, and tests in which a real screen reader, Orca, reads the program and its words are checked.
+
+It has not been tried with a screen reader yet. Do you use one? Say what gets in your way [in the accessibility issue](https://github.com/aclater/chiltuipa/issues/26).
 
 ## Built the way Chilpa is built
 
