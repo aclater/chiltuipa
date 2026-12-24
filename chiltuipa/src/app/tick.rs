@@ -13,7 +13,7 @@ impl App {
     /// Collects what happened since the last one. True when something that
     /// is drawn changed.
     pub fn tick(&mut self) -> bool {
-        let before = (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone());
+        let before = (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone(), self.outputs_trouble.clone(), self.outputs.as_ref().map(|p| p.notice.clone()));
         let lyrics_seen = self.lyrics_seen;
         let now = chilpa_api::playback_view::PlaybackView::read(self.api.poll(), lyrics_seen);
         let moved = (now.index, now.queue_len, now.path != self.now.path) != (self.now.index, self.now.count, false);
@@ -50,7 +50,9 @@ impl App {
         if self.api.outputs_changed() || self.api.outputs_revision() != self.outputs_seen {
             self.outputs_seen = self.api.outputs_revision();
             self.device = self.api.output_route();
+            self.outputs_refresh();
         }
+        self.outputs_trouble = self.api.outputs_failure().unwrap_or_default();
         if self.api.volume_revision() != self.volume_seen || moved {
             self.volume_seen = self.api.volume_revision();
             self.volume = self.api.player_volume();
@@ -102,7 +104,7 @@ impl App {
         }
         changed |= self.reach_tick();
         changed |= self.gallery.collect();
-        changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone())
+        changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone(), self.outputs_trouble.clone(), self.outputs.as_ref().map(|p| p.notice.clone()))
     }
 
     /// Whether something is on its way that should not wait for a slow tick.

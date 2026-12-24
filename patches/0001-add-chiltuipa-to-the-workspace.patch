@@ -1404,7 +1404,7 @@ diff --git a/Cargo.toml b/Cargo.toml
 index 780f58024..fd955e82f 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -40,6 +40,12 @@ members = [
+@@ -40,6 +40,14 @@ members = [
      "crates/chilpa-winshell",
      "crates/chilpa-core",
      "crates/chilpa-api",
@@ -1414,6 +1414,8 @@ index 780f58024..fd955e82f 100644
 +    "crates/chilpa-media",
 +    "crates/chilpa-ratings",
 +    "crates/chilpa-remote",
++    "crates/chilpa-outputs",
++    "crates/chilpa-tui-outputs",
      "crates/chilpa-qt-kit",
      "crates/chilpa-qt-sources",
      "crates/chilpa-qt-pages",
@@ -1444,12 +1446,15 @@ index 41a030c0d..2302d4d62 100755
      # Los catálogos de traducción. No dependen de nada, y viven aparte del
      # shell a propósito: cambiar de ventana no debe poder romper el idioma.
      "chilpa-i18n": set(),
-@@ -120,6 +129,8 @@ ALLOWED = {
+@@ -120,6 +129,11 @@ ALLOWED = {
      "chilpa-web-sign-in": set(),
      "chilpa-core": {"chilpa-models", "chilpa-audio", "chilpa-tags", "chilpa-library", "chilpa-analysis", "chilpa-decode", "chilpa-stream", "chilpa-dsd", "chilpa-sacd", "chilpa-cd", "chilpa-alsa", "chilpa-pipewire", "chilpa-pulse", "chilpa-jack", "chilpa-coreaudio", "chilpa-wasapi", "chilpa-asio"},
      "chilpa-api": {"chilpa-sync", "chilpa-devices", "chilpa-core", "chilpa-theme", "chilpa-cast", "chilpa-models", "chilpa-library", "chilpa-tags", "chilpa-lyrics", "chilpa-plugin", "chilpa-secrets", "chilpa-auth", "chilpa-i18n", "chilpa-meta", "chilpa-servers", "chilpa-appkit", "chilpa-bwrap", "chilpa-mpris", "chilpa-winshell"},
 +    # The terminal frontend: on the facade and the media crate (ADR-001).
-+    "chiltuipa": {"chilpa-api", "chilpa-media", "chilpa-ratings"},
++    "chiltuipa": {"chilpa-api", "chilpa-media", "chilpa-ratings", "chilpa-copies", "chilpa-outputs", "chilpa-tui-outputs", "chilpa-i18n"},
++    # The outputs page: its data on the facade and the catalogs, its drawing on the data.
++    "chilpa-outputs": {"chilpa-api", "chilpa-i18n"},
++    "chilpa-tui-outputs": {"chilpa-outputs"},
      # El shell solo ve la fachada. Nunca el core ni los modelos.
      "chilpa-qt": {"chilpa-qt-pages", "chilpa-api", "chilpa-qt-kit", "chilpa-qt-sources", "chilpa-qt-discovery", "chilpa-qt-controls", "chilpa-qt-lyrics", "chilpa-qt-metadata", "chilpa-qt-gallery", "chilpa-qt-folders", "chilpa-qt-ambient", "chilpa-qt-mini", "chilpa-qt-dsp", "chilpa-qt-immersive", "chilpa-qt-waveform", "chilpa-qt-artwork", "chilpa-qt-about", "chilpa-qt-stats", "chilpa-qt-tags", "chilpa-qt-slop-lists", "chilpa-qt-graphics", "chilpa-qt-link", "chilpa-qt-query", "chilpa-qt-wizard", "chilpa-qt-playlists", "chilpa-qt-devices", "chilpa-qt-offline", "chilpa-qt-server-playback", "chilpa-qt-servers", "chilpa-qt-themes"},
      # La segunda mitad del shell: lo que traen los sources, como su propio

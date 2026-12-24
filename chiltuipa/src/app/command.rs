@@ -138,6 +138,7 @@ impl App {
             lines.extend([
                 (":q :quit :q! :qa :qa! :wq :x, ZZ".to_string(), "Quit".to_string()),
                 (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
+                (":outputs".to_string(), "Choose the audio output".to_string()),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
             ]);
@@ -164,6 +165,10 @@ impl App {
             }
             "tabclose" | "tabc" if rest.is_empty() => {
                 self.run("nav.closeTab", &Value::Null);
+                Some(Ok(()))
+            }
+            "outputs" if rest.is_empty() => {
+                self.open_outputs();
                 Some(Ok(()))
             }
             "add" => Some(self.add_folder(rest)),

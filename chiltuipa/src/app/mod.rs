@@ -16,6 +16,7 @@ mod focus;
 mod help;
 mod input;
 mod lists;
+mod outputs;
 mod pages;
 mod rating;
 mod screens;
@@ -52,6 +53,10 @@ pub struct App {
     pub command: Option<CommandLine>,
     pub sheet: Option<Sheet>,
     pub menu: Option<Menu>,
+    /// The outputs page while it is open; it takes every key.
+    pub outputs: Option<chilpa_outputs::Model>,
+    /// Why Chilpa could not list the outputs, when it could not; drawn in the bar.
+    pub outputs_trouble: String,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -134,6 +139,8 @@ impl App {
             command: None,
             sheet: None,
             menu: None,
+            outputs: None,
+            outputs_trouble: String::new(),
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),
