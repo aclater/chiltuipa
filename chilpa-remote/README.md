@@ -40,6 +40,7 @@ terminal and no Chilpa; the Unix socket transport and the per-client writer thre
   `sockaddr_un` limit there is no transport (`TransportError`, no paths in it).
 - **Writers (`writer`):** one thread per client. The command loop only queues (256 frames, never
   waits); the thread encodes, writes with a timeout, and builds snapshots from a function the caller
+  gives, called on that thread, in chunks of at most 1000 entries. A full queue is replaced by a
   fresh snapshot, but only the changes and snapshot pieces in it are dropped: answers (`Done`, `Page`,
   `CoverChunk`), `Refused` and `Shutdown` stay, in order, and if those alone fill the queue the client
   is failed (`send` returns `Closed`). Changes the snapshot already holds are not written again. A
