@@ -1,27 +1,62 @@
 //! The pages that lie over the tab (settings, outputs, plugins) as one kind of thing: which one is
-//! open, that there is never a second one under it, and what the mouse does to it.
+//! open, that there is never a second one under it, and what the keys and the mouse do to it.
 //!
-//! Invariants: at most one of these pages is open; the mouse does only what the page's own keys do
+//! Invariants: at most one of these pages is open; it takes every key but the global ones
+//! (`page_passes`), so nothing under it is played, rated, moved or changed by a key; when what lies
+//! under it changes (another tab, another page of the tab, the queue), it is closed; the mouse does only what the page's own keys do
 //! (a click is the arrow keys to that row, a second click is Enter, the wheel is the arrow keys), and
 //! goes through the same key functions; a click never answers or cancels a question, which waits for
 //! its own keys; a second click counts only on the row that is already selected, because the page may
 //! have moved a line between the two.
 
 use super::App;
-use crossterm::event::{KeyCode, KeyEvent};
+use chilpa_api::{Pressed, Scope};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
     /// Closes every page that lies over the tab, and what else is open over it (the cover view too), before another page opens.
     pub(super) fn close_pages(&mut self) {
+        self.leave_page();
+        self.sheet = None;
+        self.menu = None;
+        self.queue = None;
+        self.immersive = false;
+        if std::mem::take(&mut self.rating.waiting) {
+            self.notice.clear();
+        }
+    }
+
+    /// Closes the open page, and the sheet above it, because what lies under it is about to change and must be seen.
+    pub(super) fn leave_page(&mut self) {
+        if self.settings.is_none() && self.outputs.is_none() && self.plugins.is_none() {
+            return;
+        }
         if self.outputs.is_some() {
             self.close_outputs();
         }
         self.settings = None;
         self.plugins = None;
         self.sheet = None;
-        self.menu = None;
-        self.queue = None;
-        self.immersive = false;
+    }
+
+    /// Whether a key leaves the open page alone. These are the global keys: the quit chords, so the program can
+    /// always be left, and the keys of the command line and of the keys sheet, unless the settings page has a
+    /// text or an answer to read.
+    pub fn page_passes(&mut self, event: &KeyEvent) -> bool {
+        if event.code == KeyCode::Char('c') && event.modifiers == KeyModifiers::CONTROL {
+            return true;
+        }
+        let chord = event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+        // A letter or a digit is never asked of the keymap here: it could be the first half of a sequence.
+        let sign = matches!(event.code, KeyCode::F(_)) || matches!(event.code, KeyCode::Char(c) if !c.is_alphanumeric());
+        let reads = self.settings.as_ref().is_some_and(|p| p.mode() != chilpa_settings::Mode::List);
+        if !chord && (!sign || reads) {
+            return false;
+        }
+        match self.pressed(if self.immersive { Scope::Immersive } else { Scope::Window }, event) {
+            Pressed::Run(action) => action == "nav.quit" || (!reads && matches!(action, "commands.open" | "ui.showShortcuts")),
+            _ => false,
+        }
     }
 
     /// Whether one of these pages is what the listener sees; a sheet (the help, the lyrics) opened from it lies above it.
@@ -34,9 +69,13 @@ impl App {
         self.settings.as_ref().is_some_and(|p| p.mode() == chilpa_settings::Mode::Ask) || self.plugins.as_ref().is_some_and(|p| p.asking())
     }
 
-    /// The key as the open page takes it from the keyboard.
+    /// The same key as from the keyboard, for the mouse.
     fn page_key(&mut self, code: KeyCode) {
-        let event = KeyEvent::from(code);
+        self.page_press(KeyEvent::from(code));
+    }
+
+    /// The key as the open page takes it.
+    pub(super) fn page_press(&mut self, event: KeyEvent) {
         if self.settings.is_some() {
             self.settings_key(event);
         } else if self.outputs.is_some() {

@@ -78,7 +78,7 @@ fn the_quit_chord_is_not_swallowed_by_the_page() {
     let _turn = turn();
     let mut app = app(true, false);
     open(&mut app);
-    assert!(app.outputs_passes(&KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)));
+    assert!(app.page_passes(&KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)));
 }
 
 #[test]

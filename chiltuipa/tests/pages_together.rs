@@ -209,3 +209,129 @@ fn a_click_on_a_tab_leaves_the_page_and_opens_the_tab() {
         assert_eq!(app.tabs.current().screen, chilpa_api::navigation::Screen::Artists, "{page}");
     }
 }
+
+/// Everything under an open page that a key could change.
+fn under(app: &mut App) -> String {
+    app.volume = app.api.player_volume();
+    let track = (1..=6).map(|id| app.stars(id).count()).collect::<Vec<_>>();
+    let hearts = (1..=6).map(|id| app.api.marks().expect("marks").favorite("track", &id.to_string())).collect::<Vec<_>>();
+    let tabs: Vec<_> = app.tabs.routes().iter().map(|r| (r.screen, r.id, r.key.clone())).collect();
+    format!("{:?}", (tabs, app.tabs.active(), app.page().cursor, app.queue.is_some(), app.menu.is_some(), app.immersive, app.lyrics, (track, hearts), (app.now.playing, app.volume.percent, app.volume.muted, app.api.shuffle(), format!("{:?}", app.api.repeat())), app.api.queue_rows().len()))
+}
+
+/// Every key a terminal sends, alone and with each modifier, and the sequences that mean something together.
+fn every_key() -> Vec<Vec<KeyEvent>> {
+    let mut codes: Vec<KeyCode> = (' '..='~').map(KeyCode::Char).collect();
+    codes.extend([KeyCode::Up, KeyCode::Down, KeyCode::Left, KeyCode::Right, KeyCode::Home, KeyCode::End, KeyCode::PageUp, KeyCode::PageDown]);
+    codes.extend([KeyCode::Tab, KeyCode::BackTab, KeyCode::Enter, KeyCode::Backspace, KeyCode::Delete, KeyCode::Insert, KeyCode::Esc]);
+    codes.extend((1..=12).map(KeyCode::F));
+    let mut keys = Vec::new();
+    for modifiers in [KeyModifiers::NONE, KeyModifiers::SHIFT, KeyModifiers::CONTROL, KeyModifiers::ALT] {
+        keys.extend(codes.iter().map(|code| vec![KeyEvent::new(*code, modifiers)]));
+    }
+    for pair in ["*0", "*1", "*2", "*3", "*4", "*5", "gt", "gT", "gg", "ZZ", "5j", "zz"] {
+        keys.push(pair.chars().map(|c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)).collect());
+    }
+    keys
+}
+
+#[test]
+fn on_every_page_no_key_reaches_what_lies_under_it() {
+    let _turn = turn();
+    install();
+    for page in ["Settings", "Outputs", "Plugins"] {
+        for asking in [false, true] {
+            if asking && page != "Plugins" {
+                continue;
+            }
+            let mut app = window();
+            open(&mut app, page);
+            if page == "Plugins" {
+                wait(&mut app, "both plugins listed", |a| a.plugins.as_ref().is_some_and(|p| p.count() == 2));
+            }
+            let before = under(&mut app);
+            for keys in every_key() {
+                // On the settings these change a setting, which is what the page is for (tests/settings.rs).
+                let own = page == "Settings" && matches!(keys[0].code, KeyCode::Enter | KeyCode::Left | KeyCode::Right | KeyCode::Char(' '));
+                if own {
+                    continue;
+                }
+                if asking && !app.plugins.as_ref().unwrap().asking() {
+                    press(&mut app, KeyCode::Char('u'));
+                    assert!(app.plugins.as_ref().unwrap().asking(), "the page does not ask");
+                }
+                let what = format!("{keys:?} on {page}, asking: {asking}");
+                keys.iter().for_each(|key| app.key(*key));
+                assert!(!app.rating_waits(), "{what}: a rating is awaited");
+                assert_eq!(under(&mut app), before, "{what} changed what lies under the page");
+                if app.quit {
+                    assert!(keys[0].modifiers == KeyModifiers::CONTROL && matches!(keys[0].code, KeyCode::Char('c' | 'q')), "{what} quits");
+                    app.quit = false;
+                }
+                // The command line and the keys sheet open above the page, and closing them shows it again.
+                if app.command.is_some() || app.sheet.is_some() {
+                    assert!(matches!(keys[0].code, KeyCode::Char(c) if !c.is_alphanumeric()) || keys[0].code == KeyCode::F(1), "{what} opened something");
+                    press(&mut app, KeyCode::Esc);
+                    assert!(app.command.is_none() && app.sheet.is_none(), "{what}: Escape did not close it");
+                }
+                if on_top(&app).is_empty() {
+                    assert!(keys[0].code == KeyCode::Esc || (page == "Settings" && keys[0].code == KeyCode::Char('q')), "{what} closed the page");
+                    open(&mut app, page);
+                }
+                assert_eq!(on_top(&app), page, "{what}");
+                // A search or a question the key opened on the page is left before the next key.
+                if app.settings.as_ref().is_some_and(|p| p.mode() != chilpa_settings::Mode::List) || (!asking && app.plugins.as_ref().is_some_and(|p| p.asking())) {
+                    press(&mut app, KeyCode::Esc);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_change_of_what_lies_under_a_page_closes_the_page() {
+    let _turn = turn();
+    install();
+    for page in ["Settings", "Outputs", "Plugins"] {
+        for action in ["nav.back", "nav.forward", "nav.newTab", "nav.closeTab", "nav.nextTab", "nav.previousTab", "nav.go", "ui.queue", "ui.focusMode"] {
+            let mut app = window();
+            open(&mut app, page);
+            app.run(action, &serde_json::Value::Null);
+            assert_eq!(on_top(&app), "", "{action} on {page}");
+            assert!(!app.outputs_watched, "{action} on {page}");
+        }
+        let mut app = window();
+        open(&mut app, page);
+        typed(&mut app, ":go library");
+        press(&mut app, KeyCode::Enter);
+        assert_eq!((on_top(&app), app.tabs.current().screen), ("", chilpa_api::navigation::Screen::Albums), ":go library on {page}");
+    }
+}
+
+#[test]
+fn a_half_typed_rating_is_over_when_a_page_opens() {
+    let _turn = turn();
+    let mut app = window();
+    press(&mut app, KeyCode::Char('*'));
+    assert!(app.rating_waits());
+    app.open_settings();
+    assert!(!app.rating_waits() && app.notice.is_empty(), "{}", app.notice);
+}
+
+#[test]
+fn the_keys_sheet_and_the_completion_name_what_the_pages_have() {
+    let _turn = turn();
+    let mut app = window();
+    app.run("ui.showShortcuts", &serde_json::Value::Null);
+    let keys: Vec<String> = app.sheet.as_ref().unwrap().lines.iter().map(|(key, _)| key.clone()).collect();
+    for key in ["Alt+Up", "Alt+Down", "d, Delete", "t", "u", "Enter, e", "u, Delete", "y", "n, Esc"] {
+        assert!(keys.iter().any(|k| k == key), "{key} is not on the sheet: {keys:?}");
+    }
+    press(&mut app, KeyCode::Esc);
+    for word in ["outputs", "plugins", "lyrics reject", "lyrics source"] {
+        typed(&mut app, ":");
+        typed(&mut app, &word[..word.len() - 2]);
+        assert!(app.command.as_ref().unwrap().choices.iter().any(|c| c == word), "{word}");
+        press(&mut app, KeyCode::Esc);
+    }
+}

@@ -19,6 +19,18 @@ terminal's keys into the ones the facade reads.
   ([README](../chilpa-settings/README.md)). It writes nothing; a change is returned as a request.
 - `chilpa-tui-settings` (terminal crate): draws that page and reads its keys. The connecting part is
   `chiltuipa/src/app/settings.rs`; every write goes through `App::set` or the facade's `maintain`.
+- `chilpa-outputs` (core crate, no terminal code): the outputs page as data: Chilpa's audio stacks, their outputs,
+  the chosen one, and the engine's own words for each ([README](../chilpa-outputs/README.md)). A choice is returned
+  as a request.
+- `chilpa-tui-outputs` (terminal crate): draws that page and reads its keys
+  ([README](../chilpa-tui-outputs/README.md)). The connecting part is `chiltuipa/src/app/outputs.rs`.
+- `chilpa-plugins` (core crate, no terminal code): the plugins page as data, read from the plugin centre's
+  document: what is installed, what each plugin asks to be allowed, and the steps to turn one on, off or remove it
+  ([README](../chilpa-plugins/README.md)). A step is returned as a request.
+- `chilpa-tui-plugins` (terminal crate): draws that page and reads its keys
+  ([README](../chilpa-tui-plugins/README.md)). The connecting part is `chiltuipa/src/app/plugins.rs`.
+- `chilpa-lyricview` (core crate, no terminal code): Chilpa's lyrics answer as rows for a sheet, with the sung line
+  marked; it reads the answer and fetches nothing. The connecting part is `chiltuipa/src/app/lyricpage.rs`.
 - `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
   the caller gives, so that the lock screen and the media widget do not say "Chilpa"
   ([README](../chilpa-media/README.md)).

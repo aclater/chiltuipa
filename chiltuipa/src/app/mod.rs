@@ -122,10 +122,12 @@ pub struct App {
     outputs_seen: u64,
     /// The choice made on the outputs page and the error showing then, until the engine answers: (id, name, stale error).
     outputs_asked: Option<(String, String, String)>,
-    /// The plugins page while it is open; it takes every key it uses.
+    /// The plugins page while it is open; it takes every key.
     pub plugins: Option<chilpa_plugins::Model>,
     /// The revision of the plugin centre's document the page last read.
     plugins_seen: Option<u64>,
+    /// The same of its document about updates.
+    plugins_updates: Option<u64>,
     scan_seen: u64,
     /// The folder `:add` is reading, until the scan ends and the bar says so.
     reading: Option<std::path::PathBuf>,
@@ -208,7 +210,7 @@ impl App {
             outputs_seen: u64::MAX,
             outputs_asked: None,
             plugins: None,
-            plugins_seen: None,
+            plugins_seen: None, plugins_updates: None,
             scan_seen: u64::MAX,
             reading: None,
         };

@@ -101,6 +101,7 @@ impl App {
                 _ => self.go(Route::of(Screen::Albums)),
             },
             "nav.back" | "nav.forward" => {
+                self.leave_page();
                 self.queue = None;
                 if action == "nav.back" { self.tabs.back() } else { self.tabs.forward() }
                 self.load();
@@ -114,15 +115,18 @@ impl App {
             },
             "nav.settings" => self.open_settings(),
             "nav.newTab" => {
+                self.leave_page();
                 self.tabs.open(Route::of(Screen::Albums));
                 self.load();
             }
             "nav.closeTab" => {
+                self.leave_page();
                 let at = self.tabs.active();
                 self.tabs.close(at);
                 self.load();
             }
             "nav.nextTab" | "nav.previousTab" => {
+                self.leave_page();
                 self.queue = None;
                 self.tabs.step(if action == "nav.nextTab" { 1 } else { -1 });
                 self.load();
@@ -149,7 +153,10 @@ impl App {
                 self.read_queue();
             }
             "ui.lyrics" => self.lyrics = !self.lyrics,
-            "ui.focusMode" => self.immersive = !self.immersive,
+            "ui.focusMode" => {
+                self.leave_page();
+                self.immersive = !self.immersive;
+            }
             "ui.showShortcuts" => self.show_keys(),
             "ui.escape" => {
                 if self.menu.take().is_none() && self.sheet.take().is_none() {

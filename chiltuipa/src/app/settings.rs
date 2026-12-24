@@ -2,7 +2,7 @@
 //! what it asks through the facade.
 //!
 //! Invariants: the page is `Some` exactly while it is open and then takes
-//! every key but the quit chord (Ctrl+C); a change goes through `App::set`, the same path as `:set`, so
+//! every key but the global ones (`page_passes`); a change goes through `App::set`, the same path as `:set`, so
 //! the facade alone writes Chilpa's settings; the search is the facade's
 //! (`settings_find`), so its ranking and languages are Chilpa's.
 
@@ -53,18 +53,5 @@ impl App {
             }
         }
         self.settings = Some(page);
-    }
-}
-
-/// Whether a key leaves the open page alone: the global quit chord, so the program can always be left.
-impl App {
-    pub(super) fn settings_passes(&mut self, event: &KeyEvent) -> bool {
-        use chilpa_api::{Pressed, Scope};
-        use crossterm::event::{KeyCode, KeyModifiers};
-        if event.code == KeyCode::Char('c') && event.modifiers == KeyModifiers::CONTROL {
-            return true;
-        }
-        let chord = event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-        chord && matches!(self.pressed(if self.immersive { Scope::Immersive } else { Scope::Window }, event), Pressed::Run("nav.quit"))
     }
 }

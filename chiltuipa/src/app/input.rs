@@ -2,7 +2,8 @@
 //! answers to whatever the keymap, then the window's own double presses.
 //!
 //! Invariants: while a command line is open every key goes to it and
-//! nothing else; Escape never reaches the facade's table when nothing is
+//! nothing else, and then an open page (settings, outputs, plugins) takes
+//! every key but the global ones of `page_passes`; Escape never reaches the facade's table when nothing is
 //! open (it goes back a page instead); the keys added here are never
 //! written into Chilpa's keymap.
 
@@ -16,17 +17,12 @@ use std::time::{Duration, Instant};
 impl App {
     pub fn key(&mut self, event: KeyEvent) {
         self.pointer.still = false;
-        if self.outputs.is_some() && self.sheet.is_none() && !self.outputs_passes(&event) {
-            return self.outputs_key(event);
-        }
-        if self.settings.is_some() && self.sheet.is_none() && !self.settings_passes(&event) {
-            return self.settings_key(event);
-        }
-        if self.plugins.is_some() && self.sheet.is_none() && self.command.is_none() && !self.plugins_passes(&event) && self.plugins_key(event) {
-            return;
-        }
         if self.command.is_some() {
             return self.type_command(event);
+        }
+        // An open page takes every key: what it has no use for does nothing, and never reaches the list under it.
+        if self.page_over() && !self.page_passes(&event) {
+            return self.page_press(event);
         }
         let pending_z = std::mem::take(&mut self.pending_z);
         if self.rating_chord(&event) {
@@ -86,9 +82,9 @@ impl App {
             KeyCode::Enter if plain => list(self, "play"),
             KeyCode::Right if plain => list(self, "play"),
             KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
-            KeyCode::Tab if plain => self.group(1),
-            KeyCode::BackTab => self.group(-1),
-            KeyCode::Char(digit) if plain && digit.is_ascii_digit() && !self.page_over() => {
+            KeyCode::Tab if plain && self.sheet.is_none() => self.group(1),
+            KeyCode::BackTab if self.sheet.is_none() => self.group(-1),
+            KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
                 self.rate_key(digit);
             }
             KeyCode::Char('Z') => {

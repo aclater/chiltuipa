@@ -188,6 +188,7 @@ impl App {
     }
 
     pub(super) fn go(&mut self, to: Route) {
+        self.leave_page();
         self.queue = None;
         self.tabs.go(to);
         self.load();
@@ -224,6 +225,9 @@ impl App {
         let items: Vec<Item> = rows.into_iter().zip(keys).map(|(entry, key)| item(entry, key)).collect();
         let playing = self.api.listen_playing_key();
         let first = self.queue.is_none();
+        if first {
+            self.leave_page();
+        }
         let page = self.queue.get_or_insert_with(Page::default);
         if first {
             page.cursor = items.iter().position(|i| matches!(i, Item::Track { key, .. } if *key == playing)).unwrap_or(0);

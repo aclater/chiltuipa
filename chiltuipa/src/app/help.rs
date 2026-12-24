@@ -54,6 +54,24 @@ impl App {
         }
     }
 
+    /// The rows the keys sheet adds for the keys of the queue page and the plugins page, which are this program's.
+    fn page_help(&self, lines: &mut Vec<(String, String)>) {
+        let alt = |key: &str, said: String| (key.to_string(), if self.every_key || keys::plain_terminal_sends(key) { said } else { format!("{said}  (this terminal cannot send the key)") });
+        lines.extend([
+            (String::new(), self.api.t("Queue")),
+            alt("Alt+Up", self.api.t("Move up")),
+            alt("Alt+Down", self.api.t("Move down")),
+            ("d, Delete".into(), self.api.t("Remove from queue")),
+            ("t".into(), self.api.t("Play next")),
+            ("u".into(), self.api.t("Undo the last change of the queue")),
+            (String::new(), self.api.t("Plugins")),
+            ("Enter, e".into(), self.api.t("Turn the plugin on or off")),
+            ("u, Delete".into(), self.api.t("Remove the plugin")),
+            ("y".into(), self.api.t("Answer a question with yes")),
+            ("n, Esc".into(), self.api.t("Answer a question with no")),
+        ]);
+    }
+
     /// The keys as the facade has them now, the listener's own included.
     pub(super) fn show_keys(&mut self) {
         let mut lines = Vec::new();
@@ -77,6 +95,7 @@ impl App {
             lines.push((keys::typed(&row.shown), said));
         }
         self.rating_help(&mut lines);
+        self.page_help(&mut lines);
         self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0, mark: None });
     }
 }

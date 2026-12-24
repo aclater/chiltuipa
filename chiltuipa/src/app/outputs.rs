@@ -2,8 +2,8 @@
 //! what it asks through the facade.
 //!
 //! Invariants: the page is `Some` exactly while it is open and then takes
-//! every key it uses; a key it does not use leaves it open, and the quit
-//! chords pass through; a choice goes through `use_output_as_chosen`, so the
+//! every key but the global ones (`page_passes`); a key it does not use
+//! does nothing; a choice goes through `use_output_as_chosen`, so the
 //! facade alone writes Chilpa's settings and moves what is playing; the
 //! facade watches the outputs only while the page is open (`close_outputs`
 //! is the one place that ends it); a failure to list outputs is kept in
@@ -11,7 +11,7 @@
 
 use super::App;
 use chilpa_outputs::{Model, Request};
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::KeyEvent;
 
 impl App {
     pub fn open_outputs(&mut self) {
@@ -29,16 +29,6 @@ impl App {
         self.outputs_asked = None;
         self.api.watch_outputs(false);
         self.outputs_watched = false;
-    }
-
-    /// Whether a key leaves the open page alone: the global quit chords, so the program can always be left.
-    pub fn outputs_passes(&mut self, event: &KeyEvent) -> bool {
-        use chilpa_api::{Pressed, Scope};
-        if event.code == KeyCode::Char('c') && event.modifiers == KeyModifiers::CONTROL {
-            return true;
-        }
-        let chord = event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-        chord && matches!(self.pressed(if self.immersive { Scope::Immersive } else { Scope::Window }, event), Pressed::Run("nav.quit"))
     }
 
     pub(super) fn outputs_key(&mut self, event: KeyEvent) {

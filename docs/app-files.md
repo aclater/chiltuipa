@@ -1,13 +1,13 @@
 # Which files of `chiltuipa/src/app/` each lane may touch
 
-`app.rs` is split into `app/` (the largest file is 250 lines; `mod.rs` 172). After the split, features go into the file of their seam, so lanes stop editing the same lines. New behaviour of any size goes into a new file or crate with a one-line registration here; no file may pass 1500 lines.
+`app.rs` is split into `app/` (the largest file is 311 lines; `mod.rs` 221). After the split, features go into the file of their seam, so lanes stop editing the same lines. New behaviour of any size goes into a new file or crate with a one-line registration here; no file may pass 1500 lines.
 
 | File | What it holds | Lane |
 |---|---|---|
 | `mod.rs` | constants, `App`, `new`, `route`; registration of modules only | nobody adds code here |
 | `state.rs` | the data of the window (no I/O): `Rows`, `Item`, `Page`, `CommandLine`, `Menu`, `Sheet`, `Playing`, `Verdict` | lane 1 (player and window), other lanes by PR to lane 1 |
 | `compilations.rs` | one entry for a compilation a server tore apart: the groups, the list and search join, the songs of the entry | lane 2 (interface) |
-| `pages.rs`, `screens/*.rs` | which page is open, how rows are read, a record page, a search page | lane 2 (interface) |
+| `pages.rs`, `screens/*.rs` | which page is open, how rows are read, the home page, a record page, a search page | lane 2 (interface) |
 | `lists.rs` | list steps, opening a row, the track menu | lane 2 |
 | `help.rs`, `focus.rs` | hints, keys sheet, terminal cursor and later announcements | lane 2 (accessibility) |
 | `settings.rs` | opens the settings page, hands it the keys, carries out its requests through the facade (Ctrl+C and the quit key pass through) | lane D |
@@ -15,7 +15,12 @@
 | `command.rs` | the command line | lane 2 |
 | `input.rs` | key handling | lane 2 (mouse, key changes) |
 | `mouse.rs` | mouse reporting on and off, what a click and the wheel do to the window (the meaning is in `chilpa-mouse`) | lane 2 |
-| `pagemouse.rs` | the settings, outputs and plugins pages as one kind of thing: never two open, and what a click and the wheel do to them | lane 2 |
+| `pagemouse.rs` | the settings, outputs and plugins pages as one kind of thing: never two open, which keys pass an open page (every other key is the page's), when a page is closed because what lies under it changes, and what a click and the wheel do to them | lane 2 |
+| `outputs.rs` | opens the outputs page, hands it the keys, carries out its choice through the facade, and watches the devices only while it is open | lane D |
+| `plugins.rs` | opens the plugins page, hands it the keys, carries out its steps through the facade's plugin centre | lane D |
+| `lyricpage.rs` | the lyrics page as a sheet that follows the music, `:lyrics reject` and `:lyrics source` | lane D |
+| `queue_edit.rs` | the edits of the queue page (move, remove, play next, undo) and their keys | lane 2 |
+| `theme.rs` | the `:theme` command; the colors are in `ui/theme.rs` | lane 2 |
 | `actions.rs` | what each action does, the calls into `chilpa-api` | lane 3 (outputs) for audio and output actions; lane 1 for playback |
 | `tick.rs` | what is collected from the facade on each tick | lane 3 (outputs, devices), lane 1 |
 

@@ -114,7 +114,7 @@ fn the_quit_chord_is_not_swallowed_and_the_hint_names_the_keys() {
     install();
     let mut app = app(true, false);
     open(&mut app);
-    assert!(app.plugins_passes(&KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)));
+    assert!(app.page_passes(&KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)));
     let hints = app.hints();
     assert!(hints.contains("turn on or off") && hints.contains("quit "), "{hints}");
 }
@@ -163,4 +163,23 @@ fn the_hint_of_the_remove_question_does_not_offer_scrolling() {
     press(&mut app, KeyCode::Char('u'));
     let hints = app.hints();
     assert!(hints.starts_with("y yes · n or Esc no") && !hints.contains("scroll"), "{hints}");
+}
+
+#[test]
+fn the_page_says_when_plugins_are_updated_automatically() {
+    let _turn = turn();
+    install();
+    let file = chilpa_api::Chilpa::plugins_dir().join(".repositories/updates.json");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    for on in [false, true] {
+        std::fs::write(&file, format!(r#"{{"automatic":{on}}}"#)).unwrap();
+        let mut app = app(true, false);
+        open(&mut app);
+        if on {
+            wait(&mut app, "the setting read", |a| a.plugins.as_ref().unwrap().automatic);
+        }
+        let screen = settle(&mut app, 80, 24);
+        assert_eq!(screen.contains("installed, 0 on · Automatic updates are on, here too"), on, "{screen}");
+    }
+    std::fs::remove_file(&file).unwrap();
 }
