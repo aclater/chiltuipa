@@ -175,7 +175,10 @@ fn ask() -> Answers {
         }
         said.extend_from_slice(&bytes[..read as usize]);
     }
-    read_answers(&String::from_utf8_lossy(&said))
+    // Keys typed meanwhile were read with the answers: they go on to the event loop.
+    let (answers, typed) = crate::typed::split_answers(&said);
+    crate::typed::keep(&typed);
+    read_answers(&String::from_utf8_lossy(&answers))
 }
 
 #[cfg(not(unix))]
@@ -211,8 +214,7 @@ fn read_answers(said: &str) -> Answers {
 /// ask a terminal.
 #[doc(hidden)]
 pub fn read_terminal_answers(said: &[u8]) -> (String, Option<[u32; 3]>, Option<(u16, u16)>) {
-    let _ = answered(said);
-    let answers = read_answers(&String::from_utf8_lossy(said));
+    let answers = read_answers(&String::from_utf8_lossy(&crate::typed::split_answers(said).0));
     (answers.name, answers.background, answers.cell)
 }
 
