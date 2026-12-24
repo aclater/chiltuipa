@@ -1011,6 +1011,7 @@ dependencies = [
  "ratatui",
  "ratatui-image",
  "serde_json",
+ "sha2",
  "unicode-width",
  "url",
 ]
