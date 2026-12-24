@@ -17,7 +17,13 @@ pub fn key(artist: &str, title: &str) -> String {
     ];
     let edition = |inside: &str| {
         let words: Vec<String> = inside.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
-        !words.is_empty() && words.iter().all(|w| EDITION.contains(&w.as_str()) || w.chars().all(|c| c.is_ascii_digit()) && w.len() > 1 || w.ends_with("bit") || w.ends_with("khz") || w.ends_with("hz"))
+        // A number is a rate or a depth only beside its unit ("24 bit", "96 kHz") or as a pair
+        // ("24-96", "16/44.1"); a lone number is a year or a part of the name: "(2001)", "(10)".
+        let unit = |w: &str| w == "bit" || w == "bits" || w == "khz" || w == "hz" || w.ends_with("bit") || w.ends_with("khz");
+        let number = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_ascii_digit());
+        let pair = inside.trim().split(['-', '/']).count() == 2 && inside.trim().split(['-', '/']).all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit() || c == '.'));
+        let has_unit = words.iter().any(|w| unit(w));
+        !words.is_empty() && (pair || words.iter().all(|w| EDITION.contains(&w.as_str()) || unit(w) || (number(w) && has_unit)))
     };
     let plain = |text: &str| {
         let mut out = String::new();
@@ -55,6 +61,53 @@ pub fn collapse(albums: Vec<Album>) -> Vec<Album> {
             key.is_empty() || seen.insert(key)
         })
         .collect()
+}
+
+/// The artist line of an entry that stands for several folders: "Band · 2 folders".
+pub fn with_count(artist: &str, rows: usize) -> String {
+    format!("{artist} · {rows} folders")
+}
+
+/// The albums of `ids`, read in chunks of at most `CHUNK` so no query is
+/// asked for thousands of ids at once.
+pub const CHUNK: usize = 500;
+
+pub fn read_in_chunks(ids: &[i64], mut read: impl FnMut(&[i64]) -> Vec<Album>) -> Vec<Album> {
+    ids.chunks(CHUNK).flat_map(|chunk| read(chunk)).collect()
+}
+
+/// No record is in more than this many folders; more is a name, not a record.
+pub const MOST_FOLDERS: usize = 32;
+
+/// The ids of a record's rows: the first ones, then the others that are not among
+/// them, at most `MOST_FOLDERS` in all.
+pub fn siblings(first: Vec<i64>, others: impl IntoIterator<Item = i64>) -> (Vec<i64>, usize) {
+    let mut have: HashSet<i64> = first.iter().copied().collect();
+    let mut all = first;
+    let mut dropped = 0;
+    for id in others {
+        if have.insert(id) {
+            if all.len() >= MOST_FOLDERS {
+                dropped += 1;
+            } else {
+                all.push(id);
+            }
+        }
+    }
+    let beyond = all.len().saturating_sub(MOST_FOLDERS);
+    all.truncate(MOST_FOLDERS);
+    (all, dropped + beyond)
+}
+
+/// What the page says when copies were left out.
+pub fn more_note(dropped: usize) -> Option<String> {
+    (dropped > 0).then(|| format!("{dropped} more folders not shown"))
+}
+
+/// The ids of the albums that are the record named by `key`, in whatever way the
+/// artist and the title are spelled.
+pub fn same_record(albums: &[Album], key: &str) -> Vec<i64> {
+    albums.iter().filter(|album| self::key(&album.artist, &album.title) == key).map(|album| album.id).collect()
 }
 
 /// The ids with one entry for each record, in the order of `ids`, and for each
@@ -100,6 +153,48 @@ mod tests {
 
     fn album(id: i64, artist: &str, title: &str) -> Album {
         Album { id, title: title.into(), artist: artist.into(), year: None, track_count: 0, artwork_path: String::new(), play_count: 0, explicit: None, ai_generated: None }
+    }
+
+    #[test]
+    fn an_artist_spelled_two_ways_is_one_record_on_the_page_as_in_the_list() {
+        let albums = vec![album(1, "A.B", "Duet"), album(2, "A B", "Duet [24-96]"), album(3, "A.B", "Solo")];
+        assert_eq!(same_record(&albums, &key("A.B", "Duet")), vec![1, 2]);
+    }
+
+    #[test]
+    fn years_and_numbers_are_part_of_a_name_but_rates_are_not() {
+        assert_ne!(key("A", "Greatest Hits (2001)"), key("A", "Greatest Hits (2019)"));
+        assert_ne!(key("A", "Untitled (10)"), key("A", "Untitled (11)"));
+        for rate in ["[24-96]", "[16-44.1]", "(24/96)", "[24 bit]", "(96 kHz)", "[24bit 96kHz]"] {
+            assert_eq!(key("A", &format!("Elephant {rate}")), key("A", "Elephant"), "{rate}");
+        }
+    }
+
+    #[test]
+    fn an_entry_for_several_folders_says_so() {
+        assert_eq!(with_count("Band", 2), "Band · 2 folders");
+        let albums = vec![album(1, "Band", "Live"), album(2, "Band", "Live [HD]")];
+        let (kept, counts) = join_ids(&[1, 2], &albums);
+        assert_eq!(kept, vec![1]);
+        assert_eq!(with_count("Band", counts[&1]), "Band · 2 folders");
+    }
+
+    #[test]
+    fn the_rows_of_a_record_are_capped_and_read_in_chunks() {
+        let (all, dropped) = siblings(vec![1], 2..200);
+        assert_eq!(all.len(), MOST_FOLDERS);
+        assert_eq!(dropped, 199 - MOST_FOLDERS);
+        assert_eq!(more_note(dropped), Some("167 more folders not shown".to_string()));
+        assert_eq!(more_note(0), None);
+        assert_eq!(siblings(vec![1, 2], [2, 3, 3]), (vec![1, 2, 3], 0));
+        let ids: Vec<i64> = (0..1200).collect();
+        let mut calls = Vec::new();
+        let read = read_in_chunks(&ids, |chunk| {
+            calls.push(chunk.len());
+            Vec::new()
+        });
+        assert!(read.is_empty());
+        assert_eq!(calls, vec![500, 500, 200]);
     }
 
     #[test]

@@ -183,6 +183,8 @@ pub struct App {
     worker: Option<QueryWorker>,
     /// For each record shown as one entry: how many rows of the library it stands for.
     joined: HashMap<i64, usize>,
+    /// How many folders of the record on the page were left out (the cap).
+    more_folders: usize,
     tell: Sender<Loaded>,
     told: Receiver<Loaded>,
     /// The listener's marks as last read; none after a change.
@@ -247,6 +249,7 @@ impl App {
             filter: Filter::default(),
             worker: None,
             joined: HashMap::new(),
+            more_folders: 0,
             tell,
             told,
             marks: None,
@@ -377,8 +380,11 @@ impl App {
         let rows = match rows {
             Rows::Albums(ids) if ids.len() > 1 => {
                 // In chunks, as the library asks for a few hundred at a time.
-                let albums: Vec<Album> = ids.chunks(500).flat_map(|chunk| self.api.albums_by_ids(chunk)).collect();
+                let albums = crate::copies::read_in_chunks(&ids, |chunk| self.api.albums_by_ids(chunk));
                 let (kept, counts) = crate::copies::join_ids(&ids, &albums);
+                // What this read says replaces what an earlier one said of these ids.
+                let these: std::collections::HashSet<i64> = ids.iter().copied().collect();
+                self.joined.retain(|id, _| !these.contains(id));
                 self.joined.extend(counts);
                 Rows::Albums(kept)
             }
@@ -424,7 +430,7 @@ impl App {
                 let mut album = page.albums[&slot].iter().find(|album| album.id == *id).cloned()?;
                 if let Some(rows) = self.joined.get(id) {
                     // Said on the row: the page shows each of them.
-                    album.artist = format!("{} · {rows} folders", album.artist);
+                    album.artist = crate::copies::with_count(&album.artist, *rows);
                 }
                 Some(Item::Album(album))
             }
@@ -445,6 +451,7 @@ impl App {
     /// those that share a folder. Each is (record id, part, rows).
     fn editions_of(&mut self, album: i64) -> Vec<(i64, usize, Vec<chilpa_api::TrackRow>)> {
         let mut ids = vec![album];
+        self.more_folders = 0;
         if album > 0 {
             if let Some(page) = self.api.reader().and_then(|reader| reader.album_page_with_credits(album, false, false)) {
                 let versions: Vec<i64> = page.versions.iter().map(|v| v.id).collect();
@@ -457,16 +464,14 @@ impl App {
         if let Some(this) = self.api.album(album).filter(|_| album > 0) {
             let key = crate::copies::key(&this.artist, &this.title);
             if !key.is_empty() {
-                let mut have: std::collections::HashSet<i64> = ids.iter().copied().collect();
-                for other in self.api.artist_albums(&this.artist) {
-                    if crate::copies::key(&other.artist, &other.title) == key && have.insert(other.id) {
-                        ids.push(other.id);
-                    }
-                }
+                // By the same name as the list joins by, whatever the spelling of the artist.
+                let order = self.api.album_order();
+                let every = self.api.reader().map(|reader| reader.albums_view(&order, "", "", &Filter::default()).ids).unwrap_or_default();
+                let albums = crate::copies::read_in_chunks(&every, |chunk| self.api.albums_by_ids(chunk));
+                let (all, dropped) = crate::copies::siblings(ids, crate::copies::same_record(&albums, &key));
+                (ids, self.more_folders) = (all, dropped);
             }
         }
-        // No record is in more than 32 folders; more is a name, not a record.
-        ids.truncate(32);
         let mut found = Vec::new();
         for id in ids {
             let mut rows = self.api.album_track_rows(id);
@@ -500,13 +505,15 @@ impl App {
             None => all,
         };
         if wanted.is_none() && shown.len() > 1 {
-            return shown.iter().map(|(id, part, rows)| {
+            let note = crate::copies::more_note(self.more_folders).map(Item::Heading);
+            let lines = shown.iter().map(|(id, part, rows)| {
                 let songs: Vec<Song> = rows.iter().map(Song::of).collect();
                 let all: Vec<usize> = (0..songs.len()).collect();
                 let ms: u64 = rows.iter().map(|row| row.duration_ms).sum();
                 let label = if *part == WHOLE_DISC { "whole disc in one file".to_string() } else { editions::label(&songs, &all) };
                 Item::Edition { album_id: *id, part: *part, label, detail: clock(ms) }
-            }).collect();
+            }).chain(note).collect();
+            return lines;
         }
         let Some((id, _, rows)) = shown.into_iter().next() else { return Vec::new() };
         let keep: std::collections::HashSet<String> = rows.iter().map(|row| row.path.clone()).collect();

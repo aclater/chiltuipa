@@ -50,8 +50,8 @@ The first prereleases, `v0.1.0-demo.2` and `v0.1.0-demo.3`, built on Chilpa 0.1.
   in folders of their own is one copy, a disc image beside its files is one copy, two rips in
   one folder and format stay one record, as nothing says which song is whose (#5).
 - A record the library keeps in several folders (a CD, a Japanese CD, an SACD and its image, a
-  download) is one entry in the list and in a search; its page shows the copies of every folder,
-  one line each. An entry that stands for several folders says so ("5 folders"). A file as long as the whole disc is left out of the play-through of its copy and is a line of its own (#5, #88).
+  download) is one entry in the list (it says "5 folders") and in a search (without that note); its page shows
+  the copies of every folder, one line each. A file as long as the whole disc is left out of the play-through of its copy and is a line of its own (#5, #88).
 
 ### Changed
 
