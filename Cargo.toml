@@ -1,5 +1,5 @@
 [workspace]
-members = ["chiltuipa"]
+members = ["chiltuipa", "chilpa-resume", "chilpa-copies", "chilpa-media"]
 resolver = "2"
 
 [workspace.package]

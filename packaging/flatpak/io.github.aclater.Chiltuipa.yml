@@ -16,6 +16,10 @@ finish-args:
   # The sound cards in /dev/snd, for Chilpa's direct ALSA output. This also
   # allows the graphics device nodes, which a terminal program does not use.
   - --device=all
+  # Music servers, radio and the streaming plugins are reached over the network.
+  - --share=network
+  # Exclusive mode asks the session bus for the sound card's reservation name.
+  - --own-name=org.freedesktop.ReserveDevice1.*
   # The music folder, read only.
   - --filesystem=xdg-music:ro
 modules:
@@ -33,7 +37,7 @@ modules:
       build-args:
         - --share=network
     build-commands:
-      - cargo build --locked --release -j "$FLATPAK_BUILDER_N_JOBS" -p chiltuipa
+      - CHILTUIPA_COMMIT="$(cat _pkg/commit)" CHILTUIPA_VERSION="$(cat _pkg/version)" cargo build --locked --release -j "$FLATPAK_BUILDER_N_JOBS" -p chiltuipa
       - install -Dm755 /run/build/chiltuipa/target/release/chiltuipa /app/bin/chiltuipa
       - install -Dm644 _pkg/LICENSE /app/share/licenses/io.github.aclater.Chiltuipa/LICENSE
       - install -Dm644 _pkg/LICENSE.chilpa /app/share/licenses/io.github.aclater.Chiltuipa/LICENSE.chilpa

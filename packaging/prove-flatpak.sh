@@ -10,7 +10,8 @@ work=${WORK:-$repo/build}
 image=${1:-registry.fedoraproject.org/fedora:45}
 name=chiltuipa-flatpak-proof
 id=io.github.aclater.Chiltuipa
-bundle=$id-0.1.0.x86_64.flatpak
+. "$repo/packaging/version.sh"
+bundle=$FLATPAK_FILE
 root=/mnt/proofroot
 fail=0
 say() { printf '\n== %s\n' "$*"; }
@@ -18,14 +19,14 @@ ok() { printf 'PASS: %s\n' "$*"; }
 bad() { printf 'FAIL: %s\n' "$*"; fail=1; }
 X() { podman exec "$name" sh -c "$1"; }
 podman rm -f "$name" >/dev/null 2>&1
-podman run -d --name "$name" --memory=8g --cpus=8 --security-opt label=disable --security-opt seccomp=unconfined \
+podman run -d --name "$name" --memory="${MEMORY:-8g}" --cpus="${CPUS:-8}" --security-opt label=disable --security-opt seccomp=unconfined \
     --security-opt unmask=ALL --cap-add=SYS_ADMIN --cap-add=NET_ADMIN --device /dev/fuse \
     -v "$work/out:/pkg:ro" -v "$work/out/library:/library:ro" "$image" sleep 3000 >/dev/null
 trap 'podman rm -f "$name" >/dev/null 2>&1; tmux -L fpproof kill-server 2>/dev/null' EXIT
 
 say "system"; X '. /etc/os-release; echo $PRETTY_NAME; ldd --version | head -1'
 say "tools for the test (flatpak)"
-X 'dnf -y -q install flatpak diffutils >/dev/null 2>&1' && ok "flatpak installed" || bad "flatpak"
+X 'dnf -y -q install flatpak diffutils nmap-ncat >/dev/null 2>&1' && ok "flatpak installed" || bad "flatpak"
 X 'mkdir -p '$root'; cp -r /library/music '$root'/music'
 snap='find / -xdev \( -path /proc -o -path /sys -o -path /tmp -o -path /pkg -o -path /library \) -prune -o -print 2>/dev/null | sort'
 X "$snap > /tmp/before.txt"
@@ -33,7 +34,19 @@ X "$snap > /tmp/before.txt"
 say "install"
 X 'flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo; flatpak install --user -y --noninteractive --bundle /pkg/'$bundle' 2>&1 | tail -4'
 X "flatpak info --user $id | head -9" && ok "flatpak installed"
-X "flatpak info --user --show-permissions $id"
+permissions=$(X "flatpak info --user --show-permissions $id")
+echo "$permissions"
+for wanted in '^shared=.*network' '^sockets=.*pulseaudio' '^org\.freedesktop\.ReserveDevice1\.\*=own$'; do
+  echo "$permissions" | grep -q -- "$wanted" && ok "permission $wanted" || bad "permission $wanted is missing"
+done
+
+say "network: a server on the machine is reached from the sandbox"
+X '(ncat -lk 127.0.0.1 8089 -c "printf \"HTTP/1.0 200 OK\\r\\n\\r\\nserver-says-hello\"" >/dev/null 2>&1 &) ; sleep 1'
+answer=$(X "flatpak run --command=bash $id -c 'exec 3<>/dev/tcp/127.0.0.1/8089; printf \"GET / HTTP/1.0\\r\\n\\r\\n\" >&3; cat <&3'" 2>&1)
+echo "$answer" | tail -2
+echo "$answer" | grep -q server-says-hello && ok "the sandbox reached the server" || bad "no network in the sandbox"
+refused=$(X "flatpak run --unshare=network --command=bash $id -c 'exec 3<>/dev/tcp/127.0.0.1/8089; cat <&3'" 2>&1)
+echo "$refused" | grep -q server-says-hello && bad "the sandbox reached the server without the network permission" || ok "without the network permission the server is not reached"
 
 say "version and probe (terminal through podman exec -t)"
 X "flatpak run $id --version"

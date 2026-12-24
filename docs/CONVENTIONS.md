@@ -41,7 +41,7 @@ Where today's code does not yet follow a rule, [conventions-deviations.md](conve
 
 ## What runs
 
-This repository's `ci.yml` already runs clippy, rustdoc, the tests on x86-64 and ARM64, the minimum Rust version, `cargo deny`, the workflow linters and the `pin agrees` check. The two jobs below do not exist yet; they are planned, and nothing is gated by them today.
+This repository's `ci.yml` already runs clippy, rustdoc, the tests on x86-64, the minimum Rust version, `cargo deny`, the workflow linters and the `pin agrees` check. The two jobs below do not exist yet; they are planned, and nothing is gated by them today.
 
 1. **Chilpa's own lint, unmodified (planned).** CI would check out Chilpa at the pinned commit and run its [`tools/lint/fast`](https://github.com/vicrodh/chilpa/blob/13cd9b4be0fd343bddad79946e54d919532e84f4/tools/lint/fast) there. It needs `python3` and `git`; hunspell is optional.
 2. **The drop-in job (planned).** CI would copy this repository's crates into a clean Chilpa checkout at the pin, apply the workspace patch ([`patches/`](../patches), which `setup.sh` already uses), add the crates to the workspace, then in that checkout run `tools/lint/fast`, `cargo build --locked` and `cargo test --locked` for the crates, on Rust 1.96. Once the job exists, a change would pass only if it does in Chilpa's tree. Anything that needs an edit to a Chilpa file (the graph in `tools/lint/arquitectura`, the `.po` catalogs) would be carried as a patch in `patches/`, so the size of what Chilpa would take stays visible.
