@@ -810,6 +810,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-open"
+version = "0.1.0"
+dependencies = [
+ "url",
+]
+
+[[package]]
 name = "chilpa-pipewire"
 version = "0.1.5"
 source = "git+https://github.com/vicrodh/chilpa?rev=13cd9b4b#13cd9b4be0fd343bddad79946e54d919532e84f4"
@@ -996,6 +1003,7 @@ dependencies = [
  "chilpa-api",
  "chilpa-copies",
  "chilpa-media",
+ "chilpa-open",
  "chilpa-ratings",
  "crossterm",
  "image",

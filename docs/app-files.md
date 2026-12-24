@@ -13,6 +13,7 @@
 | `rating.rs` | the stars and the heart of the track the listener is on: number keys, the notice, the marks in lists and beside the transport | lane 2 |
 | `command.rs` | the command line | lane 2 |
 | `input.rs` | key handling | lane 2 (mouse, key changes) |
+| `open.rs` | files, folders and links opened from outside: the background read, the page of the opened media, the link answer | lane 2 (interface) |
 | `actions.rs` | what each action does, the calls into `chilpa-api` | lane 3 (outputs) for audio and output actions; lane 1 for playback |
 | `tick.rs` | what is collected from the facade on each tick | lane 3 (outputs, devices), lane 1 |
 
