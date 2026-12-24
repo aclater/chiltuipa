@@ -84,7 +84,7 @@ impl Picker {
     }
 
     pub fn push(&mut self, c: char) {
-        if !c.is_control() && self.text.chars().count() < crate::name::MAX_NAME {
+        if !c.is_control() && !crate::name::is_invisible(c) && self.text.chars().count() < crate::name::MAX_NAME {
             self.text.push(c);
             self.cursor = 0;
         }
@@ -143,6 +143,27 @@ mod tests {
 
     fn target(id: i64, name: &str, accepts: bool) -> Target {
         Target { id, name: name.into(), present: 0, accepts }
+    }
+
+    #[test]
+    fn escape_in_the_text_is_not_added_and_an_empty_list_offers_the_name() {
+        let mut picker = Picker::new(Vec::new(), "");
+        assert_eq!(picker.choice(), Err(PickError::NoRow));
+        for c in "Road\u{1b}\u{200B}".chars() {
+            picker.push(c);
+        }
+        assert_eq!(picker.text(), "Road");
+        assert_eq!(picker.rows(), vec![Row::Create("Road".into())]);
+        assert_eq!(picker.choice(), Ok(Choice::New("Road".into())));
+    }
+
+    #[test]
+    fn a_typed_duplicate_of_a_playlist_offers_no_second_one() {
+        let picker = Picker::new(vec![target(1, "Road", true)], "ROAD");
+        assert_eq!(picker.rows(), vec![Row::Target(target(1, "Road", true))]);
+        assert_eq!(picker.choice(), Ok(Choice::Existing(1)));
+        let picker = Picker::new(vec![target(2, "Road", false)], "road");
+        assert_eq!(picker.choice(), Err(PickError::NotAccepted("Road".into())));
     }
 
     #[test]

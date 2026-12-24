@@ -25,10 +25,10 @@ impl App {
             return format!("↑↓ choose · Enter do it · Esc close · {quit}");
         }
         if self.picker.is_some() {
-            return format!("type to narrow · ↑↓ choose · Enter add · Esc cancel · {quit}");
+            return format!("type to narrow · ↑↓ choose · Enter add · Esc cancel");
         }
         if self.confirm.is_some() {
-            return format!("y delete · n keep · {quit}");
+            return format!("y delete · n keep · Esc keep");
         }
         if self.queue.is_some() {
             return format!("↑↓ move · Enter play · Esc back to the list · ? keys · {quit}");

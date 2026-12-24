@@ -1,7 +1,7 @@
 //! The one question before a playlist is deleted.
 //!
-//! Invariants: only the key `y` says yes; Enter, Space and any other key
-//! leave the question open (a held-down key must not delete), and `n` or Escape
+//! Invariants: only the key `y` (or `Y`) says yes; Enter, Space and any other key
+//! leave the question open (a held-down key must not delete), and `n` (or `N`) or Escape
 //! (the caller's) says no.
 
 #[derive(Clone, Debug, PartialEq, Eq)]

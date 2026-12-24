@@ -110,8 +110,7 @@ impl App {
     /// Makes an empty playlist. Returns its id.
     fn make_playlist(&mut self, name: &str) -> Result<i64, String> {
         let Some(id) = self.api.create_playlist(name) else {
-            let why = self.api.now_playing().error.clone();
-            return Err(if why.is_empty() { self.api.t("The playlist was not made") } else { why });
+            return Err(self.api.t("The playlist was not made"));
         };
         self.notice = self.say("Made the playlist {}", &[name]);
         self.refresh_playlists(Some(id));
@@ -178,6 +177,11 @@ impl App {
             chilpa_playlists::confirm::Answer::Yes => {
                 self.confirm = None;
                 self.api.delete_playlist(ask.id);
+                if self.api.playlist(ask.id).is_some() {
+                    // The facade did not remove it: say so, and leave the page as it is.
+                    self.notice = self.say("The playlist could not be deleted", &[]);
+                    return;
+                }
                 // A tab that was on it goes back to where it came from.
                 self.tabs.forget(&Route { screen: Screen::Playlist, id: ask.id, key: String::new() });
                 self.pages.clear();

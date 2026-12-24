@@ -18,7 +18,7 @@ pub mod picker;
 
 pub use command::{parse, Command, CommandError};
 pub use confirm::Confirm;
-pub use name::{clean, NameError, MAX_NAME};
+pub use name::{clean, is_invisible, NameError, MAX_NAME};
 pub use picker::{Choice, PickError, Picker, Row, Target};
 
 /// The crate's result type.

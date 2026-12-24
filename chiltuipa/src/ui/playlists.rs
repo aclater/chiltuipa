@@ -20,7 +20,7 @@ pub fn draw(frame: &mut Frame, app: &App, look: &Look, area: Rect) {
     if let Some((picker, ids)) = &app.picker {
         let rows = picker.rows();
         let width = area.width.min(60);
-        let height = (rows.len() as u16 + 3).clamp(4, area.height.max(4)).min(area.height);
+        let height = (u16::try_from(rows.len()).unwrap_or(u16::MAX).saturating_add(3)).clamp(4, area.height.max(4)).min(area.height);
         let at = Rect::new(area.x + (area.width - width) / 2, area.y + (area.height.saturating_sub(height)) / 2, width, height);
         frame.render_widget(Clear, at);
         let title = app.api.tf("Add {} track to a playlist", "Add {} tracks to a playlist", ids.len() as i64, &[&ids.len().to_string()]);
@@ -38,7 +38,7 @@ pub fn draw(frame: &mut Frame, app: &App, look: &Look, area: Rect) {
                 Row::Target(target) => format!(" {}", target.name),
                 Row::Create(name) => format!(" {}", app.api.tf("Make a playlist named {}", "Make a playlist named {}", 1, &[name])),
             };
-            let line = Rect::new(inside.x, inside.y + 1 + (at - first) as u16, inside.width, 1);
+            let line = Rect::new(inside.x, inside.y.saturating_add(1).saturating_add(u16::try_from(at - first).unwrap_or(u16::MAX)), inside.width, 1);
             let chosen = at == picker.cursor();
             if chosen {
                 focus(frame, line);
@@ -51,11 +51,14 @@ pub fn draw(frame: &mut Frame, app: &App, look: &Look, area: Rect) {
         return;
     }
     if let Some(ask) = &app.confirm {
-        let said = app.api.tf("Delete the playlist {}? y deletes, n keeps it", "Delete the playlist {}? y deletes, n keeps it", 1, &[&ask.name]);
+        // The name is cut, never the answer: "y deletes, n keeps it" is always on the line.
+        let ask_with = |name: &str| app.api.tf("Delete the playlist {}? y deletes, n keeps it", "Delete the playlist {}? y deletes, n keeps it", 1, &[name]);
+        let room = usize::from(area.width).saturating_sub(2 + ask_with("").width());
+        let said = ask_with(fit(&ask.name, room.max(1)).trim_end());
         let line = Rect::new(area.x, area.bottom().saturating_sub(1), area.width, 1);
         frame.render_widget(Clear, line);
         frame.render_widget(Line::styled(fit(&format!(" {said}"), usize::from(area.width)), look.changed), line);
-        let column = (1 + said.width() as u16).min(area.width.saturating_sub(1));
+        let column = u16::try_from(1 + said.width()).unwrap_or(u16::MAX).min(area.width.saturating_sub(1));
         frame.set_cursor_position((area.x + column, line.y));
     }
 }

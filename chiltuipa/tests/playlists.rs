@@ -123,19 +123,26 @@ fn the_terminal_cursor_is_on_the_selected_row_and_nothing_redraws_when_idle() {
     let ((_, y), screen) = cursor(&mut app);
     let row = screen.lines().nth(y as usize).unwrap();
     assert!(row.contains("Beta"), "the cursor is on {row:?}\n{screen}");
-    // The picker: the same, on its chosen row.
-    press(&mut app, "\u{1b}\nP");
+    // The picker: the same, on its chosen row, exactly.
+    press(&mut app, "\u{1b}P");
+    let ((_, y), screen) = cursor(&mut app);
+    let row = screen.lines().nth(y as usize).unwrap();
+    assert!(row.contains("Alpha") && !row.contains("Beta"), "the picker cursor is on {row:?}\n{screen}");
     app.key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
     let ((_, y), screen) = cursor(&mut app);
-    assert!(screen.lines().nth(y as usize).is_some_and(|row| row.contains("Alpha") || row.contains("Beta") || row.contains("Make")), "{screen}");
-    // Idle: a tick with nothing new says nothing changed.
+    let row = screen.lines().nth(y as usize).unwrap();
+    assert!(row.contains("Beta") && !row.contains("Alpha"), "after Down the cursor is on {row:?}\n{screen}");
+    // Escape closes the picker and adds nothing.
     press(&mut app, "\u{1b}");
+    assert!(app.picker.is_none());
+    absent(&settle(&mut app, 80, 24), &["Add 3 tracks"]);
+    // Idle: a tick with nothing new says nothing changed.
     settle(&mut app, 80, 24);
     assert!(!app.tick(), "an idle tick asked for a redraw");
 }
 
 #[test]
-fn a_name_with_a_control_character_is_refused() {
+fn a_pasted_escape_sequence_is_dropped_from_the_name() {
     let _turn = turn();
     let mut app = app(true, false);
     app.run("commands.open", &serde_json::Value::Null);
@@ -197,4 +204,33 @@ fn in_the_program_a_playlist_is_made_played_and_deleted() {
     wait("Deleted the playlist Evening");
     let _ = tmux(&["kill-server"]);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_delete_question_keeps_y_and_n_in_view_at_40_columns() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    press(&mut app, ":playlist new A rather long name for a playlist\n:playlists\nD");
+    assert!(app.confirm.is_some());
+    for width in [40u16, 30, 24] {
+        let screen = settle(&mut app, width, 24);
+        let last = screen.lines().rev().find(|l| l.contains("keeps")).unwrap_or_else(|| panic!("no question at {width}\n{screen}"));
+        assert!(last.contains("y deletes, n keeps it"), "{last:?}");
+        assert!(last.chars().count() <= usize::from(width), "{last:?}");
+    }
+    // Any other key leaves it open; Escape keeps the playlist.
+    press(&mut app, "\n");
+    assert!(app.confirm.is_some());
+    press(&mut app, "\u{1b}");
+    assert!(app.confirm.is_none());
+    shows(&settle(&mut app, 80, 24), &["A rather long name for a playlist"]);
+}
+
+#[test]
+fn a_deleted_playlist_is_gone_from_the_facade_before_it_is_said_deleted() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    press(&mut app, ":playlist new Gone\n:playlists\nDy");
+    shows(&settle(&mut app, 80, 24), &["Deleted the playlist Gone"]);
+    assert!(app.api.cached_playlists().iter().all(|p| p.name != "Gone"));
 }

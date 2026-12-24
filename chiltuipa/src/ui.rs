@@ -72,7 +72,7 @@ pub fn fit(text: &str, width: usize) -> String {
     let mut out = String::new();
     let mut used = 0;
     let whole = text.width() <= width;
-    for c in text.chars().filter(|c| !c.is_control()) {
+    for c in text.chars().filter(|c| !c.is_control() && !chilpa_playlists::is_invisible(*c)) {
         let wide = c.width().unwrap_or(0);
         if used + wide > width.saturating_sub(usize::from(!whole)) {
             break;
