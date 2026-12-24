@@ -1,6 +1,6 @@
 # A playlist from one song
 
-`chilpa-mix` makes a list of songs that fit one song you pick (the seed), from your own library and your own listening, on your own computer. Nothing is sent anywhere. Music servers are not asked for "similar songs": songs that live on a server take part with their tags and history like all others. This page is the written rule and what was measured. The crate has no screen yet; the key and the `:mix` command come in a later change ([#143](https://github.com/aclater/chiltuipa/issues/143)).
+`chilpa-mix` makes a list of songs that fit one song you pick (the seed), from your own library and your own listening, on your own computer. Nothing is sent anywhere. Music servers are not asked for "similar songs": songs that live on a server take part with their tags and history like all others. This page is the written rule and what was measured. The crate has no screen yet; the key and the `:mix` command come in a later change ([#143](https://github.com/chiltuipa/chiltuipa/issues/143)).
 
 ## What it reads
 
