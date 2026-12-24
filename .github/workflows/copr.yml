@@ -53,6 +53,8 @@ jobs:
         run: |
           # Only a commit of main is ever built: the commit must be main itself or behind it.
           check() {
+            case $1 in *[!0-9a-f]*|"") echo "not a commit id: $1"; exit 1 ;; esac
+            [ "${#1}" = 40 ] || { echo "not a 40-hex commit id: $1"; exit 1; }
             status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$1" --jq .status)
             case $status in identical|behind) ;; *) echo "$1 is not a commit of main ($status): no COPR build"; exit 1 ;; esac
           }
@@ -62,7 +64,7 @@ jobs:
             exit 0
           fi
           # A tag: the commit must have passed ci as a push to main.
-          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$TAG_SHA&event=push&status=success" --jq .total_count)
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$TAG_SHA&event=push&branch=main&status=success" --jq .total_count)
           [ "$passed" -gt 0 ] || { echo "ci has not passed for $TAG_SHA: no COPR build for $TAG"; exit 1; }
           check "$TAG_SHA"
           { echo "sha=$TAG_SHA"; echo "ref=$TAG"; echo "kind=tag"; } >> "$GITHUB_OUTPUT"
