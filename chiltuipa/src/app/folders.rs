@@ -85,7 +85,7 @@ impl App {
     /// Reads `dir` again and puts the cursor on line `cursor`, or the last.
     fn folders_read(&mut self, dir: String, cursor: usize) {
         let lines = if dir.is_empty() {
-            let known = self.api.folder("");
+            let known = self.api.reader().map(|r| r.folder("")).unwrap_or_default();
             self.api
                 .library_folders()
                 .into_iter()
@@ -98,7 +98,7 @@ impl App {
                 })
                 .collect()
         } else {
-            let view = self.api.folder(&dir);
+            let view = self.api.reader().map(|r| r.folder(&dir)).unwrap_or_default();
             let dirs = view.folders.into_iter().filter(|f| !f.file).map(|f| Line::Dir { path: f.path, name: f.name, tracks: f.tracks });
             let songs = view.tracks.into_iter().map(|t| Line::Song {
                 title: if t.title.is_empty() { t.path.rsplit('/').next().unwrap_or_default().to_string() } else { t.title },
