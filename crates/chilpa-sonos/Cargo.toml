@@ -1,0 +1,21 @@
+[package]
+name = "chilpa-sonos"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Sonos speakers over their public UPnP interface: discovery, rooms, volume, formats and transport. No terminal code."
+# Not a crate of Chilpa's own: the prefix is used so it can be dropped in (docs/CONVENTIONS.md).
+publish = false
+
+[dependencies]
+chilpa-i18n.workspace = true
+# Sonos speakers are UPnP renderers: a speaker found here is a chilpa-cast Device and plays as a RemoteTransport.
+chilpa-cast.workspace = true
+# Device descriptions, SOAP replies and the zone group state are XML from the local network. Chilpa's lock already holds 0.21.1;
+# it has no DTD, no entity expansion and a node limit, which the parsing here relies on.
+roxmltree = "0.21"
+
+[dev-dependencies]
+# Property tests only; nothing of it is built into the crate.
+proptest = { version = "1", default-features = false, features = ["std"] }

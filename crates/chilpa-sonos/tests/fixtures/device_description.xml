@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root xmlns="urn:schemas-upnp-org:device-1-0" xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/">
+  <specVersion><major>1</major><minor>0</minor></specVersion>
+  <device>
+    <deviceType>urn:schemas-upnp-org:device:ZonePlayer:1</deviceType>
+    <friendlyName>192.168.1.20 - Sonos One</friendlyName>
+    <manufacturer>Sonos, Inc.</manufacturer>
+    <modelNumber>S18</modelNumber>
+    <modelName>Sonos One</modelName>
+    <softwareVersion>16.1</softwareVersion>
+    <swGen>2</swGen>
+    <UDN>uuid:RINCON_000E58A1B2C301400</UDN>
+    <roomName>Living Room</roomName>
+    <serviceList>
+      <service><serviceType>urn:schemas-upnp-org:service:AlarmClock:1</serviceType><controlURL>/AlarmClock/Control</controlURL></service>
+      <service><serviceType>urn:schemas-upnp-org:service:DeviceProperties:1</serviceType><controlURL>/DeviceProperties/Control</controlURL></service>
+      <service><serviceType>urn:schemas-upnp-org:service:ZoneGroupTopology:1</serviceType><controlURL>/ZoneGroupTopology/Control</controlURL></service>
+    </serviceList>
+    <deviceList>
+      <device>
+        <deviceType>urn:schemas-upnp-org:device:MediaServer:1</deviceType>
+        <UDN>uuid:RINCON_000E58A1B2C301400_MS</UDN>
+        <serviceList>
+          <service><serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType><controlURL>/MediaServer/ContentDirectory/Control</controlURL></service>
+        </serviceList>
+      </device>
+      <device>
+        <deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType>
+        <UDN>uuid:RINCON_000E58A1B2C301400_MR</UDN>
+        <serviceList>
+          <service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><controlURL>/MediaRenderer/RenderingControl/Control</controlURL></service>
+          <service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/MediaRenderer/AVTransport/Control</controlURL></service>
+          <service><serviceType>urn:schemas-sonos-com:service:Queue:1</serviceType><controlURL>/MediaRenderer/Queue/Control</controlURL></service>
+          <service><serviceType>urn:schemas-upnp-org:service:GroupRenderingControl:1</serviceType><controlURL>/MediaRenderer/GroupRenderingControl/Control</controlURL></service>
+        </serviceList>
+      </device>
+    </deviceList>
+  </device>
+</root>
