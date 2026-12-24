@@ -18,6 +18,10 @@ A commit, not a branch, so that a build is the same tomorrow and a change in Chi
 reach this project unseen. The commit is the one the demo packages were built against.
 `deny.toml` allows exactly one git source, Chilpa's repository.
 
+The core crate `chilpa-roon` also uses `chilpa-i18n` (the strings), on the next line of the root
+`Cargo.toml`, at the same commit.
+
+
 ## The five `[patch.crates-io]` lines
 
 Chilpa vendors patched copies of five crates and names them in its own `[patch.crates-io]`:
@@ -42,8 +46,8 @@ The CI job `pin agrees` fails unless the same commit is named everywhere below a
 still applies, so all of these move together:
 
 1. Choose the Chilpa commit. Read what changed in `chilpa-api` since the old one.
-2. Change the `rev` in the root `Cargo.toml`: on the `chilpa-api` line and on each of the five
-   `[patch.crates-io]` lines (six in all), and the `version` if it changed.
+2. Change the `rev` in the root `Cargo.toml`: on the `chilpa-api` and `chilpa-i18n` lines
+   and on each of the five `[patch.crates-io]` lines (seven in all), and the `version` if it changed.
 3. Change the commit in `setup.sh` (`git checkout --quiet <rev>`).
 4. Update the lock file from Chilpa's lock at the new commit, then run `cargo update` only for
    the crates `cargo deny` names. The `chilpa-api` entry in `Cargo.lock` must read

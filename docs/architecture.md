@@ -38,8 +38,9 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 3. **The terminal is restored on exit**, on a quit command, an error, a panic and the common signals (`Restore`
    and the panic hook in `main.rs`, which restores before the message is printed): raw mode off,
    alternate screen left, cursor shown, keyboard and paste modes reset.
-4. **`chilpa-api` is the only Chilpa crate used.** No other part of Chilpa is a dependency, so
-   Chilpa can change inside the facade without this crate noticing
-   ([dependencies](dependencies.md)).
+4. **The frontend uses `chilpa-api` and nothing else of Chilpa.** The core crates written here
+   (`chilpa-roon`) have no terminal code and use one more Chilpa crate, `chilpa-i18n`, because
+   Chilpa puts every user-visible text through it. Chilpa can change inside the facade without
+   the frontend noticing ([dependencies](dependencies.md)).
 
 How each is checked, and what is not yet checked, is in [test-plan.md](test-plan.md).
