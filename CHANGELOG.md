@@ -49,6 +49,9 @@ The first prereleases, `v0.1.0-demo.2` and `v0.1.0-demo.3`, built on Chilpa 0.1.
 - Copies of a record are told apart by their folder and by track and length: a set of discs
   in folders of their own is one copy, a disc image beside its files is one copy, two rips in
   one folder come apart (#5).
+- A record the library keeps in several folders (a CD, a Japanese CD, an SACD and its image, a
+  download) is one entry in the list and in a search; its page shows the copies of every folder,
+  one line each. A file as long as the whole disc is left out of its copy (#5, #88).
 
 ### Changed
 
