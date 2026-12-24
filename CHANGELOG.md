@@ -48,7 +48,7 @@ The first prereleases, `v0.1.0-demo.2` and `v0.1.0-demo.3`, built on Chilpa 0.1.
   and not played twice.
 - Copies of a record are told apart by their folder and by track and length: a set of discs
   in folders of their own is one copy, a disc image beside its files is one copy, two rips in
-  one folder come apart (#5).
+  one folder and format stay one record, as nothing says which song is whose (#5).
 
 ### Changed
 
