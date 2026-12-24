@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=chiltuipa
+Name=Chiltuipa
 GenericName=Music player
 Comment=Terminal interface for the Chilpa music player
 Exec=chiltuipa

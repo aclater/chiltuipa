@@ -35,3 +35,17 @@ path = "fuzz_targets/remote_cover.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "remote_state"
+path = "fuzz_targets/remote_state.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "remote_updates"
+path = "fuzz_targets/remote_updates.rs"
+test = false
+doc = false
+bench = false

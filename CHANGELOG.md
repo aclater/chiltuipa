@@ -8,10 +8,18 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- CI job `drop-in` (advisory): our crates are copied into a clean Chilpa checkout at the pinned commit with `setup.sh`, built and tested there with Chilpa's own lints and `cargo deny` (only what our crates add), together and each crate alone. It runs on pushes to main, nightly, and on pull requests that touch the crates, patches or the job.
 - `chilpa-remote`, the messages and frames of the control protocol of the player process (#38): JSON
   over length-prefixed frames, limits on frame, string, list and depth, the version rule, property
-  tests and fuzz targets. The envelope is provisional until the player process ships. Nothing uses it
-  yet (the state model, the socket and the player come in later changes).
+  tests and fuzz targets. The envelope is provisional until the player process ships. The state
+  model and the mirror a window keeps (snapshot plus changes, stable item ids, stale answers, limits
+  on every value a peer sends) are in the same crate, with property tests and two more fuzz targets.
+  Nothing uses it yet (the socket and the player come in later changes).
+
+### Fixed
+
+- A compilation a music server splits into one album per artist (files with neither an album-artist nor a compilation tag) is one album again, "Various Artists", in the album list, on its page (all songs in order, Enter plays, queue and play-all take them all) and in a search (#117). It is joined only when the parts share title, year and folder, have different artists, and their song numbers fill the gaps; nothing is written to the library or the server. The lasting cure is the tags `ALBUMARTIST=Various Artists` and `COMPILATION=1`. A list that holds only some of the parts (a filter, the albums of one artist) shows them as they are.
+- The desktop file and the Flatpak metainfo name the product "Chiltuipa", and the media widget and lock screen now show the name "Chiltuipa" with a capital C when the desktop file cannot be found; the bus name stays `chiltuipa`.
 
 ## 0.1.217, demo 5 (2026-12-24)
 
