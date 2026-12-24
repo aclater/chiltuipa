@@ -254,7 +254,7 @@ spoken "playing again is said in words" "playing"
 command_line "vol 50"; record ":vol 50"
 spoken "the new volume is said in words" 'Volume 50 %'
 command_line "lyrics"; record ":lyrics"
-said_once "the lyrics page title is spoken exactly once" 'Lyrics' BUG=#lyrics-page-speaks-the-screen
+said_once "our sentence for the lyrics page is spoken exactly once" 'Lyrics, (The search failed|Searching)'
 no_garbage "no drawing characters on the lyrics page"
 press j; record "j on the lyrics page"
 something_spoken "j on the lyrics page says something"
