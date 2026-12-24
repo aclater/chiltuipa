@@ -7,11 +7,13 @@ use std::path::PathBuf;
 pub struct Config {
     /// The line with the keys at the bottom.
     pub keyline: bool,
+    /// Keep the music playing when the window closes (experimental, off unless asked for).
+    pub background_player: bool,
 }
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true }
+        Config { keyline: true, background_player: false }
     }
 }
 
@@ -32,13 +34,15 @@ impl Config {
             let Some((key, value)) = line.split_once('=') else { continue };
             if key.trim() == "keyline" {
                 config.keyline = !matches!(value.trim(), "off" | "false" | "no" | "0");
+            } else if key.trim() == "background_player" {
+                config.background_player = matches!(value.trim(), "on" | "true" | "yes" | "1");
             }
         }
         config
     }
 
     pub fn write(&self) -> String {
-        format!("keyline = {}\n", if self.keyline { "on" } else { "off" })
+        format!("keyline = {}\nbackground_player = {}\n", on(self.keyline), on(self.background_player))
     }
 
     pub fn save(&self) {
@@ -48,6 +52,10 @@ impl Config {
         }
         let _ = std::fs::write(path, self.write());
     }
+}
+
+fn on(v: bool) -> &'static str {
+    if v { "on" } else { "off" }
 }
 
 #[cfg(test)]
@@ -60,6 +68,9 @@ mod tests {
         assert!(Config::parse("keyline = on\n").keyline);
         assert!(!Config::parse("keyline = off\n").keyline);
         assert!(!Config::parse("# a comment\nkeyline=no").keyline);
-        assert_eq!(Config::parse(&Config { keyline: false }.write()), Config { keyline: false });
+        assert_eq!(Config::parse(&Config { keyline: false, background_player: true }.write()), Config { keyline: false, background_player: true });
+        assert!(!Config::parse("").background_player, "off unless asked for");
+        assert!(Config::parse("background_player = on").background_player);
+        assert!(!Config::parse("background_player = maybe").background_player);
     }
 }

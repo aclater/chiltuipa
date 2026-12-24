@@ -160,6 +160,7 @@ impl App {
         match word {
             "q" | "quit" | "q!" | "qa" | "qa!" | "qall" | "wq" | "wq!" | "wqa" | "x" | "xa" | "exit" if rest.is_empty() => {
                 self.quit = true;
+                self.quit_player = matches!(word, "qa" | "qa!" | "qall" | "wqa" | "xa");
                 Some(Ok(()))
             }
             "tabclose" | "tabc" if rest.is_empty() => {

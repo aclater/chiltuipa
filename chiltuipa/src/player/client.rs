@@ -350,6 +350,17 @@ impl RemotePlayer {
         Ok(())
     }
 
+    /// Asks the player to end (`save`: write the queue first). Nothing is promised: the caller waits
+    /// for the socket to go. Not sent when the player is gone.
+    pub fn shutdown(&self, save: bool) {
+        let Ok(bytes) = encode_frame(&Message::Shutdown { save }) else { return };
+        let mut out = lock(&self.shared.out);
+        if !out.closed {
+            out.frames.push_back((bytes, None));
+            self.shared.wake.notify_all();
+        }
+    }
+
     /// Replaces the queue with `refs` and starts at `start` (a library id as digits, or
     /// `path:` and a path). What does not fit one command (5,000 tracks, 1 MiB) goes as the part
     /// that starts at `start` in `PlayTracks`, then `Enqueue` at the end in parts, all queued in

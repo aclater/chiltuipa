@@ -18,6 +18,8 @@ use std::collections::HashMap;
 pub const NOT_YET: &str = "Not yet while the music plays in the background";
 /// The line when the player is gone.
 pub const STOPPED: &str = "The player has stopped. Start it again to go on";
+/// The line while the player is started again.
+pub const STARTING: &str = "Starting the player";
 
 /// The player and what the window keeps of it between ticks.
 pub struct Remote {
@@ -29,6 +31,8 @@ pub struct Remote {
     seen: u64,
     queue_seen: u64,
     said_lost: bool,
+    /// A start that is on its way (see `restart_player`).
+    restart: Option<std::sync::mpsc::Receiver<Result<RemotePlayer, String>>>,
 }
 
 impl Remote {
@@ -38,7 +42,7 @@ impl Remote {
     }
 
     pub fn new(player: RemotePlayer) -> Remote {
-        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: u64::MAX, said_lost: false }
+        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: u64::MAX, said_lost: false, restart: None }
     }
 }
 
@@ -70,6 +74,9 @@ impl App {
         let super::Playback::Remote(r) = &self.playback else { return };
         if let Err(why) = r.player.send_all(cmds) {
             self.notice = self.api.t(why.msgid());
+            if why == Refused::Lost {
+                self.restart_player();
+            }
         }
     }
 
@@ -110,7 +117,12 @@ impl App {
                     self.notice = line;
                 }
             }
-            Err(why) => self.notice = self.api.t(why.msgid()),
+            Err(why) => {
+                self.notice = self.api.t(why.msgid());
+                if why == Refused::Lost {
+                    self.restart_player();
+                }
+            }
         }
     }
 
@@ -244,5 +256,68 @@ impl App {
 
     pub(super) fn remote_found(&self, at: usize) -> Option<String> {
         self.api.found().get(at).filter(|hit| hit.source == "local").map(|hit| hit.id.clone())
+    }
+}
+
+impl App {
+    /// Whether the window is a client of a player and something plays there.
+    pub fn remote_playing(&self) -> bool {
+        let super::Playback::Remote(r) = &self.playback else { return false };
+        matches!(r.player.state(), State::Connected) && r.player.model().transport.mode != Mode::Stopped
+    }
+
+    /// Whether the window is a client of a player at all.
+    pub fn is_client(&self) -> bool {
+        self.is_remote()
+    }
+
+    /// Asks the player to save and end; false when there is none.
+    pub fn end_player(&self) -> bool {
+        let super::Playback::Remote(r) = &self.playback else { return false };
+        r.player.shutdown(true);
+        true
+    }
+
+    /// The facade, given up without being dropped: its Drop would write a session (see `overlay::leave_window`).
+    pub fn into_api(self) -> chilpa_api::Chilpa {
+        self.api
+    }
+
+    /// The player is lost and a key asked for something: it is started again, not blocking the window.
+    /// Nothing starts by itself, so a player that crashes at once cannot loop.
+    pub(super) fn restart_player(&mut self) {
+        let super::Playback::Remote(r) = &mut self.playback else { return };
+        if !matches!(r.player.state(), State::Lost(_)) || r.restart.is_some() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        r.restart = Some(rx);
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::player::start::again());
+        });
+        self.notice = self.api.t(STARTING);
+    }
+
+    /// The new player, when the start has finished: it replaces the lost one and the queue is there.
+    pub(super) fn restarted(&mut self) {
+        let super::Playback::Remote(r) = &mut self.playback else { return };
+        let Some(rx) = &r.restart else { return };
+        match rx.try_recv() {
+            Ok(Ok(player)) => {
+                r.player = player;
+                r.restart = None;
+                r.said_lost = false;
+                r.current = None;
+                r.seen = u64::MAX;
+                r.queue_seen = u64::MAX;
+                self.notice.clear();
+            }
+            Ok(Err(why)) => {
+                r.restart = None;
+                self.notice = why;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            Err(_) => r.restart = None,
+        }
     }
 }

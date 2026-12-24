@@ -71,6 +71,8 @@ pub struct App {
     pub reach: crate::reach::Reach,
     pub filter_text: String,
     pub quit: bool,
+    /// `:qa`: the player ends too, when there is one.
+    pub quit_player: bool,
     pub config: Config,
     ctrl_c: Option<Instant>,
     pending_z: bool,
@@ -155,6 +157,7 @@ impl App {
             reach: Default::default(),
             filter_text: String::new(),
             quit: false,
+            quit_player: false,
             config: Config::load(),
             ctrl_c: None,
             pending_z: false,

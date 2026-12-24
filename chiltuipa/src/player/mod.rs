@@ -5,6 +5,7 @@
 pub mod client;
 pub mod engine;
 pub mod process;
+pub mod start;
 
 pub use client::RemotePlayer;
 pub use engine::FacadeEngine;
