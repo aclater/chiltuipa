@@ -142,15 +142,18 @@ impl App {
                     return;
                 }
                 self.api.delete_playlist(ask.id);
-                self.pages.clear();
-                self.load();
                 // The call returns nothing: say "Deleted" only when the playlist is gone.
-                self.notice = if self.api.playlist(ask.id).is_some() {
-                    self.say("{} was not deleted; it is still there", &[&ask.name])
-                } else {
+                let gone = self.api.playlist(ask.id).is_none();
+                if gone {
                     // A tab that was on it goes back to where it came from.
                     self.tabs.forget(&Route { screen: Screen::Playlist, id: ask.id, key: String::new() });
+                }
+                self.pages.clear();
+                self.load();
+                self.notice = if gone {
                     self.say("Deleted the playlist {}", &[&ask.name])
+                } else {
+                    self.say("{} was not deleted; it is still there", &[&ask.name])
                 };
             }
         }
