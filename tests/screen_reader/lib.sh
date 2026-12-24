@@ -111,9 +111,18 @@ spoken() { # spoken NAME REGEX [BUG=]
   local bug; bug=$(_bug "$@")
   grep -qiE -- "$2" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "expected /$2/ in: $(cut -c1-200 <<<"$SAID_FLAT")"
 }
-not_spoken() { # not_spoken NAME REGEX [BUG=]
+not_spoken() { # not_spoken NAME REGEX [BUG=]: fails when nothing was spoken at all, since silence proves nothing
   local bug; bug=$(_bug "$@")
-  ! grep -qiE -- "$2" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "unexpected /$2/ in: $(cut -c1-200 <<<"$SAID_FLAT")"
+  [ -n "$SAID_FLAT" ] && ! grep -qiE -- "$2" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "nothing spoken, or unexpected /$2/ in: $(cut -c1-200 <<<"$SAID_FLAT")"
+}
+said_once() { # said_once NAME REGEX [BUG=]: exactly one match in what was spoken
+  local bug n; bug=$(_bug "$@")
+  n=$(grep -oiE -- "$2" <<<"$SAID_FLAT" | wc -l)
+  [ "$n" = 1 ]; _result "$1" $? "$bug" "expected /$2/ once, found $n times in: $(cut -c1-200 <<<"$SAID_FLAT")"
+}
+silent() { # silent NAME: nothing at all was spoken
+  local bug; bug=$(_bug "$@")
+  [ -z "$SAID_FLAT" ]; _result "$1" $? "$bug" "spoken without a key: $(cut -c1-200 <<<"$SAID_FLAT")"
 }
 something_spoken() { # no silent state change
   local bug; bug=$(_bug "$@")
@@ -122,9 +131,9 @@ something_spoken() { # no silent state change
 # Box drawing, block elements, braille, private use, and the words a reader says for them.
 # For grep -P, all by number: private use characters are invisible written out, and were once lost that way.
 GARBAGE='[\x{2500}-\x{25FF}\x{2800}-\x{28FF}\x{E000}-\x{F8FF}\x{1CC00}-\x{1CEBF}\x{1FB00}-\x{1FBFF}]|\bescape\b|\bbox(es)?\b|characters? ?$|[0-9]+ [^ ]{1,2} characters'
-no_garbage() {
+no_garbage() { # fails when nothing was spoken at all
   local bug; bug=$(_bug "$@")
-  ! grep -qP -- "$GARBAGE" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "garbage in: $(grep -oP -- ".{0,20}($GARBAGE).{0,20}" <<<"$SAID_FLAT" | head -3 | tr '\n' '|')"
+  [ -n "$SAID_FLAT" ] && ! grep -qP -- "$GARBAGE" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "nothing spoken, or garbage in: $(grep -oP -- ".{0,20}($GARBAGE).{0,20}" <<<"$SAID_FLAT" | head -3 | tr '\n' '|')"
 }
 cursor_on() { # cursor_on NAME TEXT [BUG=]: the terminal caret is on the line holding TEXT
   local bug line; bug=$(_bug "$@")
@@ -133,6 +142,14 @@ cursor_on() { # cursor_on NAME TEXT [BUG=]: the terminal caret is on the line ho
 }
 # A row, as a list of words, is the line the cursor is on. The words of two letters or more, without quotes.
 row_words() { caret_line_text | tr -cs 'A-Za-z0-9' ' ' | cut -c1-40 | sed 's/^ *//; s/ *$//'; }
+# speaks_sheet_line NAME TITLE: what was spoken holds the first three words of the line under the title of the sheet,
+# which is where the cursor stands, so a key speaks one line of the sheet and not just "something".
+speaks_sheet_line() {
+  local bug words line; bug=$(_bug "$@")
+  line=$(screen_text | awk -v t="$2" 'seen {print; exit} index($0, t) {seen = 1}')
+  words=$(tr -cs 'A-Za-z0-9' ' ' <<<"$line" | awk '{print $1, $2, $3}' | sed 's/ *$//')
+  [ -n "$words" ] && grep -qiE -- "${words// /.*}" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "line under the title: $line; spoken: $(cut -c1-200 <<<"$SAID_FLAT")"
+}
 # rows_speak PAGE: down and up with the arrows and with j and k, each time the row under the cursor is what is
 # spoken; at an end of the list that is said instead. MOVES is how many of the seven keys must have moved, that is, brought the cursor to another row.
 rows_speak() { # rows_speak PAGE MOVES

@@ -121,6 +121,8 @@ pub struct Reader {
     page: Vec<String>,
     /// The command line was open in the last frame.
     command: bool,
+    /// The cover view was drawn in the last frame.
+    cover: bool,
     notice: String,
     player: Option<Player>,
     /// Something was started whose title has not come yet.
@@ -208,7 +210,7 @@ fn laid(text: &str, width: usize, height: usize, shift: usize) -> Vec<String> {
     let mut cells = vec![" ".to_string(); width * height];
     for (line, text) in wrap(text, width - 4, height).iter().enumerate() {
         let mut at = line * width + shift;
-        for c in text.chars() {
+        for c in text.chars().filter(|c| !c.is_control() && !crate::ui::is_format(*c)) {
             match c.width().unwrap_or(0) {
                 0 => if at > 0 { cells[at - 1].push(c) },
                 wide => {
@@ -234,6 +236,7 @@ pub fn lines(height: u16) -> u16 {
 pub fn draw(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
     let Ok(mut page) = Terminal::new(TestBackend::new(area.width, area.height));
+    let cover = crate::ui::cover_view(app);
     (app.reader.place, app.reader.under) = (Rect::default(), 0);
     if app.reader.pressed {
         app.reader.seconds = app.now.seconds;
@@ -247,7 +250,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     let place = app.reader.place;
     // A cursor further in is in a line of text, which the reader follows by itself.
     let row = cursor.filter(|at| at.x < 4 && at.y < place.y && app.command.is_none()).map(|at| (at.y, row_text(&cells, at.y)));
-    let words = words(app, &cells, row.as_ref(), &from_page);
+    let words = words(app, &cells, row.as_ref(), &from_page, cover);
     if let Some(notice) = page_notice(app) {
         *notice = from_page;
     }
@@ -265,6 +268,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         };
         reader.write(&words);
     } else if reader.pressed {
+        reader.said.clear();
+    }
+    // A window that was resized (or is too small for a place) leaves what was said laid out for another place.
+    if reader.said.len() != usize::from(place.width) * usize::from(place.height) {
         reader.said.clear();
     }
     let width = usize::from(place.width);
@@ -296,7 +303,7 @@ fn page_notice(app: &mut App) -> Option<&mut String> {
 }
 
 /// What is new since the last frame, in words: the notice, the player, the row, the end of a list.
-fn words(app: &mut App, cells: &Buffer, row: Option<&(u16, String)>, from_page: &str) -> String {
+fn words(app: &mut App, cells: &Buffer, row: Option<&(u16, String)>, from_page: &str, cover: bool) -> String {
     let mut words: Vec<String> = Vec::new();
     let notice = [from_page, app.notice.as_str(), app.now.error.as_str(), app.outputs_trouble.as_str()].into_iter().find(|s| !s.is_empty()).unwrap_or_default().to_string();
     // The same text again counts as new only when the key wrote it, not when it still stands.
@@ -305,6 +312,14 @@ fn words(app: &mut App, cells: &Buffer, row: Option<&(u16, String)>, from_page: 
     }
     app.reader.notice = notice;
     player(app, &mut words);
+    let (entered, left) = (cover && !app.reader.cover, !cover && app.reader.cover);
+    app.reader.cover = cover;
+    if entered {
+        words.push(app.api.t("Cover view"));
+    }
+    if left {
+        app.reader.waiting = true;
+    }
     let opened = app.command.is_some();
     let closed = app.reader.command && !opened;
     if opened && !app.reader.command {
@@ -334,8 +349,14 @@ fn words(app: &mut App, cells: &Buffer, row: Option<&(u16, String)>, from_page: 
         }
         reader.waiting = false;
     }
+    // A page without a row (loading, failed, empty) says where one is on leaving the cover.
+    if let (true, None) = (left, row) {
+        let route = app.tabs.routes()[app.tabs.active()].clone();
+        words.push(app.tab_name(&route));
+    }
     // A part that ends as a sentence needs no full stop of ours.
     let mut text = String::new();
+    let words: Vec<String> = words.iter().map(|part| clean(part)).collect();
     for part in words.iter().map(|part| part.trim()).filter(|part| !part.is_empty()) {
         if !text.is_empty() {
             text.push_str(if text.ends_with(['.', '!', '?', ':']) { " " } else { ". " });
@@ -345,7 +366,7 @@ fn words(app: &mut App, cells: &Buffer, row: Option<&(u16, String)>, from_page: 
     text
 }
 
-/// Says what changed in the player. The first look says nothing.
+/// Says what changed in the player. The first look names the volume.
 fn player(app: &mut App, words: &mut Vec<String>) {
     let volume = if app.volume.locked {
         app.api.t("Volume fixed")
@@ -388,6 +409,12 @@ fn player(app: &mut App, words: &mut Vec<String>) {
         if now.repeat != before.repeat {
             words.push(now.repeat.clone());
         }
+    } else {
+        // The first look names the volume, and that a song that was resumed is paused.
+        words.push(now.volume.clone());
+        if now.paused && !now.title.is_empty() {
+            words.push(format!("{}: {}", app.api.t("Paused"), now.title));
+        }
     }
     app.reader.player = Some(now);
 }
@@ -397,9 +424,15 @@ pub fn state(app: &App) -> String {
     if !app.now.playing { app.api.t("Stopped") } else if app.now.paused { app.api.t("Paused") } else { app.api.t("Playing") }
 }
 
+/// What is spoken is text from outside (tags, names, errors): control characters and the invisible ones that
+/// reorder or hide text must not reach the terminal (a control becomes a space).
+pub fn clean(text: &str) -> String {
+    text.chars().filter(|c| !crate::ui::is_format(*c)).map(|c| if c.is_control() { ' ' } else { c }).collect()
+}
+
 /// Signs in a line of keys, as words.
 pub fn keys(text: &str) -> String {
-    text.replace("↑↓", "Up or Down").replace('↑', "Up").replace('↓', "Down").replace(" · ", ", ")
+    text.replace("↑↓", &chilpa_i18n::t("Up or Down")).replace('↑', &chilpa_i18n::t("Up")).replace('↓', &chilpa_i18n::t("Down")).replace(" · ", ", ")
 }
 
 /// Whether a character is part of a drawing and not of a text.
@@ -528,6 +561,22 @@ mod tests {
         reader.place = Rect::new(0, 0, 4, 1);
         reader.write("nothing fits");
         assert!(reader.said.is_empty(), "a window too narrow says nothing and does not fail");
+    }
+
+    #[test]
+    fn a_screen_reader_found_later_turns_the_mode_on_once() {
+        let mut reader = Reader::new(Wanted::Off);
+        assert!(!reader.woke(), "off stays off");
+        let mut reader = Reader { reported: Some(Arc::new(AtomicBool::new(false))), ..Reader::default() };
+        assert!(!reader.woke() && !reader.on, "nothing reported yet");
+        reader.reported = Some(Arc::new(AtomicBool::new(true)));
+        assert!(reader.woke() && reader.on && reader.waiting, "the first look after the report turns it on");
+        assert!(!reader.woke(), "and says so once");
+    }
+
+    #[test]
+    fn what_comes_from_outside_loses_its_control_and_direction_characters() {
+        assert_eq!(clean("a\u{1b}[31mb\u{7}c\u{202e}d\u{9b}e\nf"), "a [31mb cd e f");
     }
 
     #[test]

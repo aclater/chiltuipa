@@ -20,11 +20,12 @@ fn the_active_tab_is_in_brackets_and_a_change_of_tab_says_its_name() {
     let _turn = turn();
     let mut app = app(false, false);
     let before = first_line(&settle(&mut app, 80, 24));
-    assert!(before.contains("[Albums]") && !before.contains("[Artists]"), "{before}");
+    let tabs = |line: &str| line.split_whitespace().filter(|t| t.starts_with('[')).map(String::from).collect::<Vec<_>>();
+    assert_eq!(tabs(&before), ["[Albums]"], "{before}");
     press(&mut app, "gt");
     assert_eq!(app.notice, "", "only a screen reader needs it said");
     let after = first_line(&settle(&mut app, 80, 24));
-    assert!(after.contains("[Artists]") && !after.contains("[Albums]"), "{after}");
+    assert_eq!(tabs(&after), ["[Artists]"], "{after}");
     app.reader = chiltuipa::reader::Reader::new(chiltuipa::reader::Wanted::On);
     press(&mut app, "gt");
     assert_eq!(app.notice, "Tab Tracks, 4 of 4");
