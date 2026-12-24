@@ -6,9 +6,9 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
-## Demo 4 (2026-12-24)
+## 0.1.176, demo 4 (2026-12-24)
 
-Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releasing.md)); demo 4 is the build of the commit tagged `v0.1.N` on its release page. x86_64 only.
+Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releasing.md)); demo 4 is the build of the commit tagged `v0.1.176`, on its release page. x86_64 only.
 
 ### Fixed
 
