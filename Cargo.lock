@@ -1008,6 +1008,7 @@ dependencies = [
  "crossterm",
  "image",
  "libc",
+ "proptest",
  "ratatui",
  "ratatui-image",
  "serde_json",
