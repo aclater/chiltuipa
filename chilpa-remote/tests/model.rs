@@ -2,8 +2,9 @@
 //! changes after it, equals the player's state; a lost or doubled change is always found; the
 //! stale-id cases are written out one by one.
 
+use chilpa_remote::mirror::*;
 use chilpa_remote::script::{check_model, run_ops, run_updates};
-use chilpa_remote::*;
+use chilpa_remote::state::*;
 use proptest::prelude::*;
 
 fn id(n: u64) -> ItemId {

@@ -402,7 +402,7 @@ impl State {
     }
 }
 
-/// An immutable copy of the model at one `seq`. It is cut into [`Update`](crate::Update)s with
+/// An immutable copy of the model at one `seq`. It is cut into [`Update`](crate::mirror::Update)s with
 /// [`Snapshot::updates`]: a begin, the queue in chunks, an end.
 #[derive(Clone, Debug)]
 pub struct Snapshot {
@@ -416,10 +416,10 @@ impl Snapshot {
 
     /// The updates that make a mirror: `chunk` entries per chunk (at least 1, at most
     /// [`MAX_CHUNK`]). Changes with `seq` above `self.model().seq` follow after them.
-    pub fn updates(&self, chunk: usize) -> impl Iterator<Item = crate::Update> + '_ {
+    pub fn updates(&self, chunk: usize) -> impl Iterator<Item = crate::mirror::Update> + '_ {
         let chunk = chunk.clamp(1, MAX_CHUNK);
         let m = &self.model;
-        let begin = crate::Update::Begin(crate::SnapshotBegin {
+        let begin = crate::mirror::Update::Begin(crate::mirror::SnapshotBegin {
             run: m.run,
             seq: m.seq,
             now_playing: m.now_playing.clone(),
@@ -433,9 +433,9 @@ impl Snapshot {
             .chain(
                 m.queue
                     .chunks(chunk)
-                    .map(|c| crate::Update::Chunk(c.to_vec())),
+                    .map(|c| crate::mirror::Update::Chunk(c.to_vec())),
             )
-            .chain(std::iter::once(crate::Update::End))
+            .chain(std::iter::once(crate::mirror::Update::End))
     }
 }
 

@@ -3,7 +3,7 @@ name = "chilpa-remote-fuzz"
 version = "0.0.0"
 edition = "2021"
 publish = false
-description = "cargo-fuzz targets for the state model and the mirror of chilpa-remote."
+description = "cargo-fuzz targets for the bytes chilpa-remote reads from a socket."
 
 [package.metadata]
 cargo-fuzz = true
@@ -12,8 +12,29 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 chilpa-remote = { path = ".." }
 
-# Its own workspace and its own lock file: the root lock is not touched by cargo-fuzz.
+# Its own workspace and lock file: the root lock is not touched by cargo-fuzz.
 [workspace]
+
+[[bin]]
+name = "remote_frame"
+path = "fuzz_targets/remote_frame.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "remote_message"
+path = "fuzz_targets/remote_message.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "remote_cover"
+path = "fuzz_targets/remote_cover.rs"
+test = false
+doc = false
+bench = false
 
 [[bin]]
 name = "remote_state"
