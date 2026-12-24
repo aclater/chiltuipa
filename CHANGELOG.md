@@ -20,6 +20,8 @@ All notable changes are documented here. The format follows
 
 ### Fixed
 
+- A compilation a music server splits into one album per artist (files with neither an album-artist nor a compilation tag) is one album again, "Various Artists", in the album list, on its page (all songs in order, Enter plays, queue and play-all take them all) and in a search (#117). It is joined only when the parts share title, year and folder, have different artists, and their song numbers fill the gaps; nothing is written to the library or the server. The lasting cure is the tags `ALBUMARTIST=Various Artists` and `COMPILATION=1`. A list that holds only some of the parts (a filter, the albums of one artist) shows them as they are.
+
 - The desktop file and the Flatpak metainfo name the product "Chiltuipa", and the media widget and lock screen now show the name "Chiltuipa" with a capital C when the desktop file cannot be found; the bus name stays `chiltuipa`.
 - Playing a track row, or queueing with the queue key, from a music server first checks that the
   server accepts a connection (1.5 s limit, off the key loop). A server that does not is named by

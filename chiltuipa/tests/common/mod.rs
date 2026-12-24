@@ -12,6 +12,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
+mod torn_files;
+#[allow(unused_imports)]
+pub use torn_files::{torn, torn_compilation, torn_discs};
+
 /// The facade reads its profile from the environment, so one test at a time.
 pub fn turn() -> MutexGuard<'static, PathBuf> {
     turn_with(|_| {})

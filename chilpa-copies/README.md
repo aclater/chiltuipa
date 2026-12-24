@@ -37,6 +37,10 @@ Work is linear in the number of tracks (with sorting): hash maps and a first-fit
 - `Copy.id` is opaque (folder, format, bit depth, rate); compare it, do not parse it. An id changes when the folder or the format of the copy does, and the choice then falls back to the best copy.
 - An image's extracted files are looked for up to 64 folders above them.
 
+## A compilation a server tore apart
+
+`compilations(&[Part]) -> Vec<Vec<i64>>` finds the albums a server made for each artist of one compilation (no album artist and no compilation tag in the files: 14 songs by 14 artists are 14 albums of one song). Parts are joined only when all of this holds: same title (as above) and year, at least three parts, each with another album artist (the same artist twice is a copy, not a part), a number on every song and no (disc, number) twice, the numbers together filling each disc from 1 with no gap, and one folder for all songs when the server names folders. "Various Artists" or no artist on a part, or a part in several folders, is never joined. Two artists' "Greatest Hits" stay two. The caller passes the albums of one server. Nothing is read or written but the rows.
+
 ## Needed from Chilpa
 
 Nothing at build time. The terminal part reads `chilpa_api::TrackRow` and fills `Track` (`quality.tier` is `Tier` of `chilpa_api::Quality`, same order).
