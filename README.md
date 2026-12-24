@@ -119,17 +119,11 @@ Playlists, folders, genres and translations are not there yet; see the [known li
 Chiltuipa is being built to meet WCAG 2.1 AA (which also covers Section 508) and to work with a screen reader, as part of every feature and not as an extra at the end.
 
 - **Today:** everything works from the keyboard alone, in three sets of keys, and without any colour (`NO_COLOR`), which a test checks.
-- **In progress ([#26](https://github.com/chiltuipa/chiltuipa/issues/26)):** a plain mode in one column, a cursor a screen reader can follow, and tests in which a real screen reader, Orca, reads the program and its words are checked.
+- **With a screen reader:** when the desktop reports a running screen reader, chiltuipa turns on its screen reader mode by itself. Lines, bars and pictures are left out, and the row you are on, the end of a list, messages, errors, play, pause and the volume are said as whole sentences, with the arrow keys as well as with `j` and `k`. Over ssh or on a text console, start it with `chiltuipa --screen-reader on`. More in the [guide](docs/guide.md#with-a-screen-reader).
 
-In an earlier run on 24 December (not rerun since the cursor fix), a machine test ran Orca (a screen reader) in a container with a VTE terminal and checked what was spoken ([`docs/screen-reader-bench.md`](docs/screen-reader-bench.md)). It is not usable with a screen reader yet. The problems found:
+A machine test runs a real screen reader, Orca, on every page and checks what is spoken ([`docs/screen-reader-bench.md`](docs/screen-reader-bench.md)). What is known to be missing is in the [known limits](docs/known-limits.md#screen-readers).
 
-- `j`, `k` and Down at the end of a list are still not spoken; Up and Down on the album list were spoken in an earlier bench run, because the cursor now sits on the selected row ([#99](https://github.com/chiltuipa/chiltuipa/issues/99)).
-- Lines and progress bars are read as "100 ─ characters" ([#100](https://github.com/chiltuipa/chiltuipa/issues/100)).
-- The active tab is shown by colour only ([#101](https://github.com/chiltuipa/chiltuipa/issues/101)).
-- Whether the cursor is on the selected row on the queue, album and search pages is not yet verified ([#102](https://github.com/chiltuipa/chiltuipa/issues/102)).
-- Smaller ones: error wording, split words, the repeated status line ([#103](https://github.com/chiltuipa/chiltuipa/issues/103)).
-
-Fixes are in progress. Only Orca was tried; braille displays and other screen readers were not. Do you use a screen reader? Say what gets in your way [in the accessibility issue](https://github.com/chiltuipa/chiltuipa/issues/26).
+Only Orca in one terminal (VTE) was tried; braille displays and other screen readers were not. Do you use a screen reader? Say what gets in your way [in the accessibility issue](https://github.com/chiltuipa/chiltuipa/issues/26).
 
 ## Built the way Chilpa is built
 

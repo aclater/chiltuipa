@@ -22,6 +22,7 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 14. [Problems](#problems)
 15. [Back up](#back-up)
 16. [Remove everything](#remove-everything)
+17. [With a screen reader](#with-a-screen-reader)
 
 ## Do I need Chilpa installed?
 
@@ -371,3 +372,24 @@ Flatpak, program and profile together:
     flatpak uninstall --user --delete-data io.github.chiltuipa.Chiltuipa
 
 (**not tried**; without `--delete-data` the profile folder stays).
+
+## With a screen reader
+
+Chiltuipa has a screen reader mode. On a desktop it turns itself on when a screen reader is running (Orca, or any reader the desktop reports), also when the reader is started later; it then says "Screen reader mode is on".
+
+Over ssh and on a text console no desktop can report a reader. Turn the mode on yourself, in one of three ways:
+
+- for one run: `chiltuipa --screen-reader on`
+- for a shell: `export CHILTUIPA_SCREEN_READER=on`
+- for good: the line `screen_reader = on` in `~/.config/chiltuipa/config`
+
+`off` keeps it off, `auto` is the default. The option counts before the variable, and the variable before the file.
+
+In this mode:
+
+- Lines, bars, boxes, signs and covers are not drawn. "Playing", "Paused", "Favorite" and "3 stars" are words.
+- After each key the last lines of the window hold one sentence: the row you are on, "End of list" or "Start of list", the message or the error, what plays, the new volume. It is spoken once.
+- The cursor of the terminal is on the row you are on, or on that sentence.
+- A long list turns page by page and does not scroll line by line. The playing time is the one at your last key, so nothing is spoken while you press nothing.
+
+First steps: Down and Up, or `j` and `k`, move; Enter opens or plays; Esc goes back; Space pauses; `a` adds to the queue and `q` opens it; `/` searches; `*` and then `0` to `5` rates a song; `g t` goes to the next tab; `?` lists all keys; Ctrl+Q quits. The pages are opened with `:go settings`, `:outputs`, `:plugins` and `:lyrics`.
