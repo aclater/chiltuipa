@@ -158,7 +158,7 @@ fn expected(audio: &[Vec<i32>; 2], bytes_per_sample: usize, bps: u32) -> Vec<u8>
 
 fn assert_identical(captured: &[u8], audio: &[Vec<i32>; 2], bps: u32, seen: &Seen) {
     let frames = audio[0].len();
-    assert!(captured.len() % (frames * 2) == 0, "{} bytes for {frames} frames; {seen:?}", captured.len());
+    assert!(captured.len().is_multiple_of(frames * 2), "{} bytes for {frames} frames; {seen:?}", captured.len());
     let want = expected(audio, captured.len() / (frames * 2), bps);
     assert_eq!(captured.len(), want.len(), "length differs: {seen:?}");
     if let Some(at) = captured.iter().zip(&want).position(|(a, b)| a != b) {
@@ -247,19 +247,19 @@ fn dsf_reaches_the_file_output_as_announced_pcm() {
     let file = room.dir.join("idle.dsf");
     // 0x69 is a balanced pattern: DSD's way of saying zero.
     dsf(&file, samples, || 0x69);
-    let (first, seen) = play(&room, &[file.clone()], false);
+    let (first, seen) = play(&room, std::slice::from_ref(&file), false);
     // Native DSD or DoP would keep the one-bit data; the file output takes
     // PCM, so this is a conversion and must not be called bit-perfect.
     assert!(seen.format.contains("DSD64 · PCM at 88200 Hz"), "announced {:?}", seen.format);
     assert!(!seen.bit_perfect, "a conversion was called bit-perfect: {seen:?}");
     // The length is defined: 88200 frames a second, whatever the sample size.
     let frames = 88_200 * seconds as usize;
-    assert!(first.len() % (frames * 2) == 0, "{} bytes is not a whole sample size for {frames} frames", first.len());
+    assert!(first.len().is_multiple_of(frames * 2), "{} bytes is not a whole sample size for {frames} frames", first.len());
     let width = first.len() / (frames * 2);
     assert!((2..=4).contains(&width), "sample width {width}");
     // An idle stream is silence: no sample beyond a small fraction of full scale
     // once the filter has settled (skip the first tenth of a second).
-    let loud = first.chunks(width).skip(2 * 8_820).map(|s| sample(s)).map(i64::abs).max().unwrap();
+    let loud = first.chunks(width).skip(2 * 8_820).map(sample).map(i64::abs).max().unwrap();
     let full = 1i64 << (8 * width - 1);
     assert!(loud * 1000 < full, "idle DSD came out at {loud} of {full}");
 
@@ -267,7 +267,7 @@ fn dsf_reaches_the_file_output_as_announced_pcm() {
     let mut rng = Rng(0xd5d5);
     let noisy = room.dir.join("noisy.dsf");
     dsf(&noisy, samples, || rng.next() as u8);
-    let (a, _) = play(&room, &[noisy.clone()], false);
+    let (a, _) = play(&room, std::slice::from_ref(&noisy), false);
     let (b, _) = play(&room, &[noisy], false);
     assert_eq!(a.len(), first.len());
     assert!(a == b, "two conversions of the same DSD differ");
