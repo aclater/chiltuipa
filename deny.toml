@@ -7,47 +7,44 @@ all-features = true
 [advisories]
 version = 2
 yanked = "deny"
-# Advisories in versions that Chilpa's own Cargo.lock holds (we start from it,
-# see docs/dependencies.md) and that cannot be moved inside the version range
-# chilpa-api asks for: wasmtime 49 (needs 50.0.4 or later), zip 8 (needs 9),
-# rusqlite 0.40 with libsqlite3-sys 0.38 (needs 0.39), quick-xml 0.38 (a
-# dependency of a dependency), and the unmaintained paste, zbus_names and
-# zvariant. chiltuipa itself reads no zip file, runs no plugin and opens no
-# network connection of its own; the exposure is through chilpa-api and is
-# tracked in issue #33. Every line is removed when the pin moves.
+# Advisories in versions that Chilpa's own Cargo.lock holds (our lock starts
+# from it) and that cannot move inside the version range chilpa-api asks for.
+# Each waits for a newer chilpa-api and is removed when the pin moves; the list
+# is reviewed with every move of the pin. "no stale ignores" in ci.yml fails on
+# an entry that no longer matches.
 ignore = [
-    "RUSTSEC-2024-0436",
-    "RUSTSEC-2026-0194",
-    "RUSTSEC-2026-0195",
-    "RUSTSEC-2026-0367",
-    "RUSTSEC-2026-0368",
-    "RUSTSEC-2026-0369",
-    "RUSTSEC-2026-0370",
-    "RUSTSEC-2026-0371",
-    "RUSTSEC-2026-0372",
-    "RUSTSEC-2026-0429",
-    "RUSTSEC-2026-0459",
-    "RUSTSEC-2026-0545",
-    "RUSTSEC-2026-0546",
-    "RUSTSEC-2026-0547",
-    "RUSTSEC-2026-0548",
-    "RUSTSEC-2026-0633",
-    "RUSTSEC-2026-0634",
-    "RUSTSEC-2026-0635",
-    "RUSTSEC-2026-0636",
-    "RUSTSEC-2026-0637",
-    "RUSTSEC-2026-0638",
-    "RUSTSEC-2026-0639",
-    "RUSTSEC-2026-0640",
-    "RUSTSEC-2026-0641",
-    "RUSTSEC-2026-0642",
-    "RUSTSEC-2026-0643",
-    "RUSTSEC-2026-0646",
-    "RUSTSEC-2026-0647",
-    "RUSTSEC-2026-0648",
-    "RUSTSEC-2026-0691",
-    "RUSTSEC-2026-0692",
-    "RUSTSEC-2026-0693",
+    { id = "RUSTSEC-2024-0436", reason = "paste: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0194", reason = "quick-xml: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0195", reason = "quick-xml: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0367", reason = "zip: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0368", reason = "zip: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0369", reason = "zip: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0429", reason = "zip: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0459", reason = "libsqlite3-sys: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0545", reason = "zip: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0546", reason = "zip: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0547", reason = "zip: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0548", reason = "zip: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0633", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0634", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0635", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0636", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0637", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0638", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0639", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0640", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0641", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0642", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0643", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0646", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0647", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0648", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0691", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0692", reason = "wasmtime: waits for a newer chilpa-api" },
+    { id = "RUSTSEC-2026-0693", reason = "wasmtime: waits for a newer chilpa-api" },
 ]
 
 [licenses]
