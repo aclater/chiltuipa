@@ -28,8 +28,8 @@ orca --replace --debug-file=/run/bench/orca-debug.txt >/run/bench/orca.log 2>&1 
 sleep 4
 mkdir -p /run/bench/prof/music
 export XDG_CONFIG_HOME=/run/bench/prof/config XDG_DATA_HOME=/run/bench/prof/data XDG_CACHE_HOME=/run/bench/prof/cache CHILPA_DEV=1
-# Two plugins that do nothing, for the plugins page.
-for id in first second; do
+# Three plugins that do nothing, for the plugins page.
+for id in first second third; do
   mkdir -p "$XDG_DATA_HOME/chilpa/plugins/app.example.$id"
   printf '{"id":"app.example.%s","name":"Bench %s","version":"1.0.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{"type":"register_source"}]}' "$id" "$id" > "$XDG_DATA_HOME/chilpa/plugins/app.example.$id/manifest.json"
 done

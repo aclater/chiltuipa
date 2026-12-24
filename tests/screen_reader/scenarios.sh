@@ -98,9 +98,9 @@ spoken "k speaks the row of the queue" 'Dew|Start of list'
 press Down; record "Down on the queue page"
 spoken "Down speaks the row of the queue" 'Gate'
 press d; record "d (remove from the queue)"
-spoken "an edit of the queue is said in words" 'Remove|queue|song'
+spoken "an edit of the queue is said in words" 'Remove from queue'
 press u; record "u (undo)"
-spoken "undo is said in words" 'undo'
+spoken "undo is said in words" 'Undo queue edit'
 press Escape; record "leaving the queue page"
 something_spoken "leaving the queue page says where one is"
 albums
@@ -156,7 +156,7 @@ spoken "what the plugin asks to be allowed is spoken" "asks to be allowed"
 press n; record "n (no)"
 spoken "a refusal is said in words" "The plugin stays off"
 press u; record "u (remove a plugin)"
-spoken "the question before a plugin is removed is spoken" "Remove .Bench first"
+spoken "the question before a plugin is removed is spoken" 'Remove .?Bench first'
 press n; record "n (no)"
 spoken "that the plugin stays is said in words" "The plugin stays"
 press Escape; record "leaving the plugins page"
@@ -202,6 +202,10 @@ spoken "starting playback is spoken as words" 'playing: Dew'
 no_garbage "no progress bar drawing is spoken while playing"
 settle 1; mark; sleep 8; collect
 [ ${#SAID_FLAT} -lt 40 ]; _result "playing is quiet when nothing is pressed (no chatter from the clock)" $? "" "spoken without a key: $SAID_FLAT"
+press End; press j; record "j at the end of a list while music plays"
+spoken "the end of a list is said while music plays" 'End of list'
+press Down; spoken "and with Down" 'End of list'
+press Home
 press space; record "Space (pause)"
 spoken "pause is said in words" "paused"
 press space; record "Space (play again)"
