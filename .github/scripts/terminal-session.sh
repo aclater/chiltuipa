@@ -23,6 +23,8 @@ cd "$work"
 export HOME="$work" XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" XDG_STATE_HOME="$work/state"
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 CHILPA_CAPTURE_REALTIME=1
 unset DISPLAY WAYLAND_DISPLAY
+# Some terminals (VTE) set the pseudo-terminal up a moment after they start.
+sleep 1
 stty -g > termios.before
 stty -a > stty.before
 # What the terminal says to the question every terminal answers (for the log).
