@@ -10,6 +10,10 @@ All notable changes are documented here. The format follows
 
 - The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % once audioproof 0.3.0 is pinned (#113). It measures the calculation, not a DAC or loudspeakers.
 
+## 0.1.176, demo 4 (2026-12-24)
+
+Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releasing.md)); demo 4 is the build of the commit tagged `v0.1.176`, on its release page. x86_64 only.
+
 ### Fixed
 
 - After `:add FOLDER` has been read, the bar says "Finished reading FOLDER: N files read, M unchanged" and is
@@ -40,10 +44,12 @@ All notable changes are documented here. The format follows
   come in a later change) (#35).
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.
-- `chilpa-copies`: the copies of an album as one entry, with the best copy chosen by a written
-  rule (core crate, no terminal part yet; part of #5).
+- One entry for the copies of a record across folders, nothing hidden: the album page shows each
+  copy (#108). The core crate `chilpa-copies` has the written rule for the best copy; choosing a
+  copy in the window is not done yet (part of #5, which stays open).
+- Two discs of one album stay one copy, and a disc image beside its files is one copy (#84).
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
-- Playing from streaming plugins such as Qobuz and Spotify (#33); on the main branch, not yet in a release.
+- Playing from streaming plugins such as Qobuz and Spotify (#33).
 
 ## 0.1.0 (demo)
 

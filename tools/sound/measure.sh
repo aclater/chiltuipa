@@ -23,6 +23,7 @@ sd=$(realpath "${SOUND_DEVICE:-target/debug/examples/sound_device}")
 out=${OUT:-$(mktemp -d)}
 mkdir -p "$out"
 failed=0
+skipped=""
 case $mode in
   pr) repeat=() percents="50 23" ;;
   full) repeat=(--repeat 8) percents="50 23 10" ;;
@@ -40,7 +41,9 @@ fi
 
 echo "== volume =="
 if ! "$ap" pcm-stage --help >/dev/null 2>&1; then
-  echo "not measured: $("$ap" --version) has no pcm-stage (it comes with 0.3.0); change tools/sound/pin.env"
+  skipped="volume"
+  echo "SKIPPED: volume (1000 10 985 1000"$ap" --version) has no pcm-stage)"
+  echo "(pcm-stage comes with audioproof 0.3.0; change tools/sound/pin.env)"
 else
   lim=$here/limits/volume.json
   for p in $percents; do
@@ -63,5 +66,7 @@ else
     [ "$(jq '.errors | length' "$out/volume-$p.json")" = 0 ] || { echo "volume $p %: audioproof reported errors"; failed=1; }
   done
 fi
-[ $failed = 0 ] && echo "sound: within the stored limits" || echo "sound: OUTSIDE the stored limits or not measurable"
+if [ $failed != 0 ]; then echo "sound: OUTSIDE the stored limits or not measurable"
+elif [ -n "$skipped" ]; then echo "DSD64 to PCM within the stored limits; volume SKIPPED"
+else echo "DSD64 to PCM and volume within the stored limits"; fi
 exit $failed

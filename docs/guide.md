@@ -2,7 +2,7 @@
 
 chiltuipa is an independent project, not part of Chilpa. This guide says what works today, how to do it, and where something has to be done in desktop Chilpa for now.
 
-How it was checked: every command below was run in a fresh Fedora 45 container with the rpm (a build of version 0.1.0, demo 3), and the Flatpak was installed and started in a container. There was no sound device and no real account. Things I could not try say **not tried**, and things only a user has told us say **reported**. Where chiltuipa cannot do something yet, the open issue is linked.
+How it was checked: every command below was run in a fresh Fedora 45 container with the rpm (a build of version 0.1.0, demo 3; the rows changed for demo 4 say so), and the Flatpak was installed and started in a container. There was no sound device and no real account. Things I could not try say **not tried**, and things only a user has told us say **reported**. Where chiltuipa cannot do something yet, the open issue is linked.
 
 ## Contents
 
@@ -26,6 +26,15 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 ## Do I need Chilpa installed?
 
 No. The player engine is inside chiltuipa. Install the package and run `chiltuipa`.
+
+On Fedora 44 and 45 (x86_64) the package comes from COPR, and `sudo dnf update` then keeps it current. I ran these two commands in fresh Fedora 44 and Fedora 45 containers:
+
+    sudo dnf copr enable aclater/chiltuipa
+    sudo dnf install chiltuipa
+
+`dnf copr enable` asks you to confirm, because COPR is not part of Fedora. The packages are signed: the repository file sets `gpgcheck=1` with the key of the COPR project, and dnf may ask you to confirm that key at the first install.
+
+The other systems download the file of their system, see the [README](../README.md#install).
 
 If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or archive, both use the same setup: library, queue, settings, plugins, music servers and stored passwords. What you set up in one is there in the other. Only one of the two can run at a time (see [only one program at a time](#only-one-program-at-a-time)); [#9](https://github.com/aclater/chiltuipa/issues/9) is about running both.
 
@@ -180,7 +189,7 @@ The steps in desktop Chilpa are from Chilpa's documentation and **not tried**; I
 | Local library | yes (tried) |
 | Radio plugin | yes (reported by a user) |
 | Music server tracks | yes (reported by a user), see [music servers](#music-servers) |
-| Streaming plugins such as Qobuz and Spotify | no: they show in the search, Enter gives an error about `chilpa_resolver` ([#33](https://github.com/aclater/chiltuipa/issues/33)). Desktop Chilpa plays them |
+| Streaming plugins such as Qobuz and Spotify | they should play since 0.1.176 ([#33](https://github.com/aclater/chiltuipa/issues/33), fixed in demo 4): **not tried** with a real account, as I have none in the container; tell us if one fails |
 | Podcasts, playlist importer, DSP, Mood, Nest | not tried |
 
 Plugins that run as separate programs need `bubblewrap` and user namespaces, as in desktop Chilpa; chiltuipa does not install them. The Flatpak has the network permission, so servers, radio and online plugins can work in it. Plugins that run as separate programs also need bubblewrap inside the Flatpak (**not tried**).
@@ -281,7 +290,7 @@ Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art 
 
 ### Plugin results do not play
 
-- The plugin is a streaming plugin: [#33](https://github.com/aclater/chiltuipa/issues/33).
+- The plugin is a streaming plugin and you have an older version than 0.1.176: update; streaming plugins play from demo 4 on ([#33](https://github.com/aclater/chiltuipa/issues/33)).
 - The plugin shows nothing at all: it is probably not approved. See [Plugins](#plugins).
 
 ### The log
