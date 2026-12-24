@@ -29,14 +29,16 @@ On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build o
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
 
-On other systems, download the file of your system from the [prerelease](https://github.com/chiltuipa/chiltuipa/releases/tag/v0.1.217), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The files are called after the version `0.1.N` (the number of commits, see [releasing](docs/releasing.md)); the names below are test version 5 (0.1.217).
+On other systems, download the file of your system from the [latest release](https://github.com/chiltuipa/chiltuipa/releases/latest), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The version is in the file name; the names below are for 0.2.0 (see [releasing](docs/releasing.md) for how versions are numbered).
 
 | System | Command |
 | --- | --- |
-| Fedora 45 (without COPR) | `sudo dnf install ./chiltuipa-0.1.217-1.x86_64.rpm` |
-| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.1.217-1_amd64.deb` |
-| Flatpak (any distribution) | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.1.217.x86_64.flatpak` |
-| Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.1.217-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
+| Fedora 45 only (without COPR; on Fedora 44 use the COPR line above) | `sudo dnf install ./chiltuipa-0.2.0-1.x86_64.rpm` |
+| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.2.0-1_amd64.deb` |
+| Flatpak (any distribution) | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.2.0.x86_64.flatpak` |
+| Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.2.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
+
+If you have one of the an earlier version (0.1.N), the update replaces it: `sudo dnf update` or the same `install` command.
 
 The package is called `chiltuipa` and the program `chiltuipa`. It owns no file of the Chilpa packages and does not conflict with them.
 
@@ -44,7 +46,7 @@ The Flatpak is started with `flatpak run io.github.chiltuipa.Chiltuipa`. It has 
 
 ### The plain archive
 
-`chiltuipa-0.1.217-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
+`chiltuipa-0.2.0-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
 
 Flatpak permissions, each with its reason:
 
