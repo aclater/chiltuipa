@@ -1,0 +1,440 @@
+//! The Unix socket transport: where the socket lives, who may reach it, and how it comes into
+//! being so that no client ever sees it half made.
+//!
+//! # Layout
+//!
+//! `$XDG_RUNTIME_DIR/chiltuipa/<profile>/player.sock`. Both directories are 0700 and owned by the
+//! user, the socket is 0600, and every accepted connection is checked against the user's uid
+//! (`SO_PEERCRED` on Linux, `getpeereid` elsewhere). There is no network port. Without
+//! `XDG_RUNTIME_DIR`, or when the path would pass the limit of `sockaddr_un`, there is no
+//! transport and the caller runs as one process.
+//!
+//! # Start order
+//!
+//! Lock first, socket second. The caller takes the profile lock without waiting (a type that
+//! holds it implements [`HoldsProfileLock`]); only then does [`Listener::bind`] bind
+//! `player.sock.<pid>`, set its mode and `rename` it over `player.sock`. A stale socket from a
+//! crash is replaced by that rename and by nothing else, so only while the lock is held, and a
+//! client sees either no socket, the old dead one, or the finished new one.
+//!
+//! # Refuse, never repair
+//!
+//! A directory that is a symlink, is not a directory, belongs to someone else or is open to
+//! group or others is refused with [`TransportError::Dir`] and left as it is. Nothing here
+//! changes the mode or owner of something it did not create.
+//!
+//! Errors carry no path (the player's log is the one place paths go).
+
+use std::ffi::OsStr;
+use std::fmt;
+use std::fs;
+use std::io;
+use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, PermissionsExt};
+use std::os::unix::io::AsRawFd;
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+/// Name of the directory below the runtime directory.
+pub const APP_DIR: &str = "chiltuipa";
+/// Name of the socket.
+pub const SOCKET_NAME: &str = "player.sock";
+/// Longest profile name, in bytes.
+pub const MAX_PROFILE: usize = 64;
+/// Longest socket path `sockaddr_un` holds on this system, without the closing zero.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub const MAX_SOCKET_PATH: usize = 107;
+/// Longest socket path `sockaddr_un` holds on this system, without the closing zero.
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+pub const MAX_SOCKET_PATH: usize = 103;
+
+/// Longest suffix of the temporary name: `.` and the 10 digits of a 32-bit pid.
+const TEMP_SUFFIX: usize = 11;
+
+/// What went wrong in the transport. The window turns each into a line through `t()`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransportError {
+    /// `XDG_RUNTIME_DIR` is not set, empty or not an absolute path.
+    NoRuntimeDir,
+    /// The profile name is empty, too long or holds a character outside `A-Z a-z 0-9 . _ -`
+    /// (or starts with a dot).
+    BadProfile,
+    /// The path, or the temporary name made from it, would not fit in `sockaddr_un`.
+    PathTooLong,
+    /// A directory on the way is not safe; it is left as it is.
+    Dir(DirProblem),
+    /// `player.sock` exists and is not a socket of this user.
+    NotOurSocket,
+    /// A connection came from another user, or the server is another user's.
+    WrongPeer,
+    /// Nothing is listening: the socket is missing or stale.
+    NoPlayer,
+    /// An I/O error (its kind only; the text may hold a path).
+    Io(io::ErrorKind),
+}
+
+/// Why a directory is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DirProblem {
+    Symlink,
+    NotDirectory,
+    ForeignOwner,
+    /// Open to group or others (mode has bits in 0o077).
+    Mode,
+}
+
+impl fmt::Display for TransportError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            TransportError::NoRuntimeDir => f.write_str("no runtime directory"),
+            TransportError::BadProfile => f.write_str("profile name is not usable in a path"),
+            TransportError::PathTooLong => f.write_str("socket path is too long"),
+            TransportError::Dir(DirProblem::Symlink) => f.write_str("socket directory is a symlink"),
+            TransportError::Dir(DirProblem::NotDirectory) => f.write_str("socket directory is not a directory"),
+            TransportError::Dir(DirProblem::ForeignOwner) => f.write_str("socket directory belongs to another user"),
+            TransportError::Dir(DirProblem::Mode) => f.write_str("socket directory is open to other users"),
+            TransportError::NotOurSocket => f.write_str("the socket path holds something that is not our socket"),
+            TransportError::WrongPeer => f.write_str("peer is another user"),
+            TransportError::NoPlayer => f.write_str("no player is listening"),
+            TransportError::Io(kind) => write!(f, "i/o error: {kind}"),
+        }
+    }
+}
+
+impl std::error::Error for TransportError {}
+
+impl From<io::Error> for TransportError {
+    fn from(e: io::Error) -> Self {
+        TransportError::Io(e.kind())
+    }
+}
+
+/// `Result` of the transport.
+pub type Result<T> = std::result::Result<T, TransportError>;
+
+/// Whose connections are accepted. The uid is a field so that a test can stand in for a
+/// foreign user; the program uses [`Policy::current`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Policy {
+    pub uid: u32,
+}
+
+impl Policy {
+    /// The effective user of this process.
+    pub fn current() -> Self {
+        // SAFETY: geteuid has no arguments and cannot fail.
+        Policy { uid: unsafe { libc::geteuid() } }
+    }
+}
+
+/// Marker for a guard that holds the profile lock of the player (the `fs4` file lock of the
+/// profile, taken without waiting). [`Listener::bind`] asks for one, so the order "lock, then
+/// socket" cannot be skipped by accident. Implement it only for a value that releases the lock
+/// when dropped.
+pub trait HoldsProfileLock {}
+
+/// Where the socket of one profile lives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SocketPaths {
+    app_dir: PathBuf,
+    profile_dir: PathBuf,
+    socket: PathBuf,
+    runtime: PathBuf,
+}
+
+impl SocketPaths {
+    /// From the environment: `XDG_RUNTIME_DIR` and the profile name.
+    pub fn from_env(profile: &str) -> Result<Self> {
+        let runtime = std::env::var_os("XDG_RUNTIME_DIR");
+        Self::new(runtime.as_deref().map(Path::new), profile)
+    }
+
+    /// The paths below `runtime` for `profile`; nothing is touched on disk.
+    pub fn new(runtime: Option<&Path>, profile: &str) -> Result<Self> {
+        let runtime = match runtime {
+            Some(p) if p.is_absolute() && !p.as_os_str().is_empty() => p,
+            _ => return Err(TransportError::NoRuntimeDir),
+        };
+        check_profile(profile)?;
+        let app_dir = runtime.join(APP_DIR);
+        let profile_dir = app_dir.join(profile);
+        let socket = profile_dir.join(SOCKET_NAME);
+        // The temporary name is the longest thing bound; it must fit as well.
+        if socket.as_os_str().len() + TEMP_SUFFIX > MAX_SOCKET_PATH {
+            return Err(TransportError::PathTooLong);
+        }
+        Ok(SocketPaths { app_dir, profile_dir, socket, runtime: runtime.to_path_buf() })
+    }
+
+    /// The path of `player.sock`.
+    pub fn socket(&self) -> &Path {
+        &self.socket
+    }
+
+    /// The directory of the profile (`.../chiltuipa/<profile>`).
+    pub fn dir(&self) -> &Path {
+        &self.profile_dir
+    }
+
+    /// The runtime directory the paths are below.
+    pub fn runtime(&self) -> &Path {
+        &self.runtime
+    }
+
+    fn temp(&self) -> PathBuf {
+        self.profile_dir.join(format!("{SOCKET_NAME}.{}", std::process::id()))
+    }
+
+    /// Creates the two directories with mode 0700 where they are missing, then checks all three
+    /// (runtime, app, profile). A directory that is wrong is refused, never changed.
+    pub fn prepare(&self, policy: Policy) -> Result<()> {
+        check_dir(&self.runtime, policy)?;
+        for dir in [&self.app_dir, &self.profile_dir] {
+            match fs::DirBuilder::new().mode(0o700).create(dir) {
+                Ok(()) => {}
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(e.into()),
+            }
+            check_dir(dir, policy)?;
+        }
+        Ok(())
+    }
+
+    /// The same checks as [`SocketPaths::prepare`] without creating anything, for a client.
+    /// A missing directory means no player.
+    pub fn check(&self, policy: Policy) -> Result<()> {
+        for dir in [&self.runtime, &self.app_dir, &self.profile_dir] {
+            check_dir(dir, policy)?;
+        }
+        Ok(())
+    }
+
+    /// Whether something answers on the socket.
+    pub fn probe(&self, policy: Policy) -> Result<Probe> {
+        self.check(policy).or_else(|e| match e {
+            TransportError::Io(io::ErrorKind::NotFound) => Ok(()),
+            e => Err(e),
+        })?;
+        match UnixStream::connect(&self.socket) {
+            Ok(s) => {
+                check_peer(&s, policy)?;
+                Ok(Probe::Live)
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Probe::Absent),
+            Err(e) if e.kind() == io::ErrorKind::ConnectionRefused => Ok(Probe::Stale),
+            Err(e) => Err(e.into()),
+        }
+    }
+}
+
+/// What [`SocketPaths::probe`] found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Probe {
+    /// A player of this user answers.
+    Live,
+    /// A socket file nobody listens on (a crash left it).
+    Stale,
+    /// No socket file.
+    Absent,
+}
+
+fn check_profile(name: &str) -> Result<()> {
+    let ok = !name.is_empty()
+        && name.len() <= MAX_PROFILE
+        && !name.starts_with('.')
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
+    if ok { Ok(()) } else { Err(TransportError::BadProfile) }
+}
+
+fn check_dir(dir: &Path, policy: Policy) -> Result<()> {
+    let m = fs::symlink_metadata(dir)?;
+    if m.file_type().is_symlink() {
+        return Err(TransportError::Dir(DirProblem::Symlink));
+    }
+    if !m.is_dir() {
+        return Err(TransportError::Dir(DirProblem::NotDirectory));
+    }
+    if m.uid() != policy.uid {
+        return Err(TransportError::Dir(DirProblem::ForeignOwner));
+    }
+    if m.mode() & 0o077 != 0 {
+        return Err(TransportError::Dir(DirProblem::Mode));
+    }
+    Ok(())
+}
+
+/// The uid of the process at the other end of a connection.
+pub fn peer_uid(stream: &UnixStream) -> io::Result<u32> {
+    peer_uid_fd(stream.as_raw_fd())
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn peer_uid_fd(fd: std::os::unix::io::RawFd) -> io::Result<u32> {
+    let mut cred = libc::ucred { pid: 0, uid: 0, gid: 0 };
+    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    // SAFETY: `cred` and `len` are valid for the call and `len` is the size of `cred`.
+    let r = unsafe { libc::getsockopt(fd, libc::SOL_SOCKET, libc::SO_PEERCRED, (&mut cred as *mut libc::ucred).cast(), &mut len) };
+    if r == 0 { Ok(cred.uid) } else { Err(io::Error::last_os_error()) }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn peer_uid_fd(fd: std::os::unix::io::RawFd) -> io::Result<u32> {
+    let (mut uid, mut gid): (libc::uid_t, libc::gid_t) = (0, 0);
+    // SAFETY: both out pointers are valid for the call.
+    let r = unsafe { libc::getpeereid(fd, &mut uid, &mut gid) };
+    if r == 0 { Ok(uid) } else { Err(io::Error::last_os_error()) }
+}
+
+fn check_peer(stream: &UnixStream, policy: Policy) -> Result<()> {
+    if peer_uid(stream)? == policy.uid { Ok(()) } else { Err(TransportError::WrongPeer) }
+}
+
+/// Connects to the player of a profile. The directories are checked first, and the server has
+/// to be the same user. `NoPlayer` means no socket or a stale one: the caller starts a player.
+pub fn connect(paths: &SocketPaths, policy: Policy) -> Result<UnixStream> {
+    match paths.check(policy) {
+        Err(TransportError::Io(io::ErrorKind::NotFound)) => return Err(TransportError::NoPlayer),
+        r => r?,
+    }
+    match UnixStream::connect(paths.socket()) {
+        Ok(s) => {
+            check_peer(&s, policy)?;
+            Ok(s)
+        }
+        Err(e) if matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused) => {
+            Err(TransportError::NoPlayer)
+        }
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// [`connect`] again and again with a growing pause (10 ms, doubling to 200 ms) for up to
+/// `total`, for a window that has just started a player. `between` runs before every pause
+/// (a test counts attempts with it). Any error but `NoPlayer` ends it at once.
+pub fn connect_retry(
+    paths: &SocketPaths,
+    policy: Policy,
+    total: Duration,
+    mut between: impl FnMut(),
+) -> Result<UnixStream> {
+    let start = Instant::now();
+    let mut pause = Duration::from_millis(10);
+    loop {
+        match connect(paths, policy) {
+            Err(TransportError::NoPlayer) if start.elapsed() < total => {
+                between();
+                std::thread::sleep(pause.min(total.saturating_sub(start.elapsed())));
+                pause = (pause * 2).min(Duration::from_millis(200));
+            }
+            r => return r,
+        }
+    }
+}
+
+/// The listening socket of the player, in place under `player.sock`.
+#[derive(Debug)]
+pub struct Listener {
+    inner: UnixListener,
+    paths: SocketPaths,
+    policy: Policy,
+    ino: (u64, u64),
+}
+
+impl Listener {
+    /// Binds the socket of a profile. `_lock` proves the profile lock is held (see the module
+    /// docs). The directories are made or checked, leftovers of a crash (`player.sock.<pid>`
+    /// sockets of this user) are removed, and the socket is bound under a temporary name,
+    /// set to 0600 and renamed into place.
+    pub fn bind<L: HoldsProfileLock>(paths: &SocketPaths, policy: Policy, _lock: &L) -> Result<Listener> {
+        paths.prepare(policy)?;
+        sweep_temps(paths, policy)?;
+        // What stands at the final name must be a socket of this user (a stale one) or nothing.
+        match fs::symlink_metadata(paths.socket()) {
+            Ok(m) if m.file_type().is_socket() && m.uid() == policy.uid => {}
+            Ok(_) => return Err(TransportError::NotOurSocket),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
+        let temp = paths.temp();
+        let inner = UnixListener::bind(&temp)?;
+        let finish = || -> Result<(u64, u64)> {
+            fs::set_permissions(&temp, fs::Permissions::from_mode(0o600))?;
+            let m = fs::symlink_metadata(&temp)?;
+            fs::rename(&temp, paths.socket())?;
+            Ok((m.dev(), m.ino()))
+        };
+        match finish() {
+            Ok(ino) => Ok(Listener { inner, paths: paths.clone(), policy, ino }),
+            Err(e) => {
+                let _ = fs::remove_file(&temp);
+                Err(e)
+            }
+        }
+    }
+
+    /// Waits for a connection from the same user. A connection from another user is closed and
+    /// `WrongPeer` returned; the caller carries on accepting.
+    pub fn accept(&self) -> Result<UnixStream> {
+        self.accept_as(self.policy.uid)
+    }
+
+    /// [`Listener::accept`] for peers of the given uid (a test stands in for a stranger with it).
+    pub fn accept_as(&self, uid: u32) -> Result<UnixStream> {
+        let (stream, _) = self.inner.accept()?;
+        // Accepted sockets are blocking whatever the listener is.
+        stream.set_nonblocking(false)?;
+        check_peer(&stream, Policy { uid })?;
+        Ok(stream)
+    }
+
+    /// Makes `accept` return `Io(WouldBlock)` instead of waiting.
+    pub fn set_nonblocking(&self, on: bool) -> Result<()> {
+        self.inner.set_nonblocking(on).map_err(Into::into)
+    }
+
+    /// Where the socket is.
+    pub fn paths(&self) -> &SocketPaths {
+        &self.paths
+    }
+
+    /// Removes the socket file now (a clean exit). Dropping does the same.
+    pub fn close(self) {}
+}
+
+impl Drop for Listener {
+    fn drop(&mut self) {
+        // Only the file this listener made: a newer player may already have renamed its own over it.
+        if let Ok(m) = fs::symlink_metadata(self.paths.socket()) {
+            if m.file_type().is_socket() && (m.dev(), m.ino()) == self.ino {
+                let _ = fs::remove_file(self.paths.socket());
+            }
+        }
+    }
+}
+
+/// Removes `player.sock.<digits>` sockets of this user: what a player that crashed between
+/// bind and rename leaves. Safe because the profile lock is held, so no other player is
+/// between those two steps.
+fn sweep_temps(paths: &SocketPaths, policy: Policy) -> Result<()> {
+    let prefix = format!("{SOCKET_NAME}.");
+    for entry in fs::read_dir(paths.dir())? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if !is_temp_name(&name, &prefix) {
+            continue;
+        }
+        let m = fs::symlink_metadata(entry.path())?;
+        if m.file_type().is_socket() && m.uid() == policy.uid {
+            fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(())
+}
+
+fn is_temp_name(name: &OsStr, prefix: &str) -> bool {
+    let Some(name) = name.to_str() else { return false };
+    match name.strip_prefix(prefix) {
+        Some(rest) => !rest.is_empty() && rest.len() <= 10 && rest.bytes().all(|b| b.is_ascii_digit()),
+        None => false,
+    }
+}

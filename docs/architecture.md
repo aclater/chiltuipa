@@ -15,8 +15,9 @@ terminal's keys into the ones the facade reads.
   ([README](../chilpa-media/README.md)).
 - `chilpa-remote` (core crate, no terminal code, no Chilpa crate): the control protocol of the player
   process of [#38](https://github.com/aclater/chiltuipa/issues/38): JSON messages, length-prefixed
-  frames, limits and the version rule (the state model and the socket come in later changes). It
-  depends on `serde`, `serde_json` and `base64`, all in Chilpa's lock ([README](../chilpa-remote/README.md)).
+  frames, limits and the version rule, and the Unix socket transport with one writer thread per client (the
+  state model comes in a later change). It depends on `serde`, `serde_json`, `base64` and, on Unix,
+  `libc`, all in Chilpa's lock ([README](../chilpa-remote/README.md)).
 
 ## Modules
 

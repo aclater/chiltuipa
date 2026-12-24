@@ -1,6 +1,7 @@
 //! The control protocol of a player process (issue 38): messages, frames, limits and the
-//! version rule. Pure data: no terminal, no Chilpa, no sockets (a Unix socket transport and the
-//! state model come in later changes), so that Chilpa could take the crate as it is.
+//! version rule. Pure data and bytes: no terminal, no Chilpa. The messages and frames have no
+//! sockets in them; the Unix socket transport is the module `unix` and the per-client writer threads
+//! are `writer` (the state model comes in a later change). Chilpa could take the crate as it is.
 //!
 //! # Provisional envelope
 //!
@@ -33,7 +34,11 @@
 pub mod error;
 pub mod frame;
 pub mod message;
+#[cfg(unix)]
+pub mod unix;
 pub mod version;
+#[cfg(unix)]
+pub mod writer;
 
 pub use error::{Error, Result};
 pub use frame::{

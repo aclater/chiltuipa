@@ -13,6 +13,7 @@ All notable changes are documented here. The format follows
   tests and fuzz targets. The envelope is provisional until the player process ships. Nothing uses it
   yet (the state model, the socket and the player come in later changes).
 - A check that the roadmap is ticked with the code: `roadmap-check.sh` on every pull request (job `roadmap line ticked`, not a required check yet) and `roadmap-release.sh` for a release, with tests on saved examples.
+- `chilpa-remote`: the Unix socket transport of the player process (#38), in `$XDG_RUNTIME_DIR/chiltuipa/<profile>`: directories 0700 and socket 0600, a directory that is a symlink, foreign or open to others is refused and never repaired, the socket is bound only while the profile lock is held and renamed into place, a stale socket after a crash is replaced, the peer uid is checked, and each client has its own writer thread with a bounded queue and chunked snapshots. Nothing uses it yet (the player comes in a later change).
 - The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % (#113). It measures the calculation, not a DAC or loudspeakers.
 
 ### Fixed
