@@ -185,6 +185,8 @@ pub struct App {
     joined: HashMap<i64, usize>,
     /// How many folders of the record on the page were left out (the cap).
     more_folders: usize,
+    /// Every album of the library, as the page of a record finds its other folders in them.
+    every_album: Option<Vec<Album>>,
     tell: Sender<Loaded>,
     told: Receiver<Loaded>,
     /// The listener's marks as last read; none after a change.
@@ -250,6 +252,7 @@ impl App {
             worker: None,
             joined: HashMap::new(),
             more_folders: 0,
+            every_album: None,
             tell,
             told,
             marks: None,
@@ -400,6 +403,7 @@ impl App {
 
     /// The library changed underneath: every page is read again, in place.
     fn reload(&mut self) {
+        self.every_album = None;
         self.marks = None;
         let active = self.tabs.visit();
         self.pages.retain(|visit, _| *visit == active);
@@ -465,10 +469,14 @@ impl App {
             let key = crate::copies::key(&this.artist, &this.title);
             if !key.is_empty() {
                 // By the same name as the list joins by, whatever the spelling of the artist.
-                let order = self.api.album_order();
-                let every = self.api.reader().map(|reader| reader.albums_view(&order, "", "", &Filter::default()).ids).unwrap_or_default();
-                let albums = crate::copies::read_in_chunks(&every, |chunk| self.api.albums_by_ids(chunk));
-                let (all, dropped) = crate::copies::siblings(ids, crate::copies::same_record(&albums, &key));
+                // Read once and kept until the library changes.
+                if self.every_album.is_none() {
+                    let order = self.api.album_order();
+                    let every = self.api.reader().map(|reader| reader.albums_view(&order, "", "", &Filter::default()).ids).unwrap_or_default();
+                    self.every_album = Some(crate::copies::read_in_chunks(&every, |chunk| self.api.albums_by_ids(chunk)));
+                }
+                let albums = self.every_album.as_deref().unwrap_or_default();
+                let (all, dropped) = crate::copies::siblings(ids, crate::copies::same_record(albums, &key));
                 (ids, self.more_folders) = (all, dropped);
             }
         }
