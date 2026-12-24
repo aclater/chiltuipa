@@ -81,7 +81,7 @@ fn is_word(s: &str, max: usize) -> bool {
     !s.is_empty() && s.len() <= max && s.bytes().all(|b| b.is_ascii_graphic())
 }
 /// A header value: text with no control characters but the tab.
-fn is_value(s: &str) -> bool { s.chars().all(|c| !c.is_control() || c == '\t') }
+fn is_value(s: &str) -> bool { s.chars().all(|c| (!c.is_control() || c == '\t') && !crate::text::is_format(c)) }
 fn is_json(content_type: &str) -> bool {
     content_type.split(';').next().is_some_and(|m| m.trim().eq_ignore_ascii_case("application/json"))
 }

@@ -11,8 +11,15 @@ core only: no terminal, no socket, no clock. It is written to be taken into Chil
   writes one, and refuses anything `parse` would refuse.
 - **Limits.** Frame size, header count and line length are bounded (`Limits`); a claimed
   length is compared with the real one and never allocated; JSON depth is limited by
-  `serde_json`. Names are printable ASCII; header values carry no control characters, so an
-  escape code in a name never reaches a terminal.
+  `serde_json`. Names in the first line are printable ASCII. Header values carry no control or
+  format characters (so no escape code and no U+202E). Text inside a JSON body (zone, artist and
+  track names) is not checked by `parse`: the caller runs it through `display_text` before it is
+  drawn. That function removes whole escape sequences (CSI, OSC and the like, 7-bit and C1),
+  controls, bidirectional controls and zero-width marks.
+- **Open limits.** `parse` bounds the frame at 16 MiB, and a JSON body of that size can take
+  about ten times as much as a `Value`; the transport PR sets a smaller cap for JSON and must
+  bound the message before it buffers it. `Debug` of a JSON body and the depth of a `Value` given
+  to `encode` are bounded in the next PR.
 - **No secrets in logs.** `Debug` for a message shows sizes, never the body (a registration
   body holds a pairing token), and errors never carry frame bytes.
 
