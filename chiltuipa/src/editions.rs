@@ -43,13 +43,19 @@ pub fn split(songs: &[Song]) -> Vec<Vec<usize>> {
     let mut parts: Vec<((&str, &str), Vec<usize>)> = Vec::new();
     for (at, song) in songs.iter().enumerate() {
         let key = (song.folder.as_str(), song.format.as_str());
-        let slot = parts.iter().position(|(k, members)| *k == key && !members.iter().any(|&m| same_song(&songs[m], song)));
-        match slot {
-            Some(slot) => parts[slot].1.push(at),
+        match parts.iter_mut().find(|(k, _)| *k == key) {
+            // The same song twice in one folder and one format (a disc image
+            // beside the files it was made into) is one copy, not two.
+            Some((_, members)) if members.iter().any(|&m| same_song(&songs[m], song)) => return whole(),
+            Some((_, members)) => members.push(at),
             None => parts.push((key, vec![at])),
         }
     }
-    if parts.len() < 2 || !parts.iter().all(|(_, members)| complete(songs, members)) {
+    // They are copies of one record only when the same songs are in more than
+    // one of them. Discs of a set in folders or rates of their own are one copy.
+    let shared = |a: &[usize], b: &[usize]| a.iter().any(|&x| b.iter().any(|&y| same_place(&songs[x], &songs[y])));
+    let overlaps = parts.iter().enumerate().all(|(i, (_, a))| parts.iter().enumerate().any(|(j, (_, b))| i != j && shared(a, b)));
+    if parts.len() < 2 || !overlaps || !parts.iter().all(|(_, members)| complete(songs, members)) {
         return whole();
     }
     // The best quality first, in the order the files came otherwise.
@@ -57,6 +63,10 @@ pub fn split(songs: &[Song]) -> Vec<Vec<usize>> {
     let mut lists: Vec<Vec<usize>> = parts.into_iter().map(|(_, members)| members).collect();
     lists.sort_by_key(|members| std::cmp::Reverse(best(members)));
     lists
+}
+
+fn same_place(a: &Song, b: &Song) -> bool {
+    a.number > 0 && a.number == b.number && a.disc == b.disc
 }
 
 fn same_song(a: &Song, b: &Song) -> bool {
@@ -84,8 +94,14 @@ pub fn folder(path: &str) -> String {
 /// "FLAC 24-192 · 14 songs · folder".
 pub fn label(songs: &[Song], members: &[usize]) -> String {
     let first = &songs[members[0]];
+    let mut formats: Vec<&str> = Vec::new();
+    for &m in members {
+        if !formats.contains(&songs[m].format.as_str()) {
+            formats.push(songs[m].format.as_str());
+        }
+    }
     let count = if members.len() == 1 { "1 song".to_string() } else { format!("{} songs", members.len()) };
-    [first.format.clone(), count, first.folder.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
+    [formats.join(" + "), count, first.folder.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
 #[cfg(test)]
@@ -118,12 +134,19 @@ mod tests {
     }
 
     #[test]
-    fn three_editions_two_of_them_in_one_format_come_apart() {
-        let mut rows = album(16, "FLAC 16-44.1", 16);
-        rows.extend(alternate(album(16, "FLAC 16-44.1", 16), album(16, "FLAC 24-192", 24)));
-        let parts = split(&rows);
-        assert_eq!(parts.len(), 3, "{parts:?}");
-        assert!(parts.iter().all(|p| p.len() == 16));
+    fn the_same_songs_twice_in_one_folder_and_format_are_one_copy() {
+        // A disc image beside the files it was made into.
+        let rows = alternate(album(14, "DSD", 64), album(14, "DSD", 64));
+        assert_eq!(split(&rows), vec![(0..28).collect::<Vec<_>>()]);
+    }
+
+    #[test]
+    fn two_discs_at_two_rates_in_folders_of_their_own_are_one_copy() {
+        let mut rows: Vec<Song> = (1..=14).map(|n| song("Elephant (HD)", "FLAC 24-192", 24, n, 1, &format!("Song {n}"))).collect();
+        rows.extend((1..=27).map(|n| song("Elephant (HD) disc 2", "FLAC 24-96", 24, n, 2, &format!("Other {n}"))));
+        assert_eq!(split(&rows), vec![(0..41).collect::<Vec<_>>()]);
+        let all: Vec<usize> = (0..41).collect();
+        assert_eq!(label(&rows, &all), "FLAC 24-192 + FLAC 24-96 · 41 songs · Elephant (HD)");
     }
 
     #[test]
