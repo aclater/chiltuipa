@@ -303,7 +303,7 @@ Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art 
 
 ### A compilation shows as many albums with one song each
 
-Your music server found no album artist and no compilation flag in the files, so it made one album for each song's artist (Navidrome 0.66 does this). chiltuipa joins such albums into one, "Various Artists", when they share title, year and folder, have different artists and their song numbers fill the gaps. The lasting cure is in the files: tag every song of the compilation with `ALBUMARTIST=Various Artists` and `COMPILATION=1`, then scan again.
+Your music server found no album artist and no compilation flag in the files, so it made one album for each song's artist (Navidrome 0.66 does this). chiltuipa joins such albums into one, "Various Artists", when they share title, year and folder, have different artists and their song numbers fill the gaps. The lasting cure is in the files: tag every song of the compilation with `ALBUMARTIST=Various Artists` and `COMPILATION=1`, then scan again. Search results still list the parts as separate albums.
 
 ### The log
 

@@ -13,7 +13,7 @@ All notable changes are documented here. The format follows
 
 ### Fixed
 
-- A compilation a music server splits into one album per artist (files with neither an album-artist nor a compilation tag) is one album again, "Various Artists", in the album list and on its page (#117). It is joined only when the parts share title, year and folder, have different artists, and their song numbers fill the gaps; nothing is written to the library or the server. The lasting cure is the tags `ALBUMARTIST=Various Artists` and `COMPILATION=1`.
+- A compilation a music server splits into one album per artist (files with neither an album-artist nor a compilation tag) is one album again, "Various Artists", in the album list and on its page (#117). It is joined only when the parts share title, year and folder, have different artists, and their song numbers fill the gaps; nothing is written to the library or the server. The lasting cure is the tags `ALBUMARTIST=Various Artists` and `COMPILATION=1`. Search results still list the parts as separate albums.
 
 - Playing a track row, or queueing with the queue key, from a music server first checks that the
   server accepts a connection (1.5 s limit, off the key loop). A server that does not is named by
