@@ -2,11 +2,11 @@
 <component type="console-application">
   <id>io.github.aclater.Chiltuipa</id>
   <name>chiltuipa</name>
-  <summary>Unofficial terminal frontend for Chilpa (prototype)</summary>
+  <summary>Terminal interface for the Chilpa music player</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <description>
-    <p>An unofficial, unfinished prototype of a terminal frontend for the Chilpa music player, written with AI agents. It is not made or endorsed by the Chilpa project.</p>
+    <p>Chilpa in a terminal: library, search, queue and playback. An independent project, not part of Chilpa.</p>
   </description>
   <url type="homepage">https://github.com/aclater/chiltuipa</url>
   <provides><binary>chiltuipa</binary></provides>
