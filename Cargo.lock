@@ -765,6 +765,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-lyricview"
+version = "0.1.0"
+dependencies = [
+ "chilpa-i18n",
+ "serde_json",
+]
+
+[[package]]
 name = "chilpa-media"
 version = "0.1.0"
 dependencies = [
@@ -995,6 +1003,7 @@ version = "0.1.0"
 dependencies = [
  "chilpa-api",
  "chilpa-copies",
+ "chilpa-lyricview",
  "chilpa-media",
  "chilpa-ratings",
  "crossterm",

@@ -16,6 +16,7 @@ mod focus;
 mod help;
 mod input;
 mod lists;
+mod lyricpage;
 mod pages;
 mod rating;
 mod screens;
@@ -52,6 +53,8 @@ pub struct App {
     pub command: Option<CommandLine>,
     pub sheet: Option<Sheet>,
     pub menu: Option<Menu>,
+    /// The lyrics page, while it is open.
+    pub(super) lyricpage: Option<lyricpage::LyricPage>,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -134,6 +137,7 @@ impl App {
             command: None,
             sheet: None,
             menu: None,
+            lyricpage: None,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),
