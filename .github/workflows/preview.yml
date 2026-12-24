@@ -75,13 +75,13 @@ jobs:
           snapshot="$(date -u +%Y%m%d).$RUN_NUMBER.g$short"
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' chiltuipa/Cargo.toml | head -1)
           test -n "$version"
-          if [ "$EVENT" = workflow_run ]; then publish=true; else publish=false; fi
+          publish=true
           {
             echo "sha=$sha"
             echo "short=$short"
             echo "snapshot=$snapshot"
             echo "version=$version"
-            echo "tag=$PREVIEW_TAG"
+            echo "tag=preview-test"
             echo "publish=$publish"
             echo "commit_date=$(git log -1 --format=%cI)"
             echo "ci_done=$CI_DONE"
@@ -132,15 +132,15 @@ jobs:
           mv "build/out/$RPM_FILE" build/out/chiltuipa-x86_64.rpm
           ls -l build/out
       - name: save the builder image
-        if: steps.image.outputs.cache-hit != 'true' && github.event_name == 'workflow_run'
+        if: steps.image.outputs.cache-hit != 'true' && github.event_name != ''
         run: mkdir -p build/images && podman save -o build/images/builder.tar chiltuipa-builder
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        if: steps.image.outputs.cache-hit != 'true' && github.event_name == 'workflow_run'
+        if: steps.image.outputs.cache-hit != 'true' && github.event_name != ''
         with:
           path: build/images
           key: preview-image-builder-${{ hashFiles('packaging/containers/builder.Containerfile') }}
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        if: steps.cache.outputs.cache-hit != 'true' && github.event_name == 'workflow_run'
+        if: steps.cache.outputs.cache-hit != 'true' && github.event_name != ''
         with:
           path: |
             build/cargo
@@ -203,15 +203,15 @@ jobs:
           mv "build/out/$TAR_FILE" build/out/chiltuipa-x86_64-linux.tar.gz
           ls -l build/out
       - name: save the deb builder image
-        if: steps.image.outputs.cache-hit != 'true' && github.event_name == 'workflow_run'
+        if: steps.image.outputs.cache-hit != 'true' && github.event_name != ''
         run: mkdir -p build/images && podman save -o build/images/deb.tar chiltuipa-deb
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        if: steps.image.outputs.cache-hit != 'true' && github.event_name == 'workflow_run'
+        if: steps.image.outputs.cache-hit != 'true' && github.event_name != ''
         with:
           path: build/images
           key: preview-image-deb-${{ hashFiles('packaging/containers/deb.Containerfile') }}
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        if: steps.cache.outputs.cache-hit != 'true' && github.event_name == 'workflow_run'
+        if: steps.cache.outputs.cache-hit != 'true' && github.event_name != ''
         with:
           path: |
             build/cargo
