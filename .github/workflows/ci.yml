@@ -99,6 +99,7 @@ jobs:
           tool: cargo-deny@0.19.9
       - name: cargo deny, and no stale ignores
         run: |
+          set -o pipefail
           cargo deny --locked check advisories bans licenses sources 2>&1 | tee deny.log
           # An ignore that no longer matches anything is a stale line: remove it.
           ! grep -q "advisory-not-detected" deny.log
@@ -131,7 +132,7 @@ jobs:
         with:
           persist-credentials: false
       # The same Chilpa commit is named in Cargo.toml (dependency and the five
-      # patched crates), setup.sh and README.md, and the lock holds it in full.
+      # patched crates), setup.sh and README.md, and the lock names it (at least its first eight characters here).
       - name: one commit everywhere
         run: |
           set -eu

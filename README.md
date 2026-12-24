@@ -2,6 +2,8 @@
 
 **Chilpa in your terminal: your library, your music servers and your plugins, with vi keys and real album covers.**
 
+Runs on its own; Chilpa doesn't have to be installed. If you have it, your setup is simply there. **[User guide](docs/guide.md):** settings, music folders and servers, plugins, keys, problems.
+
 Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open an issue here](https://github.com/aclater/chiltuipa/issues).
 
 ![An album page of chiltuipa in the kitty terminal: the track list on the left, the cover in full resolution on the right, and the playing track with its format at the bottom](docs/chiltuipa-kitty.png)
@@ -97,7 +99,8 @@ Settings, playlists, folders, genres, ratings and translations are not there. It
 - **Every package is installed and used before it is published:** on a fresh Fedora, Debian or Ubuntu system it starts, plays through Chilpa's engine, and is removed again without leaving anything behind.
 - **The sound is compared bit for bit** with the source file in each of those runs (the first two seconds of a track).
 - **The interface is tested in a real pseudo-terminal:** keys in all three keymaps, album pages, search, queue, small windows, no colours.
-- **Next, in progress ([#30](https://github.com/aclater/chiltuipa/issues/30)):** full checks on every change on x86-64 and ARM, fuzzing of everything that comes from outside, memory and leak checks, libraries with 100,000 tracks, and two independent reviews per change.
+- **Every change goes through a pull request.** It merges only when clippy (warnings are errors), the tests on x86-64 and ARM64, the minimum Rust version (1.96), the dependency, licence and advisory check and the workflow linters are green, and two independent review agents, one for security and one for everything else, which see only the code and not the author's opinion, have approved that exact commit.
+- **Next, in progress ([#30](https://github.com/aclater/chiltuipa/issues/30)):** fuzzing of everything that comes from outside, memory and leak checks, and libraries with 100,000 tracks.
 
 Chiltuipa is built with AI agents; [MODELS.md](MODELS.md) lists which model did what.
 
