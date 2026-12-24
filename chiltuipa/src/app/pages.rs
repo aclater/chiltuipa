@@ -167,7 +167,7 @@ impl App {
                 let id = ids.get(at)?;
                 let mut album = page.albums[&slot].iter().find(|album| album.id == *id).cloned()?;
                 if let Some(songs) = page.various.get(id) {
-                    album.artist = crate::copies::VARIOUS_ARTISTS.to_string();
+                    album.artist = crate::torn::VARIOUS_ARTISTS.to_string();
                     album.track_count = *songs;
                 } else if let Some(rows) = self.joined.get(id) {
                     // Said on the row: the page shows each of them.

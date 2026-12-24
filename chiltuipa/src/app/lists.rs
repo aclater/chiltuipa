@@ -104,7 +104,7 @@ impl App {
         match item {
             Item::Heading(_) => {}
             Item::Album(album) => {
-                let key = if self.is_compilation(album.id) { "comp" } else { "" };
+                let key = self.page().entry_key(album.id);
                 self.go(route(Screen::Album, album.id, key));
             }
             Item::Edition { album_id, part, .. } => self.go(route(Screen::Album, album_id, &format!("ed:{album_id}:{part}"))),

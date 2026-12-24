@@ -6,7 +6,7 @@
 //! it is on that list. The entry then opens as "comp" and the page, play and
 //! queue follow that entry; anywhere else the parts are albums as before.
 
-use super::{App, Item, Rows};
+use super::{App, Item, Page, Rows};
 use chilpa_api::{Album, Filter, TrackRow};
 use std::collections::{HashMap, HashSet};
 
@@ -25,7 +25,7 @@ impl App {
     fn groups(&mut self) -> &[Vec<i64>] {
         if self.torn.is_none() {
             let every = self.every().to_vec();
-            self.torn = Some(crate::copies::compilation_parts(&every, |id| self.api.album_track_rows(id), crate::copies::MOST_READS));
+            self.torn = Some(crate::torn::compilation_parts(&every, |id| self.api.album_track_rows(id), crate::torn::MOST_SONGS));
         }
         self.torn.as_deref().unwrap_or_default()
     }
@@ -33,7 +33,7 @@ impl App {
     /// The groups whose every part is among `ids`.
     fn groups_within(&mut self, ids: &[i64]) -> Vec<Vec<i64>> {
         let present: HashSet<i64> = ids.iter().copied().collect();
-        crate::copies::whole_groups(self.groups(), &present)
+        crate::torn::whole_groups(self.groups(), &present)
     }
 
     /// The rows of a list as the listener sees them: one entry for each record, however many
@@ -45,7 +45,7 @@ impl App {
                 // In chunks, as the library asks for a few hundred at a time.
                 let albums = crate::copies::read_in_chunks(&ids, |chunk| self.api.albums_by_ids(chunk));
                 let groups = self.groups_within(&ids);
-                let (listed, various) = crate::copies::join_compilations(&ids, &groups, &albums);
+                let (listed, various) = crate::torn::join_compilations(&ids, &groups, &albums);
                 let (kept, counts) = crate::copies::join_ids(&listed, &albums);
                 // What this read says replaces what an earlier one said of these ids.
                 let these: HashSet<i64> = ids.iter().copied().collect();
@@ -59,7 +59,7 @@ impl App {
                 let found: Vec<Album> = items.iter().filter_map(|i| if let Item::Album(a) = i { Some(a.clone()) } else { None }).collect();
                 let ids: Vec<i64> = found.iter().map(|a| a.id).collect();
                 let groups = self.groups_within(&ids);
-                let (albums, various) = crate::copies::join_albums(found, &groups);
+                let (albums, various) = crate::torn::join_albums(found, &groups);
                 items.retain(|i| !matches!(i, Item::Album(_)));
                 items.splice(first..first, albums.into_iter().map(Item::Album));
                 (Rows::Mixed(items), various)
@@ -71,14 +71,40 @@ impl App {
     /// The songs of the compilation whose first part is `album`, in the order of the record;
     /// none when it is not one.
     pub(super) fn compilation_rows(&mut self, album: i64) -> Vec<TrackRow> {
-        let parts = crate::copies::parts_with(self.groups(), album);
+        let parts = crate::torn::parts_with(self.groups(), album);
         let mut rows: Vec<TrackRow> = parts.into_iter().flat_map(|id| self.api.album_track_rows(id)).collect();
-        crate::copies::in_record_order(&mut rows);
+        crate::torn::in_record_order(&mut rows);
         rows
     }
 
     /// Whether the entry for `album` on the page in front is a whole compilation.
     pub(super) fn is_compilation(&mut self, album: i64) -> bool {
-        self.page().various.contains_key(&album)
+        self.page().is_whole(album)
+    }
+}
+
+impl Page {
+    /// Whether the entry for `album` on this page stands for a whole compilation.
+    pub(super) fn is_whole(&self, album: i64) -> bool {
+        self.various.contains_key(&album)
+    }
+
+    /// The key a page of `album` is opened with from this page: "comp" for a whole compilation.
+    pub(super) fn entry_key(&self, album: i64) -> &'static str {
+        if self.is_whole(album) { "comp" } else { "" }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_entries_a_page_joined_open_as_a_compilation_and_a_new_page_knows_none() {
+        let mut page = Page::default();
+        page.various.insert(7, 14);
+        assert!(page.is_whole(7) && !page.is_whole(8));
+        assert_eq!((page.entry_key(7), page.entry_key(8)), ("comp", ""));
+        assert_eq!(Page::default().entry_key(7), "", "what one page joined is not known to another");
     }
 }
