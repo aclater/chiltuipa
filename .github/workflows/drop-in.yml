@@ -91,6 +91,9 @@ jobs:
     needs: crates
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read  # list the files a pull request changes (affected.sh)
     strategy:
       fail-fast: false
       matrix:
@@ -99,9 +102,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      # On a pull request a variant whose crate and workspace dependencies did not change
+      # reports success without running; main, the schedule and any change outside the
+      # crates run all of them (.github/scripts/affected.sh).
+      - name: Does this job apply
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CRATE: ${{ matrix.crate }}
+        run: .github/scripts/affected.sh --for "$CRATE"
       - run: .github/scripts/install-deps.sh
+        if: steps.scope.outputs.run == 'true'
       - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+        if: steps.scope.outputs.run == 'true'
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        if: steps.scope.outputs.run == 'true'
         with:
           shared-key: drop-in
           # The script replaces Chilpa's checkout on every run, so what is kept is the
@@ -109,9 +126,11 @@ jobs:
           cache-directories: ${{ runner.temp }}/drop-in-target
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        if: steps.scope.outputs.run == 'true'
         with:
           tool: cargo-deny@0.19.9
       - name: Chilpa's tree with our crates in it
+        if: steps.scope.outputs.run == 'true'
         env:
           CRATE: ${{ matrix.crate }}
           WORK: ${{ runner.temp }}/drop-in
