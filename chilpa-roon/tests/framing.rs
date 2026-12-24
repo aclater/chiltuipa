@@ -106,7 +106,7 @@ fn names_with_escape_codes_are_refused_everywhere() {
 
 #[test]
 fn hostile_sizes_are_bounded() {
-    let small = Limits { frame: 64, headers: 2, line: 40 };
+    let small = Limits { frame: 64, headers: 2, line: 40, ..Limits::default() };
     let mut big = b"MOO/1 COMPLETE A\nRequest-Id: 1\n".to_vec();
     big.extend(std::iter::repeat(b'x').take(100));
     assert_eq!(parse_with(&big, &small).unwrap_err(), Error::TooLarge);
@@ -252,4 +252,28 @@ fn a_binary_body_that_would_read_back_as_something_else_is_not_written() {
     assert_eq!(parse(&encode(&m).unwrap()).unwrap(), m);
     // A zero length with a type on the wire reads as no body, which is what a core sends.
     assert_eq!(parse(b"MOO/1 COMPLETE A\nRequest-Id: 1\nContent-Length: 0\nContent-Type: image/png\n\n").unwrap().body, Body::None);
+}
+
+#[test]
+fn json_has_its_own_smaller_cap_and_encode_bounds_depth() {
+    let body = format!("{{\"a\":\"{}\"}}", "x".repeat(5 << 20));
+    let f = format!("MOO/1 COMPLETE A\nRequest-Id: 1\nContent-Length: {}\nContent-Type: application/json\n\n{body}", body.len());
+    assert_eq!(parse(f.as_bytes()).unwrap_err(), Error::TooLarge);
+    // The same size as bytes is a binary body and is allowed up to the frame limit.
+    let g = format!("MOO/1 COMPLETE A\nRequest-Id: 1\nContent-Length: {}\nContent-Type: image/png\n\n{body}", body.len());
+    assert!(parse(g.as_bytes()).is_ok());
+    let mut v = json!(1);
+    for _ in 0..100_000 { v = serde_json::Value::Array(vec![v]); }
+    let m = Message::response(Verb::Complete, "A", 1, Body::Json(v));
+    assert_eq!(encode(&m).unwrap_err(), Error::Json);
+    std::mem::forget(m); // dropping 100000 nested arrays would itself recurse
+    let mut ok = json!(1);
+    for _ in 0..60 { ok = json!([ok]); }
+    assert!(encode(&Message::response(Verb::Complete, "A", 1, Body::Json(ok))).is_ok());
+}
+
+#[test]
+fn debug_of_a_json_body_does_not_copy_it() {
+    let b = Body::Json(json!({"token": "TOPSECRET", "n": [1, 2]}));
+    assert_eq!(format!("{b:?}"), "json object, 2 keys");
 }

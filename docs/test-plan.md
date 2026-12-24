@@ -19,6 +19,7 @@ written or not running).
 | Tests pass only on x86-64 | The same tests on ARM | CI | runs in `ci.yml` (x86-64 and ARM64) |
 | Odd input from outside is handled: tag text, file names, key sequences, pasted text, terminal replies, cover pictures | Property tests | CI | planned |
 | Roon frames: damaged, truncated, oversized, deep JSON, escape codes in names, a token in a log | `chilpa-roon/tests/framing.rs`: generated round trips, random and mutated frames, every prefix, hostile sizes, `tests/text.rs` for escape sequences and bidi controls (fixed seed, no fuzz target yet) | `cargo test --locked` | exists (framing only; no registry, no simulated core yet, no real Roon core ever) |
+| Roon registration or pairing goes wrong: no answer, a wrong or hostile reply, a lost link, a token on screen | `chilpa-roon/tests/registry.rs`: the state machine against a scripted core, timeouts, back-off, random events | `cargo test --locked` | exists (scripted core only; the WebSocket simulated core is the next PR) |
 | A crash or hang from damaged or hostile input: tags, covers, terminal replies, server answers | Fuzzing of every parser and decoder this crate runs on outside input | CI, short on pull requests and long on a schedule | planned |
 | Memory errors and undefined behaviour | Sanitizers (address, leak, undefined behaviour, thread) and Miri on the code that has `unsafe` or no external calls | CI, scheduled | planned |
 | Tests that pass without checking anything | Mutation testing of the library | scheduled | planned |
