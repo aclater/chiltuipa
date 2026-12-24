@@ -1,0 +1,29 @@
+# Cargo.lock against Chilpa's: we start from the lock of the Chilpa commit Cargo.toml pins
+# (docs/dependencies.md), so a version that differs has to be on purpose, and none may be
+# lower than what Chilpa tested. The differences are a table in the job summary. Chilpa is
+# only cloned, read-only.
+name: lock-compare
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lock-compare:
+    name: lock compare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/lock-compare.sh "$RUNNER_TEMP/lock-compare"
