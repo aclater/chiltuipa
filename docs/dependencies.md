@@ -43,7 +43,7 @@ still applies, so all of these move together:
 
 1. Choose the Chilpa commit. Read what changed in `chilpa-api` since the old one.
 2. Change the `rev` in the root `Cargo.toml`: on the `chilpa-api` line and on each of the five
-   `[patch.crates-io]` lines (six in all), and the `version` if it changed.
+   `[patch.crates-io]` lines, and on the `chilpa-cast` and `chilpa-i18n` lines (eight in all), and the `version` if it changed.
 3. Change the commit in `setup.sh` (`git checkout --quiet <rev>`).
 4. Update the lock file from Chilpa's lock at the new commit, then run `cargo update` only for
    the crates `cargo deny` names. The `chilpa-api` entry in `Cargo.lock` must read

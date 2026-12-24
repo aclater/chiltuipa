@@ -8,6 +8,8 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- `chilpa-sonos`, part 1: finding Sonos speakers (SSDP), reading their descriptions and SOAP replies, with limits and tests against a simulated speaker (#47).
+
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
