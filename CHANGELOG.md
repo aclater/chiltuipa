@@ -8,6 +8,7 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- CI job `drop-in` (advisory): our crates are copied into a clean Chilpa checkout at the pinned commit with `setup.sh`, built and tested there with Chilpa's own lints and `cargo deny` (only what our crates add), together and each crate alone. It runs on pushes to main, nightly, and on pull requests that touch the crates, patches or the job.
 - `chilpa-remote`, the messages and frames of the control protocol of the player process (#38): JSON
   over length-prefixed frames, limits on frame, string, list and depth, the version rule, property
   tests and fuzz targets. The envelope is provisional until the player process ships. The state
