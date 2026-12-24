@@ -8,7 +8,7 @@ One rootless podman container (Fedora 45, no network) holding:
 
 - Xvfb, a virtual display;
 - a session D-Bus and the AT-SPI bus (`at-spi2-core`);
-- xfce4-terminal, a VTE terminal, running chiltuipa with a small library (`--art off`; `BENCH_ART=auto` shows the cover mosaic);
+- xfce4-terminal, a VTE terminal, running chiltuipa with a small library (`--art off`; `BENCH_ART=auto` for covers);
 - Orca 51 as the screen reader;
 - speech-dispatcher with its `generic` module set to append every utterance to `/run/bench/speech.log`, so what would be spoken is a text file, and nothing needs a sound card.
 
@@ -20,37 +20,27 @@ Files: `run.sh` (host entry, builds the image, runs everything, writes `report.m
 
     tests/screen_reader/run.sh
 
-It builds chiltuipa in the builder image from `container/Containerfile`, or uses `CHILTUIPA_BIN` (a binary built on Fedora 45) with `CHILTUIPA_LIBRARY_BIN` (the `library` example). The report is `target/screen-reader/report.md`; the raw speech is `speech.log` next to it. About six minutes on a busy machine. The nightly job is `.github/workflows/screen-reader.yml`.
+It builds chiltuipa in the builder image from `container/Containerfile`, or uses `CHILTUIPA_BIN` (a binary built on Fedora 45) with `CHILTUIPA_LIBRARY_BIN` (the `library` example). The report is `target/screen-reader/report.md`; the raw speech is `speech.log` next to it. About 15 minutes. The nightly job is `.github/workflows/screen-reader.yml`.
 
-A check marked `BUG=#N` in `scenarios.sh` is a known bug that is expected to fail. If it starts to pass the run fails, so the marker is removed with the fix. Any other failure fails the run.
+A check marked `BUG=#N` in `scenarios.sh` is a known bug that is expected to fail. If it starts to pass the run fails, so the marker is removed with the fix. Any other failure fails the run. There is no marker at the moment. (`BUG=~#N`, "observed only", still exists in `lib.sh` and is not used.)
 
-A marker written `BUG=~#N` means "observed only": the result is written to the report but never fails the run. It is used for what Orca says where the result is not yet stable: after `j` and `k` (Orca does not speak a caret move that follows a letter key), at the end of a list, and on the album, search and queue pages, where the cursor is not yet checked (#102). Up and Down on the album list are hard checks since the cursor is placed on the selected row (#99).
+Two runs show that the checks still see something, and both must fail: `BENCH_READER=off tests/screen_reader/run.sh` (chiltuipa without its screen reader mode) and `BENCH_CMD="sleep 9999" tests/screen_reader/run.sh` (a program that shows nothing).
 
 ## What it checks
 
-For the Albums list, an album page, search, the queue, help, the command line, errors, the settings page, tabs and playing: the page title is spoken; the selected row is spoken after each key; the terminal cursor is on that row; errors are spoken and are whole sentences; no drawing characters or the words a reader says for them ("characters", "box"); nothing is said when nothing is pressed.
+The home page, the album list, an album page, search, the queue and its editing, help, the command line, settings, plugins, themes, the mouse switch, ratings, playing, lyrics, a list of 42 albums in a window of 30 lines, and outputs. For each: the name of the page is spoken; the row under the cursor is spoken after `j`, `k`, Down and Up, and the end of a list is said; the terminal cursor is on that row; an action and an error are spoken as sentences; leaving the page says where one is; no drawing characters or the words a reader says for them; nothing is said when nothing is pressed.
 
-## Result recorded in an earlier run on 24 December (Orca 51, speech-dispatcher 0.12, VTE 0.84); not rerun since the cursor fix
+## How Orca decides what to speak
 
-Worked in that run:
+Read in the source of Orca 51 (`scripts/terminal`, `ax_utilities_event.py`) and seen in its log; the screen reader mode (`chiltuipa/src/reader.rs`) is built on it:
 
-- Orca runs stably in the container for runs of several minutes and speaks the whole screen into the log.
-- Down on the album list said the selected row, with the cursor on it (recorded in an earlier run).
-- Page titles are spoken for album, queue, help and settings pages.
-- Errors for an unknown command, a refused setting and a missing folder are spoken, as sentences.
-- Adding to the queue is confirmed in words ("Added to the queue").
-- A playing track says nothing without a key (no chatter from the clock).
-
-Does not work (issues):
-
-| Problem | Issue |
-| --- | --- |
-| `j`, `k` and Down at the end of a list say nothing (Up and Down on the album list are spoken; the cursor sits on the selected row) | [#99](https://github.com/chiltuipa/chiltuipa/issues/99) |
-| Rules, progress bars and mosaics are spoken as "100 ─ characters", "14 ━ characters╸73 ─ characters" | [#100](https://github.com/chiltuipa/chiltuipa/issues/100) |
-| The active tab is not named; a tab change does not say the tab | [#101](https://github.com/chiltuipa/chiltuipa/issues/101) |
-| Whether the cursor is on the selected row on the queue, album and search pages is not yet checked | [#102](https://github.com/chiltuipa/chiltuipa/issues/102) |
-| Error text with an operating system code, words split in pieces, the status line repeated on every key, play and pause not said in words | [#103](https://github.com/chiltuipa/chiltuipa/issues/103) |
+- The terminal reports one span of new text, from the first to the last character that differs. A sentence that shares letters with the one before arrives in pieces.
+- After Up and Down the line the cursor went to is spoken.
+- After a letter all new text of more than one character is spoken, but only down to the line of the cursor.
+- After Enter and Tab all new text is spoken.
+- After any other key, or without one, new text is spoken only when it ends exactly at the cursor.
+- Newer versions of at-spi2-core have no `ScreenReaderEnabled` any more. Orca itself is found by its name on the session bus, `org.gnome.Orca1.Service`.
 
 ## What it proves, and what it does not
 
-It proves that, with Orca 51 in a VTE terminal, the checks above pass or fail as listed, and it keeps the passing ones from breaking. It does not cover: other screen readers (NVDA, VoiceOver, Narrator) or other terminals; braille; the sound of the speech, only its text; real people (a blind user may find problems a script cannot, and the other way round); contrast and colour-only meaning (the active-tab finding is one case; no automatic contrast check yet); the Flatpak; and the cover mosaic beyond showing that it is read as noise. Whether Orca's choice to speak only after arrow keys (not `j`, `k`) is what a user wants is a design question for [#99](https://github.com/chiltuipa/chiltuipa/issues/99).
+It proves that, with Orca 51 in a VTE terminal, the checks above pass or fail as listed, and it keeps the passing ones from breaking. It does not cover: other screen readers (NVDA, VoiceOver, Narrator) or other terminals; braille; the sound of the speech, only its text; real people (a blind user may find problems a script cannot, and the other way round); contrast; the Flatpak. The outputs in the list are those of the machine, by name only: the container has no sound device.
