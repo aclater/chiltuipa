@@ -67,6 +67,9 @@ case $kind in
     if [ $kind = flatpak ]; then base=/app/share; else base=/usr/share; fi
     inapp "test -f $base/applications/$id.desktop" && ok "$id.desktop installed" || bad "$id.desktop missing"
     inapp "grep -qx 'Terminal=true' $base/applications/$id.desktop && grep -qx 'Icon=$id' $base/applications/$id.desktop" && ok "desktop file: Terminal=true, Icon=$id" || bad "desktop file content"
+    if [ $kind = flatpak ]; then exp=$HOME/.local/share/flatpak/exports/share; else exp=$base; fi
+    if command -v desktop-file-validate >/dev/null 2>&1; then desktop-file-validate $exp/applications/$id.desktop && ok "desktop-file-validate" || bad "desktop-file-validate"; fi
+    if command -v appstreamcli >/dev/null 2>&1 && [ -f $exp/metainfo/$id.metainfo.xml ]; then appstreamcli validate --no-net $exp/metainfo/$id.metainfo.xml && ok "appstreamcli validate" || bad "appstreamcli validate"; fi
     inapp "test -s $base/icons/hicolor/scalable/apps/$id.svg" && ok "scalable icon installed" || bad "scalable icon missing"
     for s in 16 32 48 64 128 256; do
       inapp "test -s $base/icons/hicolor/${s}x${s}/apps/$id.png" && ok "icon ${s}x${s}" || bad "icon ${s}x${s} missing"

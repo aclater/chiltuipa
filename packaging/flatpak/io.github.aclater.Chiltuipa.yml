@@ -22,6 +22,8 @@ finish-args:
   - --own-name=org.freedesktop.ReserveDevice1.*
   # The music folder, read only.
   - --filesystem=xdg-music:ro
+  # Later: the media controls (MPRIS) need --own-name=org.mpris.MediaPlayer2.chiltuipa on the session bus
+  # once the program starts them in the sandbox; it is not granted yet.
 modules:
   - name: chiltuipa
     buildsystem: simple

@@ -8,4 +8,3 @@ Icon=io.github.aclater.Chiltuipa
 Terminal=true
 Categories=AudioVideo;Audio;Player;Music;ConsoleOnly;
 Keywords=music;player;audio;terminal;chilpa;
-StartupWMClass=io.github.aclater.Chiltuipa
