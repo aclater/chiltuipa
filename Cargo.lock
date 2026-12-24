@@ -870,6 +870,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-plugins"
+version = "0.1.0"
+dependencies = [
+ "chilpa-i18n",
+ "serde_json",
+ "unicode-width",
+]
+
+[[package]]
 name = "chilpa-pulse"
 version = "0.1.5"
 source = "git+https://github.com/vicrodh/chilpa?rev=13cd9b4b#13cd9b4be0fd343bddad79946e54d919532e84f4"
@@ -1012,6 +1021,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-tui-plugins"
+version = "0.1.0"
+dependencies = [
+ "chilpa-i18n",
+ "chilpa-plugins",
+ "crossterm",
+ "ratatui",
+]
+
+[[package]]
 name = "chilpa-tui-settings"
 version = "0.1.0"
 dependencies = [
@@ -1052,9 +1071,11 @@ dependencies = [
  "chilpa-media",
  "chilpa-mouse",
  "chilpa-outputs",
+ "chilpa-plugins",
  "chilpa-ratings",
  "chilpa-settings",
  "chilpa-tui-outputs",
+ "chilpa-tui-plugins",
  "chilpa-tui-settings",
  "crossterm",
  "image",

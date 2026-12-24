@@ -141,6 +141,7 @@ impl App {
                 (":outputs".to_string(), chilpa_i18n::t("Choose the audio output")),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
                 (":lyrics [reject|source]".to_string(), "Show the words of the song; ask for other lyrics".to_string()),
+                (":plugins".to_string(), chilpa_i18n::t("Manage the plugins")),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
                 (":mouse on | off".to_string(), "Read the mouse, or leave it to the terminal (to select text)".to_string()),
                 (":theme terminal | dark | light | high-contrast | none".to_string(), self.api.t("Choose the colors of the window")),
@@ -180,6 +181,10 @@ impl App {
                 "source" => self.lyrics_other(false),
                 _ => Err(self.api.t("Use :lyrics, :lyrics reject or :lyrics source")),
             }),
+            "plugins" if rest.is_empty() => {
+                self.open_plugins();
+                Some(Ok(()))
+            }
             "add" => Some(self.add_folder(rest)),
             "theme" => Some(self.set_theme(rest)),
             "keyline" => match rest {

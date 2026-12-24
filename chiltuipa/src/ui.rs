@@ -46,12 +46,17 @@ fn cube(v: u8) -> u8 {
     if v < 48 { 0 } else if v < 115 { 1 } else { (v - 35) / 40 }
 }
 
+/// The bidirectional marks and overrides, which change the order text reads in. Joiners and the like stay: Persian and emoji need them.
+fn is_format(c: char) -> bool {
+    matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
 /// `text` in exactly `width` columns, cut with an ellipsis.
 pub fn fit(text: &str, width: usize) -> String {
     let mut out = String::new();
     let mut used = 0;
     let whole = text.width() <= width;
-    for c in text.chars().filter(|c| !c.is_control()) {
+    for c in text.chars().filter(|c| !c.is_control() && !is_format(*c)) {
         let wide = c.width().unwrap_or(0);
         if used + wide > width.saturating_sub(usize::from(!whole)) {
             break;
@@ -83,7 +88,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     // The line with the keys needs room to be worth its row.
     let keyline = u16::from(app.config.keyline && area.height >= 14);
     let [top, body, bar, hint, line] = Layout::vertical([Constraint::Length(1), Constraint::Min(1), Constraint::Length(1 + THUMB.1), Constraint::Length(keyline), Constraint::Length(input)]).areas(area);
-    if app.immersive && app.sheet.is_none() && app.command.is_none() {
+    if app.immersive && app.sheet.is_none() && app.command.is_none() && app.plugins.is_none() {
         return immersive(frame, app, &look, area);
     }
     tabs(frame, app, &look, top);
@@ -94,6 +99,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     } else if let Some(settings) = &mut app.settings {
         let looks = chilpa_tui_settings::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
         chilpa_tui_settings::draw(frame, body, settings, &looks, fit);
+        app.room = usize::from(body.height.saturating_sub(2));
+    } else if let Some(plugins) = &mut app.plugins {
+        let looks = chilpa_tui_plugins::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
+        chilpa_tui_plugins::draw(frame, body, plugins, &looks, fit);
         app.room = usize::from(body.height.saturating_sub(2));
     } else if app.sheet.is_some() {
         sheet(frame, app, &look, body);

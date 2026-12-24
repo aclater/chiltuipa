@@ -22,6 +22,9 @@ impl App {
         if self.settings.is_some() && !self.settings_passes(&event) {
             return self.settings_key(event);
         }
+        if self.plugins.is_some() && self.command.is_none() && !self.plugins_passes(&event) && self.plugins_key(event) {
+            return;
+        }
         if self.command.is_some() {
             return self.type_command(event);
         }
