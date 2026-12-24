@@ -62,12 +62,12 @@ fn rows(specs: &[AlbumSpec]) -> (Vec<Track>, BTreeMap<i64, (usize, usize)>) {
                 id += 1;
                 let disc: u8 = if copy.two_discs && n > copy.tracks / 2 { 2 } else { 1 };
                 let number = if copy.two_discs && disc == 2 { n - copy.tracks / 2 } else { n };
-                let folder = if copy.two_discs { format!("CD{disc}") } else { String::new() };
+                let folder = if copy.two_discs { format!("CD{disc}/") } else { String::new() };
                 let artist = ARTISTS[album.artist];
                 rows.push(Track {
                     id, album: spell_title(TITLES[album.title], copy.spelling), album_artist: if copy.album_artist_missing { String::new() } else { artist.to_string() },
                     artist: artist.to_string(), disc: if copy.two_discs { u16::from(disc) } else { 0 }, number: u16::from(number), title: format!("Song {n}"),
-                    path: format!("/m/{a}/{c}/{folder}/{n}.x"), quality: quality(FORMATS[copy.format]), image: false,
+                    path: format!("/m/{a}/{c}/{folder}{n}.x"), quality: quality(FORMATS[copy.format]), image: false,
                 });
                 truth.insert(id, (a, c));
             }

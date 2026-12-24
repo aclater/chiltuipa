@@ -52,7 +52,12 @@ pub fn group(tracks: &[Track]) -> Vec<Album> {
             by_credit.entry(credit.as_str()).or_default().push(row);
         }
         for (credit, rows) in by_credit {
-            albums.push(album(format!("{credit} / {}", bucket.trim_start_matches('\0')), credit, &rows));
+            let key = match bucket.strip_prefix('\0') {
+                // No album tag: the folder, in a spelling no title can have (a title keeps no brackets).
+                Some(place) => format!("{credit} / [untagged] {place}"),
+                None => format!("{credit} / {bucket}"),
+            };
+            albums.push(album(key, credit, &rows));
         }
     }
     albums.sort_by(|a, b| a.key.cmp(&b.key));
@@ -61,13 +66,16 @@ pub fn group(tracks: &[Track]) -> Vec<Album> {
 
 /// The copy the listener chose when it is still there, otherwise the best.
 pub fn pick<'a>(album: &'a Album, remembered: Option<&str>) -> &'a Copy {
-    remembered.and_then(|id| album.copies.iter().find(|c| c.id == id)).unwrap_or(&album.copies[0])
+    remembered.and_then(|id| album.copies.iter().find(|c| c.id == id)).unwrap_or_else(|| album.copies.first().expect("an album always has a copy"))
 }
 
 /// Extracted DSD files in or under the folder of an SACD image are the
 /// image's copy: they take its place. The nearest folder of an image above
 /// (or at) a file's folder is found by walking up its path, once for each
 /// folder.
+/// How many folders up an extracted file may be from its image.
+const MAX_DEPTH: usize = 64;
+
 fn join_images(rows: &mut [Row]) {
     let images: HashSet<String> = rows.iter().filter(|r| r.track.image).map(|r| r.place.clone()).collect();
     if images.is_empty() {
@@ -77,7 +85,8 @@ fn join_images(rows: &mut [Row]) {
     for row in rows.iter_mut().filter(|r| !r.track.image && r.track.quality.tier == Tier::Dsd) {
         let image = found.entry(row.place.clone()).or_insert_with(|| {
             let mut at = row.place.as_str();
-            loop {
+            // A deeper tree than this is no extracted disc.
+            for _ in 0..MAX_DEPTH {
                 if images.contains(at) {
                     return Some(at.to_string());
                 }
@@ -86,6 +95,7 @@ fn join_images(rows: &mut [Row]) {
                     None => return images.contains("").then(String::new),
                 }
             }
+            None
         });
         if let Some(image) = image {
             row.place = image.clone();
@@ -131,11 +141,12 @@ fn credits(rows: &[Row]) -> Vec<String> {
 }
 
 fn signature(q: &Quality) -> String {
-    format!("{} {:?} {:?}", q.format, q.bits, q.rate_hz)
+    let number = |n: Option<u32>| n.map_or_else(|| "-".to_string(), |n| n.to_string());
+    format!("{} {} {}", q.format, number(q.bits.map(u32::from)), number(q.rate_hz))
 }
 
 fn album(key: String, credit: &str, rows: &[&Row]) -> Album {
-    let fullest_title = most_common(rows.iter().map(|r| r.track.album.as_str()));
+    let title = most_common(rows.iter().map(|r| r.track.album.as_str()));
     let artist = if credit == VARIOUS { "Various Artists".to_string() } else {
         let named = most_common(rows.iter().map(|r| r.track.album_artist.as_str()).filter(|a| !a.trim().is_empty()));
         if named.is_empty() { most_common(rows.iter().map(|r| r.track.artist.as_str())) } else { named }
@@ -163,7 +174,7 @@ fn album(key: String, credit: &str, rows: &[&Row]) -> Album {
         copy.partial = partial(copy.coverage, fullest);
     }
     copies.sort_by(compare);
-    Album { key, title: fullest_title, artist, copies }
+    Album { key, title, artist, copies }
 }
 
 /// The most written spelling; of equally written ones the shorter, then the smaller.
@@ -237,7 +248,8 @@ fn copy_of(set: &[Part]) -> Copy {
         slots.entry(&row.slot).or_default().push(row);
     }
     let (mut tracks, mut also) = (Vec::new(), Vec::new());
-    for (_, mut same) in slots.iter().map(|(s, r)| (*s, r.clone())) {
+    let coverage = slots.len();
+    for mut same in slots.into_values() {
         // The extracted file plays without opening the image; then the lowest id.
         same.sort_by_key(|r| (r.track.image, r.track.id));
         tracks.push(same[0].track.id);
@@ -252,7 +264,7 @@ fn copy_of(set: &[Part]) -> Copy {
         tracks,
         also,
         image: rows.iter().any(|r| r.track.image),
-        coverage: slots.len(),
+        coverage,
         partial: false,
     }
 }

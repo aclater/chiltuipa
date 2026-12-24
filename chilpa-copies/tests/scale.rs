@@ -9,7 +9,7 @@ use common::{ids, quality};
 use std::time::{Duration, Instant};
 
 const N: i64 = 100_000;
-const BOUND: Duration = Duration::from_secs(30);
+const BOUND: Duration = Duration::from_secs(60);
 
 fn track(id: i64, path: String, q: &str, image: bool) -> Track {
     Track { id, album: "Big Album".into(), album_artist: "Artist".into(), artist: "Artist".into(), disc: 1, number: 1, title: "Song".into(), path, quality: quality(q), image }

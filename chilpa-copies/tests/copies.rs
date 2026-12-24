@@ -143,3 +143,63 @@ fn the_same_song_twice_in_one_folder_and_format_is_one_copy_with_an_also() {
     assert_eq!(albums[0].copies[0].tracks, [1, 3]);
     assert_eq!(albums[0].copies[0].also, [2]);
 }
+
+fn row(id: i64, number: u16, path: &str, q: &str, image: bool) -> chilpa_copies::Track {
+    chilpa_copies::Track {
+        id, album: "A".into(), album_artist: "B".into(), artist: "B".into(), disc: 1, number, title: format!("Song {id}"),
+        path: path.into(), quality: common::quality(q), image,
+    }
+}
+
+#[test]
+fn keys_are_unique_and_an_untagged_folder_never_shares_a_key_with_a_title() {
+    let mut tagged = row(1, 1, "/m/abc/1.flac", "FLAC/16/44100", false);
+    tagged.album = "abc".into();
+    let mut bare = row(2, 1, "/m/abc/2.flac", "FLAC/16/44100", false);
+    bare.album.clear();
+    let albums = group(&[tagged, bare]);
+    assert_eq!(albums.len(), 2);
+    assert_ne!(albums[0].key, albums[1].key);
+    assert!(albums.iter().any(|a| a.key == "b / [untagged] /m/abc"));
+}
+
+#[test]
+fn a_partial_copy_ranks_last_even_when_it_is_the_better_format() {
+    let mut rows: Vec<_> = (1..=8).map(|n| row(n, n as u16, &format!("/m/cd/{n}.flac"), "FLAC/16/44100", false)).collect();
+    rows.extend((1..=2).map(|n| row(10 + n, n as u16, &format!("/m/dsd/{n}.dsf"), "DSD/-/2822400", false)));
+    let albums = group(&rows);
+    assert_eq!(albums[0].copies.len(), 2);
+    assert!(!albums[0].copies[0].partial && albums[0].copies[1].partial);
+    assert_eq!(albums[0].copies[1].quality.tier, Tier::Dsd);
+}
+
+#[test]
+fn tracks_with_no_number_are_kept_apart_by_title_and_come_last() {
+    let mut rows = vec![row(1, 2, "/m/a/2.flac", "FLAC/16/44100", false), row(2, 0, "/m/a/x.flac", "FLAC/16/44100", false), row(3, 0, "/m/a/y.flac", "FLAC/16/44100", false)];
+    rows[1].title = "Zed".into();
+    rows[2].title = "Alpha".into();
+    let copy = &group(&rows)[0].copies[0];
+    assert_eq!(copy.tracks, [1, 3, 2]);
+    assert!(copy.also.is_empty());
+}
+
+#[test]
+fn an_image_that_does_not_say_its_rate_takes_the_rate_of_the_files_beside_it() {
+    let mut image = row(1, 1, "/m/w/w.iso", "DSD/-/2822400", true);
+    image.quality.rate_hz = None;
+    let rows = vec![image, row(2, 1, "/m/w/dsf/1.dsf", "DSD/-/2822400", false)];
+    let copies = &group(&rows)[0].copies;
+    assert_eq!(copies.len(), 1);
+    assert_eq!((copies[0].tracks.clone(), copies[0].also.clone()), (vec![2], vec![1]));
+}
+
+#[test]
+fn files_extracted_deep_below_an_image_and_windows_paths_still_join_it() {
+    let rows = vec![
+        row(1, 1, "C:\\m\\w\\w.iso", "DSD/-/2822400", true),
+        row(2, 1, "C:\\m\\w\\out\\2026\\disc\\1.dsf", "DSD/-/2822400", false),
+    ];
+    let albums = group(&rows);
+    assert_eq!(albums[0].copies.len(), 1);
+    assert_eq!(albums[0].copies[0].places, ["C:/m/w"]);
+}

@@ -49,11 +49,13 @@ pub struct Track {
 /// One record: every copy of it the rows hold. `title`, `artist` and the
 /// `id` and `places` of its copies are tag text and paths as the files wrote
 /// them: whoever draws them must strip control characters and cut them to
-/// the width first (chiltuipa's `ui::fit`); this crate does not.
+/// the width first (chiltuipa's `ui::fit`); this crate does not. `key` is
+/// among them: for tracks with no album tag it holds the folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Album {
     /// The same for the same record, in any order of rows: credit and title
-    /// in one spelling ("miles davis / kind of blue").
+    /// in one spelling ("miles davis / kind of blue"); "credit / [untagged]
+    /// folder" for tracks with no album tag. Unique among the albums returned.
     pub key: String,
     /// The title as most of its tracks write it.
     pub title: String,
@@ -68,7 +70,8 @@ pub struct Album {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Copy {
     /// Names the copy again after a rescan: the folder and the format. What
-    /// the caller remembers as the listener's choice.
+    /// the caller remembers as the listener's choice. Opaque: compare it, do
+    /// not parse it.
     pub id: String,
     /// The folders it is in; more than one for a set whose discs are apart.
     pub places: Vec<String>,

@@ -22,11 +22,20 @@ The copies of an album as one entry, and the best copy of it. Plain rows in, pla
 
 ## Text in the answer
 
-`Album.title`, `Album.artist`, `Copy.id` and `Copy.places` are tag text and paths as the files wrote them, not cleaned. The caller must strip control characters and cut them to the column width before drawing, as chiltuipa does with `ui::fit` for tags (architecture invariant 1). No call site exists yet; the terminal part must do it and test it.
+`Album.key` (the folder, for tracks with no album tag), `Album.title`, `Album.artist`, `Copy.id` and `Copy.places` are tag text and paths as the files wrote them, not cleaned. The caller must strip control characters and cut them to the column width before drawing, as chiltuipa does with `ui::fit` for tags (architecture invariant 1). No call site exists yet; the terminal part must do it and test it.
 
 ## Cost
 
 Work is linear in the number of tracks (with sorting): hash maps and a first-fit search instead of scans, so 100,000 tracks under one album key in any layout (many folders, one folder with many formats, many images) take a second or two. `tests/scale.rs` checks three such shapes against a time bound.
+
+## Edges of the rules
+
+- A guest (`feat.`, `ft.`, `featuring`) after the first word is cut from the credit; "with" is not. Two real artists joined by `feat.` count as the first one.
+- Only the last ` - ` tail is taken as a note; `Stereo`, `Mono` and `Bonus` count as notes and are dropped, so a stereo and a mono record of one album are one album with two copies.
+- A copy's quality is its weakest track; one low-rate bonus track makes a whole copy rank low.
+- A first word that is a year (1900 to 2099) is dropped when more words follow.
+- `Copy.id` is opaque (folder, format, bit depth, rate); compare it, do not parse it. An id changes when the folder or the format of the copy does, and the choice then falls back to the best copy.
+- An image's extracted files are looked for up to 64 folders above them.
 
 ## Needed from Chilpa
 

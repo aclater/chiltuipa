@@ -17,7 +17,7 @@ written as "in the next build" is on the main branch but not yet in a release.
 - [ ] Play from streaming plugins, such as Qobuz and Spotify; written, in the next build ([#33](https://github.com/aclater/chiltuipa/issues/33))
 - [ ] Network access for the Flatpak, so that servers and streaming work there too ([#45](https://github.com/aclater/chiltuipa/issues/45))
 - [ ] Run beside Chilpa, each with its own window ([#56](https://github.com/aclater/chiltuipa/issues/56))
-- [ ] One entry for an album you have several copies of, and a choice of the copy ([#5](https://github.com/aclater/chiltuipa/issues/5))
+- [ ] One entry for an album you have several copies of, and a choice of the copy ([#5](https://github.com/aclater/chiltuipa/issues/5)); core crate `chilpa-copies` written, terminal part pending
 - [ ] A package repository for Fedora, so that updates come with the system's own
 
 ## Next: at home in the terminal
