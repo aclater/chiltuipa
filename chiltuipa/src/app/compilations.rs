@@ -116,7 +116,7 @@ impl App {
     /// folders hold it, and one for each compilation of which the list has every part (those found
     /// so far; `rejoin` adds the rest as they are found). Says which entries are compilations, with
     /// their song count, and gives the list as the library gave it for that.
-    pub(super) fn join_rows(&mut self, rows: Rows) -> (Rows, HashMap<i64, usize>, Option<(Vec<i64>, Vec<Album>, HashMap<i64, String>)>) {
+    pub(super) fn join_rows(&mut self, rows: Rows) -> (Rows, HashMap<i64, usize>, Option<super::state::RawList>) {
         match rows {
             Rows::Albums(ids) if ids.len() > 1 => {
                 // In chunks, as the library asks for a few hundred at a time.

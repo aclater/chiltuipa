@@ -9,6 +9,9 @@
 use chilpa_api::{Album, Artist, TrackRow};
 use std::collections::HashMap;
 
+/// The ids, albums and artist names of a list as the library gave them.
+pub(super) type RawList = (Vec<i64>, Vec<Album>, HashMap<i64, String>);
+
 /// What a page of the window lists. Long lists hold ids and read their rows
 /// as they are shown.
 #[derive(Default)]
@@ -68,7 +71,7 @@ pub struct Page {
     pub(super) various: HashMap<i64, usize>,
     /// The albums of a list as the library gave them, before compilations were joined in; a compilation
     /// found later is joined into the list again from these.
-    pub(super) raw: Option<(Vec<i64>, Vec<Album>, HashMap<i64, String>)>,
+    pub(super) raw: Option<RawList>,
 }
 
 /// The line at the bottom while a command is typed.
