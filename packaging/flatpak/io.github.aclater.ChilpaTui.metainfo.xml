@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="console-application">
+  <id>io.github.aclater.ChilpaTui</id>
+  <name>chilpa-tui</name>
+  <summary>Unofficial terminal frontend for Chilpa (prototype)</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>An unofficial, unfinished prototype of a terminal frontend for the Chilpa music player, written with AI agents. It is not made or endorsed by the Chilpa project.</p>
+  </description>
+  <url type="homepage">https://github.com/aclater/chilpa-tui</url>
+  <provides><binary>chilpa-tui</binary></provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-24"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

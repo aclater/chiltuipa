@@ -1,0 +1,19 @@
+Licences of the Rust crates linked into chilpa-tui
+===================================================
+
+{{#each overview}}
+{{count}} crates under {{name}} ({{id}})
+{{/each}}
+
+{{#each licenses}}
+--------------------------------------------------------------------------------
+{{name}} ({{id}})
+
+Used by:
+{{#each used_by}}
+  - {{crate.name}} {{crate.version}}{{#if crate.repository}} ({{crate.repository}}){{/if}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}

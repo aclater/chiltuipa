@@ -1,0 +1,47 @@
+# Unofficial terminal frontend for Chilpa. Run it with:
+#   flatpak run io.github.aclater.ChilpaTui
+app-id: io.github.aclater.ChilpaTui
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.llvm21
+command: chilpa-tui
+finish-args:
+  # Sound through the session's PulseAudio-compatible socket.
+  - --socket=pulseaudio
+  # PipeWire's own socket, which Chilpa's PipeWire output connects to.
+  - --filesystem=xdg-run/pipewire-0:ro
+  # The sound cards in /dev/snd, for Chilpa's direct ALSA output. This also
+  # allows the graphics device nodes, which a terminal program does not use.
+  - --device=all
+  # The music folder, read only.
+  - --filesystem=xdg-music:ro
+modules:
+  - name: chilpa-tui
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm21/bin
+      prepend-ld-library-path: /usr/lib/sdk/llvm21/lib
+      env:
+        CARGO_HOME: /run/build/chilpa-tui/cargo
+        CARGO_TARGET_DIR: /run/build/chilpa-tui/target
+        LIBCLANG_PATH: /usr/lib/sdk/llvm21/lib
+        RUSTFLAGS: --remap-path-prefix=/run/build/chilpa-tui=.
+      # The crates are fetched at build time, as Cargo.lock names them.
+      build-args:
+        - --share=network
+    build-commands:
+      - cargo build --locked --release -j "$FLATPAK_BUILDER_N_JOBS" -p chilpa-tui
+      - install -Dm755 /run/build/chilpa-tui/target/release/chilpa-tui /app/bin/chilpa-tui
+      - install -Dm644 _pkg/LICENSE /app/share/licenses/io.github.aclater.ChilpaTui/LICENSE
+      - install -Dm644 _pkg/LICENSE.chilpa /app/share/licenses/io.github.aclater.ChilpaTui/LICENSE.chilpa
+      - install -Dm644 _pkg/THIRD-PARTY-LICENSES.txt /app/share/licenses/io.github.aclater.ChilpaTui/THIRD-PARTY-LICENSES.txt
+      - install -Dm644 _pkg/README.md /app/share/doc/io.github.aclater.ChilpaTui/README.md
+      - install -Dm644 _pkg/io.github.aclater.ChilpaTui.metainfo.xml /app/share/metainfo/io.github.aclater.ChilpaTui.metainfo.xml
+    sources:
+      - type: dir
+        path: chilpa-src
+        skip:
+          - .git
