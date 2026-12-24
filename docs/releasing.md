@@ -49,3 +49,20 @@ The release notes say what was proved on which system, and say plainly what was 
 - Update the install links in the README to the new tag.
 - Open an issue for anything the proofs showed that is not fixed yet.
 - A fix is a new version; a published tag is never changed.
+
+## Fedora: COPR
+
+The rpm for Fedora is built from source in COPR (`aclater/chiltuipa`, package type SCM, build
+method `make_srpm`, committish `main`, spec `packaging/rpm/chiltuipa.spec`; `.copr/Makefile` makes
+the source rpm). Nothing but a commit of `main` is built:
+
+- After `ci` has passed on a push to `main`, `.github/workflows/copr.yml` calls the COPR webhook
+  (secret `COPR_WEBHOOK` in the environment `copr`, which only `main` and `v*` tags may use) with
+  the commit that passed. The workflow refuses a commit that is not in `main`.
+- A build of `main` has the version `B^YYYYMMDD.N.gSHA-1`: `B` is the last release tag reachable
+  from the commit (`0.1.0`, the demo package, while there is none), `N` the number of commits, so
+  every merge sorts above the one before and below the next release.
+- A tag `vX.Y.Z` is built as the release `X.Y.Z-1`. The workflow waits for a successful `ci` run of
+  that commit on `main`. `.copr/srpm.sh` refuses a tag that is not above `0.1.0` or that differs
+  from the version in `chiltuipa/Cargo.toml`, so the release commit sets that version first.
+- A build takes about 25 minutes (cargo-about and the program are built in the COPR builder).

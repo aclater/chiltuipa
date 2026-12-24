@@ -27,6 +27,13 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 
 No. The player engine is inside chiltuipa. Install the package and run `chiltuipa`.
 
+On Fedora 45 the package comes from COPR, and `sudo dnf update` then keeps it current:
+
+    sudo dnf copr enable aclater/chiltuipa
+    sudo dnf install chiltuipa
+
+The other systems download the file of their system, see the [README](../README.md#install).
+
 If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or archive, both use the same setup: library, queue, settings, plugins, music servers and stored passwords. What you set up in one is there in the other. Only one of the two can run at a time (see [only one program at a time](#only-one-program-at-a-time)); [#9](https://github.com/aclater/chiltuipa/issues/9) is about running both.
 
 The Flatpak is different: it has its own profile and shares nothing with desktop Chilpa.
