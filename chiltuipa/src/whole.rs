@@ -1,9 +1,8 @@
 //! One write for one frame.
 //!
 //! Standard output hands on what it gets in pieces of about a thousand bytes, and the terminal library
-//! flushes several times in one frame. A terminal that reads between two pieces shows half a frame, and
-//! tells a screen reader half a word: "Pla", then "ying: Dew" (#103). Here a frame is collected and
-//! written at once.
+//! flushes several times in one frame. A terminal that reads between two pieces shows half a frame, and a
+//! screen reader may be told half a sentence. Here a frame is collected and written at once.
 //!
 //! Invariants: nothing reaches the terminal before `send`; what is written beside this (the alternate
 //! screen, the mouse) is written between two frames, never inside one.

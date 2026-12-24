@@ -1,7 +1,7 @@
 //! The screen reader mode: what is drawn and said when a screen reader reads the terminal.
 //!
 //! A terminal tells a screen reader only the text between the first and the last cell that changed,
-//! so a sentence that shares letters with the one before it arrives in pieces ("Nothi ng playi ng"),
+//! so a sentence that shares letters with the one before it arrives without them ("laying" where "Paused" becomes "Playing"),
 //! and a sentence written twice is not told at all. What of that is spoken depends on the last key
 //! and on where the cursor is (Orca's terminal script): after Up and Down the line of the cursor,
 //! after a letter the new text down to the line of the cursor, after Enter and Tab all of it, and
@@ -123,6 +123,8 @@ pub struct Reader {
     command: bool,
     notice: String,
     player: Option<Player>,
+    /// Something was started whose title has not come yet.
+    starting: bool,
     /// What stands in the place, cell by cell, and the cell behind the last change of it.
     said: Vec<String>,
     end: usize,
@@ -360,12 +362,19 @@ fn player(app: &mut App, words: &mut Vec<String>) {
     let now = Player { title: app.now.title.clone(), playing: app.now.playing, paused: app.now.paused, volume, shuffle: app.shuffle, repeat, mouse: app.config.mouse };
     // The title comes a moment after the start; both are said together.
     if now.playing && now.title.is_empty() && !app.now.live {
+        app.reader.starting = true;
         return;
     }
+    let failed = std::mem::take(&mut app.reader.starting) && !now.playing;
     if let Some(before) = &app.reader.player {
-        if (now.playing, now.paused) != (before.playing, before.paused) || (now.playing && now.title != before.title) {
+        if failed || (now.playing, now.paused) != (before.playing, before.paused) || (now.playing && now.title != before.title) {
             let state = state(app);
             words.push(if now.title.is_empty() { state } else { format!("{state}: {}", now.title) });
+            // The same error as the time before is news again when it stopped another try.
+            let error = app.now.error.clone();
+            if !now.playing && !error.is_empty() && !words.contains(&error) {
+                words.push(error);
+            }
         }
         if now.volume != before.volume {
             words.push(now.volume.clone());
