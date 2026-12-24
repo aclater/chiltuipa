@@ -206,6 +206,16 @@ fn read_answers(said: &str) -> Answers {
     Answers { name, background, cell }
 }
 
+/// What `probe` would make of these bytes from the terminal: name, background
+/// and cell size. For the property tests and the fuzz targets, which cannot
+/// ask a terminal.
+#[doc(hidden)]
+pub fn read_terminal_answers(said: &[u8]) -> (String, Option<[u32; 3]>, Option<(u16, u16)>) {
+    let _ = answered(said);
+    let answers = read_answers(&String::from_utf8_lossy(said));
+    (answers.name, answers.background, answers.cell)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
