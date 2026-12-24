@@ -793,6 +793,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-mouse"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "chilpa-mpris"
 version = "0.1.5"
 source = "git+https://github.com/vicrodh/chilpa?rev=13cd9b4b#13cd9b4be0fd343bddad79946e54d919532e84f4"
@@ -855,6 +862,13 @@ dependencies = [
  "chilpa-i18n",
  "libpulse-binding",
  "libpulse-simple-binding",
+]
+
+[[package]]
+name = "chilpa-ratings"
+version = "0.1.0"
+dependencies = [
+ "proptest",
 ]
 
 [[package]]
@@ -989,12 +1003,16 @@ dependencies = [
  "chilpa-api",
  "chilpa-copies",
  "chilpa-media",
+ "chilpa-mouse",
+ "chilpa-ratings",
  "crossterm",
  "image",
  "libc",
+ "proptest",
  "ratatui",
  "ratatui-image",
  "serde_json",
+ "sha2",
  "unicode-width",
  "url",
 ]

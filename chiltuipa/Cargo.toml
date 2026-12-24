@@ -11,6 +11,10 @@ description = "A terminal frontend for Chilpa, on chilpa-api alone."
 chilpa-api.workspace = true
 # The desktop's media controls under this program's name, not Chilpa's.
 chilpa-media = { path = "../chilpa-media", version = "0.1.0" }
+# What a click and the wheel mean, from where things were drawn.
+chilpa-mouse = { path = "../chilpa-mouse", version = "0.1.0" }
+# The scale of a rating and what a number key does to it; no terminal code, no dependency.
+chilpa-ratings = { path = "../chilpa-ratings", version = "0.1.0" }
 # What is one album when a server tore a compilation apart.
 chilpa-copies = { path = "../chilpa-copies", version = "0.1.0" }
 ratatui = { version = "0.30.1", default-features = false, features = ["crossterm"] }
@@ -26,3 +30,9 @@ unicode-width = "0.2"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[dev-dependencies]
+# Property tests (tests/deep_*.rs); the fuzz targets in ../fuzz share their input rules.
+proptest = { version = "1", default-features = false, features = ["std"] }
+# Library safety tests: the files' checksums (the database is checked with the sqlite3 program).
+sha2 = "0.10"

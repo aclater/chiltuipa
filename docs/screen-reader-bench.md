@@ -1,6 +1,6 @@
 # Screen reader bench
 
-A machine test of what a screen reader says while chiltuipa is used. It is the first test for [#26](https://github.com/aclater/chiltuipa/issues/26) ("readable with a screen reader in the terminal"). It lives in `tests/screen_reader/` and is not part of `cargo test`.
+A machine test of what a screen reader says while chiltuipa is used. It is the first test for [#26](https://github.com/chiltuipa/chiltuipa/issues/26) ("readable with a screen reader in the terminal"). It lives in `tests/screen_reader/` and is not part of `cargo test`.
 
 ## What it is
 
@@ -45,12 +45,12 @@ Does not work (issues):
 
 | Problem | Issue |
 | --- | --- |
-| `j`, `k` and Down at the end of a list say nothing (Up and Down on the album list are spoken; the cursor sits on the selected row) | [#99](https://github.com/aclater/chiltuipa/issues/99) |
-| Rules, progress bars and mosaics are spoken as "100 ─ characters", "14 ━ characters╸73 ─ characters" | [#100](https://github.com/aclater/chiltuipa/issues/100) |
-| The active tab is not named; a tab change does not say the tab | [#101](https://github.com/aclater/chiltuipa/issues/101) |
-| Whether the cursor is on the selected row on the queue, album and search pages is not yet checked | [#102](https://github.com/aclater/chiltuipa/issues/102) |
-| Error text with an operating system code, words split in pieces, the status line repeated on every key, play and pause not said in words | [#103](https://github.com/aclater/chiltuipa/issues/103) |
+| `j`, `k` and Down at the end of a list say nothing (Up and Down on the album list are spoken; the cursor sits on the selected row) | [#99](https://github.com/chiltuipa/chiltuipa/issues/99) |
+| Rules, progress bars and mosaics are spoken as "100 ─ characters", "14 ━ characters╸73 ─ characters" | [#100](https://github.com/chiltuipa/chiltuipa/issues/100) |
+| The active tab is not named; a tab change does not say the tab | [#101](https://github.com/chiltuipa/chiltuipa/issues/101) |
+| Whether the cursor is on the selected row on the queue, album and search pages is not yet checked | [#102](https://github.com/chiltuipa/chiltuipa/issues/102) |
+| Error text with an operating system code, words split in pieces, the status line repeated on every key, play and pause not said in words | [#103](https://github.com/chiltuipa/chiltuipa/issues/103) |
 
 ## What it proves, and what it does not
 
-It proves that, with Orca 51 in a VTE terminal, the checks above pass or fail as listed, and it keeps the passing ones from breaking. It does not cover: other screen readers (NVDA, VoiceOver, Narrator) or other terminals; braille; the sound of the speech, only its text; real people (a blind user may find problems a script cannot, and the other way round); contrast and colour-only meaning (the active-tab finding is one case; no automatic contrast check yet); the Flatpak; and the cover mosaic beyond showing that it is read as noise. Whether Orca's choice to speak only after arrow keys (not `j`, `k`) is what a user wants is a design question for [#99](https://github.com/aclater/chiltuipa/issues/99).
+It proves that, with Orca 51 in a VTE terminal, the checks above pass or fail as listed, and it keeps the passing ones from breaking. It does not cover: other screen readers (NVDA, VoiceOver, Narrator) or other terminals; braille; the sound of the speech, only its text; real people (a blind user may find problems a script cannot, and the other way round); contrast and colour-only meaning (the active-tab finding is one case; no automatic contrast check yet); the Flatpak; and the cover mosaic beyond showing that it is read as noise. Whether Orca's choice to speak only after arrow keys (not `j`, `k`) is what a user wants is a design question for [#99](https://github.com/chiltuipa/chiltuipa/issues/99).

@@ -1,5 +1,5 @@
 [workspace]
-members = ["chiltuipa", "chilpa-resume", "chilpa-copies", "chilpa-media", "chilpa-remote"]
+members = ["chiltuipa", "chilpa-resume", "chilpa-copies", "chilpa-media", "chilpa-ratings", "chilpa-remote", "chilpa-mouse"]
 resolver = "2"
 
 [workspace.package]
@@ -27,3 +27,14 @@ ureq-proto = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
 # only, not to the copy-into-Chilpa build.
 [profile.dev]
 debug = "line-tables-only"
+
+# crossterm 0.29 reads a mouse report with `column - 1` on a u16: a report whose column or row is 0
+# (`ESC [ < 0 ; 0 ; 0 M`) panics in a build with overflow checks and wraps to 65535 in a release
+# build, where the window ignores it. Reports come in on stdin, so anything that reaches it can send one
+# (an unbracketed paste, a file shown in the terminal). The same behaviour in both, so the tests of a
+# bad report mean what the release does. The patch carries the same two lines into Chilpa's Cargo.toml.
+[profile.dev.package.crossterm]
+overflow-checks = false
+
+[profile.release.package.crossterm]
+overflow-checks = false
