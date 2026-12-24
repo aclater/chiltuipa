@@ -16,7 +16,7 @@ Version:        %{pkg_version}
 Release:        %{pkg_release}%{?dist}
 Summary:        Terminal interface for the Chilpa music player
 License:        %{?crate_licenses}%{!?crate_licenses:%{crate_licenses_default}}
-URL:            https://github.com/aclater/chiltuipa
+URL:            https://github.com/chiltuipa/chiltuipa
 Obsoletes:      chilpa-tui < 0.1.1
 Provides:       chilpa-tui = %{version}-%{release}
 %if %{with prebuilt}
