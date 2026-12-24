@@ -19,7 +19,7 @@ const DEPTH: usize = 50;
 
 /// One edit to take back: where the row stood, as the keys of its neighbours.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Edit {
+pub(crate) struct Edit {
     /// The row's key; empty once the row was removed.
     key: String,
     /// The file, to put a removed row back.
