@@ -1,0 +1,183 @@
+//! Playlists of music servers and plugins, next to the library's own.
+//!
+//! A server's playlist is in the library like any other (Chilpa syncs it), so
+//! it opens and plays through the same calls; what differs is whose it is, and
+//! that a change to it goes to the server and is only shown once the server
+//! has taken it. A plugin's playlist (a negative id) is a card of its source:
+//! its tracks are read through the source's album rows.
+//!
+//! Invariants: an owner is shown by the name the listener gave the server (or
+//! the plugin's name), never an address, a user name or a token; a playlist
+//! of a server or plugin is never deleted from here; adding goes only to a
+//! playlist the facade says is open now, and the others are listed with the
+//! reason in words; playing a playlist of a server first asks whether the
+//! server answers (the same gate as a track), on a thread, so keys stay live
+//! and the queue is untouched when it does not answer.
+
+use super::{App, Item, Rows};
+use chilpa_api::Playlist;
+use chilpa_playlists::{marked, plain, Target, Why, MAX_ORIGIN};
+use std::collections::{HashMap, HashSet};
+
+impl App {
+    /// The names the listener gave their servers, by the key their playlists carry.
+    fn origin_names(&mut self) -> HashMap<String, String> {
+        let said: HashMap<String, serde_json::Value> = serde_json::from_str(&self.api.playlist_servers_json()).unwrap_or_default();
+        said.into_iter().filter_map(|(key, server)| Some((key, plain(server["name"].as_str()?, MAX_ORIGIN)))).collect()
+    }
+
+    /// Whose a playlist is: empty for the library's own.
+    fn origin_of(playlist: &Playlist, names: &HashMap<String, String>) -> String {
+        if playlist.mixed || playlist.source.is_empty() {
+            String::new()
+        } else if playlist.id < 0 {
+            playlist.provider.clone()
+        } else {
+            names.get(&playlist.source).cloned().unwrap_or_else(|| playlist.provider.clone())
+        }
+    }
+
+    /// The row of a playlist on the list: its count, its owner, and "read only" when it is.
+    pub(super) fn playlist_row(&mut self, playlist: Playlist, names: &HashMap<String, String>) -> Item {
+        let origin = Self::origin_of(&playlist, names);
+        let mut detail = marked(&self.say_n("{} track", "{} tracks", playlist.track_count, &[]), &origin);
+        if !playlist.writable {
+            detail = format!("{detail} · {}", self.api.t("read only"));
+        }
+        Item::Playlist { id: playlist.id, name: playlist.name, detail }
+    }
+
+    /// The rows of the list of playlists: the library's own, and those of servers and plugins.
+    pub(super) fn playlist_list_items(&mut self) -> Vec<Item> {
+        let names = self.origin_names();
+        let mut lists = self.api.cached_playlists();
+        lists.sort_by_key(|p| (p.name.to_lowercase(), p.id));
+        lists.into_iter().map(|p| self.playlist_row(p, &names)).collect()
+    }
+
+    /// The tracks of a playlist in its order. A plugin's are read from its card.
+    fn playlist_rows_of(&mut self, id: i64) -> Vec<chilpa_api::TrackRow> {
+        if id < 0 {
+            self.api.album_track_rows(id)
+        } else {
+            self.api.playlist_rows(id)
+        }
+    }
+
+    /// The rows of one playlist: a heading (with its owner) and its tracks in its order.
+    pub(super) fn playlist_track_items(&mut self, id: i64) -> Rows {
+        let Some(playlist) = self.api.playlist(id) else {
+            return Rows::Failed(self.api.t("That playlist is gone"));
+        };
+        let names = self.origin_names();
+        let origin = Self::origin_of(&playlist, &names);
+        let rows = self.playlist_rows_of(id);
+        let count = self.say_n("{} track", "{} tracks", rows.len(), &[]);
+        let mut heading = format!("{} · {}", playlist.name, marked(&count, &origin));
+        if !playlist.writable {
+            heading = format!("{heading} · {}", self.api.t("read only"));
+        }
+        let mut items = vec![Item::Heading(heading)];
+        items.extend(rows.into_iter().map(|row| Item::Track { row, key: String::new() }));
+        Rows::Mixed(items)
+    }
+
+    /// The files of the selected playlist that can play, in order.
+    pub(crate) fn playlist_paths_now(&mut self) -> Vec<String> {
+        match self.selected_playlist() {
+            Some((id, _)) => self.playlist_rows_of(id).into_iter().filter(|row| row.available).map(|row| row.path).collect(),
+            None => Vec::new(),
+        }
+    }
+
+    /// Plays the playlist that is open or under the cursor, from its start. A playlist of a
+    /// server is first held while the server is asked whether it answers.
+    pub(super) fn play_playlist(&mut self) -> Result<(), String> {
+        let Some((id, name)) = self.selected_playlist() else {
+            return Err(self.api.t("Open a playlist, or put the cursor on one, to play it"));
+        };
+        let paths = self.playlist_paths_now();
+        if self.hold(&paths, crate::reach::Again::Playlist) {
+            return Ok(());
+        }
+        if paths.is_empty() {
+            return Err(self.say("{} has nothing to play", &[&name]));
+        }
+        if id < 0 {
+            self.api.play_from(&paths, 0);
+        } else {
+            let (device, exact) = self.api.chosen_output();
+            if self.api.play_saved_playlist(id, &device, exact).is_empty() {
+                return Err(self.say("{} has nothing to play", &[&name]));
+            }
+        }
+        self.notice = self.say("Playing {}", &[&name]);
+        Ok(())
+    }
+
+    /// The held play of a playlist, run again after the server answered.
+    pub(crate) fn play_playlist_again(&mut self) {
+        if let Err(why) = self.play_playlist() {
+            self.notice = why;
+        }
+    }
+
+    /// Why a playlist is not deleted from here: it is a server's or a plugin's.
+    pub(super) fn not_deleted_here(&mut self, id: i64, name: &str) -> Option<String> {
+        let playlist = self.api.playlist(id)?;
+        if playlist.mixed {
+            return None;
+        }
+        let names = self.origin_names();
+        let origin = Self::origin_of(&playlist, &names);
+        Some(self.say("{} is a playlist of {}; it is not deleted from here", &[name, &origin]))
+    }
+
+    /// The playlists the picker offers for these tracks: those that take them, and every
+    /// other one of a server or plugin with the reason in words, so none is missing without a word.
+    pub(super) fn picker_targets(&mut self, ids: &[i64]) -> Vec<Target> {
+        let names = self.origin_names();
+        let mut seen = HashSet::new();
+        let mut targets: Vec<Target> = self
+            .api
+            .playlist_targets(ids, "")
+            .into_iter()
+            .filter(|t| t.playlist.id >= 0)
+            .map(|t| {
+                seen.insert(t.playlist.id);
+                let why = (!t.accepts).then_some(if t.playlist.writable { Why::OtherSource } else { Why::ReadOnly });
+                Target { id: t.playlist.id, origin: Self::origin_of(&t.playlist, &names), name: t.playlist.name, present: t.exact, accepts: t.accepts, why }
+            })
+            .collect();
+        for playlist in self.api.cached_playlists() {
+            if playlist.mixed || seen.contains(&playlist.id) {
+                continue;
+            }
+            let why = if playlist.id < 0 { Why::NotHere } else if playlist.writable { Why::NotNow } else { Why::ReadOnly };
+            targets.push(Target { id: playlist.id, origin: Self::origin_of(&playlist, &names), name: playlist.name, present: 0, accepts: false, why: Some(why) });
+        }
+        targets.sort_by_key(|t| (t.name.to_lowercase(), t.id));
+        targets
+    }
+
+    /// What is said after tracks went to a playlist of a server: they are sent, and show up
+    /// once the server has taken them. The facade's own words name the server when it refuses.
+    pub(super) fn said_after_server_add(&mut self, name: &str, origin: &str, sent: usize, rejected: bool) -> String {
+        if rejected {
+            let why = self.api.now_playing().error.clone();
+            return if why.is_empty() { self.say("{} cannot take these tracks", &[name]) } else { why };
+        }
+        self.say_n("Sent {} track to {} on {}; it shows once the server has taken it", "Sent {} tracks to {} on {}; they show once the server has taken them", sent, &[name, origin])
+    }
+
+    /// The playlist a pick went to, as the picker needs to say it: its name and owner.
+    pub(super) fn owner_of_playlist(&mut self, id: i64) -> Option<(String, String)> {
+        let playlist = self.api.playlist(id)?;
+        if playlist.mixed {
+            return None;
+        }
+        let names = self.origin_names();
+        let origin = Self::origin_of(&playlist, &names);
+        Some((playlist.name, origin))
+    }
+}

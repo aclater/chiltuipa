@@ -1,0 +1,78 @@
+//! Whose a playlist is, and why one cannot take tracks.
+//!
+//! A playlist of a music server or a plugin is shown with the name its owner
+//! gave that server or plugin in their own setup (never an address, a user
+//! name or a token: the caller passes only the name). The name comes from a
+//! server and may hold anything, so it is made plain here before it is drawn.
+//!
+//! Invariants: [`plain`] returns no control character and at most the given
+//! number of characters; [`marked`] with no origin is its first argument
+//! unchanged and with one ends with the plain origin; nothing here reads a
+//! playlist or the network.
+
+use std::fmt;
+
+/// The longest origin name that is drawn, in characters.
+pub const MAX_ORIGIN: usize = 40;
+
+/// Why a playlist cannot take tracks now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// It is read only for this account, or its source keeps it read only.
+    ReadOnly,
+    /// Its server cannot take a change now (off, not answering, first sync, a change on its way).
+    NotNow,
+    /// It takes only the tracks of its own source.
+    OtherSource,
+    /// A plugin's playlist: changed in its own program, not from here yet.
+    NotHere,
+}
+
+impl fmt::Display for Why {
+    /// The English msgids; the caller translates.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Why::ReadOnly => "read only",
+            Why::NotNow => "its server cannot take changes now",
+            Why::OtherSource => "takes only tracks of its own source",
+            Why::NotHere => "not changed from here yet",
+        })
+    }
+}
+
+/// `text` without control characters, cut to `max` characters (an ellipsis closes a cut one).
+pub fn plain(text: &str, max: usize) -> String {
+    let mut out: String = text.chars().filter(|c| !c.is_control()).collect();
+    out = out.trim().to_string();
+    if out.chars().count() > max {
+        out = out.chars().take(max.saturating_sub(1)).collect::<String>() + "…";
+    }
+    out
+}
+
+/// A detail line with the owner at its end: `detail · origin`. No owner, no change.
+pub fn marked(detail: &str, origin: &str) -> String {
+    let origin = plain(origin, MAX_ORIGIN);
+    if origin.is_empty() {
+        detail.to_string()
+    } else if detail.is_empty() {
+        origin
+    } else {
+        format!("{detail} · {origin}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn marking_and_making_plain() {
+        assert_eq!(marked("3 tracks", ""), "3 tracks");
+        assert_eq!(marked("3 tracks", "Home Navidrome"), "3 tracks · Home Navidrome");
+        assert_eq!(marked("", "Home"), "Home");
+        assert_eq!(marked("3 tracks", "Ho\u{1b}[2Jme\n"), "3 tracks · Ho[2Jme");
+        assert_eq!(plain(&"x".repeat(60), 10).chars().count(), 10);
+        assert_eq!(Why::ReadOnly.to_string(), "read only");
+    }
+}

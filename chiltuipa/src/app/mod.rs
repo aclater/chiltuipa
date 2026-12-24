@@ -18,6 +18,7 @@ mod lists;
 mod pages;
 mod playlists;
 mod screens;
+mod server_playlists;
 mod state;
 mod tick;
 

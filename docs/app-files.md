@@ -13,6 +13,7 @@
 | `input.rs` | key handling | lane 2 (mouse, key changes) |
 | `actions.rs` | what each action does, the calls into `chilpa-api` | lane 3 (outputs) for audio and output actions; lane 1 for playback |
 | `playlists.rs` | playlists: the list, one open, play, add to, make, delete (reads and writes through `chilpa-api`; the decisions are in `chilpa-playlists`) | lane 2 (interface), calls into the facade by lane 3 |
+| `server_playlists.rs` | playlists of servers and plugins next to the library's own: their owner by the listener's own name, read only in words, playing them with the server gate, the picker's reasons | lane 2 (interface), calls into the facade by lane 3 |
 | `tick.rs` | what is collected from the facade on each tick | lane 3 (outputs, devices), lane 1 |
 
 Outside `app/`: `ui.rs` (drawing) lane 2; `main.rs` lane 1.

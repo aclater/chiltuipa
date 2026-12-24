@@ -9,23 +9,23 @@
 //! Invariants: nothing is written to a music file; only playlists the facade
 //! says are writable are changed, and a refusal is said in words; a delete
 //! asks once and only `y` answers yes; the list of playlists shows the
-//! library's own playlists (a source's own, which Chilpa keeps by name and
-//! opens through its plugin, are not listed yet); while the picker or the
+//! library's own playlists and, from `server_playlists.rs`, those of servers
+//! and plugins; while the picker or the
 //! question is open every key goes to it.
 
 use super::{App, Item, Rows};
 use chilpa_api::navigation::{Route, Screen};
-use chilpa_playlists::{parse, Choice, Command, Confirm, Picker, Target};
+use chilpa_playlists::{parse, Choice, Command, Confirm, Picker};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
     /// A message of the window through the catalogs, with `{}` holes.
-    fn say(&self, msgid: &str, args: &[&str]) -> String {
+    pub(super) fn say(&self, msgid: &str, args: &[&str]) -> String {
         self.api.tf(msgid, msgid, 1, args)
     }
 
     /// A message with a count: singular or plural, the count first among the holes.
-    fn say_n(&self, one: &str, many: &str, n: usize, args: &[&str]) -> String {
+    pub(super) fn say_n(&self, one: &str, many: &str, n: usize, args: &[&str]) -> String {
         let n_text = n.to_string();
         let mut all = vec![n_text.as_str()];
         all.extend_from_slice(args);
@@ -51,37 +51,8 @@ impl App {
         })
     }
 
-    // --- reading ------------------------------------------------------------
-
-    /// The rows of the list of playlists, by name.
-    pub(super) fn playlist_list_items(&mut self) -> Vec<Item> {
-        let mut lists: Vec<_> = self.api.cached_playlists().into_iter().filter(|p| p.id >= 0).collect();
-        lists.sort_by_key(|p| (p.name.to_lowercase(), p.id));
-        lists
-            .into_iter()
-            .map(|p| {
-                let mut detail = self.say_n("{} track", "{} tracks", p.track_count, &[]);
-                if !p.writable {
-                    detail = format!("{detail} · {}", self.api.t("read only"));
-                }
-                Item::Playlist { id: p.id, name: p.name, detail }
-            })
-            .collect()
-    }
-
-    /// The rows of one playlist: a heading and its tracks in its order.
-    pub(super) fn playlist_track_items(&mut self, id: i64) -> Rows {
-        let Some(playlist) = self.api.playlist(id) else {
-            return Rows::Failed(self.api.t("That playlist is gone"));
-        };
-        let rows = self.api.playlist_rows(id);
-        let mut items = vec![Item::Heading(format!("{} · {}", playlist.name, self.say_n("{} track", "{} tracks", rows.len(), &[])))];
-        items.extend(rows.into_iter().map(|row| Item::Track { row, key: String::new() }));
-        Rows::Mixed(items)
-    }
-
     /// The playlist the cursor is on, or the one that is open: its id and name.
-    fn selected_playlist(&mut self) -> Option<(i64, String)> {
+    pub(super) fn selected_playlist(&mut self) -> Option<(i64, String)> {
         let at = self.tabs.current();
         if self.queue.is_none() && at.screen == Screen::Playlist {
             return self.api.playlist(at.id).map(|p| (p.id, p.name));
@@ -94,18 +65,6 @@ impl App {
     }
 
     // --- play, make, delete -------------------------------------------------
-
-    fn play_playlist(&mut self) -> Result<(), String> {
-        let Some((id, name)) = self.selected_playlist() else {
-            return Err(self.api.t("Open a playlist, or put the cursor on one, to play it"));
-        };
-        let (device, exact) = self.api.chosen_output();
-        if self.api.play_saved_playlist(id, &device, exact).is_empty() {
-            return Err(self.say("{} has nothing to play", &[&name]));
-        }
-        self.notice = self.say("Playing {}", &[&name]);
-        Ok(())
-    }
 
     /// Makes an empty playlist. Returns its id.
     fn make_playlist(&mut self, name: &str) -> Result<i64, String> {
@@ -141,6 +100,9 @@ impl App {
         let Some((id, name)) = self.selected_playlist() else {
             return Err(self.api.t("Open a playlist, or put the cursor on one, to delete it"));
         };
+        if let Some(why) = self.not_deleted_here(id, &name) {
+            return Err(why);
+        }
         if !self.api.playlist(id).is_some_and(|p| p.writable) {
             return Err(self.say("{} belongs to its source and cannot be deleted here", &[&name]));
         }
@@ -215,13 +177,7 @@ impl App {
         if ids.is_empty() {
             return Err(self.api.t("Put the cursor on a track or a record to add it to a playlist"));
         }
-        let targets: Vec<Target> = self
-            .api
-            .playlist_targets(&ids, "")
-            .into_iter()
-            .filter(|t| t.playlist.id >= 0)
-            .map(|t| Target { id: t.playlist.id, name: t.playlist.name, present: t.exact, accepts: t.accepts })
-            .collect();
+        let targets = self.picker_targets(&ids);
         self.menu = None;
         self.picker = Some((Picker::new(targets, text), ids));
         Ok(())
@@ -272,16 +228,18 @@ impl App {
 
     fn add_to(&mut self, id: i64, ids: &[i64]) {
         let name = self.api.playlist(id).map(|p| p.name).unwrap_or_default();
+        let owner = self.owner_of_playlist(id);
         let result = self.api.add_track_ids_to_playlist(id, ids);
-        self.notice = if result.rejected {
-            self.say("{} cannot take these tracks", &[&name])
-        } else if result.added == 0 {
-            self.say_n("{} track is already in {}", "{} tracks are already in {}", ids.len(), &[&name])
-        } else {
-            let said = self.say_n("Added {} track to {}", "Added {} tracks to {}", result.added, &[&name]);
-            match ids.len() - result.added.min(ids.len()) {
-                0 => said,
-                left => format!("{said}; {}", self.say_n("{} was already there", "{} were already there", left, &[])),
+        self.notice = match owner {
+            Some((name, origin)) => self.said_after_server_add(&name, &origin, result.added, result.rejected),
+            None if result.rejected => self.say("{} cannot take these tracks", &[&name]),
+            None if result.added == 0 => self.say_n("{} track is already in {}", "{} tracks are already in {}", ids.len(), &[&name]),
+            None => {
+                let said = self.say_n("Added {} track to {}", "Added {} tracks to {}", result.added, &[&name]);
+                match ids.len() - result.added.min(ids.len()) {
+                    0 => said,
+                    left => format!("{said}; {}", self.say_n("{} was already there", "{} were already there", left, &[])),
+                }
             }
         };
         self.refresh_playlists(None);
