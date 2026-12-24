@@ -83,14 +83,18 @@ fn main() {
         std::process::exit(2);
     }
     // The facade and what it is built on write to stderr, which is the screen.
-    let own_folder = options.log.is_none();
-    let Some(log) = options.log.clone().or_else(chiltuipa::log::default_from_env) else {
-        eprintln!("chiltuipa: no private folder for the log; name one with --log FILE");
-        std::process::exit(1);
-    };
-    if let Err(why) = stderr_to(&log, own_folder) {
-        eprintln!("chiltuipa: {} cannot be written: {why}", log.display());
-        std::process::exit(1);
+    // Refused with exit code 1 when it cannot be opened safely (see docs/guide.md).
+    #[cfg(unix)]
+    {
+        let own_folder = options.log.is_none();
+        let Some(log) = options.log.clone().or_else(chiltuipa::log::default_from_env) else {
+            eprintln!("chiltuipa: no private folder for the log; name one with --log FILE");
+            std::process::exit(1);
+        };
+        if let Err(why) = stderr_to(&log, own_folder) {
+            eprintln!("chiltuipa: {} cannot be written: {why}", log.to_string_lossy().escape_debug());
+            std::process::exit(1);
+        }
     }
     // One library, one queue, one card: the desktop's Chilpa and this one
     // are the same application.
@@ -268,11 +272,6 @@ fn stderr_to(path: &std::path::Path, own_folder: bool) -> std::io::Result<()> {
     if unsafe { libc::dup2(file.as_raw_fd(), 2) } < 0 {
         return Err(std::io::Error::last_os_error());
     }
-    Ok(())
-}
-
-#[cfg(not(unix))]
-fn stderr_to(_: &std::path::Path, _: bool) -> std::io::Result<()> {
     Ok(())
 }
 
