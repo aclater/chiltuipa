@@ -1,8 +1,10 @@
 # The Fedora package: after every merge to main whose checks are green, and for
-# every release tag, COPR (aclater/chiltuipa) builds the rpm for Fedora 45 and 44
-# and starts the build over its webhook. Users get it with "dnf update".
-# COPR clones this repository itself and builds .copr/Makefile (package type SCM,
-# method make_srpm); this workflow only starts it.
+# every release tag whose commit passed the checks on main, COPR
+# (aclater/chiltuipa) builds the rpm for Fedora 45 and 44 (and aarch64). Users get
+# it with "dnf update". COPR clones this repository itself and builds
+# .copr/Makefile (package type SCM, method make_srpm); this workflow only starts
+# it, for the commit that passed, over the GitHub-style address of the COPR webhook
+# (the secret is the custom address; /webhooks/custom/ becomes /webhooks/github/).
 name: copr
 
 on:
@@ -14,7 +16,6 @@ on:
     branches: [main]
   push:
     tags: ["v[0-9]*"]
-  workflow_dispatch:
 
 permissions: {}
 
@@ -29,22 +30,55 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # Only a push to main whose checks passed (not a scheduled run or a run for a
-    # pull request from a fork branch called main), a release tag, or by hand.
+    # pull request from a fork branch called main), or a release tag.
     if: >-
       github.event_name != 'workflow_run' || (
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
+    # The secret is in this environment, which only main and release tags may use.
+    environment: copr
     permissions:
       contents: read
+      actions: read  # to see that ci passed for a tagged commit
     steps:
+      - name: the commit that passed
+        id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          TAG_SHA: ${{ github.sha }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT" = workflow_run ]; then
+            { echo "sha=$RUN_SHA"; echo "ref=refs/heads/main"; echo "kind="; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A tag: the commit must have passed ci as a push to main.
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$TAG_SHA&event=push&status=success" --jq .total_count)
+          [ "$passed" -gt 0 ] || { echo "ci has not passed for $TAG_SHA: no COPR build for $TAG"; exit 1; }
+          { echo "sha=$TAG_SHA"; echo "ref=$TAG"; echo "kind=tag"; } >> "$GITHUB_OUTPUT"
       - name: call the webhook
         env:
           COPR_WEBHOOK: ${{ secrets.COPR_WEBHOOK }}
+          SHA: ${{ steps.commit.outputs.sha }}
+          REF: ${{ steps.commit.outputs.ref }}
+          KIND: ${{ steps.commit.outputs.kind }}
         run: |
           test -n "$COPR_WEBHOOK" || { echo "the secret COPR_WEBHOOK is not set"; exit 1; }
           echo "::add-mask::$COPR_WEBHOOK"
+          url=${COPR_WEBHOOK/\/webhooks\/custom\//\/webhooks\/github\/}
+          echo "::add-mask::$url"
+          # The payload of a push as COPR reads it: the clone address, the ref, and the
+          # commit to build ("after", or the tag for a tag). A changed file is listed so
+          # that the package counts as touched.
+          jq -n --arg sha "$SHA" --arg ref "$REF" --arg kind "$KIND" '{
+              ref: $ref, ref_type: $kind, after: $sha,
+              repository: {clone_url: "https://github.com/aclater/chiltuipa.git"},
+              commits: [{added: [], removed: [], modified: ["chiltuipa/Cargo.toml"]}]}' > "$RUNNER_TEMP/payload.json"
           # The address is read from standard input, so that it is not in the process list.
-          printf 'url = "%s"\n' "$COPR_WEBHOOK" | curl --silent --show-error --fail --max-time 60 --retry 3 --retry-all-errors \
-            --request POST --output /dev/null --config -
-          echo "COPR build started: https://copr.fedorainfracloud.org/coprs/aclater/chiltuipa/builds/"
+          printf 'url = "%s"\n' "$url" | curl --silent --show-error --fail --max-time 60 --retry 3 --retry-all-errors \
+            --request POST --header "X-GitHub-Event: push" --header "Content-Type: application/json" \
+            --data @"$RUNNER_TEMP/payload.json" --output /dev/null --config -
+          echo "COPR build of $SHA started: https://copr.fedorainfracloud.org/coprs/aclater/chiltuipa/builds/"
