@@ -94,6 +94,14 @@ The rpm and deb version uses Chilpa's own profile, so it shares the library, the
 
 Settings, playlists, folders, genres, ratings and translations are not there. It plays, searches, queues and shows covers; it is not a replacement for Chilpa.
 
+## Built the way Chilpa is built
+
+Chiltuipa is developed by Chilpa's own rules for structure, style, tests and texts. **The rule is that whatever is added drops into Chilpa as it is:** what a feature does lives in a crate of its own without any terminal code, uses the same dependencies, and reaches the engine only through `chilpa-api`; the terminal part stays separate.
+
+Code that does not fit into Chilpa without rework is a bug, and [is reported](https://github.com/aclater/chiltuipa/issues?q=label%3Adrop-in) like any other. Today most of the code is still one crate with its own terminal dependencies, so this describes where the project is going, not where it is. The code is MIT, as Chilpa's is.
+
+The rules are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). The places where the code differs are listed in [docs/conventions-deviations.md](docs/conventions-deviations.md) and tracked as issues with the `drop-in` label.
+
 ## How it is tested
 
 - **Every package is installed and used before it is published:** on a fresh Fedora, Debian or Ubuntu system it starts, plays through Chilpa's engine, and is removed again without leaving anything behind.
