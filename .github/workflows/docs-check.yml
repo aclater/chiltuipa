@@ -4,6 +4,7 @@
 #   - links of the Markdown files (lychee, .lychee.toml): relative links and anchors (offline,
 #     required), and the https links (online, informative: third-party sites flake)
 #   - changelog fragments (changelog/, .github/scripts/changelog.sh): well formed, advisory rule for a PR
+#   - test plan rows (docs/test-plan.d/, .github/scripts/test-plan.sh): well formed, the table is assembled
 #   - unused dependencies (cargo-shear, which reads the workspace and also finds unused
 #     [workspace.dependencies] entries)
 name: docs-check
@@ -121,3 +122,17 @@ jobs:
           git diff --name-only "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/files.txt"
           jq -r '.pull_request.title, (.pull_request.body // "")' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/text.txt"
           .github/scripts/changelog.sh pr --files "$RUNNER_TEMP/files.txt" --text "$RUNNER_TEMP/text.txt" --advisory
+
+  # Read-only: validates the row files and that docs/test-plan.md is their assembled table.
+  test-plan:
+    name: test plan rows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the tool passes its own tests
+        run: .github/scripts/tests/test-plan-test.sh
+      - name: the rows are well formed and the table is assembled from them
+        run: .github/scripts/test-plan.sh check

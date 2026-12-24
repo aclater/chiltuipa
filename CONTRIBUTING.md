@@ -21,7 +21,8 @@ Chiltuipa is an independent project, not part of Chilpa. Faults in Chilpa itself
 - Start from a user scenario: what someone sees or does, and what should happen. The pull
   request template asks for it, and for the tests that show it.
 - Every change has tests, or says why it has none. [docs/test-plan.md](docs/test-plan.md) says
-  what is tested today and what is only planned.
+  what is tested today and what is only planned; a row is a file in `docs/test-plan.d/`, and
+  `.github/scripts/test-plan.sh assemble` rewrites the table (never edit the table by hand).
 - Update the README and the docs in the same pull request where the change needs it, and add a
   fragment `changelog/<number>-<slug>.md` (see [releasing](docs/releasing.md#changelog-fragments)) for
   what a user can notice. Do not edit `CHANGELOG.md` in a change.
