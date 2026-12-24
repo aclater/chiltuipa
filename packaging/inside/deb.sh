@@ -43,10 +43,9 @@ Replaces: chilpa-tui
 Conflicts: chilpa-tui
 Provides: chilpa-tui
 Homepage: https://github.com/aclater/chiltuipa
-Description: unofficial terminal frontend for Chilpa (unfinished prototype)
- An unofficial, unfinished prototype of a terminal frontend for the Chilpa
- music player, written with AI agents. It is not made or endorsed by the
- Chilpa project. It has its own program name, chiltuipa, and shares no
+Description: terminal interface for the Chilpa music player
+ Chilpa in a terminal: library, search, queue and playback.
+ An independent project, not part of Chilpa. It has its own program name, chiltuipa, and shares no
  file with the Chilpa packages.
 EOT
 find $root -type d -exec chmod 755 {} +

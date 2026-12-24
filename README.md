@@ -1,17 +1,18 @@
 # chiltuipa
 
-**This is an unofficial, unfinished prototype, written with AI agents (see MODELS.md). It is not made or endorsed by the Chilpa project. Problems with it go to this repository, not to Chilpa.**
+**Chilpa in your terminal: your library, your music servers and your plugins, with vi keys and real album covers.**
+
+Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open an issue here](https://github.com/aclater/chiltuipa/issues).
 
 ![An album page of chiltuipa in the kitty terminal: the track list on the left, the cover in full resolution on the right, and the playing track with its format at the bottom](docs/chiltuipa-kitty.png)
 
 *An album page in kitty. Terminals without a picture protocol draw the cover with coloured characters.*
 
-The name is Chilpa with a tui inside (it was called chilpa-tui before). A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github.com/vicrodh/chilpa), a music player under the MIT licence. It is built on Chilpa's `chilpa-api` crate and on nothing else of Chilpa's. It exists to find out whether the idea holds. The Chilpa copyright line and licence text are kept in `LICENSE`.
+The name is Chilpa with a tui inside (it was called chilpa-tui before). A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github.com/vicrodh/chilpa), a music player under the MIT licence. It is built on Chilpa's `chilpa-api` crate and on nothing else of Chilpa's. The Chilpa copyright line and licence text are kept in `LICENSE`.
 
 - `chiltuipa/`: the crate. It belongs in Chilpa's workspace as `crates/chiltuipa`.
 - `patches/`: the whole change to Chilpa: one line in the workspace's member list, and the lock file.
 - `packaging/`: the recipes for the .deb, .rpm and Flatpak, and the script that builds them.
-- `MODELS.md`: which models wrote it.
 
 ## Install
 
@@ -91,7 +92,16 @@ The rpm and deb version uses Chilpa's own profile, so it shares the library, the
 
 Settings, playlists, folders, genres, ratings and translations are not there. It plays, searches, queues and shows covers; it is not a replacement for Chilpa.
 
-## What is not tested
+## How it is tested
+
+- **Every package is installed and used before it is published:** on a fresh Fedora, Debian or Ubuntu system it starts, plays through Chilpa's engine, and is removed again without leaving anything behind.
+- **The sound is compared bit for bit** with the source file in each of those runs (the first two seconds of a track).
+- **The interface is tested in a real pseudo-terminal:** keys in all three keymaps, album pages, search, queue, small windows, no colours.
+- **Next, in progress ([#30](https://github.com/aclater/chiltuipa/issues/30)):** full checks on every change on x86-64 and ARM, fuzzing of everything that comes from outside, memory and leak checks, libraries with 100,000 tracks, and two independent reviews per change.
+
+Chiltuipa is built with AI agents; [MODELS.md](MODELS.md) lists which model did what.
+
+## What still needs testing
 
 - Most sound cards. It has played on one laptop with Fedora through PipeWire (shared with other programs). Exclusive output, external converters (DACs) and native DSD are untested; the packages' own tests play to Chilpa's file output and compare it with the source file.
 - Large libraries, beyond first use with one. The tests use a small synthetic library.

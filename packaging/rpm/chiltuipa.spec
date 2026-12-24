@@ -3,7 +3,7 @@
 Name:           chiltuipa
 Version:        0.1.0
 Release:        2%{?dist}
-Summary:        Unofficial terminal interface for Chilpa (unfinished prototype)
+Summary:        Terminal interface for the Chilpa music player
 License:        %{crate_licenses}
 URL:            https://github.com/aclater/chiltuipa
 Obsoletes:      chilpa-tui < 0.1.1
@@ -15,9 +15,8 @@ Source3:        THIRD-PARTY-LICENSES.txt
 Source4:        README.md
 
 %description
-An unofficial, unfinished prototype of a terminal interface for the Chilpa
-music player, written with AI agents. It is not made or endorsed by the
-Chilpa project. It has its own program name, chiltuipa, and shares no file
+Chilpa in a terminal: library, search, queue and playback.
+An independent project, not part of Chilpa. It has its own program name, chiltuipa, and shares no file
 with the Chilpa packages.
 
 %prep
