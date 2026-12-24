@@ -42,6 +42,7 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | Crate | What it does |
 | --- | --- |
 | `chilpa-copies` | The copies of an album (formats, resolutions, rips, an SACD image with its files) as one entry, and the best copy by a written rule. Plain data, no terminal code, no dependency (only `proptest` for its tests, see [dependencies](dependencies.md)); [README](../chilpa-copies/README.md). The terminal part that shows it comes after the split of `app.rs`. It carries no user-visible text, so no `.po` msgid comes with it. |
+| `chilpa-mix` | A playlist from one song: scores the library against a seed from tags and play history and returns songs with a reason each; deterministic, no server asked. No terminal code, no dependency (only `proptest` for its tests); [rules](more-like-this.md). It carries English reason text and the same reasons as data; the terminal part words them through `chilpa_i18n` and brings the `.po` msgids. |
 
 A core crate is copied into Chilpa by `setup.sh` and added to the workspace and to `tools/lint/arquitectura` by the patch in `patches/`.
 

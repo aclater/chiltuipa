@@ -10,4 +10,5 @@ cp -r "$here/chilpa-copies" crates/chilpa-copies
 cp -r "$here/chilpa-resume" crates/chilpa-resume
 cp -r "$here/chilpa-media" crates/chilpa-media
 cp -r "$here/chilpa-remote" crates/chilpa-remote
+cp -r "$here/chilpa-mix" crates/chilpa-mix
 echo "ready: cargo build --release -p chiltuipa"

@@ -1,0 +1,119 @@
+//! A small synthetic library with known groups. The groups overlap on purpose:
+//! two share a genre, two share the years, so no single tag separates them.
+
+use chilpa_mix::{mix, Context, Options, Track};
+
+struct Group {
+    name: &'static str,
+    genres: &'static [&'static str],
+    year: u16,
+}
+
+const GROUPS: [Group; 5] = [
+    Group { name: "bebop", genres: &["Jazz", "Bebop"], year: 1957 },
+    Group { name: "fusion", genres: &["Jazz", "Fusion"], year: 1975 },
+    Group { name: "hardrock", genres: &["Rock", "Hard Rock"], year: 1975 },
+    Group { name: "ambient", genres: &["Electronic", "Ambient"], year: 1996 },
+    Group { name: "baroque", genres: &["Classical", "Baroque"], year: 1957 },
+];
+
+const ARTISTS_PER_GROUP: i64 = 4;
+const ALBUMS_PER_ARTIST: i64 = 3;
+const TRACKS_PER_ALBUM: i64 = 3;
+
+fn group_of(id: i64) -> usize {
+    (id / 1000) as usize
+}
+
+fn library() -> Vec<Track> {
+    let mut v = Vec::new();
+    for (g, grp) in GROUPS.iter().enumerate() {
+        let mut n = 0;
+        for a in 0..ARTISTS_PER_GROUP {
+            for b in 0..ALBUMS_PER_ARTIST {
+                for _ in 0..TRACKS_PER_ALBUM {
+                    v.push(Track {
+                        id: g as i64 * 1000 + n,
+                        title: format!("{} song {n}", grp.name),
+                        artist: format!("{} artist {a}", grp.name),
+                        album: format!("{} album {a}-{b}", grp.name),
+                        genres: grp.genres.iter().map(|s| s.to_string()).collect(),
+                        year: grp.year + ((a + b) % 4) as u16,
+                        ..Track::default()
+                    });
+                    n += 1;
+                }
+            }
+        }
+    }
+    v
+}
+
+fn precision(seed: i64, variation: u64, ctx: &Context) -> (usize, usize) {
+    let lib = library();
+    let opts = Options { len: 8, variation, ..Options::default() };
+    let m = mix(seed, &lib, ctx, &opts).unwrap();
+    let rest = &m.picks[1..];
+    let hits = rest.iter().filter(|p| group_of(p.id) == group_of(seed)).count();
+    (hits, rest.len())
+}
+
+#[test]
+fn every_group_keeps_together_from_tags_alone() {
+    for g in 0..GROUPS.len() as i64 {
+        for variation in [0, 7, 99] {
+            let (hits, n) = precision(g * 1000 + 4, variation, &Context::default());
+            assert_eq!(n, 7, "group {g}: a full list (the caps leave seven besides the seed)");
+            assert_eq!(hits, n, "group {g}, variation {variation}: every song is of the seed's group");
+        }
+    }
+}
+
+#[test]
+fn better_than_chance_and_than_the_same_genre_shuffled() {
+    // Chance is one in five. "Same first genre, shuffled" puts bebop and fusion
+    // (both Jazz) at one in two. Here the whole list is of the group.
+    let (hits, n) = precision(4, 0, &Context::default());
+    assert!(hits * 10 >= n * 9);
+}
+
+#[test]
+fn the_two_jazz_groups_are_told_apart_by_the_years() {
+    let lib = library();
+    let m = mix(4, &lib, &Context::default(), &Options { len: 8, ..Options::default() }).unwrap();
+    assert!(m.picks.iter().all(|p| group_of(p.id) == 0));
+}
+
+#[test]
+fn history_pulls_a_song_in_that_tags_do_not() {
+    let lib = library();
+    // A rock song the listener always plays after the seed (a bebop song) is worth
+    // 24 points by history alone, under the bar of 25, so it stays out.
+    let mut ctx = Context::default();
+    ctx.played_together.insert(2004, 3);
+    let m = mix(4, &lib, &ctx, &Options { len: 25, ..Options::default() }).unwrap();
+    assert!(!m.picks.iter().any(|p| p.id == 2004));
+    // With a lower bar the same history brings it, with the reason.
+    let m = mix(4, &lib, &ctx, &Options { len: 25, min_score: 20, ..Options::default() }).unwrap();
+    let p = m.picks.iter().find(|p| p.id == 2004).expect("in the list");
+    assert!(p.reason.starts_with("Played together 3 times"), "{}", p.reason);
+}
+
+#[test]
+fn a_similar_artist_from_a_plug_in_counts() {
+    let lib = library();
+    let ctx = Context { similar_artists: vec!["Ambient Artist 1".into()], ..Context::default() };
+    let m = mix(4, &lib, &ctx, &Options { len: 25, min_score: 25, ..Options::default() }).unwrap();
+    // Similar artist alone is 25 points: the ambient artist's songs come in.
+    let p = m.picks.iter().find(|p| group_of(p.id) == 3).expect("an ambient song");
+    assert_eq!(p.reason, "Similar artist");
+}
+
+#[test]
+fn every_pick_says_why() {
+    let lib = library();
+    let m = mix(4, &lib, &Context::default(), &Options { len: 50, ..Options::default() }).unwrap();
+    assert_eq!(m.picks[0].reason, "The song you started from");
+    assert!(m.picks.iter().all(|p| !p.reason.is_empty() && !p.why.is_empty()));
+    assert!(m.picks[1].reason.starts_with("Same"), "{}", m.picks[1].reason);
+}

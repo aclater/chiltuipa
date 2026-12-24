@@ -42,6 +42,7 @@ by hand, with their "since" text.
 ## Then: a complete player
 
 - [ ] Playlists, ratings and an editable queue ([#12](https://github.com/aclater/chiltuipa/issues/12), [#15](https://github.com/aclater/chiltuipa/issues/15), [#16](https://github.com/aclater/chiltuipa/issues/16))
+- [ ] A playlist from one song, with the reason for every song: the rules and the crate `chilpa-mix` are written; the key, the screen and the sound part are not (part of [#143](https://github.com/aclater/chiltuipa/issues/143))
 - [ ] Folders, genres, years and composers ([#13](https://github.com/aclater/chiltuipa/issues/13), [#14](https://github.com/aclater/chiltuipa/issues/14))
 - [ ] Settings, plugins and music servers from inside the program ([#11](https://github.com/aclater/chiltuipa/issues/11), [#19](https://github.com/aclater/chiltuipa/issues/19), [#20](https://github.com/aclater/chiltuipa/issues/20))
 - [ ] Lyrics that follow the song, and everything about a track or album ([#21](https://github.com/aclater/chiltuipa/issues/21), [#22](https://github.com/aclater/chiltuipa/issues/22))

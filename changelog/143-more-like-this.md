@@ -1,0 +1,2 @@
+type: Added
+`chilpa-mix`, a playlist from one song (part of #143): scores the library against a seed from tags (artist, album, genre, year) and play history (played together, likes, ratings, recent plays), gives every song a reason in plain words, keeps to caps per artist and album, leaves out copies of one recording, spoken and silent tracks, and songs played a short while ago. The same input gives the same list. The rules are in docs/more-like-this.md. Music servers are not asked. Nothing uses it yet; the key and the screen come in a later change.
