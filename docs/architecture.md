@@ -29,6 +29,14 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | `editions.rs` | Tells apart editions of one record that sit in the same folder (by folder, format and a track that comes again with another length), so a list does not play songs twice. |
 | `config.rs` | The program's own settings, `key = value` a line, in its own folder. |
 
+## Other crates
+
+| Crate | What it does |
+| --- | --- |
+| `chilpa-copies` | The copies of an album (formats, resolutions, rips, an SACD image with its files) as one entry, and the best copy by a written rule. Plain data, no terminal code, no dependency (only `proptest` for its tests, see [dependencies](dependencies.md)); [README](../chilpa-copies/README.md). The terminal part that shows it comes after the split of `app.rs`. It carries no user-visible text, so no `.po` msgid comes with it. |
+
+A core crate is copied into Chilpa by `setup.sh` and added to the workspace and to `tools/lint/arquitectura` by the patch in `patches/`.
+
 ## Invariants
 
 1. **Tag text does not steer the terminal.** Titles, artists, album names and file names are cut
