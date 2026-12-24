@@ -11,9 +11,13 @@ use crate::keys;
 use crate::term::Terminal;
 use chilpa_api::navigation::{Route, Screen, Tabs};
 use chilpa_api::format::clock;
-use chilpa_api::{Album, Artist, Chilpa, Filter, Marks, Pressed, QueryWorker, Repeat, Scope, TrackEntry, TrackRow, VolumeView};
+use chilpa_api::{Chilpa, Filter, Marks, Pressed, QueryWorker, Repeat, Scope, TrackEntry, VolumeView};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
+mod state;
+
+pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
+
 use std::collections::HashMap;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -24,118 +28,6 @@ const KEYMAP: &str = "ui.keys.keymap";
 const PAGE: usize = 128;
 /// The command words that are this window's own.
 const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "q", "qa", "quit", "tabclose"];
-
-/// What a page of the window lists. Long lists hold ids and read their rows
-/// as they are shown.
-#[derive(Default)]
-pub enum Rows {
-    #[default]
-    Loading,
-    Albums(Vec<i64>),
-    Artists(Vec<Artist>),
-    Tracks(Vec<i64>),
-    /// A record, a search or a queue: rows with headings, and a key each
-    /// where the facade gave one.
-    Mixed(Vec<Item>),
-    Failed(String),
-}
-
-// Made a screenful at a time and dropped with the frame.
-#[allow(clippy::large_enum_variant)]
-#[derive(Clone, Debug)]
-pub enum Item {
-    Heading(String),
-    Album(Album),
-    Artist(Artist),
-    Track { row: TrackRow, key: String },
-    /// A result of a source, by its place among the results.
-    Hit { at: usize, title: String, detail: String, playable: bool },
-    /// One edition of a record, when it has several: opens that edition alone.
-    Edition { album_id: i64, part: usize, label: String, detail: String },
-}
-
-impl Rows {
-    pub fn len(&self) -> usize {
-        match self {
-            Rows::Loading | Rows::Failed(_) => 0,
-            Rows::Albums(ids) | Rows::Tracks(ids) => ids.len(),
-            Rows::Artists(artists) => artists.len(),
-            Rows::Mixed(items) => items.len(),
-        }
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-}
-
-#[derive(Default)]
-pub struct Page {
-    pub rows: Rows,
-    pub cursor: usize,
-    /// The first row on screen.
-    pub top: usize,
-    albums: HashMap<usize, Vec<Album>>,
-    tracks: HashMap<usize, Vec<Option<TrackRow>>>,
-}
-
-/// The line at the bottom while a command is typed.
-#[derive(Default)]
-pub struct CommandLine {
-    pub text: String,
-    pub at: usize,
-    pub error: String,
-    pub choices: Vec<String>,
-    pub choice: Option<usize>,
-    history: Vec<String>,
-    history_at: usize,
-    draft: String,
-}
-
-pub struct Menu {
-    pub entries: Vec<(String, String)>,
-    pub cursor: usize,
-    path: String,
-    album_id: i64,
-    artist: String,
-}
-
-/// A text over the page: the keys, or the help of the command line.
-pub struct Sheet {
-    pub title: String,
-    pub lines: Vec<(String, String)>,
-    pub top: usize,
-}
-
-/// The transport as it is drawn, copied from the facade on each tick.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Playing {
-    pub path: String,
-    pub title: String,
-    pub artist: String,
-    pub album: String,
-    pub artwork: String,
-    pub playing: bool,
-    pub paused: bool,
-    pub live: bool,
-    pub seconds: f64,
-    pub total: f64,
-    /// The file's format, and what the device was opened with.
-    pub source: String,
-    pub output: String,
-    pub bit_perfect: bool,
-    pub index: usize,
-    pub count: usize,
-    pub error: String,
-}
-
-/// What the output did to the samples, in the facade's words.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Verdict {
-    pub status: String,
-    pub summary: String,
-    pub processing: String,
-}
 
 type Loaded = (u64, Rows);
 
@@ -1383,29 +1275,6 @@ impl App {
             lines.push((row.shown, said));
         }
         self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0 });
-    }
-}
-
-impl Page {
-    fn move_to(&mut self, to: usize, direction: isize) {
-        self.cursor = to.min(self.rows.len().saturating_sub(1));
-        self.settle(direction);
-    }
-
-    /// Off a heading: on in that direction, or back when there is nothing.
-    fn settle(&mut self, direction: isize) {
-        let Rows::Mixed(items) = &self.rows else { return };
-        let stands = |at: usize| items.get(at).is_some_and(|item| !matches!(item, Item::Heading(_)));
-        for direction in [direction, -direction] {
-            let mut at = self.cursor as isize;
-            while at >= 0 && (at as usize) < items.len() {
-                if stands(at as usize) {
-                    self.cursor = at as usize;
-                    return;
-                }
-                at += direction;
-            }
-        }
     }
 }
 
