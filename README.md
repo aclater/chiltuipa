@@ -22,7 +22,7 @@ A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github
 
 ## Install
 
-On Fedora 45 (x86_64 and aarch64), use the COPR repository. It has a new build of every change that passed the checks, so `sudo dnf update` keeps chiltuipa current:
+On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build of every change that passed the checks, so `sudo dnf update` keeps chiltuipa current:
 
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa

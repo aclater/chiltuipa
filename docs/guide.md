@@ -27,10 +27,12 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 
 No. The player engine is inside chiltuipa. Install the package and run `chiltuipa`.
 
-On Fedora 45 the package comes from COPR, and `sudo dnf update` then keeps it current:
+On Fedora 44 and 45 (x86_64) the package comes from COPR, and `sudo dnf update` then keeps it current. I ran these two commands in fresh Fedora 44 and Fedora 45 containers:
 
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
+
+`dnf copr enable` asks you to confirm, because COPR is not part of Fedora. The packages are signed: the repository file sets `gpgcheck=1` with the key of the COPR project, and dnf may ask you to confirm that key at the first install.
 
 The other systems download the file of their system, see the [README](../README.md#install).
 
