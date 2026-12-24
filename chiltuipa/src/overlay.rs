@@ -264,11 +264,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let (real, own) = (root.join("real.conf"), root.join("own.conf"));
-        std::fs::write(&real, "playback.volume = 1\nui.tabs = [desktop]\nlibrary.scanPolicies = {\"/m\":\"startup\"}\nplayback.gapless = true\n").unwrap();
-        std::fs::write(&own, "ui.tabs = [mine]\nplayback.volume = old\n").unwrap();
+        std::fs::write(&real, "playback.crossfade = 1\nplayback.volume = 100\nui.tabs = [desktop]\nlibrary.scanPolicies = {\"/m\":\"startup\"}\nplayback.gapless = true\n").unwrap();
+        std::fs::write(&own, "ui.tabs = [mine]\nplayback.crossfade = old\nplayback.volume = 7\n").unwrap();
         settings(&real, &own).unwrap();
         let text = std::fs::read_to_string(&own).unwrap();
-        assert!(text.contains("playback.volume = 1") && text.contains("playback.gapless = true"), "{text}");
+        assert!(text.contains("playback.crossfade = 1") && text.contains("playback.gapless = true"), "{text}");
+        assert!(text.contains("playback.volume = 7") && !text.contains("playback.volume = 100"), "the volume is the program's own (#208): {text}");
         assert!(text.contains("ui.tabs = [mine]") && !text.contains("desktop"), "{text}");
         assert!(!text.contains("scanPolicies"), "a scan is not scheduled from here: {text}");
         // Chilpa's file is not touched.
