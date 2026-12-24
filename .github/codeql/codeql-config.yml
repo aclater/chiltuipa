@@ -1,0 +1,7 @@
+# CodeQL configuration for .github/workflows/codeql.yml.
+name: chiltuipa code scanning
+queries:
+  - uses: security-extended
+paths-ignore:
+  # Test code builds fixtures; findings there are noise, not exposure.
+  - chiltuipa/tests
