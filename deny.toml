@@ -8,13 +8,9 @@ all-features = true
 version = 2
 yanked = "deny"
 # Advisories in versions that Chilpa's own Cargo.lock holds (we start from it,
-# see docs/dependencies.md) and that cannot be moved inside the version range
-# chilpa-api asks for: wasmtime 49 (needs 50.0.4 or later), zip 8 (needs 9),
-# rusqlite 0.40 with libsqlite3-sys 0.38 (needs 0.39), quick-xml 0.38 (a
-# dependency of a dependency), and the unmaintained paste, zbus_names and
-# zvariant. chiltuipa itself reads no zip file, runs no plugin and opens no
-# network connection of its own; the exposure is through chilpa-api and is
-# tracked in issue #33. Every line is removed when the pin moves.
+# see docs/dependencies.md) and that cannot move inside the version range
+# chilpa-api asks for. They wait for a newer chilpa-api. Each line is removed
+# when the pin moves; the list is reviewed with every move of the pin.
 ignore = [
     "RUSTSEC-2024-0436",
     "RUSTSEC-2026-0194",
