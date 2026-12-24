@@ -1,0 +1,307 @@
+# A release: a tag vX.Y.Z-rc.N (release candidate, prerelease), vX.Y.Z-demo.N (demo
+# prerelease) or vX.Y.Z (final). Everything is built and proved before anything is
+# published, and the publishing job is the last one. docs/releasing.md describes the
+# rules. On a pull request that changes this workflow it runs everything but the
+# publishing (a dry run, as a release candidate).
+#   rc      builds, proves, publishes a prerelease.
+#   final   publishes only if a release candidate of the same version was published and
+#           the commit differs from it in version lines only (.github/scripts/rc-gate.sh).
+#   demo    builds, proves and publishes a prerelease; no candidate is needed.
+# The deep tests (nightly.yml) are not called yet: there is no such workflow on main.
+# TODO: when nightly.yml has a workflow_call, add it as a job and make "publish" need it.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/packages.yml
+      - .github/scripts/release-notes.sh
+      - .github/scripts/rc-gate.sh
+      - .github/scripts/tested-*.sh
+      - .github/scripts/roadmap-*.sh
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  # Systems of the install proofs; the rpm on Fedora, the deb and the archive on Debian and Ubuntu.
+  PROOFS: >-
+    [{"name":"rpm","kind":"rpm","system":"Fedora 45","image":"registry.fedoraproject.org/fedora:45"},
+     {"name":"deb","kind":"deb","system":"Debian 13","image":"docker.io/library/debian:13"},
+     {"name":"deb","kind":"deb","system":"Ubuntu 24.04","image":"docker.io/library/ubuntu:24.04"},
+     {"name":"tar.gz","kind":"tarrpm","system":"Fedora 45","image":"registry.fedoraproject.org/fedora:45"},
+     {"name":"tar.gz","kind":"tardeb","system":"Debian 13","image":"docker.io/library/debian:13"},
+     {"name":"tar.gz","kind":"tardeb","system":"Ubuntu 24.04","image":"docker.io/library/ubuntu:24.04"}]
+
+jobs:
+  setup:
+    name: tag, version and rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.v.outputs.sha }}
+      short: ${{ steps.v.outputs.short }}
+      tag: ${{ steps.v.outputs.tag }}
+      kind: ${{ steps.v.outputs.kind }}
+      version: ${{ steps.v.outputs.version }}
+      roadmap_version: ${{ steps.v.outputs.roadmap_version }}
+      release: ${{ steps.v.outputs.release }}
+      previous: ${{ steps.v.outputs.previous }}
+      publish: ${{ steps.v.outputs.publish }}
+      proofs: ${{ steps.v.outputs.proofs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          sha=${PR_SHA:-$(git rev-parse HEAD)}
+          crate=$(sed -n 's/^version = "\(.*\)"/\1/p' chiltuipa/Cargo.toml | head -1)
+          if [ "$EVENT" = push ]; then
+            tag=$REF_NAME; publish=true
+          else
+            # A dry run on a pull request: a candidate of the crate's version, published nowhere.
+            tag="v$crate-rc.0"; publish=false
+          fi
+          if [[ $tag =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-rc\.([0-9]+)$ ]]; then
+            kind=rc; base=${BASH_REMATCH[1]}; release=1; roadmap_version=$base
+          elif [[ $tag =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-demo\.([0-9]+)$ ]]; then
+            # The demo packages count their release number one below the demo number
+            # (demo.3 is 0.1.0-2), as the first two did.
+            kind=demo; base=${BASH_REMATCH[1]}; release=$(( BASH_REMATCH[2] - 1 )); roadmap_version="$base-demo.${BASH_REMATCH[2]}"
+          elif [[ $tag =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            kind=final; base=${BASH_REMATCH[1]}; release=1; roadmap_version=$base
+          else
+            echo "::error::the tag $tag is not vX.Y.Z, vX.Y.Z-rc.N or vX.Y.Z-demo.N"; exit 1
+          fi
+          [ "$base" = "$crate" ] || { echo "::error::the tag says $base, chiltuipa/Cargo.toml says $crate"; exit 1; }
+          # The release before this one (final or demo, never a candidate).
+          previous=$(git tag --merged "$sha" -l 'v*' --sort=-v:refname | grep -v -- '-rc\.' | grep -vxF "$tag" | head -1)
+          test -n "$previous"
+          if [ "$kind" = final ] && [ "$publish" = true ]; then
+            rc=$(git tag -l "v$base-rc.*" --sort=-v:refname | head -1)
+            [ -n "$rc" ] || { echo "::error::no release candidate v$base-rc.N: a final tag needs a published one first"; exit 1; }
+            state=$(gh release view "$rc" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"')
+            [ "$state" = "false true" ] || { echo "::error::the release candidate $rc was not published (state: $state)"; exit 1; }
+            .github/scripts/rc-gate.sh "$rc" "$sha" "$base"
+          fi
+          {
+            echo "sha=$sha"
+            echo "short=$(git rev-parse --short=8 "$sha")"
+            echo "tag=$tag"
+            echo "kind=$kind"
+            echo "version=$base"
+            echo "roadmap_version=$roadmap_version"
+            echo "release=$release"
+            echo "previous=$previous"
+            echo "publish=$publish"
+            echo "proofs=$(printf '%s' "$PROOFS" | jq -c .)"
+          } >> "$GITHUB_OUTPUT"
+          echo "$kind $tag: version $base-$release, previous release $previous, publish $publish"
+
+  roadmap:
+    name: roadmap in step with the code
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read # the state of the issues on the roadmap
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: git checkout --detach "$SHA"
+        env:
+          SHA: ${{ needs.setup.outputs.sha }}
+      - name: tests of the checkers
+        run: |
+          .github/scripts/tests/roadmap-check-test.sh
+          .github/scripts/tests/rc-gate-test.sh
+          .github/scripts/tests/tested-block-test.sh >/dev/null
+      - name: the roadmap
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.setup.outputs.roadmap_version }}
+          PREVIOUS: ${{ needs.setup.outputs.previous }}
+        run: .github/scripts/roadmap-release.sh "$VERSION" "$PREVIOUS"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.1
+        with:
+          name: roadmap-notes
+          path: roadmap-notes.txt
+          retention-days: 3
+          if-no-files-found: error
+
+  rpm:
+    name: rpm
+    needs: [setup, roadmap]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/packages.yml # zizmor: ignore[self-repository]
+    with:
+      part: rpm
+      sha: ${{ needs.setup.outputs.sha }}
+      short: ${{ needs.setup.outputs.short }}
+      version: ${{ needs.setup.outputs.version }}
+      release: ${{ needs.setup.outputs.release }}
+      proofs: "[]"
+
+  deb:
+    name: deb
+    needs: [setup, rpm]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/packages.yml # zizmor: ignore[self-repository]
+    with:
+      part: deb
+      sha: ${{ needs.setup.outputs.sha }}
+      short: ${{ needs.setup.outputs.short }}
+      version: ${{ needs.setup.outputs.version }}
+      release: ${{ needs.setup.outputs.release }}
+      proofs: "[]"
+
+  flatpak:
+    name: flatpak
+    needs: [setup, rpm]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/packages.yml # zizmor: ignore[self-repository]
+    with:
+      part: flatpak
+      sha: ${{ needs.setup.outputs.sha }}
+      short: ${{ needs.setup.outputs.short }}
+      version: ${{ needs.setup.outputs.version }}
+      release: ${{ needs.setup.outputs.release }}
+      proofs: "[]"
+
+  prove:
+    name: prove
+    needs: [setup, rpm, deb]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/packages.yml # zizmor: ignore[self-repository]
+    with:
+      part: prove
+      sha: ${{ needs.setup.outputs.sha }}
+      short: ${{ needs.setup.outputs.short }}
+      version: ${{ needs.setup.outputs.version }}
+      release: ${{ needs.setup.outputs.release }}
+      proofs: ${{ needs.setup.outputs.proofs }}
+
+  sbom:
+    name: SBOM
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      SHA: ${{ needs.setup.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git fetch --depth 1 origin "$SHA" && git checkout --detach "$SHA"
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b  # v2.91.7
+        with:
+          tool: cargo-cyclonedx
+      # The list of crates of the build that is shipped: Chilpa at the pinned commit with the
+      # crate in it, and Chilpa's lock.
+      - run: .github/scripts/prepare-chilpa.sh build
+      - run: ./setup.sh build/chilpa
+      - name: cargo cyclonedx
+        run: |
+          set -eu
+          cd build/chilpa
+          cargo cyclonedx --manifest-path crates/chiltuipa/Cargo.toml --format json --override-filename chiltuipa
+          cp crates/chiltuipa/chiltuipa.cdx.json "$GITHUB_WORKSPACE/chiltuipa.cdx.json"
+          jq -e '.components | length > 0' "$GITHUB_WORKSPACE/chiltuipa.cdx.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.1
+        with:
+          name: sbom
+          path: chiltuipa.cdx.json
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    name: publish
+    if: needs.setup.outputs.publish == 'true'
+    needs: [setup, roadmap, rpm, deb, prove, flatpak, sbom]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # the release and its files
+      id-token: write # the signature of the provenance attestation
+      attestations: write # stores the provenance attestation
+      actions: read # the job records for "Tested before release"
+      pull-requests: read # the reviews recorded on the merged pull requests
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ needs.setup.outputs.sha }}
+      TAG: ${{ needs.setup.outputs.tag }}
+      KIND: ${{ needs.setup.outputs.kind }}
+      VERSION: ${{ needs.setup.outputs.version }}
+      RELEASE: ${{ needs.setup.outputs.release }}
+      PREVIOUS: ${{ needs.setup.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: git checkout --detach "$SHA"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          path: dl
+      - name: files, checksums
+        run: |
+          set -euo pipefail
+          . packaging/version.sh
+          mkdir stage
+          cp dl/rpm-out/chiltuipa-x86_64.rpm "stage/$RPM_FILE"
+          cp dl/deb-out/chiltuipa_amd64.deb "stage/$DEB_FILE"
+          cp dl/deb-out/chiltuipa-x86_64-linux.tar.gz "stage/$TAR_FILE"
+          cp dl/flatpak-out/chiltuipa-x86_64.flatpak "stage/$FLATPAK_FILE"
+          cp dl/sbom/chiltuipa.cdx.json stage/
+          (cd stage && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+      - name: tested before release, counted from the job records
+        run: |
+          set -euo pipefail
+          .github/scripts/tested-collect.sh "$SHA" "$GITHUB_RUN_ID" "$PREVIOUS" tested
+          .github/scripts/tested-block.sh tested/run.json tested/jobs.json tested/prs.json tested/logs > tested.md
+          cat tested.md
+      - name: release text
+        run: .github/scripts/release-notes.sh "$TAG" "$KIND" dl/roadmap-notes/roadmap-notes.txt tested.md stage/SHA256SUMS "$GITHUB_REPOSITORY" > notes.md
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: stage/*
+      - name: publish
+        run: |
+          set -euo pipefail
+          flags=()
+          [ "$KIND" = final ] || flags=(--prerelease --latest=false)
+          # A draft first, so that the page appears with all its files at once.
+          gh release create "$TAG" stage/* --verify-tag --draft "${flags[@]}" --title "chiltuipa $TAG" --notes-file notes.md
+          gh release edit "$TAG" --draft=false "${flags[@]}"
+      - name: the published files are the checked files
+        run: |
+          set -euo pipefail
+          mkdir verify
+          gh release download "$TAG" --dir verify
+          (cd verify && sha256sum -c SHA256SUMS)

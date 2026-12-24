@@ -1,22 +1,36 @@
 # Releasing
 
-What a release is, and how it is made. Where a step has no workflow yet, it says so: today the
-packages are built and proved by hand with `packaging/build.sh` and the proof scripts, and
-published as GitHub prereleases. Everything marked planned is not done by anything.
+What a release is, and how it is made. There are two ways, and this page says which one is used:
+
+- **The release workflow** (`.github/workflows/release.yml`, on a tag): builds the four packages,
+  proves each in fresh containers, checks the roadmap, and publishes. The way to use for a release
+  once a release candidate has gone through it; until then the by-hand way below is the one used. A dry run happens on pull
+  requests that change it, so a failure there is the workflow's and not the release's.
+- **By hand, as `v0.1.0-demo.3` was made** (the fallback, kept working): `packaging/build.sh` builds
+  the rpm, deb and Flatpak on one machine in podman, `packaging/prove.sh` and `prove-flatpak.sh`
+  prove them, and the files go on a GitHub prerelease with `gh release create`. Every script of
+  the workflow also works from a shell, so nothing is lost if the workflow fails.
+
+Besides, `preview.yml` builds the same packages after every green merge to main and puts them
+under fixed names on the one rolling prerelease `preview`; it is for testing the newest main, not a
+release.
 
 ## Steps
 
-1. **Version.** The crate version and the package versions (`packaging/`) are set, the README's
-   install table and `CHANGELOG.md` name it, and `Unreleased` becomes the new version with a date.
-2. **Candidate.** An annotated tag `vX.Y.Z-rc.N` on a commit of `main` builds a candidate: the
-   rpm, deb, Flatpak and plain archive, and the checks below. (planned: a tag workflow. Today
-   `packaging/build.sh` builds the rpm, deb and Flatpak on one machine, in podman; the plain
-   archive is made by `packaging/inside/deb.sh` in the same run as the deb.)
-3. **Release.** After the candidate passes everything, the release is the same commit with a tag
-   `vX.Y.Z`. Only the version lines differ from the candidate, so what was proved is what ships.
-   (planned)
-4. **Publish.** The packages, the archive and `SHA256SUMS` go on the GitHub release.
-   Until the checksum gap in the checks below is closed, the archive has no entry in `SHA256SUMS`.
+1. **Version.** The crate version (`chiltuipa/Cargo.toml`) is set, the README's install table and
+   `CHANGELOG.md` name it, and `Unreleased` becomes the new version with a date. The tag must say
+   the crate version: the workflow stops if it does not.
+2. **Candidate.** A tag `vX.Y.Z-rc.N` on a commit of `main` builds and proves everything and
+   publishes a prerelease. A demo tag `vX.Y.Z-demo.N` does the same and needs no candidate (a
+   demo is a prerelease anyway); its packages are `X.Y.Z-(N-1)`, as the first demos were.
+3. **Release.** The final tag `vX.Y.Z` is the same commit as the latest candidate except for the
+   version lines. The workflow stops unless a candidate was published and `rc-gate.sh` finds
+   nothing else changed (every changed line has to name the version, `-rc`, `Unreleased` or a
+   date), so what was proved is what ships.
+4. **Publish.** Last, in one job, after everything else passed: the files, `SHA256SUMS`, the
+   SBOM and the text go on a draft release, which is published when all files are on it; the
+   published files are then downloaded and checked against `SHA256SUMS`. A tag that has a release
+   is never changed.
 
 ## What is built
 
@@ -26,21 +40,42 @@ published as GitHub prereleases. Everything marked planned is not done by anythi
 | `chiltuipa_X.Y.Z-N_amd64.deb` | Debian, Ubuntu (built on Ubuntu 24.04 so its glibc is the oldest it must run on) |
 | `io.github.aclater.Chiltuipa-X.Y.Z.x86_64.flatpak` | Any distribution with Flatpak |
 | `chiltuipa-X.Y.Z-x86_64-linux.tar.gz` | Any Linux with a new enough glibc |
-| `SHA256SUMS` | Checksums of the rpm, deb and Flatpak (written by `build.sh`); not the archive, see the checks below |
+| `chiltuipa.cdx.json` | The list of every crate in the build (SBOM, CycloneDX), made by `cargo cyclonedx` from the tree that is built |
+| `SHA256SUMS` | Checksums of all the files above |
 
 x86_64 only today. Every package carries Chilpa's licence and the licences of the Rust crates
-linked in (`THIRD-PARTY-LICENSES.txt`).
+linked in (`THIRD-PARTY-LICENSES.txt`). The preview has the same files under fixed names
+(`chiltuipa-x86_64.rpm` and so on) and its versions are `X.Y.Z^DATE.COUNT.gSHA` (rpm) and
+`X.Y.Z+gitDATE.COUNT.gSHA-1` (deb): above `0.1.0-2`, below the next real `0.1.1`, `0.2.0` or `1.0.0`
+(a real `0.1.0-N` would sort below the previews, which `prove-versions.sh` checks and says).
 
 ## Checks before publishing
 
-| Check | State |
+All of them run in the release workflow, before the publishing job.
+
+| Check | Where |
 | --- | --- |
-| `cargo test --locked`, clippy and `cargo deny` green on the tagged commit | runs in `ci.yml` |
-| Install, run and remove proof of each package on a fresh Fedora, Debian and Ubuntu: it starts, plays through Chilpa's engine to a file, the samples equal the source file's, and removal leaves nothing behind (`packaging/proof/prove.sh`, `prove-flatpak.sh`) | exists as scripts, run by hand; planned as a gate of the tag workflow |
-| Checksums: `SHA256SUMS` written from the files that are uploaded | partial: `build.sh` writes it from `*.rpm *.deb *.flatpak`, so the archive is missing from it (a gap); planned in the workflow |
-| Build provenance attestations for each file | planned |
-| SBOM (list of every crate and its licence) published with the release | planned |
-| Test plan rows for a release (soak, 100,000-track library, terminals matrix) | planned ([test-plan.md](test-plan.md)) |
+| The tag is `vX.Y.Z`, `-rc.N` or `-demo.N` and names the crate version | job `setup` |
+| A final tag: a published candidate exists, and the commit differs from it in version lines only | job `setup`, `rc-gate.sh` (tested in `tests/rc-gate-test.sh`) |
+| The roadmap is ticked with the code, and says since which version | job `roadmap`, `roadmap-release.sh` |
+| `cargo test`, clippy, `cargo deny` and the other checks green on the tagged commit | the checks of `main`, counted in the text of the release |
+| Install, run and remove of each package on a fresh system: it starts, `--version` shows the commit, it plays through Chilpa's engine to a file, the samples equal the source file's, and removal leaves nothing behind (`packaging/proof/prove.sh`, `prove-flatpak.sh`): rpm on Fedora 45; deb and archive on Debian 13 and Ubuntu 24.04; archive on Fedora 45; Flatpak on Fedora 45 | jobs `prove`, `flatpak` |
+| Checksums of every file, and the downloaded release against them | job `publish` |
+| Build provenance attestation of every file (`gh attestation verify FILE --repo aclater/chiltuipa`) | job `publish` |
+| SBOM | job `sbom` |
+| Deep tests (soak, 100,000-track library, terminals matrix) | planned: `nightly.yml` is written elsewhere and is not on main; when it has a `workflow_call` the release job `publish` needs it ([test-plan.md](test-plan.md)) |
+
+### "Tested before release"
+
+The text of every release has this block. `tested-collect.sh` reads GitHub's records of the
+commit (the jobs of every workflow run on it, the release run, the merged pull requests since the
+previous release with their comments, the logs of the test jobs) and `tested-block.sh` counts:
+jobs and how many passed, machine hours (the sum of job durations), core hours set aside (duration
+times the cores of the runner, from the table in the script), the longest continuous run, tests
+passed (parsed from the `cargo test` logs), the systems the install proofs ran on, and the reviews
+recorded on the pull requests (comments `Security review of <sha>` and `General review of <sha>`
+and how many asked for changes). Nothing is typed or estimated: a figure that cannot be read is
+left out. `tests/tested-block-test.sh` checks the script on saved records.
 
 The release notes say what was proved on which system, and say plainly what was not.
 

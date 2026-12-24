@@ -1,0 +1,9 @@
+{"total_count":7,"jobs":[
+{"name":"fmt","status":"completed","conclusion":"success","started_at":"2026-12-24T09:00:00Z","completed_at":"2026-12-24T09:10:00Z","labels":["ubuntu-24.04"],"runner_name":"r","steps":[]},
+{"name":"test (ubuntu-24.04)","status":"completed","conclusion":"success","started_at":"2026-12-24T09:00:00Z","completed_at":"2026-12-24T09:30:00Z","labels":["ubuntu-latest"],"runner_name":"r","steps":[]},
+{"name":"proof deb (fresh Ubuntu 24.04)","status":"completed","conclusion":"success","started_at":"2026-12-24T09:00:00Z","completed_at":"2026-12-24T10:00:00Z","labels":["ubuntu-24.04"],"runner_name":"r","steps":[]},
+{"name":"test (windows-latest)","status":"completed","conclusion":"success","started_at":"2026-12-24T09:00:00Z","completed_at":"2026-12-24T10:30:00Z","labels":["windows-latest"],"runner_name":"r","steps":[]},
+{"name":"test (macos-latest)","status":"completed","conclusion":"failure","started_at":"2026-12-24T09:00:00Z","completed_at":"2026-12-24T09:20:00Z","labels":["macos-latest"],"runner_name":"r","steps":[]},
+{"name":"proof rpm (fresh Fedora 45)","status":"completed","conclusion":"failure","started_at":"2026-12-24T09:00:00Z","completed_at":"2026-12-24T09:15:00Z","labels":["self-hosted"],"runner_name":"r","steps":[]},
+{"name":"docs-skipped","status":"completed","conclusion":"skipped","started_at":"2026-12-24T09:00:00Z","completed_at":"2026-12-24T09:00:00Z","labels":["ubuntu-24.04"],"steps":[]}
+]}
