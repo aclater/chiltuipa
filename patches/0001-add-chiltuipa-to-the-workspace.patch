@@ -29,248 +29,1183 @@ index 780f58024..6276f2e2f 100644
 +[profile.release.package.crossterm]
 +overflow-checks = false
 diff --git a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
-index 40380abb7..59874a23c 100644
+index 40380abb7..b9d92dc45 100644
 --- a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
-@@ -13141,3 +13141,22 @@ msgstr "„{}“ hat Änderungen, die nicht gespeichert wurden. Beim Öffnen die
+@@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
+ msgid "-23 LUFS · Broadcast (EBU R128)"
+ msgstr "-23 LUFS · Rundfunk (EBU R128)"
  
- msgid "“{}” saved"
- msgstr "„{}“ gespeichert"
-+
 +msgid "0 to 5 stars, Esc cancels"
 +msgstr ""
 +
+ msgid "1 hour"
+ msgstr "1 Stunde"
+ 
+@@ -675,6 +678,9 @@ msgstr "Alphabetisch"
+ msgid "Already in"
+ msgstr "Bereits in"
+ 
++msgid "Already the next song"
++msgstr ""
++
+ msgid "Already used by {}"
+ msgstr "Bereits belegt von {}"
+ 
+@@ -687,6 +693,9 @@ msgstr "Auch nicht mehr ausgewählte Musikdateien entfernen"
+ msgid "Also write the other tag layers"
+ msgstr "Auch die anderen Tag-Ebenen schreiben"
+ 
++msgid "Alt+↑↓ move · d remove · t next · u undo"
++msgstr ""
++
+ msgid "Always go to the previous track"
+ msgstr "Immer zum vorherigen Titel springen"
+ 
+@@ -1859,6 +1868,9 @@ msgstr ""
+ msgid "Choose the Python executable for beets"
+ msgstr ""
+ 
++msgid "Choose the colors of the window"
++msgstr ""
++
+ msgid "Choose the connected player and its storage first."
+ msgstr "Wähle zuerst den verbundenen Player und seinen Speicher."
+ 
+@@ -5888,6 +5900,9 @@ msgstr "Im Moment gibt es nichts vorzuschlagen."
+ msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
+ msgstr "Hier musst du nichts eingeben. Du brauchst einen Browser, in dem du dich bei deinem Plex-Konto anmelden kannst."
+ 
++msgid "Nothing to undo"
++msgstr ""
++
+ msgid "Nothing was created."
+ msgstr "Es wurde nichts erstellt."
+ 
+@@ -6983,6 +6998,9 @@ msgstr "Bewertungen"
+ msgid "Ratings are not synced with it."
+ msgstr "Bewertungen werden mit diesem Server nicht synchronisiert."
+ 
 +msgid "Ratings are turned off in the settings"
++msgstr ""
++
+ msgid "Ratio"
+ msgstr ""
+ 
+@@ -7968,6 +7986,12 @@ msgstr "Bild auswählen..."
+ msgid "Select a folder to see its contents."
+ msgstr "Wähle einen Ordner aus, um seinen Inhalt anzuzeigen."
+ 
++msgid "Select a song to edit the queue"
 +msgstr ""
 +
 +msgid "Select a track to rate it"
 +msgstr ""
 +
+ msgid "Select album files"
+ msgstr ""
+ 
+@@ -8115,6 +8139,9 @@ msgstr "Einstellung ändern"
+ msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
+ msgstr "Legt die generelle helle oder dunkle Polarität fest. Betrifft abgeleitete Schattierungen, Ränder und Overlays."
+ 
 +msgid "Set the rating; the same number again clears it"
 +msgstr ""
 +
+ msgid "Set up Mood"
+ msgstr "Mood einrichten"
+ 
+@@ -9005,6 +9032,9 @@ msgstr ""
+ msgid "The episode exceeds the download limit."
+ msgstr ""
+ 
 +msgid "The favorite could not be saved"
 +msgstr ""
 +
+ msgid "The file changed while its metadata was being read."
+ msgstr ""
+ 
+@@ -9322,9 +9352,21 @@ msgstr ""
+ msgid "The publisher did not return the episode audio."
+ msgstr ""
+ 
++msgid "The queue could not be changed"
++msgstr ""
 +
++msgid "The queue has changed, nothing to undo"
++msgstr ""
++
++msgid "The queue is empty"
++msgstr ""
++
+ msgid "The queues exceed the session limit of 100,000 tracks."
+ msgstr "Die Warteschlangen überschreiten das Sitzungslimit von 100.000 Titeln."
+ 
 +msgid "The rating could not be saved"
 +msgstr ""
++
+ msgid "The receiver does not report its physical DAC format."
+ msgstr "Der Empfänger meldet das Format seines physischen DACs nicht."
+ 
+@@ -10287,6 +10329,11 @@ msgstr "Quelle unbekannt"
+ msgid "Unknown target; use Tab to complete the source."
+ msgstr "Unbekanntes Ziel; vervollständige die Quelle mit Tab."
+ 
++msgid "Unknown theme {}; the themes are {}"
++msgid_plural "Unknown theme {}; the themes are {}"
++msgstr[0] ""
++msgstr[1] ""
++
+ msgid "Unknown title"
+ msgstr "Unbekannter Titel"
+ 
 diff --git a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
-index 1089b64b7..8896be1c7 100644
+index 1089b64b7..844dc31be 100644
 --- a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
-@@ -13141,3 +13141,22 @@ msgstr "“{}” has changes that were not saved. They will get lost if you open
- 
- msgid "“{}” saved"
+@@ -58,6 +58,9 @@ msgstr ""
+ msgid "-23 LUFS · Broadcast (EBU R128)"
  msgstr ""
-+
+ 
 +msgid "0 to 5 stars, Esc cancels"
 +msgstr ""
 +
+ msgid "1 hour"
+ msgstr "1 hour"
+ 
+@@ -675,6 +678,9 @@ msgstr "Alphabetical"
+ msgid "Already in"
+ msgstr ""
+ 
++msgid "Already the next song"
++msgstr ""
++
+ msgid "Already used by {}"
+ msgstr ""
+ 
+@@ -687,6 +693,9 @@ msgstr "Also remove music files no longer selected"
+ msgid "Also write the other tag layers"
+ msgstr ""
+ 
++msgid "Alt+↑↓ move · d remove · t next · u undo"
++msgstr ""
++
+ msgid "Always go to the previous track"
+ msgstr "Always go to the previous track"
+ 
+@@ -1859,6 +1868,9 @@ msgstr ""
+ msgid "Choose the Python executable for beets"
+ msgstr ""
+ 
++msgid "Choose the colors of the window"
++msgstr ""
++
+ msgid "Choose the connected player and its storage first."
+ msgstr "Choose the connected player and its storage first."
+ 
+@@ -5888,6 +5900,9 @@ msgstr ""
+ msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
+ msgstr ""
+ 
++msgid "Nothing to undo"
++msgstr ""
++
+ msgid "Nothing was created."
+ msgstr ""
+ 
+@@ -6983,6 +6998,9 @@ msgstr ""
+ msgid "Ratings are not synced with it."
+ msgstr ""
+ 
 +msgid "Ratings are turned off in the settings"
++msgstr ""
++
+ msgid "Ratio"
+ msgstr ""
+ 
+@@ -7968,6 +7986,12 @@ msgstr ""
+ msgid "Select a folder to see its contents."
+ msgstr ""
+ 
++msgid "Select a song to edit the queue"
 +msgstr ""
 +
 +msgid "Select a track to rate it"
 +msgstr ""
 +
+ msgid "Select album files"
+ msgstr ""
+ 
+@@ -8115,6 +8139,9 @@ msgstr ""
+ msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
+ msgstr ""
+ 
 +msgid "Set the rating; the same number again clears it"
 +msgstr ""
 +
+ msgid "Set up Mood"
+ msgstr ""
+ 
+@@ -9005,6 +9032,9 @@ msgstr ""
+ msgid "The episode exceeds the download limit."
+ msgstr ""
+ 
 +msgid "The favorite could not be saved"
 +msgstr ""
 +
+ msgid "The file changed while its metadata was being read."
+ msgstr ""
+ 
+@@ -9322,9 +9352,21 @@ msgstr ""
+ msgid "The publisher did not return the episode audio."
+ msgstr ""
+ 
++msgid "The queue could not be changed"
 +msgstr ""
 +
++msgid "The queue has changed, nothing to undo"
++msgstr ""
++
++msgid "The queue is empty"
++msgstr ""
++
+ msgid "The queues exceed the session limit of 100,000 tracks."
+ msgstr ""
+ 
 +msgid "The rating could not be saved"
++msgstr ""
++
+ msgid "The receiver does not report its physical DAC format."
+ msgstr ""
+ 
+@@ -10287,6 +10329,11 @@ msgstr ""
+ msgid "Unknown target; use Tab to complete the source."
+ msgstr ""
+ 
++msgid "Unknown theme {}; the themes are {}"
++msgid_plural "Unknown theme {}; the themes are {}"
++msgstr[0] ""
++msgstr[1] ""
++
+ msgid "Unknown title"
+ msgstr ""
+ 
 diff --git a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
-index 5d023a8f2..7bdb060ca 100644
+index 5d023a8f2..69b750095 100644
 --- a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
-@@ -13141,3 +13141,22 @@ msgstr "“{}” tiene cambios sin guardar. Si abres este disco se pierden."
+@@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
+ msgid "-23 LUFS · Broadcast (EBU R128)"
+ msgstr "-23 LUFS · Transmisión (EBU R128)"
  
- msgid "“{}” saved"
- msgstr "«{}» guardada"
-+
 +msgid "0 to 5 stars, Esc cancels"
 +msgstr ""
 +
+ msgid "1 hour"
+ msgstr "1 hora"
+ 
+@@ -675,6 +678,9 @@ msgstr "Alfabético"
+ msgid "Already in"
+ msgstr "Ya está en"
+ 
++msgid "Already the next song"
++msgstr ""
++
+ msgid "Already used by {}"
+ msgstr "Ya lo usa {}"
+ 
+@@ -687,6 +693,9 @@ msgstr "Eliminar también los archivos de música ya no seleccionados"
+ msgid "Also write the other tag layers"
+ msgstr "Escribir también en las otras capas de tags"
+ 
++msgid "Alt+↑↓ move · d remove · t next · u undo"
++msgstr ""
++
+ msgid "Always go to the previous track"
+ msgstr "Ir siempre a la pista anterior"
+ 
+@@ -1859,6 +1868,9 @@ msgstr "Elige el entorno de Python que contiene beets."
+ msgid "Choose the Python executable for beets"
+ msgstr "Elige el ejecutable de Python para beets"
+ 
++msgid "Choose the colors of the window"
++msgstr ""
++
+ msgid "Choose the connected player and its storage first."
+ msgstr "Primero elige el reproductor conectado y su memoria."
+ 
+@@ -5888,6 +5900,9 @@ msgstr "Nada que sugerir por ahora."
+ msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
+ msgstr "Aquí no hay nada que escribir. Necesitas un navegador donde puedas iniciar sesión en tu cuenta de Plex."
+ 
++msgid "Nothing to undo"
++msgstr ""
++
+ msgid "Nothing was created."
+ msgstr "No se creó nada."
+ 
+@@ -6983,6 +6998,9 @@ msgstr "Calificaciones"
+ msgid "Ratings are not synced with it."
+ msgstr "Las calificaciones no se sincronizan con este servidor."
+ 
 +msgid "Ratings are turned off in the settings"
++msgstr ""
++
+ msgid "Ratio"
+ msgstr "Relación"
+ 
+@@ -7968,6 +7986,12 @@ msgstr "Seleccionar imagen..."
+ msgid "Select a folder to see its contents."
+ msgstr "Elige una carpeta para ver su contenido."
+ 
++msgid "Select a song to edit the queue"
 +msgstr ""
 +
 +msgid "Select a track to rate it"
 +msgstr ""
 +
+ msgid "Select album files"
+ msgstr "Seleccionar los archivos del álbum"
+ 
+@@ -8115,6 +8139,9 @@ msgstr "Cambiar preferencia"
+ msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
+ msgstr "Define la polaridad general, clara u oscura. Afecta los tonos derivados, los bordes y las superposiciones."
+ 
 +msgid "Set the rating; the same number again clears it"
 +msgstr ""
 +
+ msgid "Set up Mood"
+ msgstr "Configurar Mood"
+ 
+@@ -9005,6 +9032,9 @@ msgstr "La descarga del episodio se interrumpió."
+ msgid "The episode exceeds the download limit."
+ msgstr "El episodio supera el límite de descarga."
+ 
 +msgid "The favorite could not be saved"
 +msgstr ""
 +
+ msgid "The file changed while its metadata was being read."
+ msgstr "El archivo cambió mientras se leía su metadata."
+ 
+@@ -9322,9 +9352,21 @@ msgstr "El servidor del podcast no devolvió un archivo de audio."
+ msgid "The publisher did not return the episode audio."
+ msgstr "El servidor del podcast no devolvió el audio del episodio."
+ 
++msgid "The queue could not be changed"
++msgstr ""
 +
++msgid "The queue has changed, nothing to undo"
++msgstr ""
++
++msgid "The queue is empty"
++msgstr ""
++
+ msgid "The queues exceed the session limit of 100,000 tracks."
+ msgstr "Las colas exceden el límite de 100,000 pistas por sesión."
+ 
 +msgid "The rating could not be saved"
 +msgstr ""
++
+ msgid "The receiver does not report its physical DAC format."
+ msgstr "El receptor no informa el formato de su DAC físico."
+ 
+@@ -10287,6 +10329,11 @@ msgstr "Fuente desconocida"
+ msgid "Unknown target; use Tab to complete the source."
+ msgstr "Destino desconocido; usa Tab para completar la fuente."
+ 
++msgid "Unknown theme {}; the themes are {}"
++msgid_plural "Unknown theme {}; the themes are {}"
++msgstr[0] ""
++msgstr[1] ""
++
+ msgid "Unknown title"
+ msgstr "Título desconocido"
+ 
 diff --git a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
-index ee3c73ae0..c540abb46 100644
+index ee3c73ae0..ce83eb93e 100644
 --- a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
-@@ -13141,3 +13141,22 @@ msgstr "« {} » contient des modifications non enregistrées. Si vous ouvre
+@@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
+ msgid "-23 LUFS · Broadcast (EBU R128)"
+ msgstr "-23 LUFS · Diffusion (EBU R128)"
  
- msgid "“{}” saved"
- msgstr "« {} » enregistrée"
-+
 +msgid "0 to 5 stars, Esc cancels"
 +msgstr ""
 +
+ msgid "1 hour"
+ msgstr "1 heure"
+ 
+@@ -675,6 +678,9 @@ msgstr "Alphabétique"
+ msgid "Already in"
+ msgstr "Déjà dans"
+ 
++msgid "Already the next song"
++msgstr ""
++
+ msgid "Already used by {}"
+ msgstr "Déjà utilisé par {}"
+ 
+@@ -687,6 +693,9 @@ msgstr "Supprimer aussi les fichiers musicaux désélectionnés"
+ msgid "Also write the other tag layers"
+ msgstr "Écrire aussi les autres couches d'étiquettes"
+ 
++msgid "Alt+↑↓ move · d remove · t next · u undo"
++msgstr ""
++
+ msgid "Always go to the previous track"
+ msgstr "Toujours revenir au titre précédent"
+ 
+@@ -1859,6 +1868,9 @@ msgstr ""
+ msgid "Choose the Python executable for beets"
+ msgstr ""
+ 
++msgid "Choose the colors of the window"
++msgstr ""
++
+ msgid "Choose the connected player and its storage first."
+ msgstr "Choisissez d’abord le lecteur connecté et son stockage."
+ 
+@@ -5888,6 +5900,9 @@ msgstr "Rien à suggérer pour le moment."
+ msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
+ msgstr "Rien à saisir ici. Il vous faut un navigateur où vous pouvez vous connecter à votre compte Plex."
+ 
++msgid "Nothing to undo"
++msgstr ""
++
+ msgid "Nothing was created."
+ msgstr "Rien n'a été créé."
+ 
+@@ -6983,6 +6998,9 @@ msgstr "Notes"
+ msgid "Ratings are not synced with it."
+ msgstr "Les notes ne sont pas synchronisées avec ce serveur."
+ 
 +msgid "Ratings are turned off in the settings"
++msgstr ""
++
+ msgid "Ratio"
+ msgstr ""
+ 
+@@ -7968,6 +7986,12 @@ msgstr "Sélectionner une image..."
+ msgid "Select a folder to see its contents."
+ msgstr "Sélectionnez un dossier pour afficher son contenu."
+ 
++msgid "Select a song to edit the queue"
 +msgstr ""
 +
 +msgid "Select a track to rate it"
 +msgstr ""
 +
+ msgid "Select album files"
+ msgstr ""
+ 
+@@ -8115,6 +8139,9 @@ msgstr "Changer la préférence"
+ msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
+ msgstr "Définit la polarité globale claire ou sombre. Affecte les nuances dérivées, les bordures et les superpositions."
+ 
 +msgid "Set the rating; the same number again clears it"
 +msgstr ""
 +
+ msgid "Set up Mood"
+ msgstr "Configurer Mood"
+ 
+@@ -9005,6 +9032,9 @@ msgstr ""
+ msgid "The episode exceeds the download limit."
+ msgstr ""
+ 
 +msgid "The favorite could not be saved"
 +msgstr ""
 +
+ msgid "The file changed while its metadata was being read."
+ msgstr ""
+ 
+@@ -9322,9 +9352,21 @@ msgstr ""
+ msgid "The publisher did not return the episode audio."
+ msgstr ""
+ 
++msgid "The queue could not be changed"
++msgstr ""
 +
++msgid "The queue has changed, nothing to undo"
++msgstr ""
++
++msgid "The queue is empty"
++msgstr ""
++
+ msgid "The queues exceed the session limit of 100,000 tracks."
+ msgstr "Les files d'attente dépassent la limite de session de 100 000 pistes."
+ 
 +msgid "The rating could not be saved"
 +msgstr ""
++
+ msgid "The receiver does not report its physical DAC format."
+ msgstr "Le récepteur ne signale pas le format de son DAC physique."
+ 
+@@ -10287,6 +10329,11 @@ msgstr "Source inconnue"
+ msgid "Unknown target; use Tab to complete the source."
+ msgstr "Cible inconnue ; utilisez Tab pour compléter la source."
+ 
++msgid "Unknown theme {}; the themes are {}"
++msgid_plural "Unknown theme {}; the themes are {}"
++msgstr[0] ""
++msgstr[1] ""
++
+ msgid "Unknown title"
+ msgstr "Titre inconnu"
+ 
 diff --git a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
-index 210252a39..d4dd12b67 100644
+index 210252a39..02b8c4f39 100644
 --- a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
-@@ -13052,3 +13052,22 @@ msgstr "「{}」には保存されていない変更があります。このア
+@@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
+ msgid "-23 LUFS · Broadcast (EBU R128)"
+ msgstr "-23 LUFS · 放送（EBU R128）"
  
- msgid "“{}” saved"
- msgstr "「{}」を保存しました"
-+
 +msgid "0 to 5 stars, Esc cancels"
 +msgstr ""
 +
+ msgid "1 hour"
+ msgstr "1時間"
+ 
+@@ -674,6 +677,9 @@ msgstr "アルファベット順"
+ msgid "Already in"
+ msgstr "追加済み"
+ 
++msgid "Already the next song"
++msgstr ""
++
+ msgid "Already used by {}"
+ msgstr "{}で使用済み"
+ 
+@@ -686,6 +692,9 @@ msgstr "選択を解除した音楽ファイルも削除"
+ msgid "Also write the other tag layers"
+ msgstr "ほかのタグレイヤーにも書き込む"
+ 
++msgid "Alt+↑↓ move · d remove · t next · u undo"
++msgstr ""
++
+ msgid "Always go to the previous track"
+ msgstr "常に前のトラックへ戻る"
+ 
+@@ -1857,6 +1866,9 @@ msgstr ""
+ msgid "Choose the Python executable for beets"
+ msgstr ""
+ 
++msgid "Choose the colors of the window"
++msgstr ""
++
+ msgid "Choose the connected player and its storage first."
+ msgstr "先に、接続されているプレーヤーとそのストレージを選択してください。"
+ 
+@@ -5880,6 +5892,9 @@ msgstr "今のところ提案はありません。"
+ msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
+ msgstr "ここで入力するものはありません。Plex アカウントにサインインできるブラウザが必要です。"
+ 
++msgid "Nothing to undo"
++msgstr ""
++
+ msgid "Nothing was created."
+ msgstr "何も作成されていません。"
+ 
+@@ -6975,6 +6990,9 @@ msgstr "評価"
+ msgid "Ratings are not synced with it."
+ msgstr "評価はこのサーバーと同期されません。"
+ 
 +msgid "Ratings are turned off in the settings"
++msgstr ""
++
+ msgid "Ratio"
+ msgstr ""
+ 
+@@ -7958,6 +7976,12 @@ msgstr "画像を選択..."
+ msgid "Select a folder to see its contents."
+ msgstr "フォルダーを選択して内容を表示します。"
+ 
++msgid "Select a song to edit the queue"
 +msgstr ""
 +
 +msgid "Select a track to rate it"
 +msgstr ""
 +
+ msgid "Select album files"
+ msgstr ""
+ 
+@@ -8105,6 +8129,9 @@ msgstr "設定を変更"
+ msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
+ msgstr "全体の明暗の極性を設定します。派生する陰影、境界線、オーバーレイに影響します。"
+ 
 +msgid "Set the rating; the same number again clears it"
 +msgstr ""
 +
+ msgid "Set up Mood"
+ msgstr "Mood を設定"
+ 
+@@ -8991,6 +9018,9 @@ msgstr ""
+ msgid "The episode exceeds the download limit."
+ msgstr ""
+ 
 +msgid "The favorite could not be saved"
 +msgstr ""
 +
+ msgid "The file changed while its metadata was being read."
+ msgstr ""
+ 
+@@ -9307,9 +9337,21 @@ msgstr ""
+ msgid "The publisher did not return the episode audio."
+ msgstr ""
+ 
++msgid "The queue could not be changed"
++msgstr ""
 +
++msgid "The queue has changed, nothing to undo"
++msgstr ""
++
++msgid "The queue is empty"
++msgstr ""
++
+ msgid "The queues exceed the session limit of 100,000 tracks."
+ msgstr "キューがセッションの上限である100,000トラックを超えています。"
+ 
 +msgid "The rating could not be saved"
 +msgstr ""
++
+ msgid "The receiver does not report its physical DAC format."
+ msgstr "受信機は物理DACのフォーマットを報告していません。"
+ 
+@@ -10271,6 +10313,10 @@ msgstr "ソース不明"
+ msgid "Unknown target; use Tab to complete the source."
+ msgstr "不明な宛先です。Tabキーでソースを補完してください。"
+ 
++msgid "Unknown theme {}; the themes are {}"
++msgid_plural "Unknown theme {}; the themes are {}"
++msgstr[0] ""
++
+ msgid "Unknown title"
+ msgstr "不明なタイトル"
+ 
 diff --git a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
-index a1996740f..47d44864d 100644
+index a1996740f..08bd00fe8 100644
 --- a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
-@@ -13141,3 +13141,22 @@ msgstr "‘{}' heeft niet-opgeslagen wijzigingen. Als je dit album opent, gaan z
+@@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
+ msgid "-23 LUFS · Broadcast (EBU R128)"
+ msgstr "-23 LUFS · Omroep (EBU R128)"
  
- msgid "“{}” saved"
- msgstr "“{}” opgeslagen"
-+
 +msgid "0 to 5 stars, Esc cancels"
 +msgstr ""
 +
+ msgid "1 hour"
+ msgstr "1 uur"
+ 
+@@ -675,6 +678,9 @@ msgstr "Alfabetisch"
+ msgid "Already in"
+ msgstr "Al in"
+ 
++msgid "Already the next song"
++msgstr ""
++
+ msgid "Already used by {}"
+ msgstr "Al in gebruik door {}"
+ 
+@@ -687,6 +693,9 @@ msgstr "Ook niet meer geselecteerde muziekbestanden verwijderen"
+ msgid "Also write the other tag layers"
+ msgstr "Schrijf ook de andere taglagen"
+ 
++msgid "Alt+↑↓ move · d remove · t next · u undo"
++msgstr ""
++
+ msgid "Always go to the previous track"
+ msgstr "Altijd naar het vorige nummer gaan"
+ 
+@@ -1859,6 +1868,9 @@ msgstr ""
+ msgid "Choose the Python executable for beets"
+ msgstr ""
+ 
++msgid "Choose the colors of the window"
++msgstr ""
++
+ msgid "Choose the connected player and its storage first."
+ msgstr "Kies eerst de aangesloten speler en de bijbehorende opslag."
+ 
+@@ -5888,6 +5900,9 @@ msgstr "Op dit moment niets om voor te stellen."
+ msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
+ msgstr "Hier hoef je niets te typen. Je hebt een browser nodig waarin je bij je Plex-account kunt aanmelden."
+ 
++msgid "Nothing to undo"
++msgstr ""
++
+ msgid "Nothing was created."
+ msgstr "Er is niets gemaakt."
+ 
+@@ -6983,6 +6998,9 @@ msgstr "Waarderingen"
+ msgid "Ratings are not synced with it."
+ msgstr "Waarderingen worden niet met deze server gesynchroniseerd."
+ 
 +msgid "Ratings are turned off in the settings"
++msgstr ""
++
+ msgid "Ratio"
+ msgstr ""
+ 
+@@ -7968,6 +7986,12 @@ msgstr "Afbeelding selecteren..."
+ msgid "Select a folder to see its contents."
+ msgstr "Selecteer een map om de inhoud te bekijken."
+ 
++msgid "Select a song to edit the queue"
 +msgstr ""
 +
 +msgid "Select a track to rate it"
 +msgstr ""
 +
+ msgid "Select album files"
+ msgstr ""
+ 
+@@ -8115,6 +8139,9 @@ msgstr "Voorkeur instellen"
+ msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
+ msgstr "Stel de algehele lichte of donkere polariteit in. Beïnvloedt afgeleide tinten, randen en overlays."
+ 
 +msgid "Set the rating; the same number again clears it"
 +msgstr ""
 +
+ msgid "Set up Mood"
+ msgstr "Mood instellen"
+ 
+@@ -9005,6 +9032,9 @@ msgstr ""
+ msgid "The episode exceeds the download limit."
+ msgstr ""
+ 
 +msgid "The favorite could not be saved"
 +msgstr ""
 +
+ msgid "The file changed while its metadata was being read."
+ msgstr ""
+ 
+@@ -9322,9 +9352,21 @@ msgstr ""
+ msgid "The publisher did not return the episode audio."
+ msgstr ""
+ 
++msgid "The queue could not be changed"
++msgstr ""
 +
++msgid "The queue has changed, nothing to undo"
++msgstr ""
++
++msgid "The queue is empty"
++msgstr ""
++
+ msgid "The queues exceed the session limit of 100,000 tracks."
+ msgstr "De wachtrijen overschrijden de sessielimiet van 100.000 nummers."
+ 
 +msgid "The rating could not be saved"
 +msgstr ""
++
+ msgid "The receiver does not report its physical DAC format."
+ msgstr "De ontvanger meldt het formaat van de fysieke DAC niet."
+ 
+@@ -10287,6 +10329,11 @@ msgstr "Bron onbekend"
+ msgid "Unknown target; use Tab to complete the source."
+ msgstr "Onbekend doel; gebruik Tab om de bron aan te vullen."
+ 
++msgid "Unknown theme {}; the themes are {}"
++msgid_plural "Unknown theme {}; the themes are {}"
++msgstr[0] ""
++msgstr[1] ""
++
+ msgid "Unknown title"
+ msgstr "Onbekende titel"
+ 
 diff --git a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
-index 7c912ba25..4a0e9c04a 100644
+index 7c912ba25..b00452743 100644
 --- a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
-@@ -13141,3 +13141,22 @@ msgstr "“{}” tem alterações não salvas. Se você abrir este disco, elas s
+@@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
+ msgid "-23 LUFS · Broadcast (EBU R128)"
+ msgstr "-23 LUFS · Broadcast (EBU R128)"
  
- msgid "“{}” saved"
- msgstr "“{}” salva"
-+
 +msgid "0 to 5 stars, Esc cancels"
 +msgstr ""
 +
+ msgid "1 hour"
+ msgstr "1 hora"
+ 
+@@ -675,6 +678,9 @@ msgstr "Alfabético"
+ msgid "Already in"
+ msgstr "Já está em"
+ 
++msgid "Already the next song"
++msgstr ""
++
+ msgid "Already used by {}"
+ msgstr "Já usado por {}"
+ 
+@@ -687,6 +693,9 @@ msgstr "Remover também os arquivos de música não selecionados"
+ msgid "Also write the other tag layers"
+ msgstr "Gravar também as outras camadas de tags"
+ 
++msgid "Alt+↑↓ move · d remove · t next · u undo"
++msgstr ""
++
+ msgid "Always go to the previous track"
+ msgstr "Ir sempre para a faixa anterior"
+ 
+@@ -1859,6 +1868,9 @@ msgstr ""
+ msgid "Choose the Python executable for beets"
+ msgstr ""
+ 
++msgid "Choose the colors of the window"
++msgstr ""
++
+ msgid "Choose the connected player and its storage first."
+ msgstr "Escolha primeiro o player conectado e seu armazenamento."
+ 
+@@ -5888,6 +5900,9 @@ msgstr "Nada a sugerir por enquanto."
+ msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
+ msgstr "Não há nada para digitar aqui. Você precisa de um navegador em que possa entrar na sua conta Plex."
+ 
++msgid "Nothing to undo"
++msgstr ""
++
+ msgid "Nothing was created."
+ msgstr "Nada foi criado."
+ 
+@@ -6983,6 +6998,9 @@ msgstr "Avaliações"
+ msgid "Ratings are not synced with it."
+ msgstr "As avaliações não são sincronizadas com este servidor."
+ 
 +msgid "Ratings are turned off in the settings"
++msgstr ""
++
+ msgid "Ratio"
+ msgstr ""
+ 
+@@ -7968,6 +7986,12 @@ msgstr "Selecionar imagem..."
+ msgid "Select a folder to see its contents."
+ msgstr "Selecione uma pasta para ver o conteúdo dela."
+ 
++msgid "Select a song to edit the queue"
 +msgstr ""
 +
 +msgid "Select a track to rate it"
 +msgstr ""
 +
+ msgid "Select album files"
+ msgstr ""
+ 
+@@ -8115,6 +8139,9 @@ msgstr "Definir preferência"
+ msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
+ msgstr "Define a polaridade geral, clara ou escura. Afeta os tons derivados, as bordas e as sobreposições."
+ 
 +msgid "Set the rating; the same number again clears it"
 +msgstr ""
 +
+ msgid "Set up Mood"
+ msgstr "Configurar o Mood"
+ 
+@@ -9005,6 +9032,9 @@ msgstr ""
+ msgid "The episode exceeds the download limit."
+ msgstr ""
+ 
 +msgid "The favorite could not be saved"
 +msgstr ""
 +
+ msgid "The file changed while its metadata was being read."
+ msgstr ""
+ 
+@@ -9322,9 +9352,21 @@ msgstr ""
+ msgid "The publisher did not return the episode audio."
+ msgstr ""
+ 
++msgid "The queue could not be changed"
++msgstr ""
 +
++msgid "The queue has changed, nothing to undo"
++msgstr ""
++
++msgid "The queue is empty"
++msgstr ""
++
+ msgid "The queues exceed the session limit of 100,000 tracks."
+ msgstr "As filas excedem o limite de 100.000 faixas por sessão."
+ 
 +msgid "The rating could not be saved"
 +msgstr ""
++
+ msgid "The receiver does not report its physical DAC format."
+ msgstr "O receptor não informa o formato de seu DAC físico."
+ 
+@@ -10287,6 +10329,11 @@ msgstr "Fonte desconhecida"
+ msgid "Unknown target; use Tab to complete the source."
+ msgstr "Destino desconhecido; use Tab para completar a fonte."
+ 
++msgid "Unknown theme {}; the themes are {}"
++msgid_plural "Unknown theme {}; the themes are {}"
++msgstr[0] ""
++msgstr[1] ""
++
+ msgid "Unknown title"
+ msgstr "Título desconhecido"
+ 
 diff --git a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
-index abdbe1d35..70f0b9dc5 100644
+index abdbe1d35..9aebebbdd 100644
 --- a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
-@@ -13230,3 +13230,22 @@ msgstr "В «{}» есть несохранённые изменения. При
+@@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
+ msgid "-23 LUFS · Broadcast (EBU R128)"
+ msgstr "-23 LUFS · Вещание (EBU R128)"
  
- msgid "“{}” saved"
- msgstr "«{}» сохранён"
-+
 +msgid "0 to 5 stars, Esc cancels"
 +msgstr ""
 +
+ msgid "1 hour"
+ msgstr "1 час"
+ 
+@@ -676,6 +679,9 @@ msgstr "По алфавиту"
+ msgid "Already in"
+ msgstr "Уже в плейлистах"
+ 
++msgid "Already the next song"
++msgstr ""
++
+ msgid "Already used by {}"
+ msgstr "Уже используется: {}"
+ 
+@@ -688,6 +694,9 @@ msgstr "Также удалять музыкальные файлы, сняты
+ msgid "Also write the other tag layers"
+ msgstr "Записывать также в другие слои тегов"
+ 
++msgid "Alt+↑↓ move · d remove · t next · u undo"
++msgstr ""
++
+ msgid "Always go to the previous track"
+ msgstr "Всегда переходить к предыдущему треку"
+ 
+@@ -1861,6 +1870,9 @@ msgstr ""
+ msgid "Choose the Python executable for beets"
+ msgstr ""
+ 
++msgid "Choose the colors of the window"
++msgstr ""
++
+ msgid "Choose the connected player and its storage first."
+ msgstr "Сначала выберите подключённый плеер и его накопитель."
+ 
+@@ -5896,6 +5908,9 @@ msgstr "Сейчас нечего предложить."
+ msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
+ msgstr "Здесь ничего вводить не нужно. Понадобится браузер, в котором можно войти в аккаунт Plex."
+ 
++msgid "Nothing to undo"
++msgstr ""
++
+ msgid "Nothing was created."
+ msgstr "Ничего не создано."
+ 
+@@ -6991,6 +7006,9 @@ msgstr "Оценки"
+ msgid "Ratings are not synced with it."
+ msgstr "Оценки не синхронизируются с этим сервером."
+ 
 +msgid "Ratings are turned off in the settings"
++msgstr ""
++
+ msgid "Ratio"
+ msgstr ""
+ 
+@@ -7978,6 +7996,12 @@ msgstr "Выбрать изображение..."
+ msgid "Select a folder to see its contents."
+ msgstr "Выберите папку, чтобы увидеть её содержимое."
+ 
++msgid "Select a song to edit the queue"
 +msgstr ""
 +
 +msgid "Select a track to rate it"
 +msgstr ""
 +
+ msgid "Select album files"
+ msgstr ""
+ 
+@@ -8125,6 +8149,9 @@ msgstr "Задать параметр"
+ msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
+ msgstr "Задаёт общую светлую или тёмную полярность. Влияет на производные оттенки, границы и наложения."
+ 
 +msgid "Set the rating; the same number again clears it"
 +msgstr ""
 +
+ msgid "Set up Mood"
+ msgstr "Настроить Mood"
+ 
+@@ -9019,6 +9046,9 @@ msgstr ""
+ msgid "The episode exceeds the download limit."
+ msgstr ""
+ 
 +msgid "The favorite could not be saved"
 +msgstr ""
 +
+ msgid "The file changed while its metadata was being read."
+ msgstr ""
+ 
+@@ -9337,9 +9367,21 @@ msgstr ""
+ msgid "The publisher did not return the episode audio."
+ msgstr ""
+ 
++msgid "The queue could not be changed"
++msgstr ""
 +
++msgid "The queue has changed, nothing to undo"
++msgstr ""
++
++msgid "The queue is empty"
++msgstr ""
++
+ msgid "The queues exceed the session limit of 100,000 tracks."
+ msgstr "Очереди превышают лимит сеанса в 100 000 треков."
+ 
 +msgid "The rating could not be saved"
 +msgstr ""
++
+ msgid "The receiver does not report its physical DAC format."
+ msgstr "Приёмник не сообщает формат своего физического ЦАП."
+ 
+@@ -10303,6 +10345,12 @@ msgstr "Источник неизвестен"
+ msgid "Unknown target; use Tab to complete the source."
+ msgstr "Неизвестная цель; нажмите Tab, чтобы дополнить источник."
+ 
++msgid "Unknown theme {}; the themes are {}"
++msgid_plural "Unknown theme {}; the themes are {}"
++msgstr[0] ""
++msgstr[1] ""
++msgstr[2] ""
++
+ msgid "Unknown title"
+ msgstr "Неизвестное название"
+ 
 diff --git a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
-index 3ea042877..6fef49215 100644
+index 3ea042877..527f2fba7 100644
 --- a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
-@@ -13060,3 +13060,22 @@ msgstr "「{}」有未儲存的變更。開啟此紀錄將會遺失這些變更
+@@ -66,6 +66,9 @@ msgstr "-18 響度（LUFS） · 回放增益"
+ msgid "-23 LUFS · Broadcast (EBU R128)"
+ msgstr "-23 響度（LUFS） · 廣播（EBU R128）"
  
- msgid "“{}” saved"
- msgstr "已儲存「{}」"
-+
 +msgid "0 to 5 stars, Esc cancels"
 +msgstr ""
 +
+ msgid "1 hour"
+ msgstr "1 小時"
+ 
+@@ -682,6 +685,9 @@ msgstr "字母順序"
+ msgid "Already in"
+ msgstr "已在其中"
+ 
++msgid "Already the next song"
++msgstr ""
++
+ msgid "Already used by {}"
+ msgstr "已被 {} 使用"
+ 
+@@ -694,6 +700,9 @@ msgstr "同時移除不再選取的音樂檔案"
+ msgid "Also write the other tag layers"
+ msgstr "同時寫入其他標籤層"
+ 
++msgid "Alt+↑↓ move · d remove · t next · u undo"
++msgstr ""
++
+ msgid "Always go to the previous track"
+ msgstr "一律跳至上一首"
+ 
+@@ -1865,6 +1874,9 @@ msgstr "選擇包含 beets 的 Python 環境。"
+ msgid "Choose the Python executable for beets"
+ msgstr "選擇 beets 使用的 Python 執行檔"
+ 
++msgid "Choose the colors of the window"
++msgstr ""
++
+ msgid "Choose the connected player and its storage first."
+ msgstr "請先選擇已連線的播放器與其儲存空間。"
+ 
+@@ -5888,6 +5900,9 @@ msgstr "目前沒有可建議的項目。"
+ msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
+ msgstr "此處無需輸入任何內容。你需要使用一款支援登入 Plex 帳戶的瀏覽器。"
+ 
++msgid "Nothing to undo"
++msgstr ""
++
+ msgid "Nothing was created."
+ msgstr "沒有建立任何內容。"
+ 
+@@ -6983,6 +6998,9 @@ msgstr "評分"
+ msgid "Ratings are not synced with it."
+ msgstr "評分未與其同步。"
+ 
 +msgid "Ratings are turned off in the settings"
++msgstr ""
++
+ msgid "Ratio"
+ msgstr "比率"
+ 
+@@ -7966,6 +7984,12 @@ msgstr "選取圖片..."
+ msgid "Select a folder to see its contents."
+ msgstr "選取資料夾以檢視其內容。"
+ 
++msgid "Select a song to edit the queue"
 +msgstr ""
 +
 +msgid "Select a track to rate it"
 +msgstr ""
 +
+ msgid "Select album files"
+ msgstr "選取專輯檔案"
+ 
+@@ -8113,6 +8137,9 @@ msgstr "設定偏好設定"
+ msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
+ msgstr "設定整體淺色或深色基調。會影響衍生陰影、邊框與覆蓋層。"
+ 
 +msgid "Set the rating; the same number again clears it"
 +msgstr ""
 +
+ msgid "Set up Mood"
+ msgstr "設定 Mood"
+ 
+@@ -8999,6 +9026,9 @@ msgstr "單集下載已中斷。"
+ msgid "The episode exceeds the download limit."
+ msgstr "單集超過下載限制。"
+ 
 +msgid "The favorite could not be saved"
 +msgstr ""
 +
+ msgid "The file changed while its metadata was being read."
+ msgstr "讀取中繼資料期間，檔案內容已發生變更。"
+ 
+@@ -9315,9 +9345,21 @@ msgstr "發佈者未回傳音訊檔案。"
+ msgid "The publisher did not return the episode audio."
+ msgstr "發佈者未回傳單集音訊。"
+ 
++msgid "The queue could not be changed"
++msgstr ""
 +
++msgid "The queue has changed, nothing to undo"
++msgstr ""
++
++msgid "The queue is empty"
++msgstr ""
++
+ msgid "The queues exceed the session limit of 100,000 tracks."
+ msgstr "佇列超過工作階段 100,000 首曲目的限制。"
+ 
 +msgid "The rating could not be saved"
 +msgstr ""
++
+ msgid "The receiver does not report its physical DAC format."
+ msgstr "接收端未回報其實體 DAC 格式。"
+ 
+@@ -10279,6 +10321,10 @@ msgstr "未知來源"
+ msgid "Unknown target; use Tab to complete the source."
+ msgstr "未知目標；使用 Tab 鍵可自動補全來源。"
+ 
++msgid "Unknown theme {}; the themes are {}"
++msgid_plural "Unknown theme {}; the themes are {}"
++msgstr[0] ""
++
+ msgid "Unknown title"
+ msgstr "未知標題"
+ 
 diff --git a/tools/lint/arquitectura b/tools/lint/arquitectura
 index 41a030c0d..2168792ae 100755
 --- a/tools/lint/arquitectura
