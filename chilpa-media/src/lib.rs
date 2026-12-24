@@ -58,9 +58,17 @@ pub enum Status {
 }
 
 #[cfg(target_os = "linux")]
+mod reader;
+#[cfg(target_os = "linux")]
 mod server;
 #[cfg(target_os = "linux")]
 pub use server::{start, Handle};
+#[cfg(target_os = "linux")]
+pub use reader::when_screen_reader;
+
+/// Nobody to ask off Linux.
+#[cfg(not(target_os = "linux"))]
+pub fn when_screen_reader(_: impl Fn() -> bool + Send + 'static, _: impl FnOnce() + Send + 'static) {}
 
 /// No media controls where there is no MPRIS.
 #[cfg(not(target_os = "linux"))]

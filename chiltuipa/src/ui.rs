@@ -73,6 +73,11 @@ pub fn fit(text: &str, width: usize) -> String {
 }
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
+    if app.reader.on { crate::reader::draw(frame, app) } else { paint(frame, app) }
+}
+
+/// The page as it is drawn; in the screen reader mode `reader::draw` takes it from here.
+pub(crate) fn paint(frame: &mut Frame, app: &mut App) {
     let look = Look::of(app);
     if let Some(base) = theme::base(app.config.theme, app.terminal.colors) {
         frame.render_widget(ratatui::widgets::Block::new().style(base), frame.area());
@@ -87,7 +92,14 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     let input = u16::from(app.command.is_some());
     // The line with the keys needs room to be worth its row.
     let keyline = u16::from(app.config.keyline && area.height >= 14);
-    let [top, body, bar, hint, line] = Layout::vertical([Constraint::Length(1), Constraint::Min(1), Constraint::Length(1 + THUMB.1), Constraint::Length(keyline), Constraint::Length(input)]).areas(area);
+    // The screen reader mode has no rule over what plays. It has the command line's row always, so opening it
+    // moves nothing, and under everything else the place where it says what happened.
+    let said = if app.reader.on { crate::reader::lines(area.height) } else { 0 };
+    let rule = u16::from(!app.reader.on);
+    let input = if app.reader.on { 1 } else { input };
+    let [top, body, bar, hint, line, place] = Layout::vertical([Constraint::Length(1), Constraint::Min(1), Constraint::Length(rule + THUMB.1), Constraint::Length(keyline), Constraint::Length(input), Constraint::Length(said)]).areas(area);
+    app.reader.place = Rect { x: place.x + 1, width: place.width - 2, ..place };
+    let area = Rect { height: area.height - said, ..area };
     if app.immersive && app.sheet.is_none() && app.command.is_none() && !app.page_over() {
         return immersive(frame, app, &look, area);
     }
@@ -102,6 +114,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     player(frame, app, &look, bar);
     if keyline > 0 {
         let text = app.hints();
+        let text = if app.reader.on { crate::reader::keys(&text) } else { text };
         frame.render_widget(Line::styled(fit(&format!(" {text}"), usize::from(hint.width)), look.dim), hint);
     }
     if app.command.is_some() {
@@ -115,7 +128,7 @@ fn page_over(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
         let looks = chilpa_tui_outputs::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
         chilpa_tui_outputs::draw(frame, body, outputs, &looks, fit)
     } else if let Some(settings) = &mut app.settings {
-        let looks = chilpa_tui_settings::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
+        let looks = chilpa_tui_settings::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen, details: !app.reader.on };
         chilpa_tui_settings::draw(frame, body, settings, &looks, fit)
     } else if let Some(plugins) = &mut app.plugins {
         let looks = chilpa_tui_plugins::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
@@ -132,19 +145,19 @@ fn tabs(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let active = app.tabs.active();
     let mut places = Vec::new();
     let mut x = area.x.saturating_add(spans[0].content.width() as u16);
-    for (at, route) in app.tabs.routes().iter().enumerate() {
-        let (name, _) = app.api.tab_label(route);
-        // A search is named by what was typed, not by where it looks.
-        let name = if route.screen == Screen::Search { format!("/ {}", route.key.split_once(' ').map_or(route.key.as_str(), |(_, text)| text)) } else { name };
-        let name = format!(" {} ", fit(&name, name.width().min(24)));
+    for (at, route) in app.tabs.routes().to_vec().iter().enumerate() {
+        let name = app.tab_name(route);
+        let shown = at == active && app.queue.is_none();
+        // The active tab is told by brackets as well as by colour (#101).
+        let name = fit(&name, name.width().min(24));
+        let name = if shown { if app.reader.on { format!(" {name} {} ", app.api.t("selected")) } else { format!("[{name}]") } } else { format!(" {name} ") };
         places.push((Rect::new(x, area.y, name.width() as u16, 1), at));
         x = x.saturating_add(name.width() as u16);
-        let shown = at == active && app.queue.is_none();
         spans.push(Span::styled(name, if shown { look.chosen } else { look.dim }));
     }
     app.pointer.map.tabs = places.into_iter().map(|(rect, at)| (crate::app::area_of(rect), at)).collect();
     if app.queue.is_some() {
-        spans.push(Span::styled(" Queue ", look.chosen));
+        spans.push(Span::styled("[Queue]", look.chosen));
         let total = app.queue_total();
         if !total.is_empty() {
             spans.push(Span::styled(format!("  {total}"), look.dim));
@@ -205,6 +218,9 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let (scanning, screen) = (app.scan.clone(), app.tabs.current().screen);
     let still = app.pointer.still;
     let all_off = app.home_all_off();
+    let reads = app.reader.on;
+    let playing_word = app.api.t("Playing");
+    let favorite_word = app.api.t("Favorite");
     let page = app.page();
     let count = page.rows.len();
     let said = match &page.rows {
@@ -225,7 +241,8 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     // The cursor stays two rows off the edges, and a heading over the first
     // row stays with it.
     let margin = if still { 0 } else { 2.min(height.saturating_sub(1) / 2) };
-    let top = page.top.min(page.cursor.saturating_sub(margin)).max((page.cursor + margin + 1).min(count).saturating_sub(height));
+    // Told as text, every scrolled line would be read again: the screen reader mode turns whole pages.
+    let top = if reads { page.cursor / height.max(1) * height.max(1) } else { page.top.min(page.cursor.saturating_sub(margin)).max((page.cursor + margin + 1).min(count).saturating_sub(height)) };
     page.top = top;
     let cursor = page.cursor;
     app.pointer.map.list = Some(chilpa_mouse::List { area: crate::app::area_of(area), first: top, count });
@@ -254,10 +271,14 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 if !track.available { style = look.dim; }
                 left = if numbered && track.number > 0 { format!("{:>2}  {}", track.number, track.title) } else { track.title };
                 if !numbered { under = track.artist; }
-                let heart = if app.favorite(track.id) { "♥ " } else { "" };
-                let stars = app.stars(track.id).compact();
+                let heart = if app.favorite(track.id) { if reads { "♥, " } else { "♥ " } } else { "" };
+                let stars = if reads { app.stars_said(track.id) } else { app.stars(track.id).compact() };
                 let stars = if stars.is_empty() { stars } else { format!("{stars} ") };
                 right = format!("{stars}{heart}{}  {:>5}", if width >= 44 { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
+                if reads {
+                    right = right.replace('♥', &favorite_word);
+                    if track.path == playing { right = format!("{playing_word}  {right}"); }
+                }
             }
             Item::Edition { label, detail, .. } => {
                 left = label;
@@ -310,6 +331,9 @@ fn progress(app: &App, look: &Look, width: usize) -> Line<'static> {
     if app.now.live {
         return Line::styled("Live", look.accent);
     }
+    if app.reader.on {
+        return Line::raw(format!("{} / {}", clock((app.reader.seconds * 1000.0) as u64), clock((app.now.total * 1000.0) as u64)));
+    }
     let (at, end) = (clock((app.now.seconds * 1000.0) as u64), clock((app.now.total * 1000.0) as u64));
     let (_, room) = bar_columns(app, width);
     // Half a cell is the finest step both ends of the line can draw.
@@ -349,8 +373,11 @@ fn sign(app: &App) -> &'static str {
 }
 
 fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
-    frame.render_widget(Block::new().borders(Borders::TOP).border_style(look.dim), Rect { height: 1, ..area });
-    let mut text = Rect { y: area.y + 1, height: area.height - 1, ..area };
+    let rule = u16::from(!app.reader.on);
+    if rule > 0 {
+        frame.render_widget(Block::new().borders(Borders::TOP).border_style(look.dim), Rect { height: 1, ..area });
+    }
+    let mut text = Rect { y: area.y + rule, height: area.height - rule, ..area };
     let path = app.now.artwork.clone();
     if area.width >= 50 && !matches!(app.gallery.kind(), crate::art::Kind::Off) && !path.is_empty() {
         // A sixel picture that ends on the last line scrolls the screen.
@@ -361,12 +388,14 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     text = Rect { x: text.x + 1, width: text.width - 2, ..text };
     let width = usize::from(text.width);
     let trouble = [if app.rating_waits() { &app.notice } else { &app.now.error }, &app.outputs_trouble, &app.notice, &app.scan].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_default();
+    // The screen reader mode says these in a place of their own, once.
+    let trouble = if app.reader.on { app.scan.clone() } else { trouble };
     let mut lines = vec![];
     if app.now.path.is_empty() {
         lines.push(Line::styled("Nothing playing", look.dim));
         lines.push(Line::raw(""));
     } else {
-        let title = format!("{} {}", sign(app), app.now.title);
+        let title = if app.reader.on { format!("{}: {}", crate::reader::state(app), app.now.title) } else { format!("{} {}", sign(app), app.now.title) };
         let by = [&app.now.artist, &app.now.album].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
         let rest = width.saturating_sub(title.width() + 2);
         lines.push(Line::from(vec![
@@ -394,7 +423,7 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let state = [transport(app), app.playing_marks()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
     let rest = width.saturating_sub(state.width() + 2);
     let (last, style) = if trouble.is_empty() { (format!("{device} · {route}"), look.dim) } else { (trouble, look.bad) };
-    if app.rating_waits() {
+    if app.rating_waits() && !app.reader.on {
         // A question that waits comes first and alone: the rest of the line gives way, so it fits in 40 columns.
         lines.push(Line::styled(fit(&app.notice, width), look.accent.add_modifier(Modifier::BOLD)));
     } else {
@@ -402,7 +431,7 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     }
     let at = lines.len().saturating_sub(1) as u16;
     frame.render_widget(Paragraph::new(lines), text);
-    if app.rating_waits() {
+    if app.rating_waits() && !app.reader.on {
         // The prompt is what the listener is on; the next frame puts the cursor back on the row.
         frame.set_cursor_position((text.x, text.y + at.min(text.height.saturating_sub(1))));
     }
@@ -469,11 +498,16 @@ fn menu(frame: &mut Frame, app: &App, look: &Look, area: Rect) {
     let Some(menu) = &app.menu else { return };
     let width = (menu.entries.iter().map(|(_, text)| text.width()).max().unwrap_or(0) as u16 + 4).min(area.width);
     let height = (menu.entries.len() as u16 + 2).min(area.height);
-    let at = Rect::new(area.x + (area.width - width) / 2, area.y + (area.height - height) / 2, width, height);
+    // At the edge in the screen reader mode, where a row starts.
+    let left = if app.reader.on { 0 } else { (area.width - width) / 2 };
+    let at = Rect::new(area.x + left, area.y + (area.height - height) / 2, width, height);
     frame.render_widget(Clear, at);
     let block = Block::bordered().border_style(look.accent);
     let inside = block.inner(at);
     frame.render_widget(block, at);
+    if app.reader.on {
+        focus(frame, Rect { y: inside.y + menu.cursor as u16, height: 1, ..inside });
+    }
     let lines: Vec<Line> = menu.entries.iter().enumerate()
         .map(|(i, (_, text))| Line::styled(fit(&format!(" {text}"), inside.width.into()), if i == menu.cursor { look.chosen } else { Style::new() })).collect();
     frame.render_widget(Paragraph::new(lines), inside);
@@ -493,7 +527,7 @@ fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
     let choices: Vec<Line> = line.choices.iter().enumerate().skip(first).take(6)
         .map(|(i, text)| Line::styled(fit(&format!(" :{text}"), 36), if Some(i) == line.choice { look.chosen } else { look.dim })).collect();
     let height = (choices.len() as u16).min(over.height);
-    if line.error.is_empty() && height > 0 {
+    if line.error.is_empty() && height > 0 && !app.reader.on {
         let at = Rect { y: over.bottom() - height, height, width: 36.min(over.width), x: over.x };
         frame.render_widget(Clear, at);
         frame.render_widget(Paragraph::new(choices), at);

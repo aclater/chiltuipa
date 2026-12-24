@@ -1,0 +1,2 @@
+type: Added
+A screen reader mode (#99, #100, #102, #103). It turns itself on when the desktop reports a screen reader; `--screen-reader on`, `CHILTUIPA_SCREEN_READER=on` or `screen_reader = on` in the config file turn it on over ssh and on a text console. Every page says the row you are on after each key, with the arrow keys and with `j` and `k`, the end of a list, messages, errors, play, pause and the volume as whole sentences, and no lines, bars or signs are read out. Without a screen reader nothing changes on the screen.
