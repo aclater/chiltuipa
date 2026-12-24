@@ -239,34 +239,41 @@ impl PlayerInterface for Mpris {
 }
 
 async fn apply(server: &Server<Mpris>, state: &Mutex<State>, update: Update) {
-    let mut state = state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    match update {
-        Update::Metadata(metadata) => {
-            state.metadata = metadata.clone();
-            drop(state);
-            let _ = server.properties_changed([Property::Metadata(metadata)]).await;
+    // The state is changed in a block of its own: the lock is never held across an await.
+    let property = {
+        let mut state = state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        match update {
+            Update::Metadata(metadata) => {
+                state.metadata = metadata.clone();
+                Ok(Property::Metadata(metadata))
+            }
+            Update::Status(status, position) => {
+                // A status change with no position still re-anchors, so a pause does not keep counting.
+                let elapsed = i64::try_from(state.stamped.elapsed().as_micros()).unwrap_or(0);
+                let was_playing = state.status == PlaybackStatus::Playing;
+                state.position = position.unwrap_or_else(|| {
+                    Time::from_micros(state.position.as_micros().saturating_add(if was_playing { elapsed } else { 0 }))
+                });
+                state.stamped = Instant::now();
+                state.status = status;
+                Ok(Property::PlaybackStatus(status))
+            }
+            Update::Volume(volume) => {
+                state.volume = volume;
+                Ok(Property::Volume(volume))
+            }
+            Update::Seeked(position) => {
+                state.position = position;
+                state.stamped = Instant::now();
+                Err(position)
+            }
         }
-        Update::Status(status, position) => {
-            // A status change with no position still re-anchors, so a pause does not keep counting.
-            let elapsed = i64::try_from(state.stamped.elapsed().as_micros()).unwrap_or(0);
-            let was_playing = state.status == PlaybackStatus::Playing;
-            state.position = position.unwrap_or_else(|| {
-                Time::from_micros(state.position.as_micros().saturating_add(if was_playing { elapsed } else { 0 }))
-            });
-            state.stamped = Instant::now();
-            state.status = status;
-            drop(state);
-            let _ = server.properties_changed([Property::PlaybackStatus(status)]).await;
+    };
+    match property {
+        Ok(property) => {
+            let _ = server.properties_changed([property]).await;
         }
-        Update::Volume(volume) => {
-            state.volume = volume;
-            drop(state);
-            let _ = server.properties_changed([Property::Volume(volume)]).await;
-        }
-        Update::Seeked(position) => {
-            state.position = position;
-            state.stamped = Instant::now();
-            drop(state);
+        Err(position) => {
             let _ = server.emit(Signal::Seeked { position }).await;
         }
     }
