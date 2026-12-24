@@ -250,7 +250,7 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
         while event::poll(Duration::ZERO)? {
             draw = true;
             match event::read()? {
-                Event::Key(key) if key.kind != KeyEventKind::Release if is_ctrl_z(&key) => signals::request_stop(),
+                Event::Key(key) if key.kind != KeyEventKind::Release && is_ctrl_z(&key) => signals::request_stop(),
                 Event::Key(key) if key.kind != KeyEventKind::Release => app.key(key),
                 Event::Paste(text) => app.paste(&text),
                 Event::Resize(..) => size_changed = true,
