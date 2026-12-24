@@ -9,6 +9,7 @@
 # file, quits, removes the package and looks for what is left.
 set -u
 kind=$1
+. /packaging/version.sh
 root=/tmp/proofroot; [ "$1" = flatpak ] && root=/mnt/proofroot
 fail=0
 say() { printf '\n== %s\n' "$*"; }
@@ -33,20 +34,20 @@ cp -r /library/music "$root/music"
 say "install"
 snapshot /tmp/before.txt
 case $kind in
-  rpm) dnf -y install /pkg/chiltuipa-0.1.0-2.x86_64.rpm 2>&1 | tail -15; rpm -q chiltuipa && ok "rpm installed" || bad "install"
+  rpm) dnf -y install /pkg/$RPM_FILE 2>&1 | tail -15; rpm -q chiltuipa && ok "rpm installed" || bad "install"
        rpm -ql chiltuipa; run="chiltuipa" ;;
-  deb) apt-get -y install /pkg/chiltuipa_0.1.0-2_amd64.deb 2>&1 | tail -15; dpkg -s chiltuipa | grep -E '^(Status|Version|Depends)' && ok "deb installed" || bad "install"
+  deb) apt-get -y install /pkg/$DEB_FILE 2>&1 | tail -15; dpkg -s chiltuipa | grep -E '^(Status|Version|Depends)' && ok "deb installed" || bad "install"
        dpkg -L chiltuipa; run="chiltuipa" ;;
-  tarrpm) tar -xzf /pkg/chiltuipa-0.1.0-x86_64-linux.tar.gz -C /opt; run=/opt/chiltuipa-0.1.0-x86_64-linux/chiltuipa
+  tarrpm) tar -xzf "/pkg/$TAR_FILE" -C /opt; tardir=/opt/$(tar -tzf "/pkg/$TAR_FILE" | head -1 | cut -d/ -f1); run=$tardir/chiltuipa
           echo "-- libraries missing before:"; ldd $run | grep "not found"
           dnf -y -q install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs libgcc >/dev/null 2>&1
           echo "-- libraries missing after installing them:"; ldd $run | grep "not found" || ok "all libraries found" ;;
-  tardeb) tar -xzf /pkg/chiltuipa-0.1.0-x86_64-linux.tar.gz -C /opt; run=/opt/chiltuipa-0.1.0-x86_64-linux/chiltuipa
+  tardeb) tar -xzf "/pkg/$TAR_FILE" -C /opt; tardir=/opt/$(tar -tzf "/pkg/$TAR_FILE" | head -1 | cut -d/ -f1); run=$tardir/chiltuipa
           echo "-- libraries missing before:"; ldd $run | grep "not found"
           DEBIAN_FRONTEND=noninteractive apt-get -y -qq install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64 >/dev/null 2>&1
           echo "-- libraries missing after installing them:"; ldd $run | grep "not found" || ok "all libraries found" ;;
   flatpak) flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-       flatpak install --user -y --noninteractive --bundle /pkg/io.github.aclater.Chiltuipa-0.1.0.x86_64.flatpak 2>&1 | tail -15
+       flatpak install --user -y --noninteractive --bundle /pkg/$FLATPAK_FILE 2>&1 | tail -15
        flatpak info --user io.github.aclater.Chiltuipa | head -12 && ok "flatpak installed" || bad "install"
        flatpak info --user --show-permissions io.github.aclater.Chiltuipa
        run="flatpak run --filesystem=$root --env=DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null --env=CHILPA_DEV=1 --env=CHILPA_CAPTURE_REALTIME=1 --env=TMPDIR=$root io.github.aclater.Chiltuipa" ;;
@@ -54,7 +55,9 @@ esac
 export TERM=xterm-256color
 
 say "version and probe"
-case $kind in flatpak) flatpak run io.github.aclater.Chiltuipa --version ;; *) ${run:-chiltuipa} --version ;; esac
+case $kind in flatpak) flatpak run io.github.aclater.Chiltuipa --version ;; *) ${run:-chiltuipa} --version ;; esac | tee "$root/version.out"
+grep -q '^chiltuipa [0-9]' "$root/version.out" && ok "--version printed" || bad "--version"
+[ -z "${EXPECT_COMMIT:-}" ] || { grep -q "(commit $EXPECT_COMMIT)" "$root/version.out" && ok "--version shows commit $EXPECT_COMMIT" || bad "--version does not show commit $EXPECT_COMMIT"; }
 tmux -f /dev/null kill-server 2>/dev/null
 tmux -f /dev/null new-session -d -s probe -x 80 -y 24 "$run --probe > $root/probe.out 2>&1; echo done >> $root/probe.out; sleep 30"
 i=0; while ! grep -q '^done' "$root/probe.out" 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done
@@ -95,7 +98,7 @@ say "remove"
 case $kind in
   rpm) dnf -y remove chiltuipa 2>&1 | tail -5; rpm -q chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
   deb) apt-get -y purge chiltuipa 2>&1 | tail -3; apt-get -y autoremove --purge 2>&1 | tail -2; dpkg -s chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
-  tarrpm|tardeb) rm -rf /opt/chiltuipa-0.1.0-x86_64-linux; ok "removed (deleted the folder)" ;;
+  tarrpm|tardeb) rm -rf "$tardir"; ok "removed (deleted the folder)" ;;
   flatpak) flatpak uninstall --user -y --noninteractive io.github.aclater.Chiltuipa 2>&1 | tail -5; flatpak list --user --app | grep -q Chiltuipa && bad "still installed" || ok "removed" ;;
 esac
 snapshot /tmp/after.txt

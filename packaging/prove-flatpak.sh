@@ -10,7 +10,8 @@ work=${WORK:-$repo/build}
 image=${1:-registry.fedoraproject.org/fedora:45}
 name=chiltuipa-flatpak-proof
 id=io.github.aclater.Chiltuipa
-bundle=$id-0.1.0.x86_64.flatpak
+. "$repo/packaging/version.sh"
+bundle=$FLATPAK_FILE
 root=/mnt/proofroot
 fail=0
 say() { printf '\n== %s\n' "$*"; }
@@ -18,7 +19,7 @@ ok() { printf 'PASS: %s\n' "$*"; }
 bad() { printf 'FAIL: %s\n' "$*"; fail=1; }
 X() { podman exec "$name" sh -c "$1"; }
 podman rm -f "$name" >/dev/null 2>&1
-podman run -d --name "$name" --memory=8g --cpus=8 --security-opt label=disable --security-opt seccomp=unconfined \
+podman run -d --name "$name" --memory="${MEMORY:-8g}" --cpus="${CPUS:-8}" --security-opt label=disable --security-opt seccomp=unconfined \
     --security-opt unmask=ALL --cap-add=SYS_ADMIN --cap-add=NET_ADMIN --device /dev/fuse \
     -v "$work/out:/pkg:ro" -v "$work/out/library:/library:ro" "$image" sleep 3000 >/dev/null
 trap 'podman rm -f "$name" >/dev/null 2>&1; tmux -L fpproof kill-server 2>/dev/null' EXIT

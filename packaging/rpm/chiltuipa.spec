@@ -1,8 +1,10 @@
 %global debug_package %{nil}
 # The dependencies are the ones rpm finds in the program itself.
 Name:           chiltuipa
-Version:        0.1.0
-Release:        2%{?dist}
+%{!?pkg_version:%global pkg_version 0.1.0}
+%{!?pkg_release:%global pkg_release 2}
+Version:        %{pkg_version}
+Release:        %{pkg_release}%{?dist}
 Summary:        Terminal interface for the Chilpa music player
 License:        %{crate_licenses}
 URL:            https://github.com/aclater/chiltuipa
