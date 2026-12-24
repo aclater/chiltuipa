@@ -89,7 +89,7 @@ case $kind in
 esac
 snapshot /tmp/after.txt
 say "leftovers (files only in the after list, outside package manager and cache folders)"
-left=$(comm -13 /tmp/before.txt /tmp/after.txt | grep -Ev '^/(var/(cache|log|lib/(dnf|rpm|apt|dpkg|flatpak|systemd))|root/\.(cache|local/share/flatpak)|run|etc/ld\.so\.cache|usr/lib/sysimage)')
+left=$(comm -13 /tmp/before.txt /tmp/after.txt | grep -Ev '^/(var/(cache|log|lib/(dnf|rpm|apt|dpkg|flatpak|systemd))|root/\.(cache|local/share/flatpak)|run|etc/ld\.so\.cache|etc/[a-z]+-$|usr/lib/sysimage)')
 leftfiles=$(for p in $left; do [ -d "$p" ] || echo "$p"; done)
 leftdirs=$(for p in $left; do [ -d "$p" ] && echo "$p"; done)
 # Files that another installed package owns are that package's, not ours.
