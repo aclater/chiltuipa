@@ -6,6 +6,11 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The Flatpak could not reach a music server, radio or a streaming plugin because it had no
+  network permission. It has the network and the sound card reservation name now ([#45](https://github.com/aclater/chiltuipa/issues/45)).
+
 ### Added
 
 - Contributing guide, security policy, architecture, test plan, release and dependency

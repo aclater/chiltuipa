@@ -33,7 +33,11 @@ X "$snap > /tmp/before.txt"
 say "install"
 X 'flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo; flatpak install --user -y --noninteractive --bundle /pkg/'$bundle' 2>&1 | tail -4'
 X "flatpak info --user $id | head -9" && ok "flatpak installed"
-X "flatpak info --user --show-permissions $id"
+permissions=$(X "flatpak info --user --show-permissions $id")
+echo "$permissions"
+for wanted in "shared=network" "org.freedesktop.ReserveDevice1.*=own" "pulseaudio"; do
+  echo "$permissions" | grep -q -- "$wanted" && ok "permission $wanted" || bad "permission $wanted is missing"
+done
 
 say "network: a server on the machine is reached from the sandbox"
 X '(ncat -l 127.0.0.1 8089 --send-only -c "printf \"HTTP/1.0 200 OK\\r\\n\\r\\nserver-says-hello\"" >/dev/null 2>&1 &) ; sleep 1'
