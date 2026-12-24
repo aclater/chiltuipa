@@ -66,6 +66,10 @@ the exposure is through `chilpa-api`, and the open work is tracked in an issue. 
 removed when the pin moves to a Chilpa that has moved off that version. A new advisory that is
 not in the list fails the check; it is not added to the list without a reason written beside it.
 
-## `proptest`, for the tests of `chilpa-copies`
+## `serde`, `serde_json`, `base64`, for `chilpa-remote`
+
+The protocol crate of #38 reads and writes JSON messages with `serde` (derive) and `serde_json`, and checks the cover pieces, which travel as base64 text, with `base64` 0.22. All three are in Chilpa's `Cargo.lock` (`base64` at 0.22.1, one of its two versions), so they add nothing to the patch. `libc` is added in the change that brings the Unix socket. The tests use `proptest`, as `chilpa-copies` does, so the patch adds nothing for them either.
+
+## `proptest`, for the tests of `chilpa-copies` and `chilpa-remote`
 
 `chilpa-copies` has no dependency, but its property tests use `proptest` 1 (a dev-dependency). Chilpa's `Cargo.lock` does not hold it. It enters this repository's `Cargo.lock` with the crates it needs that Chilpa does not lock (see the `Cargo.lock` diff of the pull request), and the patch in `patches/` adds the same packages to Chilpa's lock in the copy-into-Chilpa build. It is kept in the patch because the crate's tests must run there as well (the drop-in job runs `cargo test` for the crate). It is a dev-dependency only: it is not linked into any program. If Chilpa refuses it, the property tests go and the crate stays; the other tests do not need it. The licences are MIT or Apache-2.0, checked by `cargo deny` in CI.
