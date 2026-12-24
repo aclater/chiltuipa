@@ -96,11 +96,11 @@ Settings, playlists, folders, genres, ratings and translations are not there. It
 
 ## Built the way Chilpa is built
 
-Chiltuipa follows Chilpa's own rules for structure, style, tests and texts. **Whatever we add should drop into Chilpa as it is:** what a feature does lives in a crate of its own without any terminal code, uses the same dependencies, and reaches the engine only through `chilpa-api`. The terminal part stays separate.
+Chiltuipa is developed by Chilpa's own rules for structure, style, tests and texts. **The rule is that whatever is added drops into Chilpa as it is:** what a feature does lives in a crate of its own without any terminal code, uses the same dependencies, and reaches the engine only through `chilpa-api`; the terminal part stays separate.
 
-If something we wrote does not fit into Chilpa without rework, that is a bug. Please [report it](https://github.com/aclater/chiltuipa/issues) like any other. The code is MIT, as Chilpa's is; take what you like.
+Code that does not fit into Chilpa without rework is a bug, and [is reported](https://github.com/aclater/chiltuipa/issues?q=label%3Adrop-in) like any other. Today most of the code is still one crate with its own terminal dependencies, so this describes where the project is going, not where it is. The code is MIT, as Chilpa's is.
 
-The rules are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). Code written before we had them still differs in places; [that list](docs/conventions-deviations.md) is being worked off.
+The rules are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). The places where the code differs are listed in [docs/conventions-deviations.md](docs/conventions-deviations.md) and tracked as issues with the `drop-in` label.
 
 ## How it is tested
 
