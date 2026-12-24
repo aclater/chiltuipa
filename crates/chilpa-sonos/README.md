@@ -4,7 +4,7 @@ Sonos speakers over the UPnP interface they publish. A core crate, written to dr
 `chilpa-cast`, MIT, edition 2021, Rust 1.96. It is not a crate of Chilpa's own (`publish = false`).
 
 A Sonos speaker is a UPnP MediaRenderer, so `chilpa-cast` can already play to it as it is. This crate adds what is Sonos only. This
-first part holds the foundation:
+first parts hold the foundation, the rooms and the volume:
 
 | Module | What it does |
 | --- | --- |
@@ -12,9 +12,13 @@ first part holds the foundation:
 | `description` | A speaker's device description: room, model, software generation (S1 or S2) and where each service listens. `Speaker::device()` gives the `chilpa_cast::Device`, with the id `chilpa-cast` gives the same speaker. |
 | `soap` | One UPnP action in, named values or a fault out. |
 | `http` | The one HTTP exchange it needs, with a deadline for the whole call and a limit for the head and the body. |
+| `topology` | The household as groups: coordinator, members, stereo pairs, satellites, invisible players; join and leave a group. |
+| `volume` | Volume and mute of one player and of a group (sent to the coordinator), as a checked 0 to 100 `Level`. |
+| `topology` | The household as groups: coordinator, members, stereo pairs, satellites, invisible players; join and leave a group. |
+| `volume` | Volume and mute of one player and of a group (sent to the coordinator), as a checked 0 to 100 `Level`. |
 | `text` | Names from the network are cut and stripped of control and bidirectional characters before anything shows them. |
 
-Planned in the next parts, each its own pull request: rooms, groups and stereo pairs, with the volume of a room and of a group; what a
+Planned in the next part, its own pull request: what a
 speaker can play and the pure decision of what to convert (labelled, never silent); transport (play, pause, seek, next, queue) as a
 `chilpa_cast::RemoteTransport`.
 

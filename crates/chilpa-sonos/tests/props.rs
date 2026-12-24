@@ -65,3 +65,29 @@ proptest! {
     }
 }
 
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(512))]
+    #[test]
+    fn the_household_never_panics(text in "\\PC{0,3000}") {
+        if let Ok(t) = chilpa_sonos::topology::parse(&text) {
+            prop_assert!(t.groups.len() <= chilpa_sonos::topology::MAX_GROUPS);
+            for g in &t.groups { prop_assert!(g.coordinator().is_some() && g.members.len() <= chilpa_sonos::topology::MAX_MEMBERS); }
+        }
+    }
+    #[test]
+    fn a_damaged_household_never_panics(edits in proptest::collection::vec((0usize..1500, any::<u8>()), 1..8)) {
+        let mut bytes = include_bytes!("fixtures/zone_group_state.xml").to_vec();
+        for (at, b) in edits { let n = bytes.len(); bytes[at % n] = b; }
+        if let Ok(text) = std::str::from_utf8(&bytes) {
+            if let Ok(t) = chilpa_sonos::topology::parse(text) {
+                for g in &t.groups { for m in &g.members { prop_assert!(!m.room.chars().any(|c| c.is_control())); } }
+            }
+        }
+    }
+    #[test]
+    fn volume_levels(p in any::<u8>(), f in any::<f64>()) {
+        if let Some(l) = chilpa_sonos::volume::Level::new(p) { prop_assert!(l.percent() <= 100 && (0.0..=1.0).contains(&l.fraction())); }
+        if let Some(l) = chilpa_sonos::volume::Level::from_fraction(f) { prop_assert!(l.percent() <= 100); }
+    }
+}
