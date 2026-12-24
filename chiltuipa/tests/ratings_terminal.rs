@@ -48,6 +48,14 @@ impl Pane<'_> {
     }
 }
 
+struct Cleanup(std::path::PathBuf);
+
+impl Drop for Cleanup {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 impl Drop for Pane<'_> {
     fn drop(&mut self) {
         self.tmux(&["kill-server"]);
@@ -68,6 +76,8 @@ fn the_star_prompt_fits_in_forty_columns() {
 fn rate_in(columns: u32) {
     let root = std::env::temp_dir().join(format!("chiltuipa-stars-{}-{columns}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
+    // Declared before the pane, so it is dropped after it: the folder goes also when an assertion fails.
+    let _cleanup = Cleanup(root.clone());
     common::library(&root.join("music"));
     let socket = root.join("tmux");
     let pane = Pane { socket: &socket };
@@ -81,10 +91,10 @@ fn rate_in(columns: u32) {
     pane.keys(&["Enter"]);
     pane.wait("1  Dew");
     pane.keys(&["*", "3"]);
-    let rated = pane.wait("Dew: 3 stars");
+    let rated = pane.wait("3 stars: Dew");
     assert!(rated.lines().any(|line| line.contains("1  Dew") && line.contains("3\u{2605}")), "{rated}");
     pane.keys(&["*", "3"]);
-    let cleared = pane.wait("Dew: Unrated");
+    let cleared = pane.wait("Unrated: Dew");
     assert!(!cleared.contains('\u{2605}'), "{cleared}");
     pane.keys(&["*"]);
     let asked = pane.wait("0 to 5 stars, Esc cancels");
@@ -96,9 +106,8 @@ fn rate_in(columns: u32) {
     let other = pane.wait_gone("0 to 5 stars");
     assert!(!other.contains('\u{2605}'), "{other}");
     pane.keys(&["f"]);
-    pane.wait("Dew: Favorite");
+    pane.wait("Favorite: Dew");
     pane.keys(&["C-q"]);
     pane.wait("left with 0");
     drop(pane);
-    let _ = std::fs::remove_dir_all(&root);
 }

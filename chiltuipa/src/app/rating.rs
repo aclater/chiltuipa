@@ -128,14 +128,16 @@ impl App {
         let want = self.stars(id).after(pressed);
         if self.api.rate_as("track", id, i32::from(want.count())) {
             self.marks = None;
-            self.notice = format!("{title}: {}", self.said(want));
+            self.notice = format!("{}: {title}", self.said(want));
+        } else {
+            self.notice = self.api.t("The rating could not be saved");
         }
         true
     }
 
     /// Says a track was marked or unmarked as a favorite.
     pub(super) fn say_favorite(&mut self, title: &str, on: bool) {
-        self.notice = format!("{title}: {}", self.api.t(if on { "Favorite" } else { "Not a favorite" }));
+        self.notice = format!("{}: {title}", self.api.t(if on { "Favorite" } else { "Not a favorite" }));
     }
 
     /// The favorite key for what plays, with the answer said.
@@ -145,6 +147,8 @@ impl App {
             self.marks = None;
             let title = self.now.title.clone();
             self.say_favorite(&title, !was);
+        } else if !self.now.path.is_empty() {
+            self.notice = self.api.t("The favorite could not be saved");
         }
     }
 

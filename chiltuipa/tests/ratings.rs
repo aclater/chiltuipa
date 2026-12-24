@@ -43,14 +43,14 @@ fn a_number_key_rates_the_track_under_the_cursor_and_the_same_number_clears_it()
 
     press(&mut app, "*3");
     let rated = screen(&mut app);
-    assert!(rated.contains("Dew: 3 stars"), "{rated}");
+    assert!(rated.contains("3 stars: Dew"), "{rated}");
     assert!(line_of(&rated, " 1  Dew").contains("3\u{2605}"), "{rated}");
     assert!(!line_of(&rated, " 2  Gate").contains('\u{2605}'), "{rated}");
     assert_eq!(stars_of(&mut app, "Dew"), 3);
 
     press(&mut app, "*3");
     let cleared = screen(&mut app);
-    assert!(cleared.contains("Dew: Unrated"), "{cleared}");
+    assert!(cleared.contains("Unrated: Dew"), "{cleared}");
     assert!(!line_of(&cleared, " 1  Dew").contains('\u{2605}'), "{cleared}");
     assert_eq!(stars_of(&mut app, "Dew"), 0);
 
@@ -60,7 +60,7 @@ fn a_number_key_rates_the_track_under_the_cursor_and_the_same_number_clears_it()
     assert!(line_of(&screen(&mut app), " 2  Gate").contains("5\u{2605}"));
     press(&mut app, "*0");
     let zero = screen(&mut app);
-    assert!(zero.contains("Gate: Unrated"), "{zero}");
+    assert!(zero.contains("Unrated: Gate"), "{zero}");
     assert_eq!(stars_of(&mut app, "Gate"), 0);
 
     assert_eq!(std::fs::read(&file).unwrap(), before, "a rating is never written into the music file");
@@ -73,7 +73,7 @@ fn a_rating_stays_for_the_next_start() {
     press(&mut first, "\n");
     screen(&mut first);
     press(&mut first, "j*4");
-    assert!(screen(&mut first).contains("Gate: 4 stars"));
+    assert!(screen(&mut first).contains("4 stars: Gate"));
     drop(first);
     let mut second = app(true, false);
     press(&mut second, "\n");
@@ -95,7 +95,7 @@ fn off_a_track_row_the_key_rates_what_plays_and_the_transport_says_so() {
     press(&mut app, "h");
     press(&mut app, "*2");
     let rated = screen(&mut app);
-    assert!(rated.contains("Gate: 2 stars"), "{rated}");
+    assert!(rated.contains("2 stars: Gate"), "{rated}");
     assert!(line_of(&rated, "volume").contains("2 stars"), "the transport line says it: {rated}");
     press(&mut app, "*2");
     let cleared = screen(&mut app);
@@ -110,11 +110,11 @@ fn the_heart_is_said_and_shown() {
     screen(&mut app);
     press(&mut app, "f");
     let liked = screen(&mut app);
-    assert!(liked.contains("Dew: Favorite"), "{liked}");
+    assert!(liked.contains("Favorite: Dew"), "{liked}");
     assert!(line_of(&liked, " 1  Dew").contains('\u{2665}'), "{liked}");
     press(&mut app, "f");
     let unliked = screen(&mut app);
-    assert!(unliked.contains("Dew: Not a favorite"), "{unliked}");
+    assert!(unliked.contains("Not a favorite: Dew"), "{unliked}");
     assert!(!line_of(&unliked, " 1  Dew").contains('\u{2665}'), "{unliked}");
     // Stars and heart together on one row, and the heart of what plays beside the transport.
     press(&mut app, "f*3\n");
@@ -169,7 +169,7 @@ fn where_the_keymap_leaves_the_digits_free_a_lone_digit_rates() {
     screen(&mut app);
     press(&mut app, "4");
     let rated = screen(&mut app);
-    assert!(rated.contains("Dew: 4 stars"), "{rated}");
+    assert!(rated.contains("4 stars: Dew"), "{rated}");
     app.api.keys_command("keymap", "vi");
 }
 
@@ -206,7 +206,7 @@ fn the_star_key_then_a_number_rates_and_the_prompt_goes() {
     screen(&mut app);
     press(&mut app, "*3");
     let rated = screen(&mut app);
-    assert!(rated.contains("Dew: 3 stars") && !rated.contains(PROMPT), "{rated}");
+    assert!(rated.contains("3 stars: Dew") && !rated.contains(PROMPT), "{rated}");
     assert_eq!(stars_of(&mut app, "Dew"), 3);
 }
 
@@ -274,4 +274,26 @@ fn the_prompt_comes_first_on_its_line_and_fits_in_40_columns() {
         assert!(shown.lines().any(|line| line.trim() == PROMPT), "{width}: {shown}");
         press(&mut app, "\u{1b}");
     }
+}
+
+#[test]
+fn in_the_vi_keymap_a_lone_digit_is_a_count_and_the_star_key_is_free_in_every_keymap() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    for keymap in ["vi", "letters", "default"] {
+        app.api.keys_command("keymap", keymap);
+        let taken: Vec<_> = chiltuipa::app::key_rows(&app.api.keys_json()).into_iter().filter(|row| row.shown.trim() == "*").collect();
+        assert!(taken.is_empty(), "{keymap}: Chilpa binds * to {:?}", taken.iter().map(|row| row.id.clone()).collect::<Vec<_>>());
+    }
+    app.api.keys_command("keymap", "vi");
+    press(&mut app, "\n");
+    screen(&mut app);
+    let start = app.page().cursor;
+    press(&mut app, "3");
+    assert!(!screen(&mut app).contains("3 stars"));
+    assert_eq!(stars_of(&mut app, "Dew"), 0, "a lone 3 rates nothing in vi");
+    press(&mut app, "2j");
+    screen(&mut app);
+    assert_eq!(app.page().cursor, start + 2, "2j still moves two rows");
+    assert_eq!(stars_of(&mut app, "Lark"), 0);
 }

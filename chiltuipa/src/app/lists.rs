@@ -81,6 +81,8 @@ impl App {
                     self.marks = None;
                     if kept {
                         self.say_favorite(&row.title, on);
+                    } else {
+                        self.notice = self.api.t("The favorite could not be saved");
                     }
                 }
             }
