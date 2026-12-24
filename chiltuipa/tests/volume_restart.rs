@@ -110,15 +110,17 @@ fn a_kill_after_a_change_loses_nothing() {
 fn nothing_saved_keeps_todays_default() {
     let (folders, ()) = turn();
     forget_volume(&folders);
-    let app = start(&folders);
+    let mut app = start(&folders);
     assert_eq!(app.volume.percent, 100);
+    assert!(!app.now.playing || app.now.paused, "nothing plays by itself at the start");
+    assert!(settle(&mut app, 80, 24).contains("volume 100%"), "the line says how loud it is");
     assert_eq!(saved(&folders), None, "starting writes no volume");
 }
 
 #[test]
 fn a_damaged_or_out_of_range_value_falls_back_to_a_safe_level_and_is_said() {
     let (folders, ()) = turn();
-    for written in ["250", "-5", "abc", "", "40.5", "101"] {
+    for written in ["250", "-5", "abc", "", "+30", "40.5", "101"] {
         forget_volume(&folders);
         let mut text = own_file(&folders);
         text.push_str(&format!("playback.volume = {written}\n"));

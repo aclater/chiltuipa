@@ -82,8 +82,8 @@ $c"; fi
     (cd "$chilpa" && cargo metadata --format-version 1 >/dev/null)
     # The patch carries the texts of all our crates. Those of the crates taken out leave the catalogs the way
     # Chilpa removes them, with its own tool; a text of the crates kept that the patch lacks is still a fault.
-    texts=$(cd "$chilpa" && tools/i18n/extract)
-    echo "$texts" | head -1
+    texts=$(cd "$chilpa" && tools/i18n/extract 2>&1) || { echo "$texts" >&2; exit 1; }
+    echo "${texts%%$'\n'*}"
     if echo "$texts" | grep -qE "[^0-9](0*[1-9][0-9]*) new"; then
         echo "drop-in: the catalogs in patches/ lack texts of $only:" >&2
         echo "$texts" >&2

@@ -54,12 +54,14 @@ fn make_a_playlist_while_adding_a_track_open_it_play_it_and_delete_it() {
     press(&mut app, "Evening");
     shows(&settle(&mut app, 80, 24), &["Make a playlist named Evening"]);
     press(&mut app, "\n");
-    shows(&settle(&mut app, 80, 24), &["Added 1 track to Evening"]);
+    settle(&mut app, 80, 24);
+    assert_eq!(app.notice, "Added 1 track to Evening");
     assert!(app.picker.is_none());
 
-    // The same track again is not added twice, and a record is added whole.
+    // The same track again is not added twice.
     press(&mut app, "P\n");
-    shows(&settle(&mut app, 80, 24), &["1 track is already in Evening"]);
+    settle(&mut app, 80, 24);
+    assert_eq!(app.notice, "1 track is already in Evening");
 
     // The list shows it with its count, the page shows its tracks, Enter plays.
     press(&mut app, ":playlists\n");
@@ -79,7 +81,9 @@ fn make_a_playlist_while_adding_a_track_open_it_play_it_and_delete_it() {
     shows(&settle(&mut app, 80, 24), &["Delete the playlist Evening?"]);
     press(&mut app, "n");
     shows(&settle(&mut app, 80, 24), &["Kept Evening", "Evening · 1 track"]);
-    press(&mut app, "Dy");
+    press(&mut app, "D");
+    settle(&mut app, 80, 24);
+    press(&mut app, "y");
     let gone = settle(&mut app, 80, 24);
     shows(&gone, &["Deleted the playlist Evening"]);
     press(&mut app, ":playlists\n");
@@ -91,7 +95,8 @@ fn a_record_is_added_whole_and_the_commands_make_and_play() {
     let _turn = turn();
     let mut app = app(true, false);
     press(&mut app, ":playlist new  Road trip \n");
-    shows(&settle(&mut app, 80, 24), &["Made the playlist Road trip"]);
+    settle(&mut app, 80, 24);
+    assert_eq!(app.notice, "Made the playlist Road trip");
     // A name that cannot be kept is refused where it was typed.
     press(&mut app, ":playlist new \n");
     shows(&settle(&mut app, 80, 24), &["A playlist needs a name"]);
@@ -100,7 +105,8 @@ fn a_record_is_added_whole_and_the_commands_make_and_play() {
     press(&mut app, "P");
     shows(&settle(&mut app, 80, 24), &["Road trip", "Add 3 tracks to a playlist"]);
     press(&mut app, "road\n");
-    shows(&settle(&mut app, 80, 24), &["Added 3 tracks to Road trip"]);
+    settle(&mut app, 80, 24);
+    assert_eq!(app.notice, "Added 3 tracks to Road trip");
     press(&mut app, ":playlist play\n");
     shows(&settle(&mut app, 80, 24), &["Open a playlist"]);
     press(&mut app, "\u{1b}");
@@ -249,7 +255,10 @@ fn the_delete_question_keeps_y_and_n_in_view_at_40_columns() {
 fn a_local_playlist_that_is_deleted_is_gone_and_said_deleted_success_path_only() {
     let _turn = turn();
     let mut app = app(true, false);
-    press(&mut app, ":playlist new Gone\n:playlists\nDy");
-    shows(&settle(&mut app, 80, 24), &["Deleted the playlist Gone"]);
+    press(&mut app, ":playlist new Gone\n:playlists\nD");
+    settle(&mut app, 80, 24);
+    press(&mut app, "y");
+    settle(&mut app, 80, 24);
+    assert_eq!(app.notice, "Deleted the playlist Gone");
     assert!(app.api.cached_playlists().iter().all(|p| p.name != "Gone"));
 }

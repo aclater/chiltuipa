@@ -18,11 +18,12 @@ const SAFE: u8 = 30;
 
 const KEY: &str = "playback.volume";
 
-/// Nothing stored: the engine's own default stays. A number from 0 to 100:
+/// Nothing stored (a new profile): full volume stays, as in Chilpa, so the samples are unchanged until the user
+/// turns it down; nothing plays by itself at the start, and the volume stands in the line. A number from 0 to 100:
 /// it stays. Anything else: the safe level, stored, and a sentence to say so.
 pub(super) fn check(api: &mut Chilpa) -> Option<String> {
     let stored = api.preference(KEY)?;
-    if stored.parse::<u8>().is_ok_and(|percent| percent <= 100) {
+    if stored.bytes().all(|b| b.is_ascii_digit()) && stored.parse::<u8>().is_ok_and(|percent| percent <= 100) {
         return None;
     }
     api.remember_preference(KEY, &SAFE.to_string());

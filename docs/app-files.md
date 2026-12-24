@@ -27,4 +27,4 @@
 | `volume_start.rs` | looks at the stored volume once at the start: a value that is no number from 0 to 100 becomes 30 % and is said (#208) | lane 3 (outputs) |
 | `tick.rs` | what is collected from the facade on each tick | lane 3 (outputs, devices), lane 1 |
 
-Outside `app/`: `reader.rs` (the screen reader mode: what is said after a key, for every page; a page only puts the cursor on its row) lane 2; `ui.rs` (drawing) lane 2; `main.rs` lane 1.
+Outside `app/`: `reader.rs` (the screen reader mode: what is said after a key, for every page; a page only puts the cursor on its row) lane 2; `whole.rs` (one write for one frame) lane 2; `ui.rs` (drawing, and the one place that keeps control characters off the screen) lane 2; `ui/playlists.rs` (the choice of a playlist and the question before a delete) lane 2; `main.rs` lane 1.

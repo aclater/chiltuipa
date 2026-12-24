@@ -74,8 +74,28 @@ pub fn fit(text: &str, width: usize) -> String {
     out
 }
 
+/// Draws the window. The one place every frame passes: no text from outside (a tag, a playlist, a notice) gets a
+/// character to the terminal that moves its cursor, starts a sequence or turns the order of the text round; and a
+/// question counts as seen from here on.
 pub fn draw(frame: &mut Frame, app: &mut App) {
     if app.reader.on { crate::reader::draw(frame, app) } else { paint(frame, app) }
+    clean(frame.buffer_mut(), &app.drawn);
+    app.question_seen = app.asks();
+}
+
+/// Takes such characters out of every cell but those of the pictures, which are sequences by design.
+fn clean(cells: &mut ratatui::buffer::Buffer, pictures: &[(String, Rect)]) {
+    let area = cells.area;
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            let cell = &mut cells[(x, y)];
+            if !cell.symbol().chars().any(|c| c.is_control() || is_format(c)) || pictures.iter().any(|(_, at)| at.contains((x, y).into())) {
+                continue;
+            }
+            let kept: String = cell.symbol().chars().filter(|c| !c.is_control() && !is_format(*c)).collect();
+            cell.set_symbol(if kept.is_empty() { " " } else { &kept });
+        }
+    }
 }
 
 /// The page as it is drawn; in the screen reader mode `reader::draw` takes it from here.

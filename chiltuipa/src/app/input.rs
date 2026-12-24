@@ -32,11 +32,8 @@ impl App {
         if self.page_over() && !self.page_passes(&event) {
             return self.page_press(event);
         }
-        if self.picker.is_some() {
-            return self.picker_key(event);
-        }
-        if self.confirm.is_some() {
-            return self.confirm_key(event);
+        if self.playlist_asks() && !self.quits(&event) {
+            return if self.picker.is_some() { self.picker_key(event) } else { self.confirm_key(event) };
         }
         let pending_z = std::mem::take(&mut self.pending_z);
         if self.rating_chord(&event) {
@@ -82,6 +79,7 @@ impl App {
     /// has no use of its own for them. Never written into Chilpa's keymap.
     fn extra_key(&mut self, event: &KeyEvent, pending_z: bool) {
         let plain = event.modifiers.is_empty();
+        let letter = !event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
         let list = |app: &mut App, step: &str| {
             app.notice.clear();
             app.run(&format!("list.{step}"), &Value::Null);
@@ -98,9 +96,9 @@ impl App {
             KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
             KeyCode::Tab if plain && self.sheet.is_none() => self.group(1),
             KeyCode::BackTab if self.sheet.is_none() => self.group(-1),
-            KeyCode::Char('P') if self.sheet.is_none() => self.pick_playlist(),
+            KeyCode::Char('P') if letter && self.sheet.is_none() => self.pick_playlist(),
             KeyCode::Char('c') if plain && self.sheet.is_none() => self.new_playlist_key(),
-            KeyCode::Char('D') if self.sheet.is_none() => self.delete_key(),
+            KeyCode::Char('D') if letter && self.sheet.is_none() => self.delete_key(),
             KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
                 self.rate_key(digit);
             }

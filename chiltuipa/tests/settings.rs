@@ -83,6 +83,7 @@ fn a_playback_setting_asks_and_only_y_changes_it() {
     press(&mut app, KeyCode::Char('n'));
     assert_eq!(app.settings.as_ref().unwrap().current().unwrap().value, before);
     press(&mut app, KeyCode::Enter);
+    settle(&mut app, 100, 30);
     press(&mut app, KeyCode::Char('y'));
     assert_ne!(app.settings.as_ref().unwrap().current().unwrap().value, before);
 }
@@ -161,6 +162,7 @@ fn turning_ratings_off_on_the_page_hides_the_stars_at_once() {
     assert_eq!(key(&app), "library.ratings");
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.settings.as_ref().unwrap().mode(), Mode::Ask, "a switch this wide asks first");
+    settle(&mut app, 80, 24);
     press(&mut app, KeyCode::Char('y'));
     assert!(app.settings.as_ref().unwrap().notice.starts_with("Changed"), "{}", app.settings.as_ref().unwrap().notice);
     press(&mut app, KeyCode::Esc);
