@@ -88,6 +88,32 @@ mod tests {
     }
 
     #[test]
+    fn a_library_shaped_like_the_owners_is_counted() {
+        // 6,726 rows; 608 names with 1,709 rows between them (up to 20 for one name); the rest alone.
+        let mut rows: Vec<Album> = Vec::new();
+        let mut id = 0;
+        // 20 + 475 x 3 + 132 x 2 = 1,709
+        for name in 0..608usize {
+            let count = match name { 0 => 20, 1..=475 => 3, _ => 2 };
+            for _ in 0..count {
+                rows.push(album(id, "Artist", &format!("Name {name}")));
+                id += 1;
+            }
+        }
+        assert_eq!(rows.len(), 1_709);
+        for i in 0..(6_726 - 1_709) {
+            rows.push(album(id, &format!("Solo {i}"), &format!("Alone {i}")));
+            id += 1;
+        }
+        assert_eq!(rows.len(), 6_726);
+        let start = std::time::Instant::now();
+        let kept = collapse(rows);
+        let took = start.elapsed();
+        assert_eq!(kept.len(), 6_726 - 1_709 + 608, "entries left");
+        assert!(took < std::time::Duration::from_millis(50), "{took:?}");
+    }
+
+    #[test]
     fn the_file_with_the_whole_disc_is_found_and_a_long_track_is_not() {
         let mut songs: Vec<u64> = vec![240_000; 16];
         songs.push(240_000 * 16 + 3_000);

@@ -7,6 +7,9 @@
 use crate::art::Gallery;
 use crate::config::Config;
 use crate::editions::{self, Song};
+
+/// The part of a record that is its whole disc in one file.
+const WHOLE_DISC: usize = 1000;
 use crate::keys;
 use crate::term::Terminal;
 use chilpa_api::navigation::{Route, Screen, Tabs};
@@ -455,15 +458,17 @@ impl App {
             let mut rows = self.api.album_track_rows(id);
             // The file that holds the whole disc is the disc again: it does not play after it.
             let lengths: Vec<u64> = rows.iter().map(|row| row.duration_ms).collect();
-            if let Some(whole) = crate::copies::whole_disc_file(&lengths) {
-                rows.remove(whole);
-            }
+            let whole_file = crate::copies::whole_disc_file(&lengths).map(|at| rows.remove(at));
             if rows.is_empty() {
                 continue;
             }
             let songs: Vec<Song> = rows.iter().map(Song::of).collect();
             for (part, members) in editions::split(&songs).into_iter().enumerate() {
                 found.push((id, part, members.into_iter().map(|at| rows[at].clone()).collect()));
+            }
+            // Left out of the copy, but not lost: a line of its own that plays it.
+            if let Some(row) = whole_file {
+                found.push((id, WHOLE_DISC, vec![row]));
             }
         }
         found
@@ -485,7 +490,8 @@ impl App {
                 let songs: Vec<Song> = rows.iter().map(Song::of).collect();
                 let all: Vec<usize> = (0..songs.len()).collect();
                 let ms: u64 = rows.iter().map(|row| row.duration_ms).sum();
-                Item::Edition { album_id: *id, part: *part, label: editions::label(&songs, &all), detail: clock(ms) }
+                let label = if *part == WHOLE_DISC { format!("whole disc in one file, {} min", ms / 60_000) } else { editions::label(&songs, &all) };
+                Item::Edition { album_id: *id, part: *part, label, detail: clock(ms) }
             }).collect();
         }
         let Some((id, _, rows)) = shown.into_iter().next() else { return Vec::new() };
