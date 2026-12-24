@@ -54,6 +54,9 @@ pub fn enter() -> Result<std::fs::File, String> {
     Ok(lock)
 }
 
+/// What a second chiltuipa on one profile is told; it says nothing of Chilpa or a window.
+pub const ALREADY_RUNNING: &str = "Chiltuipa is already running in another terminal. Close it there with :q.";
+
 /// The lock on one profile folder: a flock, which needs no session bus and
 /// goes with the process, however it ends.
 pub fn lock_at(root: &Path) -> Result<std::fs::File, String> {
@@ -63,7 +66,7 @@ pub fn lock_at(root: &Path) -> Result<std::fs::File, String> {
     use std::os::fd::AsRawFd;
     // SAFETY: flock on a file descriptor this process owns.
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-        return Err("chiltuipa is already running in another terminal.".into());
+        return Err(ALREADY_RUNNING.into());
     }
     Ok(file)
 }
@@ -450,6 +453,9 @@ mod lock_tests {
                 break;
             }
         }
+        let refused = lock_at(&root).unwrap_err();
+        assert_eq!(refused, ALREADY_RUNNING);
+        assert!(!refused.contains("Chilpa") && !refused.to_lowercase().contains("window"), "{refused}");
         assert!(lock_at(&root).is_err(), "a second holder got the lock");
         child.kill().unwrap();
         child.wait().unwrap();

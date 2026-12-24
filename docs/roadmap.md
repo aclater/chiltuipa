@@ -17,7 +17,8 @@ written as "in the next build" is on the main branch but not yet in a release.
 - [ ] Play from streaming plugins, such as Qobuz and Spotify; written, in the next build ([#33](https://github.com/aclater/chiltuipa/issues/33))
 - [ ] Network access for the Flatpak, so that servers and streaming work there too ([#45](https://github.com/aclater/chiltuipa/issues/45))
 - [ ] Run beside Chilpa, each with its own window: written, in review for the next build ([#56](https://github.com/aclater/chiltuipa/issues/56)); media keys that follow the program in use and control of one from the other ([#9](https://github.com/aclater/chiltuipa/issues/9))
-- [ ] One entry for an album you have several copies of, and a choice of the copy ([#5](https://github.com/aclater/chiltuipa/issues/5))
+- [ ] Say who paused or stopped the music (a headset, a key, another program) and start the track again by itself when the sound output breaks, for example when a Bluetooth headset connects ([#35](https://github.com/aclater/chiltuipa/issues/35)); the rules are written (`chilpa-resume`), the status line and the call are not
+- [ ] One entry for an album you have several copies of, and a choice of the copy ([#5](https://github.com/aclater/chiltuipa/issues/5)); core crate `chilpa-copies` written, terminal part pending
 - [ ] A package repository for Fedora, so that updates come with the system's own
 
 ## Next: at home in the terminal

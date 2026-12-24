@@ -27,6 +27,15 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 
 No. The player engine is inside chiltuipa. Install the package and run `chiltuipa`.
 
+On Fedora 44 and 45 (x86_64) the package comes from COPR, and `sudo dnf update` then keeps it current. I ran these two commands in fresh Fedora 44 and Fedora 45 containers:
+
+    sudo dnf copr enable aclater/chiltuipa
+    sudo dnf install chiltuipa
+
+`dnf copr enable` asks you to confirm, because COPR is not part of Fedora. The packages are signed: the repository file sets `gpgcheck=1` with the key of the COPR project, and dnf may ask you to confirm that key at the first install.
+
+The other systems download the file of their system, see the [README](../README.md#install).
+
 If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or archive, both use the same setup: library, plugins, music servers and stored passwords; the tab and key settings are each program's own. Both can run at the same time (see [running next to desktop Chilpa](#running-next-to-desktop-chilpa)).
 
 The Flatpak is different: it has its own profile and shares nothing with desktop Chilpa.
@@ -45,7 +54,7 @@ rpm, deb and the plain archive (the folders of the XDG standard; if you set `XDG
 | Music servers (shared) | `~/.local/share/chilpa/servers/` |
 | Cache | `~/.cache/chilpa/` |
 | chiltuipa's own setting (key line) | `~/.config/chiltuipa/config` |
-| Log | `~/.local/state/chiltuipa/chiltuipa.log` |
+| Log | `$XDG_STATE_HOME/chiltuipa/chiltuipa.log`, by default `~/.local/state/chiltuipa/chiltuipa.log` (`$XDG_RUNTIME_DIR` when there is no home) |
 
 Flatpak (`~` is your home folder, the profile is inside `~/.var/app/io.github.aclater.Chiltuipa`):
 
@@ -54,7 +63,7 @@ Flatpak (`~` is your home folder, the profile is inside `~/.var/app/io.github.ac
 | Settings | `~/.var/app/io.github.aclater.Chiltuipa/config/chilpa/settings.conf` |
 | Library, plugins, servers | `~/.var/app/io.github.aclater.Chiltuipa/data/chilpa/` |
 | Cache | `~/.var/app/io.github.aclater.Chiltuipa/cache/chilpa/` |
-| Log | `~/.var/app/io.github.aclater.Chiltuipa/.local/state/chiltuipa/chiltuipa.log` |
+| Log | `~/.var/app/io.github.aclater.Chiltuipa/.local/state/chiltuipa/chiltuipa.log` (`$XDG_STATE_HOME` of the Flatpak) |
 
 Passwords are not in these folders; see [music servers](#music-servers).
 
@@ -183,7 +192,7 @@ The steps in desktop Chilpa are from Chilpa's documentation and **not tried**; I
 | Streaming plugins such as Qobuz and Spotify | no: they show in the search, Enter gives an error about `chilpa_resolver` ([#33](https://github.com/aclater/chiltuipa/issues/33)). Desktop Chilpa plays them |
 | Podcasts, playlist importer, DSP, Mood, Nest | not tried |
 
-Plugins that run as separate programs need `bubblewrap` and user namespaces, as in desktop Chilpa; chiltuipa does not install them. The Flatpak has no network permission, so online plugins and servers cannot work in it ([#45](https://github.com/aclater/chiltuipa/issues/45)); use the rpm, deb or archive for them.
+Plugins that run as separate programs need `bubblewrap` and user namespaces, as in desktop Chilpa; chiltuipa does not install them. The Flatpak has the network permission, so servers, radio and online plugins can work in it. Plugins that run as separate programs also need bubblewrap inside the Flatpak (**not tried**).
 
 ## Music servers
 
@@ -262,7 +271,7 @@ chiltuipa asks your terminal what it can show and picks the best way. `chiltuipa
 
 chiltuipa and desktop Chilpa can run at the same time, open or in the tray. chiltuipa does not ask Chilpa to quit and never shows its window. Both work on Chilpa's own data folder, used in place: the library, plugins, sign-ins, servers, covers, and the queue and resume places are the same files, so what one does the other sees. Only the settings are chiltuipa's own copy under `~/.local/share/chiltuipa/profile/config` (Flatpak: inside `~/.var/app/io.github.aclater.Chiltuipa`): Chilpa's, except the tabs and keys, the scan settings (a scan that Chilpa scheduled is not started from here), and what chiltuipa saves itself (output, language, album order, last folder).
 
-Limits: the media keys and the media widget (the MPRIS name) go to the program started last, and the other one loses them (the name is requested with zbus's default flags, which allow replacement; seen with Chilpa 0.1.5 on a private bus in both start orders, nothing crashed); if both save the queue or the resume places, the last to save wins; if both programs renew the same sign-in in the same second, a service may ask you to sign in again. A second chiltuipa on the same profile says "chiltuipa is already running in another terminal." and ends.
+Limits: the media keys and the media widget (the MPRIS name) go to the program started last, and the other one loses them (the name is requested with zbus's default flags, which allow replacement; seen with Chilpa 0.1.5 on a private bus in both start orders, nothing crashed); if both save the queue or the resume places, the last to save wins; if both programs renew the same sign-in in the same second, a service may ask you to sign in again. A second chiltuipa on the same profile says "Chiltuipa is already running in another terminal. Close it there with :q." and ends (an older build, which still asks the session bus, says "Chilpa is already open" instead: update every chiltuipa).
 
 If Chilpa's library is from an older Chilpa than this chiltuipa needs, chiltuipa does not start and says so: updating Chilpa is the way, or `chiltuipa --upgrade-library`, which asks first, refuses while Chilpa runs, and relies on Chilpa's own upgrade, which keeps a backup of the library beside it as `library.db.before-upgrade` (an older Chilpa cannot open the upgraded library). A library from a newer Chilpa is never written to.
 
@@ -287,11 +296,10 @@ Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art 
 
 - The plugin is a streaming plugin: [#33](https://github.com/aclater/chiltuipa/issues/33).
 - The plugin shows nothing at all: it is probably not approved. See [Plugins](#plugins).
-- Online plugins in the Flatpak: no network ([#45](https://github.com/aclater/chiltuipa/issues/45)).
 
 ### The log
 
-Chilpa's messages go to the log file named in [Where is everything stored?](#where-is-everything-stored). **The file is replaced every time chiltuipa starts**, so copy it before you start again. `chiltuipa --log some.log` writes it elsewhere.
+Chilpa's messages go to the log file named in [Where is everything stored?](#where-is-everything-stored). **New messages are added at the end of the file** (it is private to you, mode 0600, in a folder only you can use), so delete it when it grows. A folder made for the log is private to you (0700), and one of yours that others could write to is tightened to 0700. The file must be a regular file of yours; a link, a pipe, a device or somebody else's file is refused. If the log cannot be opened this way, or there is no state or runtime folder of your own, chiltuipa exits with code 1 and says why; it never logs to the temporary folder. `chiltuipa --log some.log` writes it elsewhere; there only the file itself is checked (not the folders on the way to it), so choose a folder only you can write to.
 
 ### What to put into a report
 
