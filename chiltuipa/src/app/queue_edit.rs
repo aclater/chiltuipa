@@ -94,6 +94,7 @@ impl App {
         }
         let Some(ask) = asked(event) else { return false };
         self.notice.clear();
+        self.read_queue();
         match ask {
             Ask::Up => self.queue_step(true),
             Ask::Down => self.queue_step(false),
@@ -138,7 +139,9 @@ impl App {
         if row.is_none() {
             self.notice = self.api.t("Select a song to edit the queue");
         } else if !self.is_up_next(at) {
-            self.notice = self.api.t("The playing song and history stay where they are");
+            let up = self.api.t("Up next");
+            let any = self.queue_items().iter().any(|i| matches!(i, Item::Heading(text) if *text == up));
+            self.notice = self.api.t(if any { "The playing song and history stay where they are" } else { "Play a song to edit what comes next" });
             return None;
         }
         row
@@ -189,6 +192,7 @@ impl App {
             self.remember(Edit { key, gone: String::new(), path, prev, next, after: Vec::new() });
         } else {
             self.queue_reread(&key, at);
+            self.notice = self.api.t("The queue could not be changed");
         }
     }
 
@@ -201,6 +205,7 @@ impl App {
             self.remember(Edit { key: String::new(), gone: key, path, prev, next, after: Vec::new() });
         } else {
             self.queue_reread("", at);
+            self.notice = self.api.t("The queue could not be changed");
         }
     }
 
@@ -221,6 +226,7 @@ impl App {
             self.remember(Edit { key, gone: String::new(), path, prev, next, after: Vec::new() });
         } else {
             self.queue_reread(&key, first);
+            self.notice = self.api.t("The queue could not be changed");
         }
     }
 
