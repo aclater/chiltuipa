@@ -120,6 +120,10 @@ fn tabs(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     app.pointer.map.tabs = places.into_iter().map(|(rect, at)| (crate::app::area_of(rect), at)).collect();
     if app.queue.is_some() {
         spans.push(Span::styled(" Queue ", look.chosen));
+        let total = app.queue_total();
+        if !total.is_empty() {
+            spans.push(Span::styled(format!("  {total}"), look.dim));
+        }
     }
     if !app.filter_text.is_empty() {
         spans.push(Span::styled(format!("  filter {}", app.filter_text), look.accent));

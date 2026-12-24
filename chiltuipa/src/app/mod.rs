@@ -18,6 +18,7 @@ mod input;
 mod lists;
 mod mouse;
 mod pages;
+mod queue_edit;
 mod rating;
 mod screens;
 mod state;
@@ -49,6 +50,8 @@ pub struct App {
     pub tabs: Tabs,
     pub pages: HashMap<u64, Page>,
     pub queue: Option<Page>,
+    /// The edits of the queue page that can be taken back, newest last.
+    pub(super) queue_edits: Vec<queue_edit::Edit>,
     pub lyrics: bool,
     /// The cover and nothing else: the immersive view.
     pub immersive: bool,
@@ -134,6 +137,7 @@ impl App {
             tabs,
             pages: HashMap::new(),
             queue: None,
+            queue_edits: Vec::new(),
             lyrics: false,
             immersive: false,
             command: None,
