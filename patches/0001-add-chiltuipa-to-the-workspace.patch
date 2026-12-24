@@ -172,6 +172,7 @@ index 9d0caa3fa..aa5ddbeb6 100644
 +
  [[package]]
  name = "chilpa-plugin"
+ version = "0.1.5"
 @@ -1198,6 +1281,27 @@ dependencies = [
   "cxx-qt-lib",
  ]
