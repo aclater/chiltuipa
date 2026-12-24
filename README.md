@@ -6,7 +6,7 @@
 
 *An album page in kitty. Terminals without a picture protocol draw the cover with coloured characters.*
 
-The name is Chilpa with a tui inside (it was called chilpa-tui before). A terminal frontend for [Chilpa](https://github.com/vicrodh/chilpa), a music player under the MIT licence. It is built on Chilpa's `chilpa-api` crate and on nothing else of Chilpa's. It exists to find out whether the idea holds. The Chilpa copyright line and licence text are kept in `LICENSE`.
+The name is Chilpa with a tui inside (it was called chilpa-tui before). A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github.com/vicrodh/chilpa), a music player under the MIT licence. It is built on Chilpa's `chilpa-api` crate and on nothing else of Chilpa's. It exists to find out whether the idea holds. The Chilpa copyright line and licence text are kept in `LICENSE`.
 
 - `chiltuipa/`: the crate. It belongs in Chilpa's workspace as `crates/chiltuipa`.
 - `patches/`: the whole change to Chilpa: one line in the workspace's member list, and the lock file.
@@ -48,7 +48,31 @@ No network, no home directory, no session bus names beyond Flatpak's defaults. C
     chiltuipa --add ~/Music      once, to add a folder
     chiltuipa
 
-`?` lists the keys and `:` opens the command line. Both come from Chilpa: the vi keymap unless you chose another one in Chilpa. `chiltuipa --probe` says what the terminal can show, `--art cells` or `--art off` overrides it, and `NO_COLOR` is respected. Chilpa's messages go to `~/.local/state/chilpa/chiltuipa.log`.
+### Keys
+
+**chiltuipa uses vi keys by default.** If you chose another keymap in Chilpa, that one is used.
+
+| Key | What it does |
+| --- | --- |
+| `j` / `k` | down / up in a list |
+| `gg` / `G` | to the top / to the bottom |
+| `Ctrl+D` / `Ctrl+U` | half a page down / up |
+| `Enter` | open the album or artist, play the track |
+| `h` / `l` | back / forward, as in a browser |
+| `gt` / `gT` | next / previous tab |
+| `/` | search; `n` and `N` go to the next and previous result |
+| `Space` | play or pause |
+| `a`, `o`, `f` | for the marked track: add to the queue, menu, like |
+| `q`, `z` | show the queue, full-screen view |
+| `?` | all keys |
+| `:` | command line |
+| `:qa` or `Ctrl+Q` | quit |
+
+Arrow keys and the mouse do not work in lists yet; both are next ([#2](https://github.com/aclater/chiltuipa/issues/2), [#1](https://github.com/aclater/chiltuipa/issues/1)).
+
+### Options
+
+`chiltuipa --probe` says what the terminal can show, `--art cells` or `--art off` overrides it, and `NO_COLOR` is respected. Chilpa's messages go to `~/.local/state/chilpa/chiltuipa.log`.
 
 The rpm and deb version uses Chilpa's own profile, so it shares the library, the queue and the settings with an installed desktop Chilpa, and only one of the two should run at a time.
 
