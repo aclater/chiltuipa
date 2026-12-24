@@ -22,6 +22,10 @@ fn a_hundred_thousand_tracks() {
     let start = Instant::now();
     let ready = Library::new(&lib);
     let read = start.elapsed();
+    for len in [25usize, 50] {
+        let m = ready.mix(0, &Context::default(), &Options { len, ..Options::default() }).unwrap();
+        assert_eq!(m.picks.len(), len);
+    }
     let start = Instant::now();
     let m = ready
         .mix(
