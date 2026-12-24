@@ -129,7 +129,8 @@ impl Policy {
 
 /// Marker for a guard that holds the profile lock of the player (the `fs4` file lock of the
 /// profile, taken without waiting). [`Listener::bind`] asks for one, so the order "lock, then
-/// socket" cannot be skipped by accident. Implement it only for a value that releases the lock
+/// socket" cannot be skipped by accident, and the listener keeps it until the socket is gone.
+/// Implement it only for a value that releases the lock
 /// when dropped.
 pub trait HoldsProfileLock {}
 
@@ -331,21 +332,32 @@ pub fn connect_retry(
     }
 }
 
-/// The listening socket of the player, in place under `player.sock`.
-#[derive(Debug)]
+/// The listening socket of the player, in place under `player.sock`. It owns the profile lock it
+/// was bound under: dropping it removes the socket file first and releases the lock after, so a
+/// successor that takes the lock never has its own socket removed by this one.
 pub struct Listener {
     inner: UnixListener,
     paths: SocketPaths,
     policy: Policy,
     ino: (u64, u64),
+    // Last field: fields drop in order, after `Drop::drop` has removed the socket.
+    _lock: Box<dyn HoldsProfileLock + Send + Sync>,
+}
+
+impl fmt::Debug for Listener {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Listener").field("paths", &self.paths).finish_non_exhaustive()
+    }
 }
 
 impl Listener {
-    /// Binds the socket of a profile. `_lock` proves the profile lock is held (see the module
+    /// Binds the socket of a profile. `lock` is the held profile lock (see the module
     /// docs). The directories are made or checked, leftovers of a crash (`player.sock.<pid>`
     /// sockets of this user) are removed, and the socket is bound under a temporary name,
-    /// set to 0600 and renamed into place.
-    pub fn bind<L: HoldsProfileLock>(paths: &SocketPaths, policy: Policy, _lock: &L) -> Result<Listener> {
+    /// set to 0600 and renamed into place. The listener takes the lock over and releases it only
+    /// after its socket file is removed (on drop). When `bind` fails, the lock is dropped with
+    /// the error: a caller that must go on holding it binds only after it has no other use for it.
+    pub fn bind<L: HoldsProfileLock + Send + Sync + 'static>(paths: &SocketPaths, policy: Policy, lock: L) -> Result<Listener> {
         paths.prepare(policy)?;
         sweep_temps(paths, policy)?;
         // What stands at the final name must be a socket of this user (a stale one) or nothing.
@@ -364,7 +376,7 @@ impl Listener {
             Ok((m.dev(), m.ino()))
         };
         match finish() {
-            Ok(ino) => Ok(Listener { inner, paths: paths.clone(), policy, ino }),
+            Ok(ino) => Ok(Listener { inner, paths: paths.clone(), policy, ino, _lock: Box::new(lock) }),
             Err(e) => {
                 let _ = fs::remove_file(&temp);
                 Err(e)
@@ -374,11 +386,20 @@ impl Listener {
 
     /// Waits for a connection from the same user. A connection from another user is closed and
     /// `WrongPeer` returned; the caller carries on accepting.
+    ///
+    /// This is one accept and nothing more. What a loop around it must do is owned by the player
+    /// host (`chilpa-tui-player`, `host.rs` and `clients.rs`), not by this crate: at most 16
+    /// windows at once (`MAX_CLIENTS`, the next is sent `Refused` and closed); a window must say
+    /// `Hello` within 5 s (`HELLO_TIMEOUT`) or is closed, since a stream accepted here has no read
+    /// timeout of its own; on an error other than `WrongPeer`, `Interrupted` or `ConnectionAborted`
+    /// (no descriptors, no memory) log it once, wait 100 ms doubling to 5 s, reset on a success,
+    /// and never end the host. A loop that skips this spins on `EMFILE`.
     pub fn accept(&self) -> Result<UnixStream> {
         self.accept_as(self.policy.uid)
     }
 
     /// [`Listener::accept`] for peers of the given uid (a test stands in for a stranger with it).
+    #[doc(hidden)]
     pub fn accept_as(&self, uid: u32) -> Result<UnixStream> {
         let (stream, _) = self.inner.accept()?;
         // Accepted sockets are blocking whatever the listener is.

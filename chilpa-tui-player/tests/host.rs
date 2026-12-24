@@ -169,22 +169,28 @@ fn rubbish_closes_that_window_only() {
 #[test]
 fn a_window_over_200_commands_a_second_is_rate_limited() {
     let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let t = Instant::now();
     let mut s = rig.raw();
     write_frame(&mut s, &hello(CURRENT)).unwrap();
     assert!(matches!(recv(&mut s, Duration::from_secs(5)), Some(Message::Welcome { .. })));
-    for req in 0..400 {
-        write_frame(&mut s, &Message::Command { req, cmd: Cmd::Play }).unwrap();
-    }
     let (mut done, mut limited) = (0, 0);
-    while done + limited < 400 {
-        match recv(&mut s, Duration::from_secs(5)).expect("an answer") {
-            Message::Done { result: CmdResult::Ok, .. } => done += 1,
-            Message::Done { result: CmdResult::Err { code: Code::RateLimited, .. }, .. } => limited += 1,
-            other => panic!("{other:?}"),
+    // In pieces, with the answers read in between: a window that leaves more than a full queue of
+    // answers unread is closed (chilpa-remote, writer).
+    for piece in 0..4 {
+        for req in 0..100 {
+            write_frame(&mut s, &Message::Command { req: piece * 100 + req, cmd: Cmd::Play }).unwrap();
+        }
+        for _ in 0..100 {
+            match recv(&mut s, Duration::from_secs(5)).expect("an answer") {
+                Message::Done { result: CmdResult::Ok, .. } => done += 1,
+                Message::Done { result: CmdResult::Err { code: Code::RateLimited, .. }, .. } => limited += 1,
+                other => panic!("{other:?}"),
+            }
         }
     }
-    assert!((200..=260).contains(&done), "{done} done, {limited} limited");
-    assert!(limited >= 140);
+    // The burst, plus what the rate gave back while this ran (a busy machine takes longer).
+    let most = 200 + t.elapsed().as_millis() as usize / 5 + 1;
+    assert!((200..=most).contains(&done), "{done} done, {limited} limited, at most {most}");
 }
 
 #[test]
@@ -460,4 +466,29 @@ fn the_engine_is_ticked_every_time_round_the_loop() {
         assert!(Instant::now() < end, "the engine was not ticked");
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+#[test]
+fn a_connection_that_never_finishes_its_hello_is_closed() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let t = Instant::now();
+    // One says nothing; the other sends a byte every second, so no single read ever times out.
+    let mut silent = rig.raw();
+    let mut slow = rig.raw();
+    let mut trickle = slow.try_clone().unwrap();
+    let sender = std::thread::spawn(move || {
+        let mut frame = Vec::new();
+        write_frame(&mut frame, &hello(CURRENT)).unwrap();
+        for b in frame.iter().take(9) {
+            if std::io::Write::write_all(&mut trickle, &[*b]).is_err() {
+                return;
+            }
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    });
+    assert_eq!(recv(&mut silent, Duration::from_secs(8)), None);
+    assert_eq!(recv(&mut slow, Duration::from_secs(3)), None);
+    let took = t.elapsed();
+    assert!(took >= Duration::from_secs(4) && took < Duration::from_secs(8), "{took:?}");
+    sender.join().unwrap();
 }

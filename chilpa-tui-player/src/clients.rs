@@ -145,12 +145,31 @@ impl Clients {
     }
 }
 
+/// Reads with one deadline for everything, so a peer that sends a byte now and then does not
+/// hold a place for ever.
+struct Until<'a> {
+    stream: &'a UnixStream,
+    by: Instant,
+}
+
+impl std::io::Read for Until<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let left = self.by.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        self.stream.set_read_timeout(Some(left))?;
+        (&mut &*self.stream).read(buf)
+    }
+}
+
 /// Reads frames and passes them on. The first must be `Hello` and come within [`HELLO_TIMEOUT`].
 fn read_loop(id: u64, mut stream: UnixStream, tx: &SyncSender<Event>) {
-    let _ = stream.set_read_timeout(Some(HELLO_TIMEOUT));
+    let by = Instant::now() + HELLO_TIMEOUT;
     let mut greeted = false;
     let end = loop {
-        match read_frame(&mut stream) {
+        let read = if greeted { read_frame(&mut stream) } else { read_frame(&mut Until { stream: &stream, by }) };
+        match read {
             Ok(Some(msg)) => {
                 if !greeted {
                     if !matches!(msg, Message::Hello { .. }) {

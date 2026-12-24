@@ -112,7 +112,7 @@ proptest! {
 fn directories_are_0700_and_the_socket_0600_and_no_temporary_name_is_left() {
     let rt = Runtime::new();
     let paths = rt.paths("default");
-    let l = Listener::bind(&paths, Policy::current(), &Held).unwrap();
+    let l = Listener::bind(&paths, Policy::current(), Held).unwrap();
     assert_eq!(mode(&rt.0.join(APP_DIR)), 0o700);
     assert_eq!(mode(paths.dir()), 0o700);
     assert_eq!(mode(paths.socket()), 0o600);
@@ -146,7 +146,7 @@ fn the_socket_is_never_seen_half_made() {
         };
         // The directories exist before the bind so the watcher is already looking.
         paths.prepare(Policy::current()).unwrap();
-        let l = Listener::bind(&paths, Policy::current(), &Held).unwrap();
+        let l = Listener::bind(&paths, Policy::current(), Held).unwrap();
         while seen.load(Ordering::Relaxed) < 3 {
             std::thread::yield_now();
         }
@@ -164,7 +164,7 @@ fn a_symlinked_directory_is_refused_and_not_followed_or_repaired() {
     fs::set_permissions(&elsewhere, fs::Permissions::from_mode(0o755)).unwrap();
     symlink(&elsewhere, rt.0.join(APP_DIR)).unwrap();
     let paths = rt.paths("default");
-    let err = Listener::bind(&paths, Policy::current(), &Held).unwrap_err();
+    let err = Listener::bind(&paths, Policy::current(), Held).unwrap_err();
     assert_eq!(err, TransportError::Dir(DirProblem::Symlink));
     assert_eq!(mode(&elsewhere), 0o755);
     assert_eq!(fs::read_dir(&elsewhere).unwrap().count(), 0);
@@ -175,7 +175,7 @@ fn a_symlinked_directory_is_refused_and_not_followed_or_repaired() {
     fs::create_dir(rt.0.join(APP_DIR)).unwrap();
     fs::set_permissions(rt.0.join(APP_DIR), fs::Permissions::from_mode(0o700)).unwrap();
     symlink(&elsewhere, rt.0.join(APP_DIR).join("default")).unwrap();
-    assert_eq!(Listener::bind(&paths, Policy::current(), &Held).unwrap_err(), TransportError::Dir(DirProblem::Symlink));
+    assert_eq!(Listener::bind(&paths, Policy::current(), Held).unwrap_err(), TransportError::Dir(DirProblem::Symlink));
     assert_eq!(fs::read_dir(&elsewhere).unwrap().count(), 0);
 }
 
@@ -186,14 +186,14 @@ fn a_directory_open_to_others_or_not_a_directory_is_refused_and_left_as_it_is() 
     fs::create_dir(&app).unwrap();
     for m in [0o755, 0o770, 0o701, 0o707] {
         fs::set_permissions(&app, fs::Permissions::from_mode(m)).unwrap();
-        let err = Listener::bind(&rt.paths("default"), Policy::current(), &Held).unwrap_err();
+        let err = Listener::bind(&rt.paths("default"), Policy::current(), Held).unwrap_err();
         assert_eq!(err, TransportError::Dir(DirProblem::Mode), "{m:o}");
         assert_eq!(mode(&app), m, "the mode was changed");
     }
     fs::remove_dir(&app).unwrap();
     fs::write(&app, b"x").unwrap();
     assert_eq!(
-        Listener::bind(&rt.paths("default"), Policy::current(), &Held).unwrap_err(),
+        Listener::bind(&rt.paths("default"), Policy::current(), Held).unwrap_err(),
         TransportError::Dir(DirProblem::NotDirectory)
     );
     assert_eq!(fs::read(&app).unwrap(), b"x");
@@ -206,13 +206,13 @@ fn a_directory_of_another_user_is_refused() {
     // The same directory, seen by a policy of another uid.
     let other = Policy { uid: me.uid.wrapping_add(1) };
     assert_eq!(
-        Listener::bind(&rt.paths("default"), other, &Held).unwrap_err(),
+        Listener::bind(&rt.paths("default"), other, Held).unwrap_err(),
         TransportError::Dir(DirProblem::ForeignOwner)
     );
     // Nothing was made below it.
     assert_eq!(fs::read_dir(&rt.0).unwrap().count(), 0);
     let paths = rt.paths("default");
-    let l = Listener::bind(&paths, me, &Held).unwrap();
+    let l = Listener::bind(&paths, me, Held).unwrap();
     assert_eq!(connect(&paths, other).unwrap_err(), TransportError::Dir(DirProblem::ForeignOwner));
     drop(l);
 }
@@ -231,7 +231,7 @@ fn a_stale_socket_after_a_crash_is_replaced_and_leftover_temporary_names_are_swe
     assert_eq!(paths.probe(Policy::current()), Ok(Probe::Stale));
     assert_eq!(connect(&paths, Policy::current()).unwrap_err(), TransportError::NoPlayer);
 
-    let l = Listener::bind(&paths, Policy::current(), &Held).unwrap();
+    let l = Listener::bind(&paths, Policy::current(), Held).unwrap();
     assert_eq!(paths.probe(Policy::current()), Ok(Probe::Live));
     assert_eq!(mode(paths.socket()), 0o600);
     assert!(fs::symlink_metadata(paths.dir().join("player.sock.99999")).is_err());
@@ -247,7 +247,7 @@ fn something_that_is_not_a_socket_at_the_final_name_is_not_replaced() {
     let paths = rt.paths("default");
     paths.prepare(Policy::current()).unwrap();
     fs::write(paths.socket(), b"mine").unwrap();
-    assert_eq!(Listener::bind(&paths, Policy::current(), &Held).unwrap_err(), TransportError::NotOurSocket);
+    assert_eq!(Listener::bind(&paths, Policy::current(), Held).unwrap_err(), TransportError::NotOurSocket);
     assert_eq!(fs::read(paths.socket()).unwrap(), b"mine");
     assert_eq!(fs::read_dir(paths.dir()).unwrap().count(), 1, "the temporary name was left behind");
 }
@@ -256,9 +256,9 @@ fn something_that_is_not_a_socket_at_the_final_name_is_not_replaced() {
 fn dropping_an_old_listener_does_not_remove_the_socket_of_its_successor() {
     let rt = Runtime::new();
     let paths = rt.paths("default");
-    let old = Listener::bind(&paths, Policy::current(), &Held).unwrap();
+    let old = Listener::bind(&paths, Policy::current(), Held).unwrap();
     // A second bind takes the name over (the first player was stopped, the lock moved on).
-    let new = Listener::bind(&paths, Policy::current(), &Held).unwrap();
+    let new = Listener::bind(&paths, Policy::current(), Held).unwrap();
     drop(old);
     assert_eq!(paths.probe(Policy::current()), Ok(Probe::Live));
     drop(new);
@@ -270,7 +270,7 @@ fn a_peer_of_another_user_is_closed_and_the_listener_carries_on() {
     let rt = Runtime::new();
     let paths = rt.paths("default");
     let me = Policy::current();
-    let l = Listener::bind(&paths, me, &Held).unwrap();
+    let l = Listener::bind(&paths, me, Held).unwrap();
     let mut stranger = UnixStream::connect(paths.socket()).unwrap();
     // The listener is asked to treat the next connection as one from another uid.
     assert_eq!(l.accept_as(me.uid.wrapping_add(1)).unwrap_err(), TransportError::WrongPeer);
@@ -320,7 +320,7 @@ fn many_windows_at_once_end_with_one_player_and_every_window_attached() {
                         Ok(s) => s,
                         Err(TransportError::NoPlayer) => {
                             if let Some(lock) = FileLock::try_take(&lock_path) {
-                                let l = Listener::bind(&paths, policy, &lock).unwrap();
+                                let l = Listener::bind(&paths, policy, lock).unwrap();
                                 players.fetch_add(1, Ordering::SeqCst);
                                 let acc = accepted.clone();
                                 server = Some(std::thread::spawn(move || {
@@ -329,7 +329,7 @@ fn many_windows_at_once_end_with_one_player_and_every_window_attached() {
                                         held.push(l.accept().unwrap());
                                         acc.fetch_add(1, Ordering::SeqCst);
                                     }
-                                    (l, lock, held)
+                                    (l, held)
                                 }));
                             }
                             connect_retry(&paths, policy, Duration::from_secs(5), || {}).unwrap()
@@ -375,7 +375,7 @@ fn connect_retry_gives_up_after_its_time_and_stops_at_once_on_a_real_error() {
 fn a_frame_crosses_the_socket_whole() {
     let rt = Runtime::new();
     let paths = rt.paths("default");
-    let l = Listener::bind(&paths, Policy::current(), &Held).unwrap();
+    let l = Listener::bind(&paths, Policy::current(), Held).unwrap();
     let mut c = connect(&paths, Policy::current()).unwrap();
     let mut s = l.accept().unwrap();
     let hello = Message::Hello { protocol: CURRENT, build: "t".into(), client: ClientKind::Window };
@@ -391,7 +391,7 @@ fn a_waker_ends_a_wait_in_accept_without_the_socket_path() {
     let rt = Runtime::new();
     let paths = rt.paths("wake");
     let lock = FileLock::try_take(&rt.0.join("lock")).unwrap();
-    let l = Listener::bind(&paths, Policy::current(), &lock).unwrap();
+    let l = Listener::bind(&paths, Policy::current(), lock).unwrap();
     let w = Arc::new(Waker::new().unwrap());
     // A connection is still handed out, then the path is removed and the waker ends the wait.
     let c = UnixStream::connect(paths.socket()).unwrap();
@@ -409,4 +409,37 @@ fn a_waker_ends_a_wait_in_accept_without_the_socket_path() {
     t.join().unwrap();
     // Woken once, woken for good: a later wait returns at once.
     assert!(l.accept_or_wake(&w).unwrap().is_none());
+}
+
+/// A lock that looks, when it is released, whether the socket file is still there.
+struct Probing {
+    socket: PathBuf,
+    socket_gone_at_release: Arc<std::sync::atomic::AtomicBool>,
+    released: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl HoldsProfileLock for Probing {}
+
+impl Drop for Probing {
+    fn drop(&mut self) {
+        self.socket_gone_at_release.store(fs::symlink_metadata(&self.socket).is_err(), Ordering::SeqCst);
+        self.released.store(true, Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn the_listener_removes_its_socket_before_it_releases_the_profile_lock() {
+    use std::sync::atomic::AtomicBool;
+    let rt = Runtime::new();
+    let paths = rt.paths("default");
+    let (gone, released) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+    let lock = Probing { socket: paths.socket().to_path_buf(), socket_gone_at_release: gone.clone(), released: released.clone() };
+    let l = Listener::bind(&paths, Policy::current(), lock).unwrap();
+    // The lock lives as long as the listener does.
+    assert!(!released.load(Ordering::SeqCst));
+    assert!(fs::symlink_metadata(paths.socket()).is_ok());
+    drop(l);
+    assert!(released.load(Ordering::SeqCst), "the lock was never released");
+    assert!(gone.load(Ordering::SeqCst), "the lock was released while the socket file still stood");
+    assert_eq!(paths.probe(Policy::current()), Ok(Probe::Absent));
 }

@@ -311,8 +311,12 @@ impl Engine for FacadeEngine {
         let now = self.api.now_playing();
         let (playing, paused, seconds, total) = (now.playing, now.paused, now.seconds, now.total_seconds);
         match cmd {
-            PlayerCmd::Play => self.api.set_paused(false),
-            PlayerCmd::Pause => self.api.set_paused(true),
+            // As the window does it (app/actions.rs): resume what is paused, else play the chosen queue.
+            PlayerCmd::Play if paused => self.api.set_paused(false),
+            PlayerCmd::Play if !playing => self.api.listen_command("play", "", ""),
+            PlayerCmd::Play => {}
+            PlayerCmd::Pause if playing && !paused => self.api.set_paused(true),
+            PlayerCmd::Pause => {}
             PlayerCmd::Toggle => self.api.set_paused(playing && !paused),
             PlayerCmd::Stop => self.api.stop(),
             PlayerCmd::Next => self.api.next_track(),
@@ -351,8 +355,11 @@ impl Engine for FacadeEngine {
 
     fn save(&mut self) -> Result<(), EngineError> {
         // The facade writes the queue as it is edited; this writes it down once more, with the
-        // place in it. (Never `set_keep_queue(false)`: that deletes the files.)
-        self.api.set_keep_queue(true);
+        // place in it. Only if the user keeps the queue: a save never changes that setting, and
+        // `set_keep_queue(false)` would delete the files.
+        if self.api.keep_queue() {
+            self.api.set_keep_queue(true);
+        }
         Ok(())
     }
 
