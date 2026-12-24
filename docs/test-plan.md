@@ -21,8 +21,8 @@ written or not running).
 | A crash or hang from damaged or hostile input: tags, covers, terminal replies, server answers | Fuzzing of every parser and decoder this crate runs on outside input | CI, short on pull requests and long on a schedule | planned |
 | Memory errors and undefined behaviour | Sanitizers (address, leak, undefined behaviour, thread) and Miri on the code that has `unsafe` or no external calls | CI, scheduled | planned |
 | Tests that pass without checking anything | Mutation testing of the library | scheduled | planned |
-| Leaks and slow growth in long use | Soak: hours of playing and key input, memory and threads counted | before a release | planned |
-| Slowness or memory with a large library | A library of 100,000 tracks: start, scroll, search, queue | before a release | planned |
+| Leaks and slow growth in long use | `tests/soak.rs`: the program in a `tmux` pane for two hours, playing to the file output while keys, searches, pages and resizes go in; memory, threads, file descriptors and processor time read every 30 s against the limits in `.github/limits/soak.toml`; idle processor time, crash and error lines in the log | `soak.yml`, weekly and before a release; five minutes by hand proves the harness | exists |
+| Slowness or memory with a large library | `tests/large_library.rs` on a synthetic library of 1,000, 10,000 and 100,000 tracks (`tests/synth`): scan time, time to the first screen, search, paging through every row, peak memory, each against `.github/limits/large-library.toml` | `large-library.yml`: 1,000 tracks on pull requests, all sizes weekly and before a release | partial: queueing a large selection is not measured |
 | A terminal draws wrongly or reads keys differently | A matrix of terminals (kitty, xterm, VTE, iTerm2, WezTerm, tmux, a Linux console) with a recorded result for each | before a release; by hand today, as the README's Covers table | partial: three terminals seen working by hand; the rest not tried |
 | The terminal is left in raw mode or the alternate screen | Exit by quit command, signal, panic and killed child, then check the terminal's state | CI | planned |
 | A damaged library, an unreadable folder, a removed music file during play | Library-damage checks | CI | planned |
@@ -39,7 +39,7 @@ written or not running).
   CI; the packages are x86_64 only.
 - Music servers and plugins (the streaming services Chilpa can use). The tests use a synthetic
   local library; no server is contacted.
-- Libraries of 100,000 tracks and more, until the large-library row above exists.
+- Libraries of more than 100,000 tracks, and real music: the synthetic files are tiny silent WAV files, so decoding, cover pictures and tag variety are not measured at that size.
 - The mouse (not implemented, [#1](https://github.com/aclater/chiltuipa/issues/1)).
 - Accessibility with screen readers and braille displays.
 - Chilpa itself. Its faults are Chilpa's; this plan covers the frontend and the packages.

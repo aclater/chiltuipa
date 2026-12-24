@@ -10,7 +10,7 @@ use std::path::Path;
 
 /// Raise on every change that alters what is written, so that a kept copy is
 /// not taken for the new one.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// A word every hundredth title or so has: a search with many hits.
 pub const COMMON_WORD: &str = "Harbor";
@@ -98,6 +98,7 @@ pub fn make(root: &Path, spec: Spec) -> Made {
     let names: Vec<String> = (0..artists).map(|n| format!("{} {} {}", rng.pick(FIRST), rng.pick(SECOND), n + 1)).collect();
     let mut seen = HashSet::new();
     let (mut tracks, mut albums, mut twice) = (0, 0, 0);
+    let mut marked = false;
     while tracks < spec.tracks {
         let at = albums % artists;
         let mut album = title(&mut rng, false);
@@ -106,17 +107,20 @@ pub fn make(root: &Path, spec: Spec) -> Made {
         }
         let year = (1960 + rng.below(65)).to_string();
         let count = (8 + rng.below(7)).min(spec.tracks - tracks);
+        let editions: &[&str] = if albums % 4 == 3 && tracks + 2 * count <= spec.tracks { &["[CD 16-44.1]", "[24-96]"] } else { &[""] };
+        // The track in the middle of the library has the rare word, in all its editions.
+        let middle = (tracks..tracks + count * editions.len()).contains(&(spec.tracks / 2)).then(|| (spec.tracks / 2 - tracks) % count);
         let songs: Vec<String> = (0..count)
             .map(|n| {
                 let long = rng.below(50) == 0;
                 let mut song = title(&mut rng, long);
-                if tracks + n == spec.tracks / 2 {
+                if middle == Some(n) {
+                    marked = true;
                     song = format!("{RARE_WORD} {song}");
                 }
                 song
             })
             .collect();
-        let editions: &[&str] = if albums % 4 == 3 && tracks + 2 * count <= spec.tracks { &["[CD 16-44.1]", "[24-96]"] } else { &[""] };
         for edition in editions {
             let folder = if edition.is_empty() { album.clone() } else { format!("{album} {edition}") };
             let place = root.join(&names[at]).join(folder);
@@ -132,6 +136,7 @@ pub fn make(root: &Path, spec: Spec) -> Made {
         twice += editions.len() - 1;
         albums += 1;
     }
+    assert!(marked || spec.tracks < 2, "the rare word was not placed");
     let made = Made { tracks, albums, artists: artists.min(albums), twice };
     std::fs::write(&mark, format!("{} {} {} {}\n", made.tracks, made.albums, made.artists, made.twice)).unwrap();
     made

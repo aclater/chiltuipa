@@ -13,6 +13,9 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Tests of a large library (1,000 to 100,000 synthetic tracks: scan, start, search, paging, memory) and a
+  soak of two hours (memory, threads, file descriptors, idle processor time), with written limits in
+  `.github/limits`; workflows `large-library` and `soak`.
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.
 - A roadmap (`docs/roadmap.md`), kept up with every feature.

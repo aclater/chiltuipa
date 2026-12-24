@@ -115,7 +115,7 @@ Chiltuipa is built with AI agents; [MODELS.md](MODELS.md) lists which model did 
 ## What still needs testing
 
 - Most sound cards. It has played on one laptop with Fedora through PipeWire (shared with other programs). Exclusive output, external converters (DACs) and native DSD are untested; the packages' own tests play to Chilpa's file output and compare it with the source file.
-- Large libraries, beyond first use with one. The tests use a small synthetic library.
+- Large libraries with real music. The tests use synthetic libraries of up to 100,000 tracks of tiny silent files; real covers and tags are not at that size.
 - The Flatpak and the packages on anything but the systems named above, and on any architecture but x86_64.
 
 ## Covers
