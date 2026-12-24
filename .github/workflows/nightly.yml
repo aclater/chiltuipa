@@ -1,0 +1,247 @@
+# The long runs (docs/deep-testing.md), daily, by hand, and called by the release:
+# - property tests at a high case count,
+# - every fuzz target for 30 minutes with its corpus kept between runs,
+# - AddressSanitizer + LeakSanitizer and ThreadSanitizer (nightly Rust, -Zbuild-std),
+# - Miri over the modules with no FFI, no file and no thread,
+# - cargo-mutants over the whole crate in 8 shards, with the surviving mutants counted.
+# Not here: soak, the 100k-library run, the terminal matrix and the sound path.
+#
+# Miri runs these and nothing else, and why:
+#   lib tests   scale::, cells:: (not the 80x160 dither test: minutes under Miri),
+#               editions::, keys::, config::, term::tests (the answers, colors and shapes),
+#               ui::tests (fit). All of them are pure code on std, image and ratatui.
+#   deep_pure   every property of tests/deep_pure.rs, 4 cases each and small inputs.
+#   Not run: app.rs, art.rs's thread and decoders, term.rs's probe, ui::draw and main.rs: they
+#   call the facade (Chilpa, a C and system-library engine: sound, sqlite, openssl, libjpeg),
+#   libc (poll, read, setpriority) or start threads and processes, which Miri cannot run or
+#   cannot make mean anything. The facade tests and deep_app/deep_cli run natively, under
+#   ASan and, for the threads, under TSan.
+name: nightly
+
+on:
+  schedule:
+    - cron: "37 2 * * *"  # daily, 02:37 UTC (odd minute)
+  workflow_dispatch:
+    inputs:
+      fuzz_seconds:
+        description: Seconds of fuzzing for each target
+        default: "1800"
+      cases:
+        description: Cases of every property test (PROPTEST_CASES)
+        default: "20000"
+  workflow_call:
+    inputs:
+      fuzz_seconds:
+        type: string
+        default: "1800"
+      cases:
+        type: string
+        default: "20000"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_STABLE: 1.100.0
+  RUST_NIGHTLY: nightly-2026-11-01
+  CARGO_INCREMENTAL: "0"
+  TARGET: x86_64-unknown-linux-gnu
+
+jobs:
+  properties:
+    name: property tests (high case count)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: test-x86-64
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Property tests
+        env:
+          PROPTEST_CASES: ${{ inputs.cases || '20000' }}
+        run: cargo test --locked -p chiltuipa --test deep_pure --test deep_app --test deep_cli
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: failure()
+        with:
+          name: proptest-regressions
+          path: chiltuipa/proptest-regressions/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  fuzz:
+    name: fuzz ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [keys, terminal_answers, config, ui_text, editions, picture, cover, command_line]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_NIGHTLY" --profile minimal --no-self-update && rustup default "$RUST_NIGHTLY"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          workspaces: fuzz -> target
+          prefix-key: v0-fuzz
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        with:
+          tool: cargo-fuzz@0.13.2
+      - name: Corpus of the earlier runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0 # zizmor: ignore[cache-poisoning] -- fuzz corpus only, publishes no release artifact
+        with:
+          path: ${{ runner.temp }}/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: |
+            fuzz-corpus-${{ matrix.target }}-
+      - name: Fuzz
+        env:
+          SECONDS_PER_TARGET: ${{ inputs.fuzz_seconds || '1800' }}
+          CORPUS_DIR: ${{ runner.temp }}/corpus
+          TARGET_NAME: ${{ matrix.target }}
+        run: .github/scripts/fuzz-run.sh "$SECONDS_PER_TARGET" "$TARGET_NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: failure()
+        with:
+          name: fuzz-artifacts-${{ matrix.target }}
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  sanitizers:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: asan + lsan
+            sanitizer: address
+            args: --tests
+          - name: tsan
+            sanitizer: thread
+            args: --lib --test views --test deep_app --test deep_pure
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_NIGHTLY" --profile minimal --component rust-src --no-self-update && rustup default "$RUST_NIGHTLY"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          prefix-key: v0-sanitizer-${{ matrix.sanitizer }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Lower ASLR entropy for ThreadSanitizer
+        if: matrix.sanitizer == 'thread'
+        run: sudo sysctl -w vm.mmap_rnd_bits=28 || true
+      - name: Sanitized tests
+        env:
+          SAN: ${{ matrix.sanitizer }}
+          TEST_ARGS: ${{ matrix.args }}
+          RUSTFLAGS: -Zsanitizer=${{ matrix.sanitizer }}
+          ASAN_OPTIONS: detect_leaks=1:symbolize=1:print_stacktrace=1
+          LSAN_OPTIONS: suppressions=${{ github.workspace }}/.github/lsan.supp
+          TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1:suppressions=${{ github.workspace }}/.github/tsan.supp
+          CARGO_PROFILE_DEV_DEBUG: "1"
+        # shellcheck disable=SC2086 # the test selectors are words
+        run: cargo test --locked -Zbuild-std --target "$TARGET" $TEST_ARGS
+
+  miri:
+    name: miri (pure modules)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_NIGHTLY" --profile minimal --component miri,rust-src --no-self-update && rustup default "$RUST_NIGHTLY"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          prefix-key: v0-miri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo miri setup
+      - name: Unit tests of the pure modules
+        run: |
+          cargo miri test --locked -p chiltuipa --lib -- \
+            scale:: cells:: editions:: keys:: config:: term::tests ui::tests \
+            --skip in_256_colors
+      - name: Property tests of the pure modules
+        run: cargo miri test --locked -p chiltuipa --test deep_pure
+
+  mutants:
+    name: mutants (shard ${{ matrix.shard }}/8)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: mutants
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        with:
+          tool: cargo-mutants
+      - name: cargo mutants, one shard of the whole crate
+        env:
+          SHARD: ${{ matrix.shard }}
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: |
+          # Tests that need no terminal or sound: the unit tests and the property tests.
+          cargo mutants --locked -p chiltuipa --shard "$SHARD/8" --timeout 120 --jobs 1 \
+            -- --lib --test deep_pure --test keys --test scaling --test editions || true
+          for f in caught missed timeout unviable; do
+            [ -f "mutants.out/$f.txt" ] || : > "mutants.out/$f.txt"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: mutants-shard-${{ matrix.shard }}
+          path: mutants.out/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  mutants-summary:
+    name: surviving mutants
+    needs: mutants
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: mutants-shard-*
+          path: shards
+      - name: Count
+        run: |
+          count() { cat shards/*/"$1".txt 2>/dev/null | grep -c . || true; }
+          {
+            echo "### cargo-mutants, whole crate"
+            echo "- surviving (missed): $(count missed)"
+            echo "- caught: $(count caught)"
+            echo "- timeouts: $(count timeout)"
+            echo "- unviable: $(count unviable)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,131 @@
+# The deep checks that are fast enough for every pull request (docs/deep-testing.md):
+# property tests at proptest's default case count, a 60 s run of every fuzz target, and
+# cargo-mutants on the lines the pull request changes (informational: a surviving mutant
+# is reported, it does not fail the pull request). The long runs, the sanitizers and Miri
+# are in nightly.yml.
+name: deep
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_STABLE: 1.100.0
+  RUST_NIGHTLY: nightly-2026-11-01  # cargo-fuzz's sanitizers need a nightly
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  properties:
+    name: property tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: test-x86-64
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # deep_pure: the pure modules; deep_app: hostile tags, random keys and command
+      # lines on a real facade, random covers; deep_cli: the program's arguments.
+      - run: cargo test --locked -p chiltuipa --test deep_pure --test deep_app --test deep_cli
+      - name: The kept faults still fail (they are ignored, not fixed)
+        run: |
+          if cargo test --locked -p chiltuipa --test deep_pure --test deep_app -- --ignored >"$RUNNER_TEMP/ignored.log" 2>&1; then
+            echo "::error::an ignored fault test passes: fix it and remove its #[ignore]"
+            exit 1
+          fi
+          grep -c "^test .* FAILED" "$RUNNER_TEMP/ignored.log" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: failure()
+        with:
+          name: property-test-log
+          path: ${{ runner.temp }}/ignored.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  fuzz:
+    name: fuzz smoke (60 s a target)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_NIGHTLY" --profile minimal --no-self-update && rustup default "$RUST_NIGHTLY"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          workspaces: fuzz -> target
+          prefix-key: v0-fuzz
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        with:
+          tool: cargo-fuzz@0.13.2
+      - run: .github/scripts/fuzz-run.sh 60
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: failure()
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  mutants:
+    name: mutants on the diff (informational)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    # A surviving mutant is a report, not a failed pull request.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: mutants
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        with:
+          tool: cargo-mutants
+      - name: The lines this pull request changes in the crate
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
+        run: |
+          git diff "$BASE"...HEAD -- chiltuipa/src > "$RUNNER_TEMP/changes.diff"
+          wc -l "$RUNNER_TEMP/changes.diff"
+      - name: cargo mutants --in-diff
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: |
+          if [ ! -s "$RUNNER_TEMP/changes.diff" ]; then
+            echo "No source line changed: nothing to mutate." | tee -a "$GITHUB_STEP_SUMMARY"
+            mkdir -p mutants.out && : > mutants.out/missed.txt
+            exit 0
+          fi
+          # Tests that need no terminal or sound: the unit tests and the property tests.
+          cargo mutants --locked -p chiltuipa --in-diff "$RUNNER_TEMP/changes.diff" --timeout 120 --jobs 1 \
+            -- --lib --test deep_pure --test keys --test scaling --test editions || status=$?
+          { echo "Surviving mutants in the changed lines: $(wc -l < mutants.out/missed.txt)"; } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${status:-0}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: mutants-diff
+          path: mutants.out/
+          if-no-files-found: ignore
+          retention-days: 30
