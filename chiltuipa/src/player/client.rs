@@ -566,3 +566,53 @@ pub fn plan_play(refs: &[String], start: usize) -> (Vec<Cmd>, Played) {
     }
     (cmds, played)
 }
+
+/// The most frames one `add` may use; more tracks than fit are refused, nothing sent.
+pub const MAX_ADD_FRAMES: usize = 64;
+
+/// The commands of one add of `refs` at `at`, in the order the user sees them. `Next` puts each
+/// part right after the entry that plays, so the parts go last to first; `Later` goes first to
+/// last. None when it needs more than [`MAX_ADD_FRAMES`] frames. References the protocol cannot
+/// carry are left out and counted.
+pub fn plan_add(refs: &[String], at: chilpa_remote::At) -> Option<(Vec<Cmd>, usize)> {
+    let budget = MAX_FRAME - FRAME_SLACK;
+    let size = |r: &String| serde_json::to_string(r).map_or(MAX_STRING, |s| s.len()) + 1;
+    let (mut parts, mut left_out): (Vec<Vec<String>>, usize) = (Vec::new(), 0);
+    let (mut part, mut bytes) = (Vec::<String>::new(), 0usize);
+    for r in refs {
+        if r.len() > MAX_STRING || r.is_empty() {
+            left_out += 1;
+            continue;
+        }
+        if part.len() >= MAX_LIST || bytes + size(r) > budget {
+            parts.push(std::mem::take(&mut part));
+            bytes = 0;
+        }
+        bytes += size(r);
+        part.push(r.clone());
+    }
+    if !part.is_empty() {
+        parts.push(part);
+    }
+    if parts.len() > MAX_ADD_FRAMES {
+        return None;
+    }
+    if matches!(at, chilpa_remote::At::Next) {
+        parts.reverse();
+    }
+    let cmds = parts.into_iter().map(|tracks| Cmd::Enqueue { tracks, at: at.clone() }).collect();
+    Some((cmds, left_out))
+}
+
+/// The places of a page's track rows whose library rows are read to send `paths`: a play reads
+/// `start` and at most [`MAX_LIST`] after it, one path the row under the cursor, several paths
+/// the first [`MAX_LIST`]. The rest are sent by `path:` and need no row.
+pub fn lookup_window(total: usize, cursor: usize, paths: usize, play_start: Option<usize>) -> std::ops::Range<usize> {
+    let (from, n) = match (play_start, paths) {
+        (Some(start), _) => (start, MAX_LIST + 1),
+        (None, 1) => (cursor, 1),
+        (None, _) => (0, MAX_LIST),
+    };
+    let from = from.min(total);
+    from..from.saturating_add(n).min(total)
+}

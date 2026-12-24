@@ -399,3 +399,46 @@ fn an_unknown_socket_is_no_player() {
     let paths = SocketPaths::new(Some(&runtime.0), "test").unwrap();
     assert!(matches!(RemotePlayer::connect(&paths, "test", Duration::from_millis(100)), Err(Why::NoPlayer)));
 }
+
+fn refs(n: usize) -> Vec<String> {
+    (0..n).map(|i| i.to_string()).collect()
+}
+
+#[test]
+fn only_the_rows_that_are_sent_are_looked_up() {
+    use chiltuipa::player::client::lookup_window;
+    // One path: the row under the cursor only, however large the page.
+    assert_eq!(lookup_window(300_000, 41, 1, None), 41..42);
+    // A play: `start` and at most 5,000 after it.
+    assert_eq!(lookup_window(300_000, 0, 300_000, Some(100)), 100..5_101);
+    assert_eq!(lookup_window(300, 0, 300, Some(250)), 250..300);
+    // Several paths: the first 5,000.
+    assert_eq!(lookup_window(300_000, 7, 12, None), 0..5_000);
+    // A cursor or a start past the end is no row.
+    assert!(lookup_window(10, 99, 1, None).is_empty());
+    assert!(lookup_window(10, 0, 5, Some(99)).is_empty());
+}
+
+#[test]
+fn a_large_add_is_split_in_order_and_next_keeps_the_order() {
+    use chiltuipa::player::client::plan_add;
+    let all = refs(12_000);
+    let tracks = |cmds: &[Cmd]| -> Vec<Vec<String>> {
+        cmds.iter().map(|c| match c { Cmd::Enqueue { tracks, .. } => tracks.clone(), _ => panic!("not an enqueue") }).collect()
+    };
+    let (later, _) = plan_add(&all, At::Later).unwrap();
+    let parts = tracks(&later);
+    assert_eq!(parts.iter().map(Vec::len).collect::<Vec<_>>(), vec![5_000, 5_000, 2_000]);
+    assert_eq!(parts.concat(), all, "Later: first part first");
+    // Each part of Next goes right after the entry that plays, so the last part is sent first.
+    let (next, _) = plan_add(&all, At::Next).unwrap();
+    let mut parts = tracks(&next);
+    parts.reverse();
+    assert_eq!(parts.concat(), all, "Next: last part first, so the queue reads in order");
+    // More than 64 frames: refused, nothing sent.
+    assert!(plan_add(&refs(5_000 * 64 + 1), At::Later).is_none());
+    assert_eq!(plan_add(&refs(5_000 * 64), At::Later).unwrap().0.len(), 64);
+    // Nothing to add: no command; a reference that cannot be carried is counted.
+    assert!(plan_add(&[], At::Later).unwrap().0.is_empty());
+    assert_eq!(plan_add(&["1".into(), String::new()], At::Later).unwrap().1, 1);
+}

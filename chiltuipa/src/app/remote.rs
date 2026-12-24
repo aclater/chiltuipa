@@ -7,7 +7,7 @@
 
 use super::state::{Item, Playing};
 use super::App;
-use crate::player::client::{RemotePlayer, State};
+use crate::player::client::{lookup_window, plan_add, Refused, RemotePlayer, State};
 use chilpa_api::{Repeat, TrackRow, VolumeView};
 use chilpa_remote::state::{Mode, INTERNED_FROM};
 use chilpa_remote::{At, Cmd, RepeatMode};
@@ -80,13 +80,14 @@ impl App {
     }
 
     /// How the player is told of tracks: a library track by its number, anything else by `path:`.
-    pub(super) fn refs(&mut self, paths: &[String]) -> Vec<String> {
+    pub(super) fn refs(&mut self, paths: &[String], play_start: Option<usize>) -> Vec<String> {
         let mut known: HashMap<String, i64> = HashMap::new();
-        let ids: Vec<i64> = match &self.page().rows {
-            super::Rows::Tracks(ids) => ids.clone(),
+        let cursor = self.page().cursor;
+        let wanted: Vec<i64> = match &self.page().rows {
+            super::Rows::Tracks(ids) => ids[lookup_window(ids.len(), cursor, paths.len(), play_start)].to_vec(),
             _ => Vec::new(),
         };
-        let rows: Vec<TrackRow> = self.api.track_rows(&ids).into_iter().flatten().collect();
+        let rows: Vec<TrackRow> = self.api.track_rows(&wanted).into_iter().flatten().collect();
         let page: Vec<TrackRow> = match &self.page().rows {
             super::Rows::Mixed(items) => items.iter().filter_map(|i| if let Item::Track { row, .. } = i { Some(row.clone()) } else { None }).collect(),
             _ => Vec::new(),
@@ -101,7 +102,7 @@ impl App {
         if start >= paths.len() {
             return;
         }
-        let refs = self.refs(paths);
+        let refs = self.refs(paths, Some(start));
         let super::Playback::Remote(r) = &self.playback else { return };
         match r.player.play(&refs, start) {
             Ok(played) => {
@@ -114,8 +115,12 @@ impl App {
     }
 
     pub(super) fn remote_add(&mut self, paths: &[String], at: At) {
-        let tracks = self.refs(paths);
-        self.tell(vec![Cmd::Enqueue { tracks, at }]);
+        let refs = self.refs(paths, None);
+        match plan_add(&refs, at) {
+            Some((cmds, _)) if cmds.is_empty() => {}
+            Some((cmds, _)) => self.tell(cmds),
+            None => self.notice = self.api.t(Refused::Invalid.msgid()),
+        }
     }
 
     /// What a queue row's key (its item id) asks for.
