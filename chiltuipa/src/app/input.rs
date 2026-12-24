@@ -18,6 +18,12 @@ impl App {
         if self.command.is_some() {
             return self.type_command(event);
         }
+        if self.picker.is_some() {
+            return self.picker_key(event);
+        }
+        if self.confirm.is_some() {
+            return self.confirm_key(event);
+        }
         let pending_z = std::mem::take(&mut self.pending_z);
         let plain = event.modifiers.is_empty();
         // Escape goes back when nothing else is open; the facade's own
@@ -74,6 +80,9 @@ impl App {
             KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
             KeyCode::Tab if plain => self.group(1),
             KeyCode::BackTab => self.group(-1),
+            KeyCode::Char('P') => self.pick_playlist(),
+            KeyCode::Char('c') if plain => self.new_playlist_key(),
+            KeyCode::Char('D') => self.delete_key(),
             KeyCode::Char('Z') => {
                 if pending_z {
                     self.quit = true;

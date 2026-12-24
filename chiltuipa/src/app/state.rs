@@ -31,6 +31,8 @@ pub enum Item {
     Heading(String),
     Album(Album),
     Artist(Artist),
+    /// One of the listener's playlists, on the list of playlists.
+    Playlist { id: i64, name: String, detail: String },
     Track { row: TrackRow, key: String },
     /// A result of a source, by its place among the results.
     Hit { at: usize, title: String, detail: String, playable: bool },

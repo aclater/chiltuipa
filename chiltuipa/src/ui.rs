@@ -15,6 +15,8 @@ use ratatui::{
 };
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
+mod playlists;
+
 /// Under this many columns there is no room beside the list.
 const BESIDE_FROM: u16 = 64;
 /// The cover next to what plays, in cells.
@@ -107,6 +109,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     } else {
         page(frame, app, &look, body);
     }
+    playlists::draw(frame, app, &look, body);
     player(frame, app, &look, bar);
     if keyline > 0 {
         let text = app.hints();
@@ -184,6 +187,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let numbered = app.queue.is_none() && app.tabs.current().screen == Screen::Album;
     let playing = app.now.path.clone();
     let (scanning, screen) = (app.scan.clone(), app.tabs.current().screen);
+    let no_playlists = app.api.t("No playlists yet. Press c, or type :playlist new and a name, to make one.");
     let page = app.page();
     let count = page.rows.len();
     let said = match &page.rows {
@@ -192,6 +196,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         rows if rows.is_empty() && !scanning.is_empty() => Some(format!("Reading your music: {scanning}")),
         rows if rows.is_empty() && matches!(screen, Screen::Albums | Screen::Artists | Screen::Tracks | Screen::Library) =>
             Some("No music yet. Type :add ~/Music (or the folder you keep it in) to add it.".to_string()),
+        rows if rows.is_empty() && screen == Screen::PlaylistManager => Some(no_playlists.clone()),
         rows if rows.is_empty() => Some("Nothing here".to_string()),
         _ => None,
     };
@@ -232,6 +237,10 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 if !numbered { under = track.artist; }
                 let heart = if app.favorite(track.id) { "♥ " } else { "" };
                 right = format!("{heart}{}  {:>5}", if width >= 44 { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
+            }
+            Item::Playlist { name, detail, .. } => {
+                left = name;
+                right = detail;
             }
             Item::Edition { label, detail, .. } => {
                 left = label;

@@ -106,6 +106,7 @@ impl App {
             Item::Album(album) => self.go(route(Screen::Album, album.id, "")),
             Item::Edition { album_id, part, .. } => self.go(route(Screen::Album, album_id, &format!("ed:{album_id}:{part}"))),
             Item::Artist(artist) => self.go(route(Screen::Artist, 0, &artist.name)),
+            Item::Playlist { id, .. } => self.go(route(Screen::Playlist, id, "")),
             Item::Source { row, playable, .. } => {
                 if !playable {
                     self.notice = "That source does not deliver audio".into();
@@ -201,7 +202,7 @@ impl App {
             self.api.listen_menu(&key)
         };
         // Only what this window can do: the rest needs its own pages.
-        let can = ["play", "queue", "next", "later", "album", "artist"];
+        let can = ["play", "queue", "next", "later", "album", "artist", "pick"];
         let entries: Vec<(String, String)> = entries.iter()
             .filter_map(|e| Some((e["act"].as_str()?.to_string(), e["text"].as_str()?.to_string())))
             .filter(|(act, _)| can.contains(&act.as_str()) || act.starts_with("listen:"))
@@ -234,6 +235,7 @@ impl App {
                     "later" => { self.api.play_later_here(&paths, ""); }
                     "album" => self.go(route(Screen::Album, menu.album_id, "")),
                     "artist" => self.go(route(Screen::Artist, 0, &menu.artist)),
+                    "pick" => self.pick_playlist(),
                     act => {
                         self.api.listen_row_action(&menu.path, act.trim_start_matches("listen:"), "");
                         self.read_queue();

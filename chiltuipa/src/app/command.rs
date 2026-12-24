@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "q", "qa", "quit", "tabclose"];
+const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "q", "qa", "quit", "tabclose"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -99,6 +99,9 @@ impl App {
     }
 
     pub fn paste(&mut self, text: &str) {
+        if self.picker.is_some() {
+            return self.picker_paste(text);
+        }
         if let Some(line) = &mut self.command {
             let text: String = text.chars().filter(|c| !c.is_control()).collect();
             line.text.insert_str(line.at, &text);
@@ -139,7 +142,12 @@ impl App {
                 (":q :quit :q! :qa :qa! :wq :x, ZZ".to_string(), "Quit".to_string()),
                 (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
-                (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
+                (":keyline on 
+                (":playlists".to_string(), "Open the list of playlists".to_string()),
+                (":playlist new name".to_string(), "Make an empty playlist (c on the list of playlists)".to_string()),
+                (":playlist add".to_string(), "Choose a playlist for the track or record under the cursor (P)".to_string()),
+                (":playlist play".to_string(), "Play the open playlist, or the one under the cursor".to_string()),
+                (":playlist delete".to_string(), "Delete the open playlist, or the one under the cursor, after one question (D)".to_string()),| off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
             ]);
             self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0 });
             return;
@@ -167,6 +175,7 @@ impl App {
                 Some(Ok(()))
             }
             "add" => Some(self.add_folder(rest)),
+            "playlist" | "playlists" => self.playlist_command(typed),
             "keyline" => match rest {
                 "on" | "off" => {
                     self.config.keyline = rest == "on";

@@ -1,0 +1,289 @@
+//! Playlists: the list of them, one open, playing it, adding the selected
+//! track or record, making one and deleting one.
+//!
+//! The decisions (names, command words, the picker, the question before a
+//! delete) are in `chilpa-playlists`; this file reads and writes the
+//! playlists through `chilpa-api` (Chilpa's own storage, no format of ours)
+//! and keeps the window's state for them.
+//!
+//! Invariants: nothing is written to a music file; only playlists the facade
+//! says are writable are changed, and a refusal is said in words; a delete
+//! asks once and only `y` answers yes; the list of playlists shows the
+//! library's own playlists (a source's own, which Chilpa keeps by name and
+//! opens through its plugin, are not listed yet); while the picker or the
+//! question is open every key goes to it.
+
+use super::{route, App, Item, Rows};
+use chilpa_api::navigation::{Route, Screen};
+use chilpa_playlists::{parse, Choice, Command, Confirm, Picker, Target};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+impl App {
+    /// A message of the window through the catalogs, with `{}` holes.
+    fn say(&self, msgid: &str, args: &[&str]) -> String {
+        self.api.tf(msgid, msgid, 1, args)
+    }
+
+    /// A message with a count: singular or plural, the count first among the holes.
+    fn say_n(&self, one: &str, many: &str, n: usize, args: &[&str]) -> String {
+        let n_text = n.to_string();
+        let mut all = vec![n_text.as_str()];
+        all.extend_from_slice(args);
+        self.api.tf(one, many, n as i64, &all)
+    }
+
+    /// The playlist words of the command line. `None` when the line is not about playlists.
+    pub(super) fn playlist_command(&mut self, typed: &str) -> Option<Result<(), String>> {
+        let command = match parse(typed) {
+            Ok(Some(command)) => command,
+            Ok(None) => return None,
+            Err(why) => return Some(Err(self.api.t(&why.to_string()))),
+        };
+        Some(match command {
+            Command::List => {
+                self.go(Route::of(Screen::PlaylistManager));
+                Ok(())
+            }
+            Command::New(name) => self.make_playlist(&name).map(|_| ()),
+            Command::Add(text) => self.pick_playlist_with(&text),
+            Command::Play => self.play_playlist(),
+            Command::Delete => self.ask_delete(),
+        })
+    }
+
+    // --- reading ------------------------------------------------------------
+
+    /// The rows of the list of playlists, by name.
+    pub(super) fn playlist_list_items(&mut self) -> Vec<Item> {
+        let mut lists: Vec<_> = self.api.cached_playlists().into_iter().filter(|p| p.id >= 0).collect();
+        lists.sort_by_key(|p| (p.name.to_lowercase(), p.id));
+        lists
+            .into_iter()
+            .map(|p| {
+                let mut detail = self.say_n("{} track", "{} tracks", p.track_count, &[]);
+                if !p.writable {
+                    detail = format!("{detail} · {}", self.api.t("read only"));
+                }
+                Item::Playlist { id: p.id, name: p.name, detail }
+            })
+            .collect()
+    }
+
+    /// The rows of one playlist: a heading and its tracks in its order.
+    pub(super) fn playlist_track_items(&mut self, id: i64) -> Rows {
+        let Some(playlist) = self.api.playlist(id) else {
+            return Rows::Failed(self.api.t("That playlist is gone"));
+        };
+        let rows = self.api.playlist_rows(id);
+        let mut items = vec![Item::Heading(format!("{} · {}", playlist.name, self.say_n("{} track", "{} tracks", rows.len(), &[])))];
+        items.extend(rows.into_iter().map(|row| Item::Track { row, key: String::new() }));
+        Rows::Mixed(items)
+    }
+
+    /// The playlist the cursor is on, or the one that is open: its id and name.
+    fn selected_playlist(&mut self) -> Option<(i64, String)> {
+        let at = self.tabs.current();
+        if self.queue.is_none() && at.screen == Screen::Playlist {
+            return self.api.playlist(at.id).map(|p| (p.id, p.name));
+        }
+        let cursor = self.page().cursor;
+        match self.item(cursor) {
+            Some(Item::Playlist { id, name, .. }) if self.queue.is_none() => Some((id, name)),
+            _ => None,
+        }
+    }
+
+    // --- play, make, delete -------------------------------------------------
+
+    fn play_playlist(&mut self) -> Result<(), String> {
+        let Some((id, name)) = self.selected_playlist() else {
+            return Err(self.api.t("Open a playlist, or put the cursor on one, to play it"));
+        };
+        let (device, exact) = self.api.chosen_output();
+        if self.api.play_saved_playlist(id, &device, exact).is_empty() {
+            return Err(self.say("{} has nothing to play", &[&name]));
+        }
+        self.notice = self.say("Playing {}", &[&name]);
+        Ok(())
+    }
+
+    /// Makes an empty playlist. Returns its id.
+    fn make_playlist(&mut self, name: &str) -> Result<i64, String> {
+        let Some(id) = self.api.create_playlist(name) else {
+            let why = self.api.now_playing().error.clone();
+            return Err(if why.is_empty() { self.api.t("The playlist was not made") } else { why });
+        };
+        self.notice = self.say("Made the playlist {}", &[name]);
+        self.refresh_playlists(Some(id));
+        Ok(id)
+    }
+
+    /// Reads the open page again when it is the list of playlists or one of them, and puts the
+    /// cursor on `focus` when it is on the list.
+    fn refresh_playlists(&mut self, focus: Option<i64>) {
+        let at = self.tabs.current();
+        if !matches!(at.screen, Screen::PlaylistManager | Screen::Playlist) {
+            return;
+        }
+        self.reload();
+        if let Some(id) = focus {
+            let page = self.page();
+            if let Rows::Mixed(items) = &page.rows {
+                if let Some(at) = items.iter().position(|i| matches!(i, Item::Playlist { id: found, .. } if *found == id)) {
+                    page.move_to(at, 1);
+                }
+            }
+        }
+    }
+
+    /// Asks once before deleting the playlist that is open or under the cursor.
+    fn ask_delete(&mut self) -> Result<(), String> {
+        let Some((id, name)) = self.selected_playlist() else {
+            return Err(self.api.t("Open a playlist, or put the cursor on one, to delete it"));
+        };
+        if !self.api.playlist(id).is_some_and(|p| p.writable) {
+            return Err(self.say("{} belongs to its source and cannot be deleted here", &[&name]));
+        }
+        self.confirm = Some(Confirm::new(id, &name));
+        Ok(())
+    }
+
+    /// The key `D` on a playlist.
+    pub(super) fn delete_key(&mut self) {
+        if let Err(why) = self.ask_delete() {
+            self.notice = why;
+        }
+    }
+
+    /// The key `c` on the list of playlists: the command line with the word that makes one.
+    pub(super) fn new_playlist_key(&mut self) {
+        if self.queue.is_none() && self.tabs.current().screen == Screen::PlaylistManager {
+            self.open_command("playlist new ");
+        }
+    }
+
+    pub(super) fn confirm_key(&mut self, event: KeyEvent) {
+        let Some(ask) = self.confirm.clone() else { return };
+        let answer = match event.code {
+            KeyCode::Esc => chilpa_playlists::confirm::Answer::No,
+            KeyCode::Char(c) if !event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) => ask.answer(c),
+            _ => chilpa_playlists::confirm::Answer::Open,
+        };
+        match answer {
+            chilpa_playlists::confirm::Answer::Open => {}
+            chilpa_playlists::confirm::Answer::No => {
+                self.confirm = None;
+                self.notice = self.say("Kept {}", &[&ask.name]);
+            }
+            chilpa_playlists::confirm::Answer::Yes => {
+                self.confirm = None;
+                self.api.delete_playlist(ask.id);
+                // A tab that was on it goes back to where it came from.
+                self.tabs.forget(&Route { screen: Screen::Playlist, id: ask.id, key: String::new() });
+                self.pages.clear();
+                self.load();
+                self.notice = self.say("Deleted the playlist {}", &[&ask.name]);
+            }
+        }
+    }
+
+    // --- adding -------------------------------------------------------------
+
+    /// The library ids of what is under the cursor: a track, or the best edition of a record.
+    fn chosen_ids(&mut self) -> Vec<i64> {
+        let cursor = self.page().cursor;
+        match self.item(cursor) {
+            Some(Item::Track { row, .. }) => vec![row.id],
+            Some(Item::Album(album)) => self.editions_of(album.id).into_iter().next().map(|(_, _, rows)| rows.into_iter().map(|r| r.id).collect()).unwrap_or_default(),
+            Some(Item::Edition { album_id, part, .. }) => {
+                let all = self.editions_of(album_id);
+                all.into_iter().find(|(id, p, _)| *id == album_id && *p == part).map(|(_, _, rows)| rows.into_iter().map(|r| r.id).collect()).unwrap_or_default()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// The key `P`, and "Add to playlist" in the menu of a track.
+    pub(super) fn pick_playlist(&mut self) {
+        if let Err(why) = self.pick_playlist_with("") {
+            self.notice = why;
+        }
+    }
+
+    fn pick_playlist_with(&mut self, text: &str) -> Result<(), String> {
+        let ids = self.chosen_ids();
+        if ids.is_empty() {
+            return Err(self.api.t("Put the cursor on a track or a record to add it to a playlist"));
+        }
+        let targets: Vec<Target> = self
+            .api
+            .playlist_targets(&ids, "")
+            .into_iter()
+            .filter(|t| t.playlist.id >= 0)
+            .map(|t| Target { id: t.playlist.id, name: t.playlist.name, present: t.exact, accepts: t.accepts })
+            .collect();
+        self.menu = None;
+        self.picker = Some((Picker::new(targets, text), ids));
+        Ok(())
+    }
+
+    pub(super) fn picker_key(&mut self, event: KeyEvent) {
+        let Some((picker, _)) = &mut self.picker else { return };
+        match event.code {
+            KeyCode::Esc => self.picker = None,
+            KeyCode::Up => picker.up(),
+            KeyCode::Down => picker.down(),
+            KeyCode::Backspace => picker.pop(),
+            KeyCode::Enter => self.pick_chosen(),
+            KeyCode::Char(c) if !event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) => picker.push(c),
+            _ => {}
+        }
+    }
+
+    pub fn picker_paste(&mut self, text: &str) {
+        if let Some((picker, _)) = &mut self.picker {
+            text.chars().for_each(|c| picker.push(c));
+        }
+    }
+
+    fn pick_chosen(&mut self) {
+        let Some((picker, ids)) = &self.picker else { return };
+        let ids = ids.clone();
+        match picker.choice() {
+            Err(why) => self.notice = self.api.t(&why.to_string()),
+            Ok(choice) => {
+                self.picker = None;
+                let target = match choice {
+                    Choice::Existing(id) => Some(id),
+                    Choice::New(name) => match self.make_playlist(&name) {
+                        Ok(id) => Some(id),
+                        Err(why) => {
+                            self.notice = why;
+                            None
+                        }
+                    },
+                };
+                if let Some(id) = target {
+                    self.add_to(id, &ids);
+                }
+            }
+        }
+    }
+
+    fn add_to(&mut self, id: i64, ids: &[i64]) {
+        let name = self.api.playlist(id).map(|p| p.name).unwrap_or_default();
+        let result = self.api.add_track_ids_to_playlist(id, ids);
+        self.notice = if result.rejected {
+            self.say("{} cannot take these tracks", &[&name])
+        } else if result.added == 0 {
+            self.say_n("{} track is already in {}", "{} tracks are already in {}", ids.len(), &[&name])
+        } else {
+            let said = self.say_n("Added {} track to {}", "Added {} tracks to {}", result.added, &[&name]);
+            match ids.len() - result.added.min(ids.len()) {
+                0 => said,
+                left => format!("{said}; {}", self.say_n("{} was already there", "{} were already there", left, &[])),
+            }
+        };
+        self.refresh_playlists(None);
+    }
+}

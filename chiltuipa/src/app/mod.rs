@@ -16,6 +16,7 @@ mod help;
 mod input;
 mod lists;
 mod pages;
+mod playlists;
 mod screens;
 mod state;
 mod tick;
@@ -50,6 +51,10 @@ pub struct App {
     pub command: Option<CommandLine>,
     pub sheet: Option<Sheet>,
     pub menu: Option<Menu>,
+    /// Where tracks go (and which tracks): open while the listener chooses a playlist.
+    pub picker: Option<(chilpa_playlists::Picker, Vec<i64>)>,
+    /// The question before a playlist is deleted.
+    pub confirm: Option<chilpa_playlists::Confirm>,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -128,6 +133,8 @@ impl App {
             command: None,
             sheet: None,
             menu: None,
+            picker: None,
+            confirm: None,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),
