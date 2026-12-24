@@ -6,6 +6,11 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Two or more `--add` options in one start add every folder, one after the other, not only the
+  first (#44).
+
 ### Added
 
 - `chilpa-resume`, the rules for saying who paused or ended playback and starting again once when the output broke (no terminal code; the status line and the call come in a later change) (#35).
