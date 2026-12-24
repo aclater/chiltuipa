@@ -20,9 +20,10 @@ fn a_record_in_several_copies_is_one_entry_and_two_discs_are_not_two_copies() {
     key(&mut app, KeyCode::Enter);
     let screen = settle(&mut app, 110, 30);
     // The download, both discs, is one line with its two rates; the others have a line each.
-    assert!(screen.contains("FLAC 24-192 + FLAC 24-96 · 41 songs") || screen.contains("WAV 24-192 + WAV 24-96 · 41 songs"), "{screen}");
-    assert!(screen.contains("17 songs") && screen.contains("14 songs"), "{screen}");
-    assert_eq!(screen.lines().filter(|l| l.contains("songs")).count(), 3, "{screen}");
+    for line in ["WAV 24-192 + WAV 24-96 · 41 songs · Elephant (HD)", "WAV 16-44.1 · 17 songs · Elephant (Japan)", "WAV 16-44.1 · 14 songs · Elephant (CD)"] {
+        assert!(screen.contains(line), "{line}\n{screen}");
+    }
+    assert_eq!(screen.lines().filter(|l| l.contains(" songs")).count(), 3, "{screen}");
     // Opening the download plays its 41 songs and nothing of the others.
     key(&mut app, KeyCode::Enter);
     let screen = settle(&mut app, 110, 60);
