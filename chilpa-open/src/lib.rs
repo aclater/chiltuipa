@@ -152,7 +152,7 @@ pub fn unquote(text: &str, home: Option<&Path>) -> String {
 
 /// Whether a text is meant as a link: it begins with `https:` or `http:` (the second is refused).
 pub fn looks_like_link(text: &str) -> bool {
-    let text = text.trim();
+    let text = unquote(text, None);
     let lower: String = text.chars().take(6).collect::<String>().to_ascii_lowercase();
     lower.starts_with("https:") || lower.starts_with("http:")
 }

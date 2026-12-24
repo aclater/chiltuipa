@@ -60,6 +60,13 @@ fn a_text_is_a_link_or_a_path_and_quotes_and_home_are_undone() {
 }
 
 #[test]
+fn a_quoted_link_is_still_a_link() {
+    assert!(looks_like_link("\"https://u:pw@h/\""));
+    assert!(looks_like_link(" 'http://h/' "));
+    assert!(!looks_like_link("\"/music/https:\""));
+}
+
+#[test]
 fn every_error_has_a_sentence() {
     for e in [OpenError::Empty, OpenError::NotHttps, OpenError::BadLink, OpenError::TooLong, OpenError::TooMany, OpenError::BadPath, OpenError::Missing, OpenError::Refused, OpenError::Busy] {
         assert!(!e.to_string().is_empty());

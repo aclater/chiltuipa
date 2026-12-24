@@ -54,6 +54,12 @@ impl Session {
         assert!(self.tmux(&args).status.success());
     }
 
+    /// The whole line of the screen that holds `word`, without the blanks at its ends.
+    fn row(&self, word: &str) -> String {
+        let screen = self.wait(word);
+        screen.lines().find(|l| l.contains(word)).unwrap().trim().to_string()
+    }
+
     fn wait(&self, word: &str) -> String {
         let until = Instant::now() + Duration::from_secs(40);
         loop {
@@ -83,6 +89,7 @@ fn a_wrong_word_is_refused_before_the_terminal_changes() {
         (vec!["https://user:pw@example.org/"], "Chilpa cannot read this link\n"),
         (vec!["https://user:pw@example.org/", "x"], "That file or folder is not there: (a link) x\n"),
         (vec!["x", "https://user:pw@example.org/"], "That file or folder is not there: x (a link)\n"),
+        (vec!["\"https://user:pw@example.org/\""], "Chilpa cannot read this link\n"),
     ] {
         let out = Command::new(BIN).args(&words).output().unwrap();
         assert_eq!(out.status.code(), Some(2), "{words:?}");
@@ -133,33 +140,56 @@ fn a_file_that_is_no_music_and_an_empty_folder_say_so() {
     let session = Session::new("nomusic");
     std::fs::write(session.root.join("notes.txt"), b"words").unwrap();
     std::fs::create_dir_all(session.root.join("empty")).unwrap();
+    let before = files(&session.root.join("music"));
     session.start("");
     session.wait("Albums");
     session.keys(&[":", &format!("open {}/notes.txt", session.root.display()), "Enter"]);
-    session.wait("No playable tracks found.");
+    assert_eq!(session.row("No playable tracks found."), "volume 100%  No playable tracks found.");
     session.keys(&[":", &format!("open {}/empty", session.root.display()), "Enter"]);
     session.wait("No playable tracks found.");
     session.keys(&[":", "open", "Enter"]);
     session.wait("open needs a file, a folder or a link, for example :open ~/Music/Album");
     session.keys(&["Escape", ":", "open /dev/null", "Enter"]);
     session.wait("That file or folder is not there");
+    session.keys(&["Escape", ":", &format!("open {}/music/Anna Bell/Morning Field/1 Dew.wav", session.root.display()), "Enter"]);
+    session.wait("Opened Dew, one track");
     session.keys(&["Escape", ":", "open /", "Enter"]);
     session.wait("That folder is not a place for music");
     session.keys(&["C-q"]);
     session.wait("left with 0");
+    assert_eq!(files(&session.root.join("music")), before, "a file was changed");
 }
 
 #[test]
 fn a_relative_path_and_add_together_with_a_file_open_and_the_notice_is_exact() {
     let session = Session::new("relative");
+    let before = files(&session.root.join("music"));
     let command = format!(
         "cd {0}/music/'Anna Bell' && env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 XDG_CONFIG_HOME={0}/config XDG_DATA_HOME={0}/data XDG_CACHE_HOME={0}/cache TMPDIR={0} {1} --add {0}/music 'Morning Field/1 Dew.wav' --output file:capture --log {0}/log; echo left with $?; sleep 60",
         session.root.display(), BIN
     );
     let started = session.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "chilpa", "-x", "80", "-y", "24", &command]);
     assert!(started.status.success());
-    let screen = session.wait("Opened Dew, one track");
-    assert!(screen.lines().any(|l| l.trim_end().ends_with("Opened Dew, one track") || l.contains("Opened Dew, one track")), "{screen}");
+    assert_eq!(session.row("Opened Dew, one track"), "volume 100%  Opened Dew, one track");
     session.keys(&["C-q"]);
     session.wait("left with 0");
+    assert_eq!(files(&session.root.join("music")), before, "the music was changed");
+}
+
+
+/// A second request before the first reader has answered is refused with a sentence, and the
+/// first still opens.
+#[test]
+fn a_second_request_while_one_is_being_read_is_refused() {
+    let _turn = common::turn();
+    let root = std::env::temp_dir().join(format!("chiltuipa-open-busy-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    common::library(&root);
+    let folder = root.join("Anna Bell").join("Morning Field");
+    let mut app = common::app(false, false);
+    app.open_paths(&[folder.clone()]);
+    app.open_paths(&[folder]);
+    assert_eq!(app.notice, "Still reading the last one");
+    common::wait(&mut app, "the first request opens", |app| app.notice == "Opened Morning Field, 3 tracks");
+    let _ = std::fs::remove_dir_all(&root);
 }
