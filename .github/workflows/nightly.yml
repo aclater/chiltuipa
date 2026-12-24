@@ -5,6 +5,8 @@
 name: nightly
 
 on:
+  push: # TEMP-PUSH
+    branches: [agent/deep-fuzz]
   schedule:
     - cron: "37 2 * * *"  # daily, 02:37 UTC (odd minute)
   workflow_dispatch:
@@ -40,6 +42,7 @@ env:
 jobs:
   properties:
     name: property tests (high case count)
+    if: github.event_name != 'push' # TEMP-PUSH
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -88,7 +91,7 @@ jobs:
             fuzz-corpus-${{ matrix.target }}-
       - name: Fuzz
         env:
-          SECONDS_PER_TARGET: ${{ inputs.fuzz_seconds || '1800' }}
+          SECONDS_PER_TARGET: ${{ inputs.fuzz_seconds || (github.event_name == 'push' && '120' || '1800') }}
           CORPUS_DIR: ${{ runner.temp }}/corpus
           TARGET_NAME: ${{ matrix.target }}
         run: .github/scripts/fuzz-run.sh "$SECONDS_PER_TARGET" "$TARGET_NAME"
