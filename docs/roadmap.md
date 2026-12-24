@@ -15,17 +15,18 @@ by hand, with their "since" text.
 
 ## Now: easy to use
 
-- [x] Arrow keys beside the vi keys, a line with the keys that matter, and every usual way to quit ([#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4)) (since 0.1.0-demo.3)
+- [x] Arrow keys beside the vi keys, a line with the keys that matter, and every usual way to quit (part of [#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4)) (since 0.1.0-demo.3)
+- [ ] Arrow keys and quit commands, what is left: tests for Backspace, Ctrl+H and the Esc delay; what `:q` does once the remote window exists; the key line and the help from one key table ([#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4))
 - [x] Play from streaming plugins, such as Qobuz and Spotify ([#33](https://github.com/aclater/chiltuipa/issues/33)) (since 0.1.176)
 - [x] Network access for the Flatpak, so that servers and streaming work there too ([#45](https://github.com/aclater/chiltuipa/issues/45)) (since 0.1.176)
 - [x] Run beside Chilpa on one library, each with its own window, a second chiltuipa told plainly ([#56](https://github.com/aclater/chiltuipa/issues/56)) (since 0.1.217)
-- [x] The lock screen, the media keys and the application menu show Chiltuipa with its own icon, from the rpm, deb and Flatpak ([#109](https://github.com/aclater/chiltuipa/issues/109), [issue 125](https://github.com/aclater/chiltuipa/issues/125)) (since 0.1.217)
-- [x] The arrow keys speak the row in a screen reader; `j`, `k` and Down at the end of a list not yet (part of [issue 26](https://github.com/aclater/chiltuipa/issues/26)) (since 0.1.217)
-- [x] A music server that does not answer is named when you play or queue from it (part of [issue 10](https://github.com/aclater/chiltuipa/issues/10), which stays open) (since 0.1.217)
-- [x] The sound that is calculated is measured in CI with audioproof: DSD to PCM and the volume (part of [issue 113](https://github.com/aclater/chiltuipa/issues/113)) (since 0.1.217)
+- [x] The lock screen, the media keys and the application menu show Chiltuipa with its own icon, from the rpm, deb and Flatpak ([#109](https://github.com/aclater/chiltuipa/issues/109), [#125](https://github.com/aclater/chiltuipa/issues/125)) (since 0.1.217)
+- [x] The arrow keys speak the row in a screen reader; `j`, `k` and Down at the end of a list not yet (part of [#26](https://github.com/aclater/chiltuipa/issues/26)) (since 0.1.217)
+- [x] A music server that does not answer is named when you play or queue from it (part of [#10](https://github.com/aclater/chiltuipa/issues/10), which stays open) (since 0.1.217)
+- [x] The sound that is calculated is measured in CI with audioproof: DSD to PCM and the volume (part of [#113](https://github.com/aclater/chiltuipa/issues/113)) (since 0.1.217)
 - [ ] Media keys that follow the program in use, and control of one from the other ([#9](https://github.com/aclater/chiltuipa/issues/9))
 - [ ] Say who paused or stopped the music (a headset, a key, another program) and start the track again by itself when the sound output breaks, for example when a Bluetooth headset connects ([#35](https://github.com/aclater/chiltuipa/issues/35)); the rules are written (`chilpa-resume`, in demo 4), the status line and the call are not
-- [x] The copies of an album are one entry and the album page shows each copy (part of [issue 5](https://github.com/aclater/chiltuipa/issues/5)) (since 0.1.176)
+- [x] The copies of an album are one entry and the album page shows each copy (part of [#5](https://github.com/aclater/chiltuipa/issues/5)) (since 0.1.176)
 - [ ] Choose the copy of an album ([#5](https://github.com/aclater/chiltuipa/issues/5))
 - [ ] A compilation from a music server as one album, not one per artist ([#117](https://github.com/aclater/chiltuipa/issues/117))
 - [ ] A package repository for Fedora, so that updates come with the system's own
