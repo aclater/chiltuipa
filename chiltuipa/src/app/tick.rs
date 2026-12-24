@@ -103,6 +103,7 @@ impl App {
             changed = true;
         }
         changed |= self.follow_marks();
+        changed |= self.home_tick();
         changed |= self.reach_tick();
         changed |= self.lyrics_tick();
         changed |= self.plugins_refresh();

@@ -46,6 +46,7 @@ impl App {
                     }
                 });
             }
+            Screen::Home => self.read_home(visit),
             Screen::Artists => self.ask(visit, |reader| Rows::Artists(reader.artists("album"))),
             Screen::Tracks => self.ask(visit, move |reader| Rows::Tracks(reader.snapshot(&filter, chilpa_api::TrackOrder::Title).ids)),
             Screen::Artist => {

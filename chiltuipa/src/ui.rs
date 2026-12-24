@@ -196,6 +196,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let playing = app.now.path.clone();
     let (scanning, screen) = (app.scan.clone(), app.tabs.current().screen);
     let still = app.pointer.still;
+    let all_off = app.home_all_off();
     let page = app.page();
     let count = page.rows.len();
     let said = match &page.rows {
@@ -203,6 +204,8 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         Rows::Failed(why) => Some(why.clone()),
         rows if rows.is_empty() && !scanning.is_empty() => Some(format!("Reading your music: {scanning}")),
         rows if rows.is_empty() && matches!(screen, Screen::Albums | Screen::Artists | Screen::Tracks | Screen::Library) =>
+            Some("No music yet. Type :add ~/Music (or the folder you keep it in) to add it.".to_string()),
+        rows if rows.is_empty() && screen == Screen::Home && !all_off =>
             Some("No music yet. Type :add ~/Music (or the folder you keep it in) to add it.".to_string()),
         rows if rows.is_empty() => Some("Nothing here".to_string()),
         _ => None,

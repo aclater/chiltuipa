@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "lyrics", "mouse off", "mouse on", "q", "qa", "quit", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
+const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "lyrics", "mouse off", "mouse on", "q", "qa", "quit", "start albums", "start home", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -145,6 +145,7 @@ impl App {
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
                 (":mouse on | off".to_string(), "Read the mouse, or leave it to the terminal (to select text)".to_string()),
                 (":theme terminal | dark | light | high-contrast | none".to_string(), self.api.t("Choose the colors of the window")),
+                (":start home | albums".to_string(), self.api.t("Choose the page the program opens on")),
             ]);
             self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0, mark: None });
             return;
@@ -195,6 +196,18 @@ impl App {
                 _ => Some(Err("keyline on or keyline off".into())),
             },
             "mouse" => Some(self.mouse_command(rest)),
+            "start" => match chilpa_home::Start::parse(rest) {
+                Some(start) => {
+                    self.config.start = start;
+                    self.notice = match (self.config.save(), start) {
+                        (Err(_), _) => self.api.t("The choice of the first page could not be saved"),
+                        (Ok(()), chilpa_home::Start::Home) => self.api.t("The program opens on the home page next time"),
+                        (Ok(()), chilpa_home::Start::Albums) => self.api.t("The program opens on the albums page next time"),
+                    };
+                    Some(Ok(()))
+                }
+                None => Some(Err(self.api.t("start home or start albums"))),
+            },
             _ => None,
         }
     }

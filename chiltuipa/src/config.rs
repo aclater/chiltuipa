@@ -2,6 +2,7 @@
 //! One `key = value` a line. Nothing here is written into Chilpa's settings.
 
 use crate::ui::theme::Theme;
+use chilpa_home::Start;
 use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -14,6 +15,8 @@ pub struct Config {
     pub double_click: u64,
     /// The colors: terminal (the default), dark, light, high-contrast or none.
     pub theme: Theme,
+    /// The page that opens first: the home page, or the albums.
+    pub start: Start,
 }
 
 /// What a double click may be set to, in milliseconds.
@@ -21,7 +24,7 @@ pub const DOUBLE_CLICK: std::ops::RangeInclusive<u64> = 100..=1500;
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default() }
+        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home }
     }
 }
 
@@ -48,6 +51,7 @@ impl Config {
                 "keyline" => config.keyline = !is_off(value),
                 "mouse" => config.mouse = !is_off(value),
                 "theme" => config.theme = Theme::parse(value).unwrap_or_default(),
+                "start" => config.start = Start::parse(value).unwrap_or_default(),
                 // A number out of range or not a number leaves the default.
                 "double_click" => config.double_click = value.trim().parse().ok().filter(|ms| DOUBLE_CLICK.contains(ms)).unwrap_or(config.double_click),
                 _ => {}
@@ -58,7 +62,7 @@ impl Config {
 
     pub fn write(&self) -> String {
         let on = |on: bool| if on { "on" } else { "off" };
-        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name())
+        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name())
     }
 
     /// Written to a file beside the config and renamed over it, so a failed write never leaves half a file.
@@ -93,8 +97,17 @@ mod tests {
         assert!(Config::parse("keyline = on\n").keyline);
         assert!(!Config::parse("keyline = off\n").keyline);
         assert!(!Config::parse("# a comment\nkeyline=no").keyline);
-        let off = Config { keyline: false, theme: Theme::HighContrast, ..Config::default() };
+        let off = Config { keyline: false, theme: Theme::HighContrast, start: Start::Albums, ..Config::default() };
         assert_eq!(Config::parse(&off.write()), off);
+    }
+
+    #[test]
+    fn the_first_page_is_home_unless_albums_was_chosen() {
+        assert_eq!(Config::parse("").start, Start::Home);
+        assert_eq!(Config::parse("start = albums\n").start, Start::Albums);
+        for other in ["start = left", "start = nonsense", "start =", "start = Home"] {
+            assert_eq!(Config::parse(other).start, Start::Home, "{other}");
+        }
     }
 
     #[test]

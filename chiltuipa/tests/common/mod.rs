@@ -44,6 +44,10 @@ pub fn turn_with(more: fn(&Path)) -> MutexGuard<'static, PathBuf> {
             std::thread::sleep(Duration::from_millis(10));
         }
         api.use_output("file:capture", false);
+        // The albums open first in these tests; the home page has its own (tests/home.rs).
+        let config = chiltuipa::config::Config::path().expect("a config folder");
+        std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+        std::fs::write(config, "start = albums\n").unwrap();
         drop(api);
         for folder in FOLDERS {
             copy(&root.join(folder), &root.join("scanned").join(folder));

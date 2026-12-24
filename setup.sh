@@ -23,4 +23,5 @@ cp -r "$here/chilpa-tui-settings" crates/chilpa-tui-settings
 cp -r "$here/chilpa-lyricview" crates/chilpa-lyricview
 cp -r "$here/chilpa-plugins" crates/chilpa-plugins
 cp -r "$here/chilpa-tui-plugins" crates/chilpa-tui-plugins
+cp -r "$here/chilpa-home" crates/chilpa-home
 echo "ready: cargo build --release -p chiltuipa"
