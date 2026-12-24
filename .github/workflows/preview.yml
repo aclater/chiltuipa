@@ -61,20 +61,24 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
           persist-credentials: false
           fetch-depth: 0
       - id: v
         env:
           EVENT: ${{ github.event_name }}
           CI_DONE: ${{ github.event.workflow_run.updated_at }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -eu
-          sha=$(git rev-parse HEAD)
-          short=$(git rev-parse --short=8 HEAD)
+          # The checkout above is the default (main, or the merge of a pull request); the commit
+          # to build is the one the event names, and it must be in that history.
+          sha=$(git rev-parse --verify "${RUN_SHA:-$PR_SHA}^{commit}")
+          [ "$EVENT" != workflow_run ] || git merge-base --is-ancestor "$sha" origin/main
+          short=$(git rev-parse --short=8 "$sha")
           # Commit date and commit count, not the run number: the same commit gets the same version everywhere.
-          snapshot="$(TZ=UTC git log -1 --format=%cd --date=format:%Y%m%d).$(git rev-list --count HEAD).g$short"
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' chiltuipa/Cargo.toml | head -1)
+          snapshot="$(TZ=UTC git log -1 --format=%cd --date=format:%Y%m%d "$sha").$(git rev-list --count "$sha").g$short"
+          version=$(git show "$sha:chiltuipa/Cargo.toml" | sed -n 's/^version = "\(.*\)"/\1/p' | head -1)
           test -n "$version"
           publish=true
           {
@@ -84,7 +88,7 @@ jobs:
             echo "version=$version"
             echo "tag=preview-test"
             echo "publish=$publish"
-            echo "commit_date=$(git log -1 --format=%cI)"
+            echo "commit_date=$(git log -1 --format=%cI "$sha")"
             echo "ci_done=$CI_DONE"
           } >> "$GITHUB_OUTPUT"
           echo "preview $version^$snapshot of $sha, publish=$publish"

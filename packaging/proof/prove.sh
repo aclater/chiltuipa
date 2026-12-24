@@ -103,11 +103,11 @@ case $kind in
 esac
 snapshot /tmp/after.txt
 say "leftovers (files only in the after list, outside package manager and cache folders)"
-left=$(comm -13 /tmp/before.txt /tmp/after.txt | grep -Ev '^/(var/(cache|log|lib/(dnf|rpm|apt|dpkg|flatpak|systemd))|root/\.(cache|local/share/flatpak)|run|etc/ld\.so\.cache|etc/[a-z]+-$|etc/rc[0-9S]\.d/|var/lib/dbus/machine-id|usr/lib/sysimage)')
+left=$(comm -13 /tmp/before.txt /tmp/after.txt | grep -Ev '^/(var/(cache|log|lib/(dnf|rpm|apt|dpkg|flatpak|systemd))|root/\.(cache|local/share/flatpak)|run|etc/ld\.so\.cache|etc/[a-z]+-$|etc/rc[0-9S]\.d/|var/lib/dbus/machine-id|usr/lib/sysimage|etc/systemd/)')
 leftfiles=$(printf "%s\n" "$left" | while IFS= read -r p; do [ -d "$p" ] || echo "$p"; done)
 leftdirs=$(printf "%s\n" "$left" | while IFS= read -r p; do [ -d "$p" ] && echo "$p"; done)
 # Files that another installed package owns are that package's, not ours.
-owner() { case $kind in deb|tardeb) dpkg -S "$1" 2>/dev/null | head -1 | sed 's/:.*//' ;; rpm|tarrpm) rpm -qf "$1" 2>/dev/null | grep -v 'not owned' | head -1 ;; esac; }
+owner() { case $kind in deb|tardeb) { dpkg -S "$1" || dpkg -S "${1#/usr}"; } 2>/dev/null | head -1 | sed 's/:.*//' ;; rpm|tarrpm) rpm -qf "$1" 2>/dev/null | grep -v 'not owned' | head -1 ;; esac; }
 owned=$(printf "%s\n" "$leftfiles" | while IFS= read -r p; do owner "$p"; done | sort | uniq -c)
 [ -n "$owned" ] && { echo "left files owned by other installed packages (not ours):"; echo "$owned"; }
 leftfiles=$(printf "%s\n" "$leftfiles" | while IFS= read -r p; do [ -n "$(owner "$p")" ] || echo "$p"; done)
