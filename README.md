@@ -29,7 +29,7 @@ On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build o
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
 
-On other systems, download the file of your system from the [prerelease](https://github.com/chiltuipa/chiltuipa/releases/tag/v0.1.217), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The files are called after the version `0.1.N` (the number of commits, see [releasing](docs/releasing.md)); the names below are demo 5 (0.1.217).
+On other systems, download the file of your system from the [prerelease](https://github.com/chiltuipa/chiltuipa/releases/tag/v0.1.217), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The files are called after the version `0.1.N` (the number of commits, see [releasing](docs/releasing.md)); the names below are test version 5 (0.1.217).
 
 | System | Command |
 | --- | --- |
@@ -89,8 +89,9 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `:tabclose` or `Ctrl+W` | close the tab |
 | `:add ~/Music` | add a folder of music and read it |
 | `:keyline off` | hide the line with the keys at the bottom |
+| `:mouse off` | leave the mouse to the terminal (`:mouse on` reads it again) |
 
-The mouse does not work yet ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)).
+**The mouse** ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)): a click on a row puts the cursor there, a second click on it within 0.4 s opens it or plays it (like Enter), the wheel moves the list three rows a notch, a click on a tab opens it, a click on the progress line jumps there. Right click, the cover grid, the lyrics and the buttons of the player are not done yet. Nothing is reachable by mouse only. While the mouse is on, the terminal does not select text as usual; hold Shift (most terminals) or turn the mouse off: `:mouse off` (kept for the next start), `--no-mouse` for one run, or `mouse = off` in `~/.config/chiltuipa/config`. `double_click = 250` in the same file sets the double-click time in milliseconds (100 to 1500). The mouse is switched on only while the window is open and is switched off again when it ends, on Ctrl+C, on SIGTERM, SIGHUP, a stop (SIGTSTP) and a panic.
 
 ### First steps
 
@@ -106,7 +107,8 @@ The rpm and deb version uses Chilpa's own data folder in place, so it shows the 
 
 ## What is missing
 
-Settings, playlists, folders, genres and translations are not there. Stars can be set, cleared and seen on a track; sorting and filtering by them are not there yet. It plays, searches, queues and shows covers; it is not a replacement for Chilpa.
+<!-- RELEASE 0.2.0: on course as open pull requests at 24 Dec 22:00, not on main: mouse #142, playlists #134, server playlists #140, home #141, settings #155, queue #153, outputs #178, track info #175, themes #181, genres #157. Ratings (#15) and compilations from a server (#131) are in. Playlists (#12), home (#40), settings (#11), output (#17): move each that is in from this list to the guide; keep the rest. -->
+Playlists, settings, choosing the sound output, folders, genres and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track.
 
 ## Made for everybody
 
@@ -167,7 +169,7 @@ Inside tmux, `ratatui-image` turns `allow-passthrough` on for the pane.
 
 ## Build
 
-Against Chilpa commit `13cd9b4b` (0.1.5):
+Against Chilpa commit `13cd9b4b`, the one pinned in `setup.sh`:
 
     ./setup.sh /path/to/a/chilpa/clone
     cd /path/to/a/chilpa/clone && cargo build --release -p chiltuipa

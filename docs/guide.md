@@ -2,7 +2,7 @@
 
 chiltuipa is an independent project, not part of Chilpa. This guide says what works today, how to do it, and where something has to be done in desktop Chilpa for now.
 
-How it was checked: every command below was run in a fresh Fedora 45 container with the rpm (a build of version 0.1.0, demo 3; the rows changed for demo 4 say so), and the Flatpak was installed and started in a container. There was no sound device and no real account. Things I could not try say **not tried**, and things only a user has told us say **reported**. Where chiltuipa cannot do something yet, the open issue is linked.
+How it was checked: every command below was run in a fresh Fedora 45 container with the rpm of the release, and the Flatpak was installed and started in a container. There was no sound device and no real account there. Things not tried say **not tried**, and things only a user has told us say **reported**. Where chiltuipa cannot do something yet, the open issue is linked, and [known limits](known-limits.md) lists them together.
 
 ## Contents
 
@@ -103,7 +103,7 @@ The key is completed with Tab. A value that is not allowed is refused with "Inva
 
 **Edit the file by hand:** it is plain text and can be edited while chiltuipa (and desktop Chilpa) is closed. I changed `ui.keys.own` this way and the change was there, and kept, at the next start. Edit with the program closed, because the running program writes the file back.
 
-Settings that only chiltuipa knows (the key line) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`.
+Settings that only chiltuipa knows (the key line) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`. The mouse is `:mouse off` and `:mouse on` (or `--no-mouse` for one run; `mouse = off` in the file); `double_click = 400` is the time for a double click in milliseconds. If the program is killed without a chance to clean up (`kill -9`, a power cut of the terminal), the terminal may go on sending mouse reports as odd characters: type `reset` and Enter, or `printf "\033[?1000l\033[?1006l"`, to switch it off.
 
 Theme and colours cannot be changed from chiltuipa ([#25](https://github.com/chiltuipa/chiltuipa/issues/25)); `:set appearance.theme dark` is refused.
 
@@ -189,7 +189,7 @@ The steps in desktop Chilpa are from Chilpa's documentation and **not tried**; I
 | Local library | yes (tried) |
 | Radio plugin | yes (reported by a user) |
 | Music server tracks | yes (reported by a user), see [music servers](#music-servers) |
-| Streaming plugins such as Qobuz and Spotify | they should play since 0.1.176 ([#33](https://github.com/chiltuipa/chiltuipa/issues/33), fixed in demo 4): **not tried** with a real account, as I have none in the container; tell us if one fails |
+| Streaming plugins such as Qobuz and Spotify | they play since 0.1.176 ([#33](https://github.com/chiltuipa/chiltuipa/issues/33)): **not tried** with a real account, as I have none in the container; tell us if one fails |
 | Podcasts, playlist importer, DSP, Mood, Nest | not tried |
 
 Plugins that run as separate programs need `bubblewrap` and user namespaces, as in desktop Chilpa; chiltuipa does not install them. The Flatpak has the network permission, so servers, radio and online plugins can work in it. Plugins that run as separate programs also need bubblewrap inside the Flatpak (**not tried**).
@@ -253,6 +253,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:playlist play`, `:playlist delete` | play the open or selected playlist; delete it after one question (`D`, then `y`; on the page of an open playlist `D` deletes that playlist, never the track under the cursor) |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
+| `:mouse off` | leave the mouse to the terminal, to select text |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
 
 ## Covers in your terminal, tmux and ssh
@@ -304,7 +305,7 @@ Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art 
 
 ### Plugin results do not play
 
-- The plugin is a streaming plugin and you have an older version than 0.1.176: update; streaming plugins play from demo 4 on ([#33](https://github.com/chiltuipa/chiltuipa/issues/33)).
+- The plugin is a streaming plugin and you have an older version than 0.1.176: update; streaming plugins play from 0.1.176 on ([#33](https://github.com/chiltuipa/chiltuipa/issues/33)).
 - The plugin shows nothing at all: it is probably not approved. See [Plugins](#plugins).
 
 ### A compilation shows as many albums with one song each

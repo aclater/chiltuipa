@@ -25,7 +25,7 @@ pub(super) struct RatingState {
     /// The playing track's library id, looked up once for each path (none when the library has no row for it).
     playing: Option<(String, Option<i64>)>,
     /// The star key was pressed and a number is awaited.
-    waiting: bool,
+    pub(super) waiting: bool,
 }
 
 impl App {

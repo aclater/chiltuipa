@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "q", "qa", "quit", "tabclose"];
+const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "mouse off", "mouse on", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "q", "qa", "quit", "tabclose"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -148,6 +148,7 @@ impl App {
                 (":playlist add".to_string(), "Choose a playlist for the track or record under the cursor (P)".to_string()),
                 (":playlist play".to_string(), "Play the open playlist, or the one under the cursor".to_string()),
                 (":playlist delete".to_string(), "Delete the open playlist, or the one under the cursor, after one question (D)".to_string()),
+                (":mouse on | off".to_string(), "Read the mouse, or leave it to the terminal (to select text)".to_string()),
             ]);
             self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0 });
             return;
@@ -179,11 +180,11 @@ impl App {
             "keyline" => match rest {
                 "on" | "off" => {
                     self.config.keyline = rest == "on";
-                    self.config.save();
-                    Some(Ok(()))
+                    Some(self.config.save())
                 }
                 _ => Some(Err("keyline on or keyline off".into())),
             },
+            "mouse" => Some(self.mouse_command(rest)),
             _ => None,
         }
     }
