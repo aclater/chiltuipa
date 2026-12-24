@@ -17,7 +17,7 @@ const HELP: &str = "Chilpa in a terminal.
   --output ID     play to this output from now on
   --outputs       list the outputs and leave
   --art HOW       auto, kitty, iterm, sixel, cells or off
-  --upgrade-library  upgrade an older Chilpa library (asks first)
+  --upgrade-library  upgrade an older Chilpa library (asks first), then end: start chiltuipa again
   --probe         say what the terminal can show and leave
   --log FILE      where Chilpa's messages go
 
@@ -112,6 +112,7 @@ fn main() {
     };
     // Chilpa's library is looked at before anything opens it, and is never
     // upgraded from here unless that was asked for.
+    let mut upgrading = false;
     if let Some(file) = chiltuipa::overlay::existing_library() {
         use chiltuipa::overlay::{Gate, SCHEMA_WE_NEED};
         match chiltuipa::overlay::gate(&file) {
@@ -140,6 +141,7 @@ fn main() {
                     println!("Nothing was changed.");
                     std::process::exit(1);
                 }
+                upgrading = true;
             }
         }
     }
@@ -156,7 +158,14 @@ fn main() {
         chilpa_api::startup_chain::mark_healthy();
         return;
     }
-    api.start_services();
+    if upgrading {
+        upgrade_and_leave(api);
+    }
+    // Not start_services: it also starts Chilpa's own media controls, which call themselves Chilpa.
+    // The library is current here (the gate above); each of these returns at once while the facade says the library is upgrading.
+    api.start_plugins();
+    api.start_scrobbling();
+    api.start_servers();
     if let Some(output) = &options.output {
         api.use_output(output, false);
     }
@@ -184,6 +193,7 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
     }
     let mut screen = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(stdout()))?;
     let mut app = App::new(api, terminal, every_key);
+    let mut media = chiltuipa::media::start();
     let mut drawn = Vec::new();
     let mut draw = true;
     let mut first = true;
@@ -242,6 +252,9 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
             resized(&mut app, options);
         }
         draw |= app.tick();
+        if let Some(media) = media.as_mut() {
+            media.sync(&mut app);
+        }
         draw |= chiltuipa::adding::next(&mut app.api, &mut adding);
     }
     let _ = write!(stdout(), "{}", app.gallery.kind().farewell());
@@ -327,3 +340,24 @@ fn on_signals() {
 
 #[cfg(not(unix))]
 fn on_signals() {}
+
+/// The one run that upgrades an older library. The facade starts the upgrade only through
+/// `start_services`, and at the end of an upgrade it starts its own media controls, under the name
+/// Chilpa. So this run does the upgrade and leaves; the next start is a normal one.
+fn upgrade_and_leave(mut api: Chilpa) -> ! {
+    api.start_services();
+    loop {
+        let view: serde_json::Value = serde_json::from_str(&api.library_upgrade_view()).unwrap_or_default();
+        if view["failed"] == true {
+            println!("chiltuipa: the library upgrade failed: {}", view["message"].as_str().unwrap_or_default());
+            std::process::exit(1);
+        }
+        if view["active"] != true {
+            break;
+        }
+        std::thread::sleep(SOON);
+    }
+    chilpa_api::startup_chain::mark_healthy();
+    println!("chiltuipa: the library is upgraded. Start chiltuipa again.");
+    std::process::exit(0);
+}

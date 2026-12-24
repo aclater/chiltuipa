@@ -18,6 +18,10 @@ All notable changes are documented here. The format follows
   Chilpa still marks a server that came back as available only at its once-a-minute check, so the
   first Enter right after an outage can still be skipped; #10 stays open.
 
+### Fixed
+
+- The lock screen and the media widget say chiltuipa, not Chilpa ([#109](https://github.com/aclater/chiltuipa/issues/109)). The program starts its own media controls (`chilpa-media`, bus name `chiltuipa`, desktop entry `io.github.aclater.Chiltuipa`) and not Chilpa's. Chilpa's also kept the system awake while playing and could show a panel icon; the program no longer inhibits idle suspend while playing, and starts no tray icon and no portal. A `.desktop` file and an icon for the new name are not packaged yet, so the shell shows a generic icon. The one run of `--upgrade-library` upgrades and ends; start chiltuipa again afterwards.
+
 ### Changed
 
 - chiltuipa no longer asks Chilpa to show its window or to quit: both can run at the same time on

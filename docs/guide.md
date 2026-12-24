@@ -273,7 +273,7 @@ chiltuipa and desktop Chilpa can run at the same time, open or in the tray. chil
 
 Limits: the media keys and the media widget (the MPRIS name) go to the program started last, and the other one loses them (the name is requested with zbus's default flags, which allow replacement; seen with Chilpa 0.1.5 on a private bus in both start orders, nothing crashed); if both save the queue or the resume places, the last to save wins; if both programs renew the same sign-in in the same second, a service may ask you to sign in again. A second chiltuipa on the same profile says "Chiltuipa is already running in another terminal. Close it there with :q." and ends (an older build, which still asks the session bus, says "Chilpa is already open" instead: update every chiltuipa).
 
-If Chilpa's library is from an older Chilpa than this chiltuipa needs, chiltuipa does not start and says so: updating Chilpa is the way, or `chiltuipa --upgrade-library`, which asks first, refuses while Chilpa runs, and relies on Chilpa's own upgrade, which keeps a backup of the library beside it as `library.db.before-upgrade` (an older Chilpa cannot open the upgraded library). A library from a newer Chilpa is never written to.
+If Chilpa's library is from an older Chilpa than this chiltuipa needs, chiltuipa does not start and says so: updating Chilpa is the way, or `chiltuipa --upgrade-library`, which asks first, refuses while Chilpa runs, ends when the upgrade is done with "Start chiltuipa again.", and relies on Chilpa's own upgrade, which keeps a backup of the library beside it as `library.db.before-upgrade` (an older Chilpa cannot open the upgraded library). A library from a newer Chilpa is never written to.
 
 ### "chiltuipa needs a terminal"
 

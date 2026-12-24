@@ -977,6 +977,7 @@ name = "chiltuipa"
 version = "0.1.0"
 dependencies = [
  "chilpa-api",
+ "chilpa-media",
  "crossterm",
  "image",
  "libc",
@@ -984,6 +985,7 @@ dependencies = [
  "ratatui-image",
  "serde_json",
  "unicode-width",
+ "url",
 ]
 
 [[package]]

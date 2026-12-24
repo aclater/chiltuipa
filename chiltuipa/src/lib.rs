@@ -13,6 +13,7 @@ pub mod copies;
 pub mod editions;
 pub mod keys;
 pub mod log;
+pub mod media;
 pub mod overlay;
 pub mod reach;
 pub mod scale;

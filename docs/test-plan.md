@@ -9,7 +9,7 @@ written or not running).
 
 | Risk | Test | Where it runs | State |
 | --- | --- | --- | --- |
-| Two programs on Chilpa's data folder: a write log beside a link, a library of another version, a second chiltuipa | `overlay` unit tests (links, settings, gate for older, newer, empty, cut and version-0 libraries with unchanged bytes, the profile lock with a killed holder) and `tests/overlay.rs`; the two-program bench (kills, integrity, ratings, queue, locks, schema refusal and `--upgrade-library`) is run by hand with the real desktop Chilpa and is not in CI | CI (unit tests); bench by hand | partial |
+| Two programs on Chilpa's data folder: a write log beside a link, a library of another version, a second chiltuipa | `overlay` unit tests (links, settings, gate for older, newer, empty, cut and version-0 libraries with unchanged bytes, the profile lock with a killed holder) and `tests/overlay.rs`; the two-program bench (kills, integrity, ratings, queue, locks, schema refusal and `--upgrade-library`, which ends with "Start chiltuipa again.") is run by hand with the real desktop Chilpa and is not in CI | CI (unit tests); bench by hand | partial |
 | Logic errors in the window state, lists, search, queue, command line | `tests/views.rs` and `tests/editions.rs` drive `app.rs`; it has no unit tests of its own (unit tests are in `ui`, `art`, `term`, `cells`, `keys`, `scale`, `editions`, `config`) | `cargo test --locked` | exists |
 | A page draws wrongly: album page, search, queue, help, small windows, no colours | `tests/views.rs`: renders views to a buffer and checks them | `cargo test --locked` | exists |
 | A key does the wrong thing in one of the three keymaps | `tests/keys.rs` | `cargo test --locked` | exists |
@@ -36,6 +36,7 @@ written or not running).
 | A package does not install, run or remove cleanly | Install, run, remove and upgrade proofs on fresh Fedora, Debian and Ubuntu; the Flatpak; the plain archive | `packaging/proof/prove.sh` and `prove-flatpak.sh`, run by hand before a release | partial: exist as scripts, not yet a CI gate ([releasing](releasing.md)) |
 | A music file is written to | A check that a run over a read-only copy of a library changes nothing | CI | planned |
 | Tag text carries terminal escape sequences | A test that feeds tags with escape sequences and checks the bytes written to the terminal | CI | partial: a unit test of `ui::fit` (`ui.rs`) shows the escape byte is dropped; no test of the bytes written to the terminal, none for the paste filter (`app.rs`), none for bidirectional overrides, which are not removed |
+| The lock screen or the media widget names Chilpa, or a media command does the wrong thing | `tests/media.rs` (names, command mapping, covers as percent-encoded local paths only, text with no control characters, the wiring against a recorder, and that `main` does not call `start_services` outside the upgrade run) and the private-bus test of `chilpa-media` (needs `dbus-daemon`; installed by `.github/scripts/install-deps.sh`) | `ci.yml` test job | exists; the real lock screen is not tested |
 
 ## Not covered
 
