@@ -49,7 +49,7 @@ export CARGO_TARGET_DIR=%{_builddir}/target
 export CHILTUIPA_COMMIT=%{commit}
 export RUSTFLAGS="--remap-path-prefix=%{_builddir}=."
 # Fedora does not package cargo-about; the licence list of the crates linked is made here.
-cargo install cargo-about --locked --features cli --root %{_builddir}/tools
+cargo install cargo-about --version 0.9.3 --locked --features cli --root %{_builddir}/tools
 cargo build --release --locked -p chiltuipa -j %{_smp_build_ncpus}
 %{_builddir}/tools/bin/cargo-about generate --locked --manifest-path chiltuipa/Cargo.toml \
   -c packaging/licenses/about.toml packaging/licenses/about.hbs -o THIRD-PARTY-LICENSES.txt
@@ -61,6 +61,12 @@ if [ "$(cat expression.txt)" != "%{crate_licenses_default}" ]; then
 fi
 # The licence of Chilpa, from the checkout cargo made at the pinned commit.
 cp "$(find "$CARGO_HOME/git/checkouts" -maxdepth 3 -name LICENSE -path '*/chilpa-*' | sort | head -n 1)" LICENSE.chilpa
+%endif
+
+%check
+%if %{without prebuilt}
+# The program starts, and knows the commit it was built from.
+%{_builddir}/target/release/chiltuipa --version | grep -F "(commit %{commit})"
 %endif
 
 %install
