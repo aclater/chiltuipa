@@ -21,7 +21,7 @@ pub struct LyricPage {
 
 impl App {
     /// Opens the page for what plays.
-    pub(super) fn open_lyrics(&mut self) {
+    pub fn open_lyrics(&mut self) {
         let title = self.api.t("Lyrics");
         self.menu = None;
         self.lyricpage = Some(LyricPage { title: title.clone(), page: Page::default(), revision: 0, at: i32::MIN, room: 0, fresh: false });

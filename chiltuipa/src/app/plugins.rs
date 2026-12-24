@@ -14,12 +14,9 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::json;
 
 impl App {
-    pub(super) fn open_plugins(&mut self) {
-        self.sheet = None;
-        self.menu = None;
-        self.queue = None;
+    pub fn open_plugins(&mut self) {
+        self.close_pages();
         self.plugins_seen = None;
-        self.immersive = false;
         let document = self.api.plugin_center_json();
         let snapshot = chilpa_plugins::read(&document).unwrap_or_default();
         self.plugins = Some(Model::new(snapshot));

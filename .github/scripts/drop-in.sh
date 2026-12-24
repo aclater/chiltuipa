@@ -85,11 +85,11 @@ fi
 
 cd "$chilpa"
 
-# 1. The rule of the layers: no terminal code in a chilpa-* core crate (ADR-001).
+# 1. The rule of the layers: no terminal code in a chilpa-* core crate (ADR-001; chilpa-tui-* are the terminal ones).
 echo "== no terminal code in the core crates"
 bad=0
 for c in $keep; do
-    [ "$c" = chiltuipa ] && continue
+    case "$c" in chiltuipa|chilpa-tui-*) continue ;; esac   # the terminal crates
     if grep -rnE '\b(ratatui|crossterm|ratatui_image|ratatui-image)\b' "crates/$c/Cargo.toml" "crates/$c/src" "crates/$c/tests" 2>/dev/null; then
         echo "drop-in: $c is a core crate and uses terminal code" >&2
         bad=1

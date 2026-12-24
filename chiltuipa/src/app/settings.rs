@@ -14,10 +14,8 @@ use crossterm::event::KeyEvent;
 const FOUND: usize = 200;
 
 impl App {
-    pub(super) fn open_settings(&mut self) {
-        self.sheet = None;
-        self.menu = None;
-        self.queue = None;
+    pub fn open_settings(&mut self) {
+        self.close_pages();
         self.settings = Some(Model::new(chilpa_settings::read(&mut self.api)));
     }
 

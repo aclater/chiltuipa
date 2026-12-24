@@ -1,0 +1,99 @@
+//! The pages that lie over the tab (settings, outputs, plugins) as one kind of thing: which one is
+//! open, that there is never a second one under it, and what the mouse does to it.
+//!
+//! Invariants: at most one of these pages is open; the mouse does only what the page's own keys do
+//! (a click is the arrow keys to that row, a second click is Enter, the wheel is the arrow keys), and
+//! goes through the same key functions; a click never answers or cancels a question, which waits for
+//! its own keys; a second click counts only on the row that is already selected, because the page may
+//! have moved a line between the two.
+
+use super::App;
+use crossterm::event::{KeyCode, KeyEvent};
+
+impl App {
+    /// Closes every page that lies over the tab, and what else is open over it (the cover view too), before another page opens.
+    pub(super) fn close_pages(&mut self) {
+        if self.outputs.is_some() {
+            self.close_outputs();
+        }
+        self.settings = None;
+        self.plugins = None;
+        self.sheet = None;
+        self.menu = None;
+        self.queue = None;
+        self.immersive = false;
+    }
+
+    /// Whether one of these pages is what the listener sees; a sheet (the help, the lyrics) opened from it lies above it.
+    pub fn page_over(&self) -> bool {
+        self.sheet.is_none() && (self.settings.is_some() || self.outputs.is_some() || self.plugins.is_some())
+    }
+
+    /// Whether the open page waits for an answer to a question.
+    pub(super) fn page_asks(&self) -> bool {
+        self.settings.as_ref().is_some_and(|p| p.mode() == chilpa_settings::Mode::Ask) || self.plugins.as_ref().is_some_and(|p| p.asking())
+    }
+
+    /// The key as the open page takes it from the keyboard.
+    fn page_key(&mut self, code: KeyCode) {
+        let event = KeyEvent::from(code);
+        if self.settings.is_some() {
+            self.settings_key(event);
+        } else if self.outputs.is_some() {
+            self.outputs_key(event);
+        } else {
+            self.plugins_key(event);
+        }
+    }
+
+    /// Which lines of the open page as it was drawn are rows, and which one is selected.
+    fn page_lines(&mut self) -> (Vec<bool>, Option<usize>) {
+        let room = self.pointer.map.list.map_or(0, |list| usize::from(list.area.height));
+        if let Some(page) = &mut self.settings {
+            let (lines, at) = page.lines(room);
+            (lines.iter().map(|l| matches!(l, chilpa_settings::Line::Row { .. })).collect(), at)
+        } else if let Some(page) = &mut self.outputs {
+            let (lines, at) = page.lines(room);
+            (lines.iter().map(|l| matches!(l, chilpa_outputs::Line::Row { .. })).collect(), at)
+        } else if let Some(page) = &mut self.plugins {
+            let (lines, at) = page.lines(room);
+            (lines.iter().map(|l| matches!(l, chilpa_plugins::Line::Row { .. })).collect(), at)
+        } else {
+            (Vec::new(), None)
+        }
+    }
+
+    /// A click on a line of the open page: the cursor goes there; `open` is a second click, which is Enter
+    /// when the cursor was already there. A heading or a note is no row and does nothing.
+    pub(super) fn page_click(&mut self, line: usize, open: bool) {
+        // A search that is being typed is finished first, as Enter does, or the page would not take the arrows.
+        if self.settings.as_ref().is_some_and(|p| p.mode() == chilpa_settings::Mode::Search) {
+            self.page_key(KeyCode::Enter);
+        }
+        let (rows, Some(at)) = self.page_lines() else { return };
+        if !rows.get(line).copied().unwrap_or(false) {
+            return;
+        }
+        if line == at {
+            if open {
+                self.page_key(KeyCode::Enter);
+            }
+            return;
+        }
+        let steps = rows[line.min(at)..line.max(at)].iter().filter(|row| **row).count();
+        for _ in 0..steps {
+            self.page_key(if line > at { KeyCode::Down } else { KeyCode::Up });
+        }
+    }
+
+    /// The wheel over the open page. A question of the settings page is left alone (any key but `y` cancels
+    /// it); the plugins page is scrolled by it, because what a plugin asks must be read to the end.
+    pub(super) fn page_wheel(&mut self, rows: i32) {
+        if self.settings.as_ref().is_some_and(|p| p.mode() != chilpa_settings::Mode::List) {
+            return;
+        }
+        for _ in 0..rows.unsigned_abs() {
+            self.page_key(if rows > 0 { KeyCode::Down } else { KeyCode::Up });
+        }
+    }
+}

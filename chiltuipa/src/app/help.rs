@@ -18,15 +18,15 @@ impl App {
     /// way to leave is on every one.
     pub fn hints(&mut self) -> String {
         let quit = format!("quit {} or :q", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
-        if self.outputs.is_some() {
+        if self.outputs.is_some() && self.sheet.is_none() {
             let quit = format!("quit {}", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
             return format!("↑↓ move · Enter use · Esc close · {quit}");
         }
-        if self.settings.is_some() {
+        if self.settings.is_some() && self.sheet.is_none() {
             let quit = self.api.shortcut_shown("nav.quit").replace(" + ", "+");
             return format!("{} · {} {quit}", self.api.t("↑↓ move · Enter change · / search · Esc close"), self.api.t("quit"));
         }
-        if self.plugins.is_some() {
+        if self.plugins.is_some() && self.sheet.is_none() {
             let quit = format!("quit {}", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
             if self.plugins.as_ref().is_some_and(|p| p.allowing()) {
                 return format!("↓ scroll · y yes · n or Esc no · {quit}");

@@ -88,24 +88,14 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     // The line with the keys needs room to be worth its row.
     let keyline = u16::from(app.config.keyline && area.height >= 14);
     let [top, body, bar, hint, line] = Layout::vertical([Constraint::Length(1), Constraint::Min(1), Constraint::Length(1 + THUMB.1), Constraint::Length(keyline), Constraint::Length(input)]).areas(area);
-    if app.immersive && app.sheet.is_none() && app.command.is_none() && app.plugins.is_none() {
+    if app.immersive && app.sheet.is_none() && app.command.is_none() && !app.page_over() {
         return immersive(frame, app, &look, area);
     }
     tabs(frame, app, &look, top);
-    if let Some(outputs) = &mut app.outputs {
-        let looks = chilpa_tui_outputs::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
-        chilpa_tui_outputs::draw(frame, body, outputs, &looks, fit);
-        app.room = usize::from(body.height.saturating_sub(2));
-    } else if let Some(settings) = &mut app.settings {
-        let looks = chilpa_tui_settings::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
-        chilpa_tui_settings::draw(frame, body, settings, &looks, fit);
-        app.room = usize::from(body.height.saturating_sub(2));
-    } else if let Some(plugins) = &mut app.plugins {
-        let looks = chilpa_tui_plugins::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
-        chilpa_tui_plugins::draw(frame, body, plugins, &looks, fit);
-        app.room = usize::from(body.height.saturating_sub(2));
-    } else if app.sheet.is_some() {
+    if app.sheet.is_some() {
         sheet(frame, app, &look, body);
+    } else if app.page_over() {
+        page_over(frame, app, &look, body);
     } else {
         page(frame, app, &look, body);
     }
@@ -117,6 +107,24 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     if app.command.is_some() {
         command(frame, app, &look, line, body);
     }
+}
+
+/// The page that lies over the tab, and where its list is, so that the mouse reaches it and not the list under it.
+fn page_over(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
+    let list = if let Some(outputs) = &mut app.outputs {
+        let looks = chilpa_tui_outputs::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
+        chilpa_tui_outputs::draw(frame, body, outputs, &looks, fit)
+    } else if let Some(settings) = &mut app.settings {
+        let looks = chilpa_tui_settings::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
+        chilpa_tui_settings::draw(frame, body, settings, &looks, fit)
+    } else if let Some(plugins) = &mut app.plugins {
+        let looks = chilpa_tui_plugins::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
+        chilpa_tui_plugins::draw(frame, body, plugins, &looks, fit)
+    } else {
+        return;
+    };
+    app.room = usize::from(body.height.saturating_sub(2));
+    app.pointer.map.list = Some(chilpa_mouse::List { area: crate::app::area_of(list), first: 0, count: usize::from(list.height) });
 }
 
 fn tabs(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {

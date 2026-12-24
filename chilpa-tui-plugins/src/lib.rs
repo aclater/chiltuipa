@@ -43,8 +43,8 @@ pub fn input(event: KeyEvent) -> Option<Input> {
     })
 }
 
-/// Draws the page in `area`: how many plugins, each with on or off, what the one under the cursor asks, and what was said last.
-pub fn draw(frame: &mut Frame, area: Rect, model: &mut Model, looks: &Looks, fit: fn(&str, usize) -> String) {
+/// Draws the page in `area`: how many plugins, each with on or off, what the one under the cursor asks, and what was said last. Gives back where the list is, for the mouse.
+pub fn draw(frame: &mut Frame, area: Rect, model: &mut Model, looks: &Looks, fit: fn(&str, usize) -> String) -> Rect {
     let width = usize::from(area.width);
     let notice = fit(&model.notice, width.saturating_sub(1)).trim_end().to_string();
     let [head, list, said] = Layout::vertical([Constraint::Length(1), Constraint::Min(1), Constraint::Length(u16::from(!notice.is_empty()))]).areas(area);
@@ -57,7 +57,7 @@ pub fn draw(frame: &mut Frame, area: Rect, model: &mut Model, looks: &Looks, fit
         frame.render_widget(Paragraph::new(rows), list);
         frame.set_cursor_position((list.x + 1, list.y));
         frame.render_widget(Text::styled(format!(" {notice}"), looks.accent), said);
-        return;
+        return list;
     }
     let (lines, at) = model.lines(usize::from(list.height));
     let rows: Vec<Text> = lines
@@ -82,4 +82,5 @@ pub fn draw(frame: &mut Frame, area: Rect, model: &mut Model, looks: &Looks, fit
         frame.set_cursor_position((list.x + 2, list.y + at as u16));
     }
     frame.render_widget(Text::styled(format!(" {notice}"), looks.accent), said);
+    list
 }

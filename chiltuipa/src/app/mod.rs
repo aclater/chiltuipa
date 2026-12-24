@@ -19,6 +19,7 @@ mod lists;
 mod lyricpage;
 mod mouse;
 mod outputs;
+mod pagemouse;
 mod pages;
 mod plugins;
 mod queue_edit;

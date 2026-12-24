@@ -14,10 +14,8 @@ use chilpa_outputs::{Model, Request};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
-    pub(super) fn open_outputs(&mut self) {
-        self.sheet = None;
-        self.menu = None;
-        self.queue = None;
+    pub fn open_outputs(&mut self) {
+        self.close_pages();
         self.outputs_asked = None;
         self.api.watch_outputs(true);
         self.outputs_watched = true;

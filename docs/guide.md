@@ -105,7 +105,7 @@ The key is completed with Tab. A value that is not allowed is refused with "Inva
 
 Settings that only chiltuipa knows (the key line) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`. The mouse is `:mouse off` and `:mouse on` (or `--no-mouse` for one run; `mouse = off` in the file); `double_click = 400` is the time for a double click in milliseconds. If the program is killed without a chance to clean up (`kill -9`, a power cut of the terminal), the terminal may go on sending mouse reports as odd characters: type `reset` and Enter, or `printf "\033[?1000l\033[?1006l"`, to switch it off.
 
-Theme and colours cannot be changed from chiltuipa ([#25](https://github.com/chiltuipa/chiltuipa/issues/25)); `:set appearance.theme dark` is refused.
+The colours are `:theme terminal`, `dark`, `light`, `high-contrast` or `none`; the choice is kept as `theme = NAME` in the same file. It is separate from the theme of desktop Chilpa: `:set appearance.theme dark` is refused. The page the program opens on is `:start home` or `:start albums` (`start = albums` in the file).
 
 ## Useful settings
 
@@ -127,7 +127,9 @@ In the program, Tab after `:set ` is meant to list every key Chilpa knows (**not
 
 ## Choose the sound output
 
-List the outputs and leave:
+In the program: `:outputs` lists the sound stacks and their outputs; Up and Down move, Enter uses the one under the cursor, Esc closes.
+
+From the shell, list the outputs and leave:
 
     chiltuipa --outputs
 
@@ -166,16 +168,16 @@ A plugin adds a source (radio, podcasts, a streaming service) or a feature (an e
 
 **Where they come from:** the official catalog (<https://github.com/vicrodh/chilpa-plugins>) is built into desktop Chilpa; plugins by other authors are listed in Chilpa's [third-party list](https://github.com/vicrodh/chilpa/blob/main/docs/third-party-plugins.md). A plugin is a ZIP package.
 
-**What chiltuipa can do with plugins today:** use the ones that are installed and approved. An approved plugin's results show in a search, under "Sources". Nothing else: no list of plugins, no pages, no settings ([#20](https://github.com/chiltuipa/chiltuipa/issues/20)).
+**What chiltuipa can do with plugins today:** use the ones that are installed and approved. An approved plugin's results show in a search, under "Sources". `:plugins` lists the installed ones, turns one on (after showing what it asks to be allowed to do) or off, and removes one. Not there yet: installing, updating, a plugin's own pages and settings ([#20](https://github.com/chiltuipa/chiltuipa/issues/20)).
 
 | Step | From chiltuipa | How |
 | --- | --- | --- |
 | Install | no | Desktop Chilpa: Settings, Plugins, Install; or Install from ZIP. See below for unpacking by hand |
-| Approve | no | Desktop Chilpa: switch the plugin on and approve the permissions it lists |
+| Turn on, approve | yes | `:plugins`, `Enter`: it shows what the plugin asks to be allowed, `y` allows |
 | Sign in | no | Desktop Chilpa, in the plugin's own page |
 | Configure | no | Desktop Chilpa |
 | Update | no | Desktop Chilpa (Settings, Plugins) |
-| Remove | no | Desktop Chilpa |
+| Turn off, remove | yes | `:plugins`: `Enter` turns it off, `u` removes it after a second question |
 | Use | yes | Search with `/`; results are under "Sources" |
 
 The steps in desktop Chilpa are from Chilpa's documentation and **not tried**; I had no desktop Chilpa in the container.
@@ -250,6 +252,9 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
 | `:mouse off` | leave the mouse to the terminal, to select text |
+| `:outputs`, `:plugins`, `:lyrics` | open the page for the sound output, the plugins, the words of the song |
+| `:theme high-contrast` | the colours of the window |
+| `:start albums` | open the program on the albums, or `home` |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
 
 ## Covers in your terminal, tmux and ssh

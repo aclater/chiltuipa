@@ -67,8 +67,8 @@ fn wrap(text: &str, width: usize, fit: fn(&str, usize) -> String) -> Vec<String>
     lines
 }
 
-/// Draws the page in `area`: a header, the list, and under it what the row under the cursor is and does.
-pub fn draw(frame: &mut Frame, area: Rect, model: &mut Model, looks: &Looks, fit: fn(&str, usize) -> String) {
+/// Draws the page in `area`: a header, the list, and under it what the row under the cursor is and does. Gives back where the list is, for the mouse.
+pub fn draw(frame: &mut Frame, area: Rect, model: &mut Model, looks: &Looks, fit: fn(&str, usize) -> String) -> Rect {
     let width = usize::from(area.width);
     let mut under = match model.question() {
         Some(question) => wrap(question, width.saturating_sub(2), fit),
@@ -119,5 +119,6 @@ pub fn draw(frame: &mut Frame, area: Rect, model: &mut Model, looks: &Looks, fit
         frame.set_cursor_position((detail.x, detail.y));
     }
     frame.render_widget(Text::styled(format!(" {notice}"), looks.accent), said);
+    list
 }
 

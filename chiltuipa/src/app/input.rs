@@ -16,13 +16,13 @@ use std::time::{Duration, Instant};
 impl App {
     pub fn key(&mut self, event: KeyEvent) {
         self.pointer.still = false;
-        if self.outputs.is_some() && !self.outputs_passes(&event) {
+        if self.outputs.is_some() && self.sheet.is_none() && !self.outputs_passes(&event) {
             return self.outputs_key(event);
         }
-        if self.settings.is_some() && !self.settings_passes(&event) {
+        if self.settings.is_some() && self.sheet.is_none() && !self.settings_passes(&event) {
             return self.settings_key(event);
         }
-        if self.plugins.is_some() && self.command.is_none() && !self.plugins_passes(&event) && self.plugins_key(event) {
+        if self.plugins.is_some() && self.sheet.is_none() && self.command.is_none() && !self.plugins_passes(&event) && self.plugins_key(event) {
             return;
         }
         if self.command.is_some() {
@@ -88,7 +88,7 @@ impl App {
             KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
             KeyCode::Tab if plain => self.group(1),
             KeyCode::BackTab => self.group(-1),
-            KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
+            KeyCode::Char(digit) if plain && digit.is_ascii_digit() && !self.page_over() => {
                 self.rate_key(digit);
             }
             KeyCode::Char('Z') => {

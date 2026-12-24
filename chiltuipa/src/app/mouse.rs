@@ -160,10 +160,16 @@ impl App {
         let act = self.pointer.mouse.handle(&self.pointer.map, pointer, now);
         // A line being typed, a menu or a sheet is answered by its own keys.
         let Some(act) = act.filter(|_| self.command.is_none() && self.menu.is_none() && self.sheet.is_none()) else { return false };
+        let over = self.page_over();
+        if over && self.page_asks() {
+            return false;
+        }
         if std::mem::take(&mut self.rating.waiting) {
             self.notice.clear();
         }
         match act {
+            Act::Select(row) if over => self.page_click(row, false),
+            Act::Open(row) if over => self.page_click(row, true),
             Act::Select(row) => {
                 self.select(row);
             }
@@ -174,7 +180,7 @@ impl App {
             }
             Act::Tab(at) => {
                 if at < self.tabs.routes().len() {
-                    self.queue = None;
+                    self.close_pages();
                     self.tabs.activate(at);
                     self.load();
                 }
@@ -197,6 +203,10 @@ impl App {
             return false;
         }
         self.pointer.still = false;
+        if self.page_over() {
+            self.page_wheel(rows);
+            return true;
+        }
         for _ in 0..rows.unsigned_abs() {
             self.list(if rows > 0 { "down" } else { "up" });
         }
