@@ -1,0 +1,64 @@
+# Code scanning: semantic security analysis of the Rust code (it reads files and the
+# terminal's answers) and of the workflows themselves. Any result fails the check.
+# Rust needs no build for CodeQL (build-mode none), so the run is short.
+name: codeql
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * 1"  # weekly, picks up new queries without a code change
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read           # the action looks up its own workflow run
+      security-events: write  # upload results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [rust, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
+
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}
+          output: ${{ runner.temp }}/codeql
+
+      # Every SARIF result fails the job. Dismissing an alert in the code scanning UI does not
+      # remove it from the SARIF: the way out is a code change or a documented exclusion in
+      # .github/codeql/codeql-config.yml. Pull requests from forks have no security-events:
+      # write token, so the upload fails there; this repository takes no outside pull
+      # requests without a maintainer re-running them.
+      - name: Fail on findings
+        run: |
+          n=$(jq -s '[.[].runs[].results[]?] | length' "$RUNNER_TEMP"/codeql/*.sarif)
+          jq -r '.runs[].results[]? | "\(.ruleId): \(.locations[0].physicalLocation.artifactLocation.uri // ""):\(.locations[0].physicalLocation.region.startLine // "") \((.message.text // "") | gsub("[\r\n]"; " "))"' \
+            "$RUNNER_TEMP"/codeql/*.sarif
+          echo "CodeQL findings: $n"
+          if [ "$n" -ne 0 ]; then
+            echo "::error::CodeQL findings: $n (listed above)"
+            exit 1
+          fi
