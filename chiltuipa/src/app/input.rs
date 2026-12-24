@@ -74,6 +74,9 @@ impl App {
             KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
             KeyCode::Tab if plain => self.group(1),
             KeyCode::BackTab => self.group(-1),
+            KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
+                self.rate_key(digit);
+            }
             KeyCode::Char('Z') => {
                 if pending_z {
                     self.quit = true;

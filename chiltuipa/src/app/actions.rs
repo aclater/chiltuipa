@@ -79,8 +79,7 @@ impl App {
                 self.repeat = self.api.repeat();
             }
             "playback.favorite" => {
-                self.api.like_playing();
-                self.marks = None;
+                self.like_playing_said();
             }
             "playback.seekForward" | "focus.seekForward" => self.nudge(5.0),
             "playback.seekBack" | "focus.seekBack" => self.nudge(-5.0),

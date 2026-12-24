@@ -77,8 +77,11 @@ impl App {
                 let cursor = self.page().cursor;
                 if let Some(Item::Track { row, .. }) = self.item(cursor) {
                     let on = !self.favorite(row.id);
-                    self.api.set_favorite("track", &row.id.to_string(), on);
+                    let kept = self.api.set_favorite("track", &row.id.to_string(), on);
                     self.marks = None;
+                    if kept {
+                        self.say_favorite(&row.title, on);
+                    }
                 }
             }
             "menu" => self.open_menu(),

@@ -231,7 +231,9 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 left = if numbered && track.number > 0 { format!("{:>2}  {}", track.number, track.title) } else { track.title };
                 if !numbered { under = track.artist; }
                 let heart = if app.favorite(track.id) { "♥ " } else { "" };
-                right = format!("{heart}{}  {:>5}", if width >= 44 { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
+                let stars = app.stars(track.id).compact();
+                let stars = if stars.is_empty() { stars } else { format!("{stars} ") };
+                right = format!("{stars}{heart}{}  {:>5}", if width >= 44 { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
             }
             Item::Edition { label, detail, .. } => {
                 left = label;
@@ -355,7 +357,7 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         path.push(Span::styled(fit(&format!(" → {}", if app.now.output.is_empty() { &route } else { &app.now.output }), left), look.dim));
     }
     lines.push(Line::from(path));
-    let state = transport(app);
+    let state = [transport(app), app.playing_marks()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
     let rest = width.saturating_sub(state.width() + 2);
     let (last, style) = if trouble.is_empty() { (format!("{device} · {route}"), look.dim) } else { (trouble, look.bad) };
     lines.push(Line::from(vec![Span::raw(state), Span::styled(format!("  {}", fit(&last, rest)), style)]));

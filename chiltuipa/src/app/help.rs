@@ -58,6 +58,7 @@ impl App {
             }
             lines.push((keys::typed(&row.shown), said));
         }
+        self.rating_help(&mut lines);
         self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0 });
     }
 }

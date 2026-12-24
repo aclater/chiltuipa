@@ -9,4 +9,5 @@ cp -r "$here/chiltuipa" crates/chiltuipa
 cp -r "$here/chilpa-copies" crates/chilpa-copies
 cp -r "$here/chilpa-resume" crates/chilpa-resume
 cp -r "$here/chilpa-media" crates/chilpa-media
+cp -r "$here/chilpa-ratings" crates/chilpa-ratings
 echo "ready: cargo build --release -p chiltuipa"
