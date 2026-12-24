@@ -1,0 +1,155 @@
+# The checks every pull request has to pass. Fast ones first: lint and the unit,
+# view and end-to-end tests give a first verdict in a few minutes (the caches
+# are filled by runs of main). Deep tests have their own workflows.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Every day, so that a newly published advisory or a moved tool shows up here
+  # and not in the next unrelated pull request.
+  schedule:
+    - cron: "17 4 * * *"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_STABLE: 1.100.0
+  RUST_MSRV: "1.96"
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  lint:
+    name: clippy + docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --component clippy --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: lint
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo doc --locked --no-deps --document-private-items
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  test:
+    name: test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: x86-64, os: ubuntu-24.04 }
+          - { name: arm64, os: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: test-${{ matrix.name }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Unit, view (ratatui test backend), key and pseudo-terminal tests, and the
+      # end-to-end test that plays to the file output.
+      - run: cargo test --locked
+
+  msrv:
+    name: minimum Rust version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_MSRV" --profile minimal --no-self-update && rustup default "$RUST_MSRV"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: msrv
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo check --locked --all-targets
+
+  deny:
+    name: cargo deny
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        with:
+          tool: cargo-deny@0.19.9
+      - name: cargo deny, and no stale ignores
+        run: |
+          set -o pipefail
+          cargo deny --locked check advisories bans licenses sources 2>&1 | tee deny.log
+          # An ignore that no longer matches anything is a stale line: remove it.
+          ! grep -q "advisory-not-detected" deny.log
+
+  workflows:
+    name: workflow lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        with:
+          tool: zizmor@1.32.0
+      - name: actionlint 1.7.12
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/actionlint.tgz" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
+      - run: zizmor --pedantic --no-progress .github/workflows
+
+  pin:
+    name: pin agrees
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # The same Chilpa commit is named in Cargo.toml (dependency and the five
+      # patched crates), setup.sh and README.md, and the lock names it (at least its first eight characters here).
+      - name: one commit everywhere
+        run: |
+          set -eu
+          rev=$(sed -n 's/^chilpa-api = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
+          test -n "$rev"
+          test "$(grep -c "rev = \"$rev\"" Cargo.toml)" = 6
+          grep -q "git checkout --quiet $rev" setup.sh
+          grep -q "Chilpa commit \`$rev\`" README.md
+          grep -q "chilpa?rev=$rev#$rev" Cargo.lock
+          # The patch for the copy-into-Chilpa build still applies to that commit.
+          git clone --quiet https://github.com/vicrodh/chilpa.git "$RUNNER_TEMP/chilpa"
+          git -C "$RUNNER_TEMP/chilpa" checkout --quiet "$rev"
+          git -C "$RUNNER_TEMP/chilpa" apply --check "$PWD"/patches/*.patch
+          # Every crate Chilpa patches (except the Qt-only one) is patched here too.
+          names=$(sed -n '/^\[patch.crates-io\]/,/^\[/p' "$RUNNER_TEMP/chilpa/Cargo.toml" | sed -n 's/^\([a-z0-9_-]*\) = {.*/\1/p')
+          test -n "$names"
+          echo "$names" | while read -r name; do
+            [ "$name" = qt-build-utils ] && continue
+            grep -q "^$name = " Cargo.toml || { echo "missing patch: $name"; exit 1; }
+          done
