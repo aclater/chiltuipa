@@ -32,7 +32,8 @@ fn stars_of(app: &mut App, title: &str) -> i32 {
 
 #[test]
 fn a_number_key_rates_the_track_under_the_cursor_and_the_same_number_clears_it() {
-    let root = turn().clone();
+    let turn = turn();
+    let root = turn.clone();
     let file = root.join("music/Anna Bell/Morning Field/1 Dew.wav");
     let before = std::fs::read(&file).unwrap();
     let mut app = app(true, false);
