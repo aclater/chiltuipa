@@ -47,13 +47,19 @@ pub fn split(songs: &[Song]) -> Vec<Vec<usize>> {
     // A part is the songs of one folder in one format. The same song twice in
     // it (a disc image beside the files made from it) stays in the part: one copy.
     let mut parts: Vec<((&str, &str), Vec<usize>)> = Vec::new();
+    let mut index: std::collections::HashMap<(&str, &str), usize> = std::collections::HashMap::new();
     for (at, song) in songs.iter().enumerate() {
-        match parts.iter_mut().find(|(k, _)| *k == (song.folder.as_str(), song.format.as_str())) {
-            Some((_, members)) => members.push(at),
-            None => parts.push(((song.folder.as_str(), song.format.as_str()), vec![at])),
+        let key = (song.folder.as_str(), song.format.as_str());
+        if let Some(&p) = index.get(&key) {
+            parts[p].1.push(at);
+        } else if parts.len() >= 64 {
+            return whole();
+        } else {
+            index.insert(key, parts.len());
+            parts.push((key, vec![at]));
         }
     }
-    if parts.len() < 2 || parts.len() > 64 {
+    if parts.len() < 2 {
         return whole();
     }
     let places: Vec<HashSet<(u16, u16)>> = parts.iter().map(|(_, m)| m.iter().filter(|&&i| songs[i].number > 0).map(|&i| (songs[i].disc, songs[i].number)).collect()).collect();
@@ -93,14 +99,6 @@ pub fn split(songs: &[Song]) -> Vec<Vec<usize>> {
     lists
 }
 
-
-fn same_place(a: &Song, b: &Song) -> bool {
-    a.number > 0 && a.number == b.number && a.disc == b.disc
-}
-
-fn same_song(a: &Song, b: &Song) -> bool {
-    a.number > 0 && a.number == b.number && a.disc == b.disc && a.title.to_lowercase() == b.title.to_lowercase()
-}
 
 /// Every disc of these songs counts 1, 2, 3 up to its last track.
 fn complete(songs: &[Song], members: &[usize]) -> bool {
@@ -195,6 +193,14 @@ mod tests {
         let mut rows: Vec<Song> = (1..=10).map(|n| song("Live", "FLAC 16-44.1", 16, n, 1, &format!("Live {n}"))).collect();
         rows.extend((11..=20).map(|n| song("Studio", "FLAC 16-44.1", 16, n, 1, &format!("Studio {n}"))));
         assert_eq!(split(&rows).len(), 1);
+    }
+
+    #[test]
+    fn a_hundred_thousand_songs_in_many_folders_are_not_split_and_not_slow() {
+        let rows: Vec<Song> = (0..100_000u32).map(|i| song(&format!("folder {i}"), "FLAC 16-44.1", 16, (i % 60) as u16 + 1, 1, "x")).collect();
+        let start = std::time::Instant::now();
+        assert_eq!(split(&rows).len(), 1);
+        assert!(start.elapsed() < std::time::Duration::from_secs(1));
     }
 
     #[test]
