@@ -44,6 +44,7 @@ written or not running).
 | The roadmap says a feature is not done when it is, or the other way round | `roadmap-check.sh`, with its own tests on saved examples (`.github/scripts/tests/`) | CI on every pull request (job `roadmap line ticked`) | exists, for a pull request that closes a roadmap issue |
 | A release leaves out a merged feature, ticks a line whose issue is open (an open issue on a ticked line must be written `(part of [#N](link))`), leaves a line that says "in review" or "next build", or misses the "since" text | `roadmap-release.sh` before publishing | the tag workflow | planned (script written, not yet called) |
 | The lock screen or the media widget names Chilpa, or a media command does the wrong thing | `tests/media.rs` (names, command mapping, covers as percent-encoded local paths only, text with no control characters, the wiring against a recorder, and that `main` does not call `start_services` outside the upgrade run) and the private-bus test of `chilpa-media` (needs `dbus-daemon`; installed by `.github/scripts/install-deps.sh`) | `ci.yml` test job | exists; the real lock screen is not tested |
+| The settings page changes something it should have asked about, or shows a setting wrongly | `chilpa-settings` unit tests (every kind of row, `y` and any other key, search, cursor always on a row) and `chiltuipa/tests/settings.rs` against the real facade (schema listed, a plain toggle changes, a playback setting and a button ask first) | CI (unit and integration tests) | exists |
 
 ## Not covered
 

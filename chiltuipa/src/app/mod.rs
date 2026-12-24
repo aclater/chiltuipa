@@ -18,6 +18,7 @@ mod input;
 mod lists;
 mod pages;
 mod screens;
+mod settings;
 mod state;
 mod tick;
 
@@ -51,6 +52,8 @@ pub struct App {
     pub command: Option<CommandLine>,
     pub sheet: Option<Sheet>,
     pub menu: Option<Menu>,
+    /// The settings page while it is open; it takes every key.
+    pub settings: Option<chilpa_settings::Model>,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -131,6 +134,7 @@ impl App {
             command: None,
             sheet: None,
             menu: None,
+            settings: None,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),

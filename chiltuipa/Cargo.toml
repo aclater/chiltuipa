@@ -13,6 +13,10 @@ chilpa-api.workspace = true
 chilpa-media = { path = "../chilpa-media", version = "0.1.0" }
 # What is one album when a server tore a compilation apart.
 chilpa-copies = { path = "../chilpa-copies", version = "0.1.0" }
+# The settings page: its data and questions, and its drawing.
+chilpa-i18n.workspace = true
+chilpa-settings = { path = "../chilpa-settings", version = "0.1.0" }
+chilpa-tui-settings = { path = "../chilpa-tui-settings", version = "0.1.0" }
 ratatui = { version = "0.30.1", default-features = false, features = ["crossterm"] }
 crossterm = "0.29"
 # Kitty, iTerm2 and sixel pictures. Its chafa feature is LGPL and stays off.

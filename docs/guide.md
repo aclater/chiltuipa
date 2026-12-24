@@ -99,7 +99,7 @@ Inside the program:
 
 The key is completed with Tab. A value that is not allowed is refused with "Invalid preference value". Only `true` and `false` count for on/off settings.
 
-**See the present value:** chiltuipa cannot show it yet ([#11](https://github.com/aclater/chiltuipa/issues/11)). `~/.config/chilpa/settings.conf` has one `key = value` per line, and a setting you never changed is not in it; then Chilpa's default applies. In my run the file had the line `playback.gapless = false` after the command above.
+**See the present value:** `:go settings` opens a page with every setting, its value and an explanation (search with `/`). `~/.config/chilpa/settings.conf` has one `key = value` per line, and a setting you never changed is not in it; then Chilpa's default applies. In my run the file had the line `playback.gapless = false` after the command above.
 
 **Edit the file by hand:** it is plain text and can be edited while chiltuipa (and desktop Chilpa) is closed. I changed `ui.keys.own` this way and the change was there, and kept, at the next start. Edit with the program closed, because the running program writes the file back.
 
