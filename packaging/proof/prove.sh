@@ -48,15 +48,15 @@ case $kind in
           echo "-- libraries missing after installing them:"; ldd $run | grep "not found" || ok "all libraries found" ;;
   flatpak) flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
        flatpak install --user -y --noninteractive --bundle /pkg/$FLATPAK_FILE 2>&1 | tail -15
-       flatpak info --user io.github.aclater.Chiltuipa | head -12 && ok "flatpak installed" || bad "install"
-       flatpak info --user --show-permissions io.github.aclater.Chiltuipa
-       run="flatpak run --filesystem=$root --env=DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null --env=CHILPA_DEV=1 --env=CHILPA_CAPTURE_REALTIME=1 --env=TMPDIR=$root io.github.aclater.Chiltuipa" ;;
+       flatpak info --user io.github.chiltuipa.Chiltuipa | head -12 && ok "flatpak installed" || bad "install"
+       flatpak info --user --show-permissions io.github.chiltuipa.Chiltuipa
+       run="flatpak run --filesystem=$root --env=DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null --env=CHILPA_DEV=1 --env=CHILPA_CAPTURE_REALTIME=1 --env=TMPDIR=$root io.github.chiltuipa.Chiltuipa" ;;
 esac
 export TERM=xterm-256color
 
 
-say "desktop entry and icon (the lock screen and media widget look them up by the name io.github.aclater.Chiltuipa)"
-id=io.github.aclater.Chiltuipa
+say "desktop entry and icon (the lock screen and media widget look them up by the name io.github.chiltuipa.Chiltuipa)"
+id=io.github.chiltuipa.Chiltuipa
 case $kind in
   flatpak) inapp() { flatpak run --command=sh $id -c "$1"; } ;;
   rpm|deb) inapp() { sh -c "$1"; } ;;
@@ -77,7 +77,7 @@ case $kind in
 esac
 
 say "version and probe"
-case $kind in flatpak) flatpak run io.github.aclater.Chiltuipa --version ;; *) ${run:-chiltuipa} --version ;; esac | tee "$root/version.out"
+case $kind in flatpak) flatpak run io.github.chiltuipa.Chiltuipa --version ;; *) ${run:-chiltuipa} --version ;; esac | tee "$root/version.out"
 grep -q '^chiltuipa [0-9]' "$root/version.out" && ok "--version printed" || bad "--version"
 want="chiltuipa $PKG_VERSION (${EXPECT_COMMIT:-$PKG_COMMIT})"
 grep -qxF "$want" "$root/version.out" && ok "--version says: $want" || bad "--version is not: $want"
@@ -122,7 +122,7 @@ case $kind in
   rpm) dnf -y remove chiltuipa 2>&1 | tail -5; rpm -q chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
   deb) apt-get -y purge chiltuipa 2>&1 | tail -3; apt-get -y autoremove --purge 2>&1 | tail -2; dpkg -s chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
   tarrpm|tardeb) rm -rf "$tardir"; ok "removed (deleted the folder)" ;;
-  flatpak) flatpak uninstall --user -y --noninteractive io.github.aclater.Chiltuipa 2>&1 | tail -5; flatpak list --user --app | grep -q Chiltuipa && bad "still installed" || ok "removed" ;;
+  flatpak) flatpak uninstall --user -y --noninteractive io.github.chiltuipa.Chiltuipa 2>&1 | tail -5; flatpak list --user --app | grep -q Chiltuipa && bad "still installed" || ok "removed" ;;
 esac
 snapshot /tmp/after.txt
 say "leftovers (files only in the after list, outside package manager and cache folders)"

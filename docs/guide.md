@@ -56,14 +56,14 @@ rpm, deb and the plain archive (the folders of the XDG standard; if you set `XDG
 | chiltuipa's own setting (key line) | `~/.config/chiltuipa/config` |
 | Log | `$XDG_STATE_HOME/chiltuipa/chiltuipa.log`, by default `~/.local/state/chiltuipa/chiltuipa.log` (`$XDG_RUNTIME_DIR` when there is no home) |
 
-Flatpak (`~` is your home folder, the profile is inside `~/.var/app/io.github.aclater.Chiltuipa`):
+Flatpak (`~` is your home folder, the profile is inside `~/.var/app/io.github.chiltuipa.Chiltuipa`):
 
 | What | Where |
 | --- | --- |
-| Settings | `~/.var/app/io.github.aclater.Chiltuipa/config/chilpa/settings.conf` |
-| Library, plugins, servers | `~/.var/app/io.github.aclater.Chiltuipa/data/chilpa/` |
-| Cache | `~/.var/app/io.github.aclater.Chiltuipa/cache/chilpa/` |
-| Log | `~/.var/app/io.github.aclater.Chiltuipa/.local/state/chiltuipa/chiltuipa.log` (`$XDG_STATE_HOME` of the Flatpak) |
+| Settings | `~/.var/app/io.github.chiltuipa.Chiltuipa/config/chilpa/settings.conf` |
+| Library, plugins, servers | `~/.var/app/io.github.chiltuipa.Chiltuipa/data/chilpa/` |
+| Cache | `~/.var/app/io.github.chiltuipa.Chiltuipa/cache/chilpa/` |
+| Log | `~/.var/app/io.github.chiltuipa.Chiltuipa/.local/state/chiltuipa/chiltuipa.log` (`$XDG_STATE_HOME` of the Flatpak) |
 
 Passwords are not in these folders; see [music servers](#music-servers).
 
@@ -77,7 +77,7 @@ or inside the program, type `:` and then:
 
     :add ~/Music
 
-The folder is remembered and read. Albums appear as they are found. Flatpak: `flatpak run io.github.aclater.Chiltuipa --add ~/Music`; the Flatpak may read only your Music folder, other folders need `flatpak override --user --filesystem=/path/to/folder:ro io.github.aclater.Chiltuipa` (from the packaging notes, **not tried**).
+The folder is remembered and read. Albums appear as they are found. Flatpak: `flatpak run io.github.chiltuipa.Chiltuipa --add ~/Music`; the Flatpak may read only your Music folder, other folders need `flatpak override --user --filesystem=/path/to/folder:ro io.github.chiltuipa.Chiltuipa` (from the packaging notes, **not tried**).
 
 **Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/chiltuipa/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works.
 
@@ -145,7 +145,7 @@ Choose one, from now on:
 
     chiltuipa --output alsa:hw:1,0
 
-The choice is saved in `settings.conf` (`output = ...`) and is the same in desktop Chilpa. Flatpak: `flatpak run io.github.aclater.Chiltuipa --outputs`.
+The choice is saved in `settings.conf` (`output = ...`) and is the same in desktop Chilpa. Flatpak: `flatpak run io.github.chiltuipa.Chiltuipa --outputs`.
 
 **A DAC and exclusive use:** an external converter shows up as its own `alsa:hw:` line, marked `bit-perfect`. Play to that line, and `:set audio.exclusive true` if your sound server shares the card. How a real USB DAC behaves with 24/192 and DSD is not tested yet; reports are welcome in [#18](https://github.com/chiltuipa/chiltuipa/issues/18). A friendlier output page is [#17](https://github.com/chiltuipa/chiltuipa/issues/17).
 
@@ -277,11 +277,11 @@ chiltuipa asks your terminal what it can show and picks the best way. `chiltuipa
 
 ### The shell shows a generic icon or no name
 
-GNOME finds the name and the icon of the media widget and the lock screen through the desktop file `io.github.aclater.Chiltuipa.desktop`, so it must be installed. The rpm, deb and Flatpak packages install it; the plain archive and a build from source do not. After installing one by hand, copy the desktop file to `~/.local/share/applications` and the icon to `~/.local/share/icons/hicolor/scalable/apps` (both from `packaging/desktop`), then start chiltuipa again.
+GNOME finds the name and the icon of the media widget and the lock screen through the desktop file `io.github.chiltuipa.Chiltuipa.desktop`, so it must be installed. The rpm, deb and Flatpak packages install it; the plain archive and a build from source do not. After installing one by hand, copy the desktop file to `~/.local/share/applications` and the icon to `~/.local/share/icons/hicolor/scalable/apps` (both from `packaging/desktop`), then start chiltuipa again.
 
 ### Running next to desktop Chilpa
 
-chiltuipa and desktop Chilpa can run at the same time, open or in the tray. chiltuipa does not ask Chilpa to quit and never shows its window. Both work on Chilpa's own data folder, used in place: the library, plugins, sign-ins, servers, covers, and the queue and resume places are the same files, so what one does the other sees. Only the settings are chiltuipa's own copy under `~/.local/share/chiltuipa/profile/config` (Flatpak: inside `~/.var/app/io.github.aclater.Chiltuipa`): Chilpa's, except the tabs and keys, the scan settings (a scan that Chilpa scheduled is not started from here), and what chiltuipa saves itself (output, language, album order, last folder).
+chiltuipa and desktop Chilpa can run at the same time, open or in the tray. chiltuipa does not ask Chilpa to quit and never shows its window. Both work on Chilpa's own data folder, used in place: the library, plugins, sign-ins, servers, covers, and the queue and resume places are the same files, so what one does the other sees. Only the settings are chiltuipa's own copy under `~/.local/share/chiltuipa/profile/config` (Flatpak: inside `~/.var/app/io.github.chiltuipa.Chiltuipa`): Chilpa's, except the tabs and keys, the scan settings (a scan that Chilpa scheduled is not started from here), and what chiltuipa saves itself (output, language, album order, last folder).
 
 Limits: the media keys and the media widget (the MPRIS name) go to the program started last, and the other one loses them (the name is requested with zbus's default flags, which allow replacement; seen with Chilpa 0.1.5 on a private bus in both start orders, nothing crashed); if both save the queue or the resume places, the last to save wins; if both programs renew the same sign-in in the same second, a service may ask you to sign in again. A second chiltuipa on the same profile says "Chiltuipa is already running in another terminal. Close it there with :q." and ends (an older build, which still asks the session bus, says "Chilpa is already open" instead: update every chiltuipa).
 
@@ -326,6 +326,18 @@ Open an issue at <https://github.com/chiltuipa/chiltuipa/issues> with:
 - the keys you pressed, and what you expected;
 - the log, copied before you restarted. Look through it first; it can contain the names of your folders and servers.
 
+### I have the old Flatpak (before 0.2.0)
+
+The Flatpak has a new application ID, `io.github.chiltuipa.Chiltuipa` (it was `io.github.aclater.Chiltuipa`), because the project moves into its own GitHub organisation; an ID cannot be changed later without making it another application. To switch, install the new bundle and remove the old one:
+
+    flatpak uninstall --user io.github.aclater.Chiltuipa
+
+Without `--delete-data` this leaves the old profile, `~/.var/app/io.github.aclater.Chiltuipa`, in place, with your settings, library and queue. The new Flatpak starts with a fresh profile; nothing is moved for you. To take the old one over, close both and copy it once:
+
+    cp -a ~/.var/app/io.github.aclater.Chiltuipa/. ~/.var/app/io.github.chiltuipa.Chiltuipa/
+
+(**not tried** with real data; the profile folder is named by Flatpak after the ID.) The rpm and deb keep the same package name, so an update replaces the old one and the settings in `~/.config` and `~/.local/share` do not move. The command is still `chiltuipa`.
+
 ## Back up
 
 Close chiltuipa and desktop Chilpa, then:
@@ -334,7 +346,7 @@ Close chiltuipa and desktop Chilpa, then:
 
 If you use only the Flatpak:
 
-    tar czf chilpa-backup.tar.gz -C ~ .var/app/io.github.aclater.Chiltuipa
+    tar czf chilpa-backup.tar.gz -C ~ .var/app/io.github.chiltuipa.Chiltuipa
 
 Stored passwords are not in the archive (they are in the system's key store). The library can be made again by adding your folders; what you cannot make again is the listening history, ratings, queue and approvals, which are in the archive.
 
@@ -346,7 +358,7 @@ Remove the program:
 
     sudo dnf remove chiltuipa
     sudo apt remove chiltuipa
-    flatpak uninstall --user io.github.aclater.Chiltuipa
+    flatpak uninstall --user io.github.chiltuipa.Chiltuipa
 
 (each for its own system). Removing the package leaves your setup in place; I checked this with the rpm. To remove the setup too, close everything and run:
 
@@ -356,6 +368,6 @@ Remove the program:
 
 Flatpak, program and profile together:
 
-    flatpak uninstall --user --delete-data io.github.aclater.Chiltuipa
+    flatpak uninstall --user --delete-data io.github.chiltuipa.Chiltuipa
 
 (**not tried**; without `--delete-data` the profile folder stays).

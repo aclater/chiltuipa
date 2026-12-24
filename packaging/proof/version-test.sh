@@ -16,7 +16,7 @@ check "three commits are 0.1.3" 0.1.3 "$(. "$here/version.sh" && echo "$PKG_VERS
 check "rpm name" chiltuipa-0.1.3-1.x86_64.rpm "$(. "$here/version.sh" && echo "$RPM_FILE")"
 check "deb name" chiltuipa_0.1.3-1_amd64.deb "$(. "$here/version.sh" && echo "$DEB_FILE")"
 check "archive name" chiltuipa-0.1.3-x86_64-linux.tar.gz "$(. "$here/version.sh" && echo "$TAR_FILE")"
-check "flatpak name" io.github.aclater.Chiltuipa-0.1.3.x86_64.flatpak "$(. "$here/version.sh" && echo "$FLATPAK_FILE")"
+check "flatpak name" io.github.chiltuipa.Chiltuipa-0.1.3.x86_64.flatpak "$(. "$here/version.sh" && echo "$FLATPAK_FILE")"
 check "commit has 8 characters" 8 "$(. "$here/version.sh" && printf %s "$PKG_COMMIT" | wc -c | tr -d ' ')"
 echo 4 > f; git commit -q -am c4
 check "four commits are 0.1.4" 0.1.4 "$(. "$here/version.sh" && echo "$PKG_VERSION")"

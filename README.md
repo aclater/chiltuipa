@@ -35,12 +35,12 @@ On other systems, download the file of your system from the [prerelease](https:/
 | --- | --- |
 | Fedora 45 (without COPR) | `sudo dnf install ./chiltuipa-0.1.217-1.x86_64.rpm` |
 | Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.1.217-1_amd64.deb` |
-| Flatpak (any distribution) | `flatpak install --user ./io.github.aclater.Chiltuipa-0.1.217.x86_64.flatpak` |
+| Flatpak (any distribution) | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.1.217.x86_64.flatpak` |
 | Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.1.217-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
 
 The package is called `chiltuipa` and the program `chiltuipa`. It owns no file of the Chilpa packages and does not conflict with them.
 
-The Flatpak is started with `flatpak run io.github.aclater.Chiltuipa`. It has its own profile (`~/.var/app/io.github.aclater.Chiltuipa`), separate from an installed desktop Chilpa, so it does not share the library, queue or settings with it. The rpm and deb use Chilpa's own profile (below).
+The Flatpak is started with `flatpak run io.github.chiltuipa.Chiltuipa`. It has its own profile (`~/.var/app/io.github.chiltuipa.Chiltuipa`), separate from an installed desktop Chilpa, so it does not share the library, queue or settings with it. The rpm and deb use Chilpa's own profile (below).
 
 ### The plain archive
 
@@ -55,7 +55,7 @@ Flatpak permissions, each with its reason:
 | `--device=all` | the sound cards in `/dev/snd` for the direct ALSA output; this also allows the graphics device nodes, which a terminal program does not use |
 | `--share=network` | music servers, radio and the streaming plugins are reached over the network |
 | `--own-name=org.freedesktop.ReserveDevice1.*` | Chilpa's exclusive mode asks the session bus for the sound card's reservation name |
-| `--filesystem=xdg-music:ro` | the music folder, read only; other folders need an override such as `flatpak override --user --filesystem=/path/to/folder:ro io.github.aclater.Chiltuipa` |
+| `--filesystem=xdg-music:ro` | the music folder, read only; other folders need an override such as `flatpak override --user --filesystem=/path/to/folder:ro io.github.chiltuipa.Chiltuipa` |
 
 No home directory. Besides Flatpak's defaults, the only session bus name is the sound card reservation. The network permission and the reservation name are the ones Chilpa's own Flatpak has (Chilpa notes that Flathub refuses the reservation name, so a build for Flathub would leave that one out); its window, display, Discord and tray permissions are left out.
 
@@ -99,7 +99,7 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 
 ### First steps
 
-1. `chiltuipa --add ~/Music` once (Flatpak: `flatpak run io.github.aclater.Chiltuipa --add ~/Music`). Or start it and type `:add ~/Music` and Enter.
+1. `chiltuipa --add ~/Music` once (Flatpak: `flatpak run io.github.chiltuipa.Chiltuipa --add ~/Music`). Or start it and type `:add ~/Music` and Enter.
 2. `/` and a word to search; `Enter` opens a result; `Enter` on a track plays it.
 3. `Esc` goes back, `Space` pauses, `:q` quits.
 

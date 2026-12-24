@@ -89,7 +89,7 @@ touch the same lines. `.github/scripts/changelog.sh` (tests: `.github/scripts/te
 | --- | --- |
 | `chiltuipa-0.1.N-1.x86_64.rpm` | Fedora |
 | `chiltuipa_0.1.N-1_amd64.deb` | Debian, Ubuntu (built on Ubuntu 24.04 so its glibc is the oldest it must run on) |
-| `io.github.aclater.Chiltuipa-0.1.N.x86_64.flatpak` | Any distribution with Flatpak |
+| `io.github.chiltuipa.Chiltuipa-0.1.N.x86_64.flatpak` | Any distribution with Flatpak |
 | `chiltuipa-0.1.N-x86_64-linux.tar.gz` | Any Linux with a new enough glibc |
 | `SHA256SUMS` | Checksums of the rpm, deb and Flatpak (written by `build.sh`); not the archive, see the checks below |
 
