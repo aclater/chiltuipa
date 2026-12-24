@@ -148,7 +148,6 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
     while !app.quit && !LEAVE.load(Ordering::Relaxed) {
         if draw {
             screen.draw(|frame| ui::draw(frame, &mut app))?;
-            let _ = write!(stdout(), "\x1b]0;{}\x07", app.now.title);
             // A sixel or iTerm2 picture lies over the text and blanks do not
             // take it away, so a page with other pictures starts clean.
             if app.gallery.kind().lingers() && app.drawn != drawn {
