@@ -20,6 +20,7 @@ mod pages;
 mod rating;
 mod screens;
 mod state;
+mod theme;
 mod tick;
 
 pub use focus::Focus;

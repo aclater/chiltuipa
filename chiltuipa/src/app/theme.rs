@@ -1,0 +1,20 @@
+//! The `:theme` command (#25): the colors of the window, kept in the program's own settings.
+
+use super::App;
+use crate::ui::theme::{Theme, ALL};
+
+impl App {
+    /// `theme NAME` sets and saves the colors and says which; `theme` alone says which are on.
+    pub(super) fn set_theme(&mut self, name: &str) -> Result<(), String> {
+        if !name.is_empty() {
+            let Some(theme) = Theme::parse(name) else {
+                let names: Vec<&str> = ALL.iter().map(|t| t.name()).collect();
+                return Err(format!("{}: {}", self.api.t("Themes"), names.join(", ")));
+            };
+            self.config.theme = theme;
+            self.config.save();
+        }
+        self.notice = format!("{}: {}", self.api.t("Theme"), self.config.theme.name());
+        Ok(())
+    }
+}
