@@ -19,6 +19,7 @@ impl App {
         self.menu = None;
         self.queue = None;
         self.plugins_seen = None;
+        self.immersive = false;
         let document = self.api.plugin_center_json();
         let snapshot = chilpa_plugins::read(&document).unwrap_or_default();
         self.plugins = Some(Model::new(snapshot));
@@ -34,18 +35,20 @@ impl App {
         chord && matches!(self.pressed(if self.immersive { Scope::Immersive } else { Scope::Window }, event), Pressed::Run("nav.quit"))
     }
 
-    pub(super) fn plugins_key(&mut self, event: KeyEvent) {
-        let Some(input) = chilpa_tui_plugins::input(event) else { return };
-        let Some(mut page) = self.plugins.take() else { return };
+    /// Whether the page took the key; a key it does not map goes on the way it would without the page.
+    pub(super) fn plugins_key(&mut self, event: KeyEvent) -> bool {
+        let Some(input) = chilpa_tui_plugins::input(event) else { return false };
+        let Some(mut page) = self.plugins.take() else { return false };
         match page.input(input) {
             Request::Nothing => {}
-            Request::Close => return,
+            Request::Close => return true,
             Request::Review(id) => self.api.plugin_center_command("review_permissions", &json!({"id": id}).to_string()),
             Request::Enable { id, revision } => self.api.plugin_center_command("enable", &json!({"id": id, "permission_revision": revision}).to_string()),
             Request::Disable(id) => self.api.plugin_center_command("disable", &json!({"id": id}).to_string()),
             Request::Uninstall(id) => self.api.plugin_center_command("uninstall", &json!({"id": id}).to_string()),
         }
         self.plugins = Some(page);
+        true
     }
 
     /// The facade's document again, when it changed; true when the page now shows something else.
@@ -53,9 +56,10 @@ impl App {
         if self.plugins.is_none() {
             return false;
         }
-        let Some((revision, document)) = self.api.plugin_center_snapshot(self.plugins_seen) else { return false };
+        let waited = self.plugins.as_mut().is_some_and(|page| page.tick());
+        let Some((revision, document)) = self.api.plugin_center_snapshot(self.plugins_seen) else { return waited };
         self.plugins_seen = Some(revision);
-        let Ok(snapshot) = chilpa_plugins::read(&document) else { return false };
+        let Ok(snapshot) = chilpa_plugins::read(&document) else { return waited };
         if let Some(page) = &mut self.plugins {
             page.update(snapshot);
         }

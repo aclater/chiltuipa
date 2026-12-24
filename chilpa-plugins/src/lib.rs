@@ -1,18 +1,23 @@
 //! The plugins page as data: the installed plugins from the plugin centre's
 //! document, what each one asks to be allowed, and the steps the listener can
-//! take (turn on after the permissions were shown, turn off, remove).
+//! take (turn on after the permissions were read, turn off, remove).
 //!
 //! Nothing is judged here. The rows repeat what the plugin centre reports; a
 //! step is returned as a [`Request`] for the program to carry out through the
 //! facade, which owns every format and decides whether it is allowed.
 //!
 //! Invariants: a plugin is turned on only after the permissions of the very
-//! revision the facade reviewed were shown and accepted (`Review`, then
-//! `Enable` with that revision); removing asks once more; the cursor is on a
-//! plugin, and is `None` only when none is installed.
+//! revision the facade reviewed were shown to the last line, the question was
+//! on screen for a moment, and the listener said yes with a fresh press;
+//! removing asks the same way; both questions name the plugin and its id; a
+//! step is reported as done only when the plugin centre's document shows it;
+//! every text read from the document is stripped of control and format
+//! characters and cut to a size, so it cannot hide or flood the question.
 
 use chilpa_i18n::{t, t_args};
 use serde_json::Value;
+use std::time::{Duration, Instant};
+use unicode_width::UnicodeWidthChar;
 
 /// Why a document could not be read.
 #[derive(Debug, PartialEq, Eq)]
@@ -20,6 +25,14 @@ pub enum Error {
     /// The plugin centre's document is not JSON.
     NotJson,
 }
+
+const MAX_PLUGINS: usize = 500;
+const MAX_PERMISSIONS: usize = 64;
+const MAX_TEXT: usize = 400;
+/// How long a question must have been on screen before a yes counts.
+const ARM: Duration = Duration::from_millis(300);
+/// How long the facade has to prepare a review.
+const REVIEW_WAIT: Duration = Duration::from_secs(10);
 
 /// One installed plugin.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,8 +42,6 @@ pub struct Item {
     pub version: String,
     pub description: String,
     pub enabled: bool,
-    /// The plugin centre's word for its state ("fine", ...).
-    pub state: String,
     /// What the plugin centre says is wrong, or empty.
     pub problem: String,
     /// What it asks to be allowed to do, in words.
@@ -46,12 +57,21 @@ pub struct Snapshot {
     pub error: String,
 }
 
-fn text(v: &Value) -> String {
-    v.as_str().unwrap_or("").to_string()
+/// A text from the document: no control or format characters (bidirectional overrides, zero-width marks), at most `max` characters.
+pub fn clean(text: &str, max: usize) -> String {
+    text.chars().filter(|c| !c.is_control() && !format(*c)).take(max).collect()
+}
+
+fn format(c: char) -> bool {
+    matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+}
+
+fn text(v: &Value, max: usize) -> String {
+    clean(v.as_str().unwrap_or(""), max)
 }
 
 fn words(v: &Value) -> Vec<String> {
-    v.as_array().into_iter().flatten().map(text).collect()
+    v.as_array().into_iter().flatten().take(MAX_PERMISSIONS).map(|w| text(w, MAX_TEXT)).collect()
 }
 
 /// Reads the plugin centre's document (`plugin_center_json`).
@@ -62,20 +82,20 @@ pub fn read(json: &str) -> Result<Snapshot, Error> {
         .into_iter()
         .flatten()
         .filter(|row| row["id"].as_str().is_some_and(|id| !id.is_empty()))
+        .take(MAX_PLUGINS)
         .map(|row| Item {
-            id: text(&row["id"]),
-            name: text(&row["name"]),
-            version: text(&row["version"]),
-            description: text(&row["description"]),
+            id: text(&row["id"], 120),
+            name: text(&row["name"], 120),
+            version: text(&row["version"], 40),
+            description: text(&row["description"], MAX_TEXT),
             enabled: row["enabled"].as_bool().unwrap_or(false),
-            state: text(&row["state"]),
-            problem: text(&row["problem"]),
+            problem: text(&row["problem"], MAX_TEXT),
             permissions: words(&row["permissions"]),
         })
         .collect();
     let a = &doc["approval"];
-    let approval = a["id"].as_str().map(|id| (id.to_string(), words(&a["permissions"]), text(&a["revision"])));
-    Ok(Snapshot { items, approval, error: text(&doc["error"]) })
+    let approval = a["id"].as_str().map(|id| (clean(id, 120), words(&a["permissions"]), text(&a["revision"], 128)));
+    Ok(Snapshot { items, approval, error: text(&doc["error"], MAX_TEXT) })
 }
 
 /// A key of the page, independent of the terminal.
@@ -109,18 +129,25 @@ pub enum Request {
     Uninstall(String),
 }
 
-/// What the page is showing besides the list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Step {
     List,
     /// Waiting for the facade's review of this plugin.
-    Reviewing(String),
+    Reviewing(String, Instant),
     /// The permissions are shown; yes turns it on.
-    Allow { id: String, permissions: Vec<String>, revision: String },
-    ConfirmRemove(String),
+    Allow { id: String, name: String, permissions: Vec<String>, revision: String },
+    ConfirmRemove { id: String, name: String },
 }
 
-/// One drawn line.
+/// What the page waits to see in the document before it says a step is done.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Expect {
+    On(String),
+    Off(String),
+    Gone(String),
+}
+
+/// One drawn line of the list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Line {
     Heading(String),
@@ -128,28 +155,65 @@ pub enum Line {
     Note(String),
 }
 
+/// A question that gates a step: pinned head, the part that scrolls, pinned foot.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Question {
+    pub head: Vec<String>,
+    pub body: Vec<String>,
+    pub foot: String,
+}
+
 /// The page.
 pub struct Model {
     items: Vec<Item>,
     cursor: Option<usize>,
     step: Step,
+    expect: Option<Expect>,
     /// What the last step or the facade said; shown under the list.
     pub notice: String,
+    seen_error: String,
     room: usize,
+    /// First line of the question's body on screen, whether its last line was seen, and since when it is drawn.
+    offset: usize,
+    seen_last: bool,
+    drawn_since: Option<Instant>,
+    arm: Duration,
 }
 
 impl Model {
     pub fn new(snapshot: Snapshot) -> Self {
         let cursor = if snapshot.items.is_empty() { None } else { Some(0) };
-        let mut model = Model { items: snapshot.items, cursor, step: Step::List, notice: String::new(), room: 10 };
+        let mut model = Model {
+            items: snapshot.items,
+            cursor,
+            step: Step::List,
+            expect: None,
+            notice: String::new(),
+            seen_error: String::new(),
+            room: 10,
+            offset: 0,
+            seen_last: false,
+            drawn_since: None,
+            arm: ARM,
+        };
         model.take_error(&snapshot.error);
         model
     }
 
-    fn take_error(&mut self, error: &str) {
-        if !error.is_empty() {
+    /// For tests: how long a question must be on screen before a yes counts.
+    pub fn set_arm(&mut self, arm: Duration) {
+        self.arm = arm;
+    }
+
+    /// An error the plugin centre reports now and did not before; true when there is one.
+    fn take_error(&mut self, error: &str) -> bool {
+        let fresh = !error.is_empty() && error != self.seen_error;
+        self.seen_error = error.to_string();
+        if fresh {
             self.notice = error.to_string();
+            self.expect = None;
         }
+        fresh
     }
 
     pub fn count(&self) -> usize {
@@ -160,70 +224,137 @@ impl Model {
         self.cursor.and_then(|at| self.items.get(at))
     }
 
-    /// Whether a question (permissions or removal) is open; Esc then answers it before closing the page.
+    /// Whether a question (permissions or removal) is open or being prepared; Esc then answers it before closing the page.
     pub fn asking(&self) -> bool {
         self.step != Step::List
     }
 
-    /// Whether the permissions are on screen and a yes would turn the plugin on.
+    /// Whether the permissions are on screen and a yes can turn the plugin on.
     pub fn allowing(&self) -> bool {
         matches!(self.step, Step::Allow { .. })
     }
 
-    /// The facade answered again: the cursor stays on the same plugin when it is still there, and a review that was asked for opens.
+    fn reset_question(&mut self) {
+        self.offset = 0;
+        self.seen_last = false;
+        self.drawn_since = None;
+    }
+
+    /// The facade answered again: the cursor stays on the same plugin when it is still there, a review that was asked for opens, and a step is reported when the document shows it.
     pub fn update(&mut self, snapshot: Snapshot) {
         let keep = self.current().map(|i| i.id.clone());
         self.items = snapshot.items;
         let at = keep.as_ref().and_then(|id| self.items.iter().position(|i| i.id == *id));
         self.cursor = at.or(if self.items.is_empty() { None } else { Some(0) });
-        if keep.is_some() && at.is_none() {
+        let failed = self.take_error(&snapshot.error);
+        if let Some(expect) = self.expect.clone() {
+            let (id, done) = match &expect {
+                Expect::On(id) => (id, self.items.iter().any(|i| i.id == *id && i.enabled)),
+                Expect::Off(id) => (id, self.items.iter().any(|i| i.id == *id && !i.enabled)),
+                Expect::Gone(id) => (id, !self.items.iter().any(|i| i.id == *id)),
+            };
+            if done {
+                let name = self.name_of(id);
+                self.notice = match expect {
+                    Expect::On(_) => t_args("{} is on.", &[&name]),
+                    Expect::Off(_) => t_args("{} is off.", &[&name]),
+                    Expect::Gone(_) => t("The plugin was removed."),
+                };
+                self.expect = None;
+            }
+        } else if keep.is_some() && at.is_none() {
             self.notice = t("The plugin you were on is gone.");
+        }
+        if keep.is_some() && at.is_none() {
             self.step = Step::List;
         }
-        if let (Step::Reviewing(want), Some((id, permissions, revision))) = (&self.step, snapshot.approval) {
-            if *want == id {
-                self.step = Step::Allow { id, permissions, revision };
+        if let Step::Reviewing(want, _) = self.step.clone() {
+            let found = snapshot.approval.filter(|(id, _, _)| *id == want);
+            if let Some((id, permissions, revision)) = found {
+                let name = self.name_of(&id);
+                self.reset_question();
+                self.step = Step::Allow { id, name, permissions, revision };
                 self.notice.clear();
+            } else if failed {
+                self.step = Step::List;
             }
         }
-        self.take_error(&snapshot.error);
+    }
+
+    fn name_of(&self, id: &str) -> String {
+        self.items.iter().find(|i| i.id == id).map_or_else(|| id.to_string(), |i| i.name.clone())
+    }
+
+    /// Time passes: a review the facade does not prepare in time is given up. True when something drawn changed.
+    pub fn tick(&mut self) -> bool {
+        if let Step::Reviewing(_, since) = &self.step {
+            if since.elapsed() > REVIEW_WAIT {
+                self.step = Step::List;
+                self.notice = t("Chilpa did not answer. The plugin stays off.");
+                return true;
+            }
+        }
+        false
+    }
+
+    fn scroll(&mut self, input: Input) {
+        let jump = self.room.max(1);
+        match input {
+            Input::Up => self.offset = self.offset.saturating_sub(1),
+            Input::Down => self.offset += 1,
+            Input::PageUp => self.offset = self.offset.saturating_sub(jump),
+            Input::PageDown => self.offset += jump,
+            Input::Home => self.offset = 0,
+            Input::End => self.offset = usize::MAX / 2,
+            _ => {}
+        }
+    }
+
+    /// Whether the question was shown to its last line and has been on screen long enough for a yes to be meant.
+    fn armed(&self) -> bool {
+        self.seen_last && self.drawn_since.is_some_and(|since| since.elapsed() >= self.arm)
     }
 
     pub fn input(&mut self, input: Input) -> Request {
         match self.step.clone() {
             Step::Allow { id, revision, .. } => {
-                return match input {
-                    Input::Yes => {
+                match input {
+                    Input::Yes if self.armed() => {
                         self.step = Step::List;
-                        self.notice = t("Asked Chilpa to turn the plugin on.");
-                        Request::Enable { id, revision }
+                        self.expect = Some(Expect::On(id.clone()));
+                        self.notice = t("Waiting for Chilpa to turn the plugin on.");
+                        return Request::Enable { id, revision };
                     }
+                    Input::Yes => self.notice = t("Read all of what it asks first: Down scrolls."),
                     Input::No | Input::Esc => {
                         self.step = Step::List;
                         self.notice = t("The plugin stays off.");
-                        Request::Nothing
                     }
-                    _ => Request::Nothing,
-                };
+                    other => self.scroll(other),
+                }
+                return Request::Nothing;
             }
-            Step::ConfirmRemove(id) => {
-                return match input {
-                    Input::Yes => {
+            Step::ConfirmRemove { id, .. } => {
+                match input {
+                    Input::Yes if self.armed() => {
                         self.step = Step::List;
-                        self.notice = t("Asked Chilpa to remove the plugin.");
-                        Request::Uninstall(id)
+                        self.expect = Some(Expect::Gone(id.clone()));
+                        self.notice = t("Waiting for Chilpa to remove the plugin.");
+                        return Request::Uninstall(id);
                     }
+                    Input::Yes => self.notice = t("Read the question first."),
                     Input::No | Input::Esc => {
                         self.step = Step::List;
                         self.notice = t("The plugin stays.");
-                        Request::Nothing
                     }
-                    _ => Request::Nothing,
-                };
+                    _ => {}
+                }
+                return Request::Nothing;
             }
-            Step::Reviewing(_) => {
+            Step::Reviewing(..) => {
                 if matches!(input, Input::Esc | Input::No) {
                     self.step = Step::List;
+                    self.notice = t("The plugin stays off.");
                 }
                 return Request::Nothing;
             }
@@ -245,16 +376,18 @@ impl Model {
             Input::Toggle => {
                 let Some(item) = self.current().cloned() else { return Request::Nothing };
                 if item.enabled {
-                    self.notice = t("Asked Chilpa to turn the plugin off.");
+                    self.expect = Some(Expect::Off(item.id.clone()));
+                    self.notice = t("Waiting for Chilpa to turn the plugin off.");
                     return Request::Disable(item.id);
                 }
                 self.notice = t("Asking Chilpa what the plugin may do.");
-                self.step = Step::Reviewing(item.id.clone());
+                self.step = Step::Reviewing(item.id.clone(), Instant::now());
                 return Request::Review(item.id);
             }
             Input::Remove => {
                 if let Some(item) = self.current() {
-                    self.step = Step::ConfirmRemove(item.id.clone());
+                    self.step = Step::ConfirmRemove { id: item.id.clone(), name: item.name.clone() };
+                    self.reset_question();
                 }
             }
             Input::Yes | Input::No => {}
@@ -268,7 +401,37 @@ impl Model {
         t_args("{} installed, {} on", &[&self.count().to_string(), &on])
     }
 
-    /// The lines that fit in `height`, and the index of the cursor row among them.
+    /// The question in `width` columns and `height` rows, when one is open and its permissions are known. Calling it is drawing it: it records how far the listener has read and since when.
+    pub fn question(&mut self, width: usize, height: usize) -> Option<Question> {
+        let (head, body, foot) = match &self.step {
+            Step::Allow { id, name, permissions, .. } => (
+                t_args("Turn on \"{}\" ({})? It asks to be allowed to:", &[name, id]),
+                if permissions.is_empty() { vec![t("nothing")] } else { permissions.clone() },
+                true,
+            ),
+            Step::ConfirmRemove { id, name } => (t_args("Remove \"{}\" ({})?", &[name, id]), vec![], false),
+            _ => return None,
+        };
+        let width = width.max(8);
+        let head = wrap(&head, width);
+        let body: Vec<String> = body.iter().flat_map(|p| wrap(&format!("- {p}"), width)).collect();
+        let room = height.saturating_sub(head.len() + 1).max(1);
+        self.room = room;
+        let start = self.offset.min(body.len().saturating_sub(room));
+        self.offset = start;
+        self.seen_last = start + room >= body.len();
+        self.drawn_since.get_or_insert_with(Instant::now);
+        let foot = if !self.seen_last {
+            t("More below: Down scrolls. y and n wait until you have read it all.")
+        } else if foot {
+            t("Allow this and turn it on? y yes, n no")
+        } else {
+            t("y yes, n no")
+        };
+        Some(Question { head, body: body[start..(start + room).min(body.len())].to_vec(), foot })
+    }
+
+    /// The list lines that fit in `height`, and the index of the cursor row among them.
     pub fn lines(&mut self, height: usize) -> (Vec<Line>, Option<usize>) {
         self.room = height;
         let mut all = Vec::new();
@@ -288,33 +451,38 @@ impl Model {
             }
             all.push(Line::Row { selected, text: row, marks });
             if selected {
-                self.details(item, &mut all);
+                if !item.description.is_empty() {
+                    all.push(Line::Note(item.description.clone()));
+                }
+                all.push(Line::Heading(t("It asks to be allowed to:")));
+                if item.permissions.is_empty() {
+                    all.push(Line::Note(t("nothing")));
+                }
+                all.extend(item.permissions.iter().map(|p| Line::Note(p.clone())));
             }
         }
         let start = at.map_or(0, |a| a.saturating_sub(height.saturating_sub(1)).max(a.saturating_sub(height / 2)).min(all.len().saturating_sub(height)));
         let end = (start + height).min(all.len());
         (all[start..end].to_vec(), at.map(|a| a - start))
     }
+}
 
-    fn details(&self, item: &Item, all: &mut Vec<Line>) {
-        if !item.description.is_empty() {
-            all.push(Line::Note(item.description.clone()));
+/// `text` broken into lines of at most `width` columns, so nothing of it is cut.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    let mut used = 0;
+    for c in text.chars() {
+        let w = c.width().unwrap_or(0);
+        if used + w > width {
+            lines.push(String::new());
+            used = 0;
         }
-        let (title, list) = match &self.step {
-            Step::Allow { permissions, .. } => (t("Turning it on lets it:"), permissions),
-            _ => (t("It asks to be allowed to:"), &item.permissions),
-        };
-        all.push(Line::Heading(title));
-        if list.is_empty() {
-            all.push(Line::Note(t("nothing")));
+        if let Some(line) = lines.last_mut() {
+            line.push(c);
         }
-        all.extend(list.iter().map(|p| Line::Note(p.clone())));
-        match &self.step {
-            Step::Allow { .. } => all.push(Line::Heading(t("Allow this and turn it on? y yes, n no"))),
-            Step::ConfirmRemove(_) => all.push(Line::Heading(t("Remove this plugin? y yes, n no"))),
-            _ => {}
-        }
+        used += w;
     }
+    lines
 }
 
 #[cfg(test)]

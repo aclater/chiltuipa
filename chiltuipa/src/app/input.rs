@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 
 impl App {
     pub fn key(&mut self, event: KeyEvent) {
-        if self.plugins.is_some() && !self.plugins_passes(&event) {
-            return self.plugins_key(event);
+        if self.plugins.is_some() && !self.plugins_passes(&event) && self.plugins_key(event) {
+            return;
         }
         if self.command.is_some() {
             return self.type_command(event);

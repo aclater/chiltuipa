@@ -17,13 +17,13 @@ fn install() {
     let root = chilpa_api::Chilpa::plugins_dir();
     for (id, name, extra) in [
         ("app.example.first", "First\u{1b}[31m", r#",{"type":"network","domains":["example.org"]}"#),
-        ("app.example.second", "Second", ""),
+        ("app.example.second", "Second\u{202e}", ""),
     ] {
         std::fs::create_dir_all(root.join(id)).unwrap();
         let manifest = format!(
             r#"{{"id":"{id}","name":"{name}","version":"1.0.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{{"type":"register_source"}}{extra}]}}"#
         );
-        std::fs::write(root.join(id).join("manifest.json"), manifest.replace('\u{1b}', "\\u001b")).unwrap();
+        std::fs::write(root.join(id).join("manifest.json"), manifest.replace('\u{1b}', "\\u001b").replace('\u{202e}', "\\u202e")).unwrap();
     }
 }
 
@@ -44,7 +44,7 @@ fn the_page_lists_the_plugins_and_strips_control_characters() {
     let screen = settle(&mut app, 100, 30);
     assert!(screen.contains("Plugins") && screen.contains("2 installed"), "{screen}");
     assert!(screen.contains("First") && screen.contains("Second"), "{screen}");
-    assert!(!screen.contains('\u{1b}'), "an escape byte reached the screen");
+    assert!(!screen.contains('\u{1b}') && !screen.contains('\u{202e}'), "a control or bidi character reached the screen");
     assert!(screen.contains("[off]"), "{screen}");
 }
 
@@ -59,10 +59,31 @@ fn turning_on_shows_what_the_plugin_asks_and_no_leaves_it_off() {
     let screen = settle(&mut app, 100, 30);
     assert!(screen.contains("Allow this and turn it on?"), "{screen}");
     assert!(screen.contains("example.org"), "{screen}");
+    assert!(screen.contains("Turn on \"First[31m\" (app.example.first)?"), "{screen}");
     press(&mut app, KeyCode::Char('n'));
     let screen = settle(&mut app, 100, 30);
     assert!(screen.contains("The plugin stays off.") && screen.contains("[off]"), "{screen}");
     assert!(!app.plugins.as_ref().unwrap().asking());
+    assert!(!app.hints().contains(":q"));
+}
+
+#[test]
+fn a_yes_is_only_meant_once_the_question_was_on_screen_and_a_failing_plugin_is_not_reported_as_on() {
+    let _turn = turn();
+    install();
+    let mut app = app(true, false);
+    open(&mut app);
+    press(&mut app, KeyCode::Enter);
+    wait(&mut app, "the review", |a| a.plugins.as_ref().is_some_and(|p| p.allowing()));
+    // Queued before the question was drawn: nothing happens.
+    press(&mut app, KeyCode::Char('y'));
+    assert!(app.plugins.as_ref().unwrap().allowing());
+    settle(&mut app, 100, 30);
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    press(&mut app, KeyCode::Char('y'));
+    wait(&mut app, "an answer", |a| a.plugins.as_ref().is_some_and(|p| !p.notice.starts_with("Waiting")));
+    let screen = settle(&mut app, 100, 30);
+    assert!(!screen.contains("First is on.") && screen.contains("[off]"), "{screen}");
 }
 
 #[test]
@@ -74,9 +95,13 @@ fn removing_needs_a_second_yes_and_a_key_the_page_does_not_use_leaves_it_open() 
     press(&mut app, KeyCode::Char('x'));
     assert!(app.plugins.is_some());
     press(&mut app, KeyCode::Char('u'));
+    settle(&mut app, 100, 30);
     press(&mut app, KeyCode::Char('n'));
     assert_eq!(app.plugins.as_ref().unwrap().count(), 2);
     press(&mut app, KeyCode::Char('u'));
+    let screen = settle(&mut app, 100, 30);
+    assert!(screen.contains("Remove \"First[31m\" (app.example.first)?"), "{screen}");
+    std::thread::sleep(std::time::Duration::from_millis(400));
     press(&mut app, KeyCode::Char('y'));
     wait(&mut app, "one plugin removed", |a| a.plugins.as_ref().is_some_and(|p| p.count() == 1));
     press(&mut app, KeyCode::Esc);

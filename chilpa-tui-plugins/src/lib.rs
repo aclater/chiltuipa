@@ -7,7 +7,7 @@
 //! never rests on colour alone (on and off are words).
 
 use chilpa_plugins::{Input, Line, Model};
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line as Text, Span};
@@ -26,6 +26,7 @@ pub fn input(event: KeyEvent) -> Option<Input> {
     if event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) {
         return None;
     }
+    let press = event.kind == KeyEventKind::Press;
     Some(match event.code {
         KeyCode::Up | KeyCode::Char('k') => Input::Up,
         KeyCode::Down | KeyCode::Char('j') => Input::Down,
@@ -33,11 +34,11 @@ pub fn input(event: KeyEvent) -> Option<Input> {
         KeyCode::PageDown => Input::PageDown,
         KeyCode::Home => Input::Home,
         KeyCode::End => Input::End,
-        KeyCode::Enter | KeyCode::Char('e') => Input::Toggle,
-        KeyCode::Char('u') | KeyCode::Delete => Input::Remove,
-        KeyCode::Char('y') => Input::Yes,
-        KeyCode::Char('n') => Input::No,
-        KeyCode::Esc => Input::Esc,
+        KeyCode::Enter | KeyCode::Char('e') if press => Input::Toggle,
+        KeyCode::Char('u') | KeyCode::Delete if press => Input::Remove,
+        KeyCode::Char('y') if press => Input::Yes,
+        KeyCode::Char('n') if press => Input::No,
+        KeyCode::Esc if press => Input::Esc,
         _ => return None,
     })
 }
@@ -49,6 +50,15 @@ pub fn draw(frame: &mut Frame, area: Rect, model: &mut Model, looks: &Looks, fit
     let [head, list, said] = Layout::vertical([Constraint::Length(1), Constraint::Min(1), Constraint::Length(u16::from(!notice.is_empty()))]).areas(area);
     let summary = fit(&model.summary(), width.saturating_sub(1)).trim_end().to_string();
     frame.render_widget(Text::from(vec![Span::styled(format!(" {} ", chilpa_i18n::t("Plugins")), looks.accent), Span::styled(format!(" {summary}"), looks.dim)]), head);
+    if let Some(question) = model.question(width.saturating_sub(4), usize::from(list.height)) {
+        let mut rows: Vec<Text> = question.head.iter().map(|l| Text::styled(format!(" {}", fit(l, width.saturating_sub(2))), looks.accent)).collect();
+        rows.extend(question.body.iter().map(|l| Text::styled(format!("   {}", fit(l, width.saturating_sub(3))), looks.dim)));
+        rows.push(Text::styled(format!(" {}", fit(&question.foot, width.saturating_sub(2))), looks.accent));
+        frame.render_widget(Paragraph::new(rows), list);
+        frame.set_cursor_position((list.x + 1, list.y));
+        frame.render_widget(Text::styled(format!(" {notice}"), looks.accent), said);
+        return;
+    }
     let (lines, at) = model.lines(usize::from(list.height));
     let rows: Vec<Text> = lines
         .iter()
