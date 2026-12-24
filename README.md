@@ -22,11 +22,16 @@ A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github
 
 ## Install
 
-Download the file of your system from the [prerelease](https://github.com/aclater/chiltuipa/releases/tag/v0.1.0-demo.3), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only.
+On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build of every change that passed the checks, so `sudo dnf update` keeps chiltuipa current:
+
+    sudo dnf copr enable aclater/chiltuipa
+    sudo dnf install chiltuipa
+
+On other systems, download the file of your system from the [prerelease](https://github.com/aclater/chiltuipa/releases/tag/v0.1.0-demo.3), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only.
 
 | System | Command |
 | --- | --- |
-| Fedora 45 | `sudo dnf install ./chiltuipa-0.1.0-2.x86_64.rpm` |
+| Fedora 45 (without COPR) | `sudo dnf install ./chiltuipa-0.1.0-2.x86_64.rpm` |
 | Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.1.0-2_amd64.deb` |
 | Flatpak (any distribution) | `flatpak install --user ./io.github.aclater.Chiltuipa-0.1.0.x86_64.flatpak` |
 | Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.1.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
