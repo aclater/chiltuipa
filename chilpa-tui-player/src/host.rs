@@ -603,7 +603,7 @@ mod tests {
             seq: 2,
             change: Change::NowPlaying(Some(NowPlaying { item: ItemId(9), title: "t".into(), artist: "a".into(), album: "b".into(), duration_ms: 1 })),
         };
-        assert!(events_to_wire(&[good.clone()], &model).is_some());
+        assert!(events_to_wire(std::slice::from_ref(&good), &model).is_some());
         assert!(events_to_wire(&[good, bad], &model).is_none());
     }
 }
