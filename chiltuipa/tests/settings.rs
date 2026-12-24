@@ -102,3 +102,65 @@ fn a_button_asks_before_it_runs_and_escape_closes_the_page() {
     press(&mut app, KeyCode::Esc);
     assert!(app.settings.is_none());
 }
+
+#[test]
+fn an_unmapped_key_keeps_the_page_and_ctrl_c_twice_still_quits() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    open(&mut app);
+    for code in [KeyCode::Tab, KeyCode::F(5), KeyCode::Insert] {
+        press(&mut app, code);
+        assert!(app.settings.is_some(), "{code:?} dropped the page");
+    }
+    app.key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::ALT));
+    assert!(app.settings.is_some());
+    app.key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
+    app.key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
+    assert!(app.quit, "Ctrl+C twice did not quit with the page open");
+}
+
+#[test]
+fn space_and_backspace_change_nothing() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    open(&mut app);
+    let before = key(&app);
+    press(&mut app, KeyCode::Char(' '));
+    press(&mut app, KeyCode::Backspace);
+    let page = app.settings.as_ref().unwrap();
+    assert_eq!((page.mode(), page.notice.as_str()), (Mode::List, ""));
+    assert_eq!(key(&app), before);
+}
+
+#[test]
+fn turning_ratings_off_on_the_page_hides_the_stars_at_once() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    press(&mut app, KeyCode::Enter);
+    settle(&mut app, 80, 24);
+    typed(&mut app, "*3");
+    assert!(settle(&mut app, 80, 24).contains('\u{2605}'));
+    open(&mut app);
+    search(&mut app, "ratings");
+    assert_eq!(key(&app), "library.ratings");
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.settings.as_ref().unwrap().mode(), Mode::Ask, "a switch this wide asks first");
+    press(&mut app, KeyCode::Char('y'));
+    assert!(app.settings.as_ref().unwrap().notice.starts_with("Changed"), "{}", app.settings.as_ref().unwrap().notice);
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Esc);
+    assert!(app.settings.is_none());
+    assert!(!settle(&mut app, 80, 24).contains('\u{2605}'), "stars stayed on screen with ratings off");
+}
+
+#[test]
+fn a_long_value_leaves_the_title_room_at_40_columns_and_the_instruction_stays() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    open(&mut app);
+    search(&mut app, "gapless");
+    press(&mut app, KeyCode::Enter);
+    let screen = settle(&mut app, 40, 20);
+    assert!(screen.contains("Press y to") && screen.contains("any other key to leave it"), "{screen}");
+    assert!(screen.lines().any(|l| l.starts_with("> ") && l.chars().filter(|c| c.is_alphabetic()).count() >= 6), "{screen}");
+}

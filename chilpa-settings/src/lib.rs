@@ -51,17 +51,27 @@ pub enum Caution {
     /// The audio and playback sections: what the output does with the samples.
     Playback,
     Restart,
+    /// A switch that changes what the whole program shows or reaches.
+    Wide,
 }
 
 /// The sections whose settings touch what is heard, and the keys that only apply when Chilpa starts again.
-pub fn caution(section: &str, key: &str) -> Caution {
-    if matches!(key, "appearance.renderer" | "appearance.interfaceSize" | "appearance.gpu" | "appearance.gpuIdentity") {
+pub fn caution(section: &str, key: &str, description: &str) -> Caution {
+    let late = description.contains("next time Chilpa starts") || description.contains("restart");
+    if late || matches!(key, "appearance.renderer" | "appearance.interfaceSize" | "appearance.gpu" | "appearance.font") {
         Caution::Restart
+    } else if matches!(key, "library.ratings" | "library.protect" | "integrations.offline" | "integrations.proxy.enabled") {
+        Caution::Wide
     } else if matches!(section, "audio" | "playback") {
         Caution::Playback
     } else {
         Caution::None
     }
+}
+
+/// A shown-only row that holds a key, token or password: its value is never drawn.
+fn secret(key: &str, kind: Kind) -> bool {
+    kind == Kind::Fixed && [".key", ".token", ".secret", ".password"].iter().any(|end| key.ends_with(end))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,6 +83,8 @@ pub struct Entry {
     pub key: String,
     pub title: String,
     pub description: String,
+    /// The verb on the button ("Disconnect", "Clear"), or empty.
+    pub action: String,
     pub kind: Kind,
     pub caution: Caution,
     pub value: String,
@@ -87,6 +99,7 @@ impl Entry {
             Kind::Toggle => if self.value == "true" { t("On") } else { t("Off") },
             Kind::Slider => format!("{}%", self.value),
             Kind::Button => String::new(),
+            Kind::Fixed if secret(&self.key, self.kind) => if self.value.is_empty() { t("not set") } else { t("set") },
             Kind::Fixed if matches!(self.value.as_str(), "true" | "false") => if self.value == "true" { t("On") } else { t("Off") },
             _ => self.values.iter().position(|v| *v == self.value).and_then(|at| self.options.get(at).cloned()).unwrap_or_else(|| self.value.clone()),
         }
@@ -98,6 +111,7 @@ impl Entry {
             Caution::None => None,
             Caution::Playback => Some(t("This changes how playback or the output works and can change what you hear.")),
             Caution::Restart => Some(t("This takes effect the next time the program starts.")),
+            Caution::Wide => Some(t("This changes what the whole program shows or reaches.")),
         }
     }
 
@@ -106,6 +120,7 @@ impl Entry {
         match self.kind {
             Kind::Toggle => t("Enter switches it on or off."),
             Kind::Choice => t("Enter or Right: next choice. Left: previous choice."),
+            // The only slider at the pin is a percentage (wallpaper blur), 0 to 100.
             Kind::Slider => t("Left and Right change it by 5."),
             Kind::Button => t("Enter asks first, then runs it."),
             Kind::Fixed => t("This one is shown here and cannot be changed on this page."),
@@ -143,16 +158,18 @@ pub fn read_section(api: &mut Chilpa, id: &str) -> Vec<Entry> {
                     "button" => Kind::Button,
                     _ => Kind::Fixed,
                 };
+                let value = if secret(&row.key, kind) && !row.value.is_empty() { "set".into() } else { row.value.clone() };
                 entries.push(Entry {
                     section: section.id.into(),
                     place: format!("{} › {}", t(section.label), group),
                     group: group.clone(),
-                    caution: caution(section.id, &row.key),
+                    caution: caution(section.id, &row.key, &row.description),
                     key: row.key,
                     title: row.title,
                     description: row.description,
+                    action: row.action,
                     kind,
-                    value: row.value,
+                    value,
                     options: row.options,
                     values: row.values,
                 });
@@ -162,6 +179,9 @@ pub fn read_section(api: &mut Chilpa, id: &str) -> Vec<Entry> {
     }
     entries
 }
+
+/// The longest search text kept, in characters.
+const QUERY_MAX: usize = 80;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Input {
@@ -286,7 +306,7 @@ impl Model {
 
     fn type_query(&mut self, input: Input) -> Request {
         match input {
-            Input::Char(c) if !c.is_control() => self.query.push(c),
+            Input::Char(c) if !c.is_control() && self.query.chars().count() < QUERY_MAX => self.query.push(c),
             Input::Backspace => drop(self.query.pop()),
             Input::Enter => {
                 self.mode = Mode::List;
@@ -306,9 +326,9 @@ impl Model {
         let last = self.shown.len().saturating_sub(1);
         match input {
             Input::Up | Input::Char('k') => self.cursor = self.cursor.saturating_sub(1),
-            Input::Down | Input::Char('j') => self.cursor = (self.cursor + 1).min(last),
+            Input::Down | Input::Char('j') => self.cursor = self.cursor.saturating_add(1).min(last),
             Input::PageUp => self.cursor = self.cursor.saturating_sub(10),
-            Input::PageDown => self.cursor = (self.cursor + 10).min(last),
+            Input::PageDown => self.cursor = self.cursor.saturating_add(10).min(last),
             Input::Home => self.cursor = 0,
             Input::End => self.cursor = last,
             Input::Char('/') => self.mode = Mode::Search,
@@ -317,8 +337,8 @@ impl Model {
                 return Request::Search(String::new());
             }
             Input::Esc | Input::Char('q') => return Request::Close,
-            Input::Left | Input::Backspace => return self.change(-1),
-            Input::Right | Input::Enter | Input::Char(' ') => return self.change(1),
+            Input::Left => return self.change(-1),
+            Input::Right | Input::Enter => return self.change(1),
             _ => {}
         }
         Request::Nothing
@@ -335,8 +355,8 @@ impl Model {
             }
             Kind::Button if step < 0 => return Request::Nothing,
             Kind::Button => {
-                let note = Some(entry.description.clone()).filter(|d| !d.is_empty());
-                let text = t_args("Run \"{}\"? {} Press y to run it, any other key to cancel.", &[&title, &note.unwrap_or_default()]);
+                let verb = Some(entry.action.clone()).filter(|a| !a.is_empty()).unwrap_or_else(|| t("Run"));
+                let text = t_args("{} \"{}\"? Press y to run it, any other key to cancel. {}", &[&verb, &title, &entry.description]);
                 return self.ask(text, Request::Maintain { key });
             }
             Kind::Toggle => {
@@ -359,7 +379,7 @@ impl Model {
         match entry.warning() {
             None => request,
             Some(warning) => {
-                let text = t_args("Change \"{}\" to \"{}\"? {} Press y to change it, any other key to leave it.", &[&title, &said, &warning]);
+                let text = t_args("Change \"{}\" to \"{}\"? Press y to change it, any other key to leave it. {}", &[&title, &said, &warning]);
                 self.ask(text, request)
             }
         }
@@ -412,6 +432,16 @@ impl Model {
 
 #[cfg(test)]
 mod tests;
+
+/// The page's name in the header.
+pub fn title() -> String {
+    t("Settings")
+}
+
+/// What the list says when a search finds nothing.
+pub fn nothing_found() -> String {
+    t("No setting matches.")
+}
 
 /// What the header says when no search is typed.
 pub fn hint() -> String {

@@ -8,8 +8,9 @@ fn entry(section: &str, group: &str, key: &str, kind: Kind, value: &str, values:
         key: key.into(),
         title: key.into(),
         description: format!("what {key} does"),
+        action: String::new(),
         kind,
-        caution: caution(section, key),
+        caution: caution(section, key, ""),
         value: value.into(),
         options: values.iter().map(|v| v.to_uppercase()).collect(),
         values: values.iter().map(|v| v.to_string()).collect(),
@@ -146,4 +147,57 @@ fn every_kind_of_row_says_what_it_is_without_colour() {
     let (lines, _) = m.lines(20);
     let marks: Vec<&str> = lines.iter().filter_map(|l| if let Line::Row { marks, .. } = l { Some(marks.as_str()) } else { None }).collect();
     assert_eq!(marks, ["", "button", "playback", "playback", "restart", "", "fixed"]);
+}
+
+#[test]
+fn unmapped_keys_do_not_exist_here_but_space_and_backspace_change_nothing() {
+    let mut m = model();
+    assert_eq!(m.input(Input::Char(' ')), Request::Nothing);
+    assert_eq!(m.input(Input::Backspace), Request::Nothing);
+    assert_eq!(m.mode(), Mode::List);
+}
+
+#[test]
+fn the_wide_switches_ask_first_and_every_listed_key_is_in_the_schema() {
+    for key in ["library.ratings", "library.protect", "integrations.offline", "integrations.proxy.enabled", "appearance.renderer", "appearance.interfaceSize", "appearance.gpu", "appearance.font"] {
+        let known = chilpa_api::settings_schema::SECTIONS.iter().flat_map(|s| s.groups.iter()).flat_map(|g| g.settings.iter()).any(|s| s.key == key);
+        assert!(known, "{key} is not in the schema any more");
+    }
+    assert_eq!(caution("library", "library.ratings", ""), Caution::Wide);
+    assert_eq!(caution("appearance", "appearance.font", ""), Caution::Restart);
+    assert_eq!(caution("x", "some.other", "Takes effect the next time Chilpa starts."), Caution::Restart);
+    let mut m = Model::new(vec![entry("library", "Show", "library.ratings", Kind::Toggle, "true", &[])]);
+    assert_eq!(m.input(Input::Enter), Request::Nothing);
+    assert_eq!(m.mode(), Mode::Ask);
+    assert!(m.question().unwrap().contains("whole program"));
+}
+
+#[test]
+fn a_button_question_names_the_verb_and_the_instruction_comes_before_the_description() {
+    let mut m = Model::new(vec![Entry { action: "Disconnect".into(), ..entry("integrations", "Discogs", "integrations.discogs.account", Kind::Button, "", &[]) }]);
+    m.input(Input::Enter);
+    let q = m.question().unwrap();
+    assert!(q.starts_with("Disconnect \""), "{q}");
+    assert!(q.find("Press y").unwrap() < q.find("what integrations").unwrap());
+}
+
+#[test]
+fn the_search_text_has_a_limit() {
+    let mut m = model();
+    m.input(Input::Char('/'));
+    for _ in 0..500 {
+        m.input(Input::Char('a'));
+    }
+    assert_eq!(m.query().chars().count(), 80);
+}
+
+#[test]
+fn a_key_that_is_shown_only_is_never_drawn() {
+    let mut e = entry("integrations", "GNU FM", "integrations.gnufm.key", Kind::Fixed, "set", &[]);
+    assert_eq!(e.shown(), "set");
+    e.value = String::new();
+    assert_eq!(e.shown(), "not set");
+    let mut m = Model::new(vec![Entry { value: "set".into(), ..e }]);
+    let (lines, _) = m.lines(5);
+    assert!(lines.iter().all(|l| !format!("{l:?}").contains("hunter2")));
 }

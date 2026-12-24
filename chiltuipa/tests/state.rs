@@ -146,13 +146,13 @@ fn tabs_open_close_and_step_and_back_remembers_the_page() {
     app.run("nav.closeTab", &Value::Null);
     assert_eq!(app.tabs.visit(), first);
     app.run("nav.settings", &Value::Null);
-    assert_eq!(app.tabs.current().screen, chilpa_api::navigation::Screen::Settings);
+    // The settings page is the program's own: it opens over the tab and Escape closes it, back where it was.
+    assert!(app.settings.is_some());
     let screen = settle(&mut app, 80, 24);
-    assert!(screen.contains("not in the console version"), "{screen}");
-    app.run("nav.back", &Value::Null);
+    assert!(screen.contains("Settings"), "{screen}");
+    code(&mut app, KeyCode::Esc);
+    assert!(app.settings.is_none());
     assert_eq!(app.tabs.current().screen, chilpa_api::navigation::Screen::Albums);
-    app.run("nav.forward", &Value::Null);
-    assert_eq!(app.tabs.current().screen, chilpa_api::navigation::Screen::Settings);
 }
 
 #[test]

@@ -106,7 +106,7 @@ The rpm and deb version uses Chilpa's own data folder in place, so it shows the 
 
 ## What is missing
 
-Settings, playlists, folders, genres and translations are not there. Stars can be set, cleared and seen on a track; sorting and filtering by them are not there yet. It plays, searches, queues and shows covers; it is not a replacement for Chilpa.
+Playlists, folders, genres and translations are not there. Settings are: `:go settings` opens a page with every setting of Chilpa, searchable. Stars can be set, cleared and seen on a track; sorting and filtering by them are not there yet. It plays, searches, queues and shows covers; it is not a replacement for Chilpa.
 
 ## Made for everybody
 
