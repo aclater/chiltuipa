@@ -68,14 +68,31 @@ pub enum Action {
     /// Say the note.
     Say(Note),
     /// Say the note and play the same track again from `position_ms` (0 and anew for a live stream).
+    ///
+    /// The caller must report the track as playing again, with [`Event::Resumed`] (then
+    /// [`Event::Position`] as it goes on): until it does, the machine takes the play for ended and a
+    /// further failure is only said. Report a replay as `Resumed`, not `Started`: `Started` is a new
+    /// track and puts the place back to 0.
     Resume { note: Note, position_ms: u64 },
+}
+
+/// Where the play is, as far as the listener could tell.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Phase {
+    #[default]
+    Idle,
+    Playing,
+    Paused,
+    /// A start was asked for and not yet reported.
+    Restarting,
+    /// Stopped, finished or failed: only a new track brings it back.
+    Over,
 }
 
 /// The state: the track, its place, and when the automatic starts were made.
 #[derive(Debug, Default)]
 pub struct Machine {
-    track: bool,
-    playing: bool,
+    phase: Phase,
     live: bool,
     position_ms: u64,
     starts: Vec<u64>,
@@ -87,42 +104,49 @@ impl Machine {
         Machine::default()
     }
 
-    /// Takes one event. `now` is milliseconds on any steady clock; it only has to not run backwards.
+    /// Takes one event. `now` is milliseconds on any steady clock. A clock that goes backwards counts as
+    /// no time passed, which only makes a start less likely.
+    /// Report each thing that happens; see [`Action::Resume`] for what a start needs back.
     pub fn step(&mut self, now: u64, event: Event) -> Action {
         match event {
             Event::Started { live } => {
-                (self.track, self.playing, self.live, self.position_ms) = (true, true, live, 0);
+                (self.phase, self.live, self.position_ms) = (Phase::Playing, live, 0);
                 Action::Nothing
             }
             Event::Position { ms } => {
                 self.position_ms = ms;
                 Action::Nothing
             }
-            // Going on needs a track that was started: nothing sounds before that.
+            // Going on only follows a pause or an automatic start: a stray one after a stop or the end
+            // of the queue does not bring a track back.
             Event::Resumed => {
-                self.playing = self.track;
+                if matches!(self.phase, Phase::Paused | Phase::Restarting) {
+                    self.phase = Phase::Playing;
+                }
                 Action::Nothing
             }
             Event::Finished => {
-                self.playing = false;
+                self.phase = Phase::Over;
                 Action::Nothing
             }
             Event::Paused(source) => {
-                self.playing = false;
+                self.phase = Phase::Paused;
                 Action::Say(Note::Paused(source))
             }
             Event::Stopped(source) => {
-                self.playing = false;
+                self.phase = Phase::Over;
                 Action::Say(Note::Stopped(source))
             }
             Event::Failed { code, output_available } => {
-                let was_playing = std::mem::replace(&mut self.playing, false);
+                let was_playing = self.phase == Phase::Playing;
+                self.phase = Phase::Over;
                 self.starts.retain(|at| now.saturating_sub(*at) < WINDOW_MS);
                 let too_soon = self.starts.last().is_some_and(|at| now.saturating_sub(*at) < GUARD_MS);
                 if !was_playing || !output_available || too_soon || self.starts.len() >= MOST_IN_WINDOW {
                     return Action::Say(Note::Failed { code });
                 }
                 self.starts.push(now);
+                self.phase = Phase::Restarting;
                 let position_ms = if self.live { 0 } else { self.position_ms };
                 Action::Resume { note: Note::Restarting { code, live: self.live }, position_ms }
             }
@@ -170,7 +194,7 @@ mod tests {
         assert!(matches!(machine.step(20_000, failed(true)), Action::Resume { .. }));
         machine.step(20_500, Event::Resumed);
         assert_eq!(machine.step(29_999, failed(true)), said());
-        machine.step(30_000, Event::Resumed);
+        machine.step(30_000, Event::Started { live: false });
         assert!(matches!(machine.step(30_000, failed(true)), Action::Resume { .. }), "ten seconds after the first");
     }
 
@@ -183,9 +207,74 @@ mod tests {
             machine.step(at, Event::Resumed);
         }
         assert_eq!(machine.step(80_000, failed(true)), said());
-        machine.step(80_000, Event::Resumed);
+        machine.step(80_000, Event::Started { live: false });
         // The first of the three is more than five minutes back.
         assert!(matches!(machine.step(320_001, failed(true)), Action::Resume { .. }));
+    }
+
+    #[test]
+    fn the_limits_are_exact_to_the_millisecond() {
+        let mut machine = Machine::new();
+        playing_at(&mut machine, false, 5_000);
+        for at in [20_000, 40_000, 60_000] {
+            assert!(matches!(machine.step(at, failed(true)), Action::Resume { .. }));
+            machine.step(at, Event::Resumed);
+        }
+        // 10 s after the last start is the first moment a start is allowed again by the guard, and
+        // the window still holds three: the first of them leaves it at 320_000.
+        assert_eq!(machine.step(70_000, failed(true)), said());
+        machine.step(70_000, Event::Started { live: false });
+        assert_eq!(machine.step(319_999, failed(true)), said());
+        machine.step(319_999, Event::Started { live: false });
+        assert!(matches!(machine.step(320_000, failed(true)), Action::Resume { .. }));
+    }
+
+    #[test]
+    fn exactly_ten_seconds_after_a_start_is_allowed_and_a_millisecond_less_is_not() {
+        let mut machine = Machine::new();
+        playing_at(&mut machine, false, 5_000);
+        assert!(matches!(machine.step(1_000, failed(true)), Action::Resume { .. }));
+        machine.step(1_001, Event::Resumed);
+        assert_eq!(machine.step(10_999, failed(true)), said());
+        machine.step(10_999, Event::Started { live: false });
+        assert!(matches!(machine.step(11_000, failed(true)), Action::Resume { .. }));
+    }
+
+    #[test]
+    fn a_clock_that_goes_backwards_makes_a_start_less_likely_never_more() {
+        let mut machine = Machine::new();
+        playing_at(&mut machine, false, 5_000);
+        assert!(matches!(machine.step(50_000, failed(true)), Action::Resume { .. }));
+        machine.step(50_000, Event::Resumed);
+        assert_eq!(machine.step(10_000, failed(true)), said());
+    }
+
+    #[test]
+    fn a_start_that_is_not_reported_playing_again_leaves_the_next_failure_only_said() {
+        let mut machine = Machine::new();
+        playing_at(&mut machine, false, 5_000);
+        assert!(matches!(machine.step(20_000, failed(true)), Action::Resume { .. }));
+        assert_eq!(machine.step(40_000, failed(true)), said());
+    }
+
+    #[test]
+    fn a_replay_reported_as_started_begins_at_the_start_of_the_track() {
+        let mut machine = Machine::new();
+        playing_at(&mut machine, false, 83_000);
+        assert!(matches!(machine.step(20_000, failed(true)), Action::Resume { position_ms: 83_000, .. }));
+        machine.step(20_001, Event::Started { live: false });
+        assert!(matches!(machine.step(40_000, failed(true)), Action::Resume { position_ms: 0, .. }));
+    }
+
+    #[test]
+    fn a_stray_resume_after_a_stop_or_the_end_brings_nothing_back() {
+        for end in [Event::Stopped(Source::Key), Event::Finished] {
+            let mut machine = Machine::new();
+            playing_at(&mut machine, false, 1_000);
+            machine.step(5, end);
+            machine.step(6, Event::Resumed);
+            assert_eq!(machine.step(7, failed(true)), said());
+        }
     }
 
     #[test]
