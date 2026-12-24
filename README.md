@@ -107,7 +107,15 @@ Chiltuipa is being built to meet WCAG 2.1 AA (which also covers Section 508) and
 - **Today:** everything works from the keyboard alone, in three sets of keys, and without any colour (`NO_COLOR`), which a test checks.
 - **In progress ([#26](https://github.com/aclater/chiltuipa/issues/26)):** a plain mode in one column, a cursor a screen reader can follow, and tests in which a real screen reader, Orca, reads the program and its words are checked.
 
-It has not been tried with a screen reader yet. Do you use one? Say what gets in your way [in the accessibility issue](https://github.com/aclater/chiltuipa/issues/26).
+On 24 December a machine test ran Orca (a screen reader) in a container with a VTE terminal and checked what was spoken ([`docs/screen-reader-bench.md`](docs/screen-reader-bench.md)). It is not usable with a screen reader yet. The problems found:
+
+- Up, `j` and `k` in a list say nothing, and the cursor does not follow the selection ([#99](https://github.com/aclater/chiltuipa/issues/99)).
+- Lines and progress bars are read as "100 ─ characters" ([#100](https://github.com/aclater/chiltuipa/issues/100)).
+- The active tab is shown by colour only ([#101](https://github.com/aclater/chiltuipa/issues/101)).
+- The cursor is not on the selected row on the queue, album and search pages ([#102](https://github.com/aclater/chiltuipa/issues/102)).
+- Smaller ones: error wording, split words, the repeated status line ([#103](https://github.com/aclater/chiltuipa/issues/103)).
+
+Fixes are in progress. Only Orca was tried; braille displays and other screen readers were not. Do you use a screen reader? Say what gets in your way [in the accessibility issue](https://github.com/aclater/chiltuipa/issues/26).
 
 ## Built the way Chilpa is built
 
