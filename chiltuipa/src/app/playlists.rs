@@ -231,6 +231,7 @@ impl App {
         let owner = self.owner_of_playlist(id);
         let result = self.api.add_track_ids_to_playlist(id, ids);
         self.notice = match owner {
+            Some(_) if !result.rejected && result.added == 0 => self.say_n("{} track is already in {}", "{} tracks are already in {}", ids.len(), &[&name]),
             Some((name, origin)) => self.said_after_server_add(&name, &origin, result.added, result.rejected),
             None if result.rejected => self.say("{} cannot take these tracks", &[&name]),
             None if result.added == 0 => self.say_n("{} track is already in {}", "{} tracks are already in {}", ids.len(), &[&name]),
