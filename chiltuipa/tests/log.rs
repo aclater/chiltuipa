@@ -102,8 +102,10 @@ fn a_planted_pipe_is_refused_and_does_not_hang() {
 fn without_a_place_of_its_own_nothing_is_logged_to_the_temporary_folder() {
     let root = Scratch::new();
     refused(&root, &["--outputs"], &[], "--log FILE");
-    // TMPDIR is this folder: nothing was made in it.
-    assert!(std::fs::read_dir(&root.0).unwrap().next().is_none());
+    // TMPDIR is this folder: nothing was made in it. (Under coverage the program leaves its own
+    // profile data in its working folder, which is this one: that is not a log.)
+    let made: Vec<_> = std::fs::read_dir(&root.0).unwrap().map(|entry| entry.unwrap().file_name()).filter(|name| !name.to_string_lossy().ends_with(".profraw")).collect();
+    assert!(made.is_empty(), "{made:?}");
 }
 
 #[test]
