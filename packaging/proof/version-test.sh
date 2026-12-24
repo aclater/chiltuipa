@@ -29,4 +29,14 @@ if (cd "$dir/shallow" && sh -c '. "$1/version.sh"' x "$here") >/dev/null 2>&1; t
 else
     echo "ok:   a shallow clone is refused"
 fi
+# srpm.sh refuses a release tag that is not the commit count (it stops before rpmbuild)
+mkdir -p "$dir/r/packaging" "$dir/r/.copr"
+cp "$here/version.sh" "$dir/r/packaging/"; cp "$here/../.copr/srpm.sh" "$dir/r/.copr/"
+git add -A; git commit -q -m c5
+git tag v0.1.99
+out=$(sh .copr/srpm.sh "$dir/o" /nonexistent.spec 2>&1 || true)
+case $out in *"is not v0.1.5"*) echo "ok:   srpm.sh refuses the tag v0.1.99 on commit 5";; *) echo "FAIL: srpm.sh accepted a wrong tag: $out"; fail=1;; esac
+git tag -d v0.1.99 >/dev/null; git tag v0.1.5
+out=$(sh .copr/srpm.sh "$dir/o" /nonexistent.spec 2>&1 || true)
+case $out in *"is not v0.1"*) echo "FAIL: srpm.sh refused the right tag: $out"; fail=1;; *) echo "ok:   srpm.sh takes the tag v0.1.5 on commit 5";; esac
 if [ "$fail" = 0 ]; then echo "version.sh: all tests passed"; else echo "version.sh: tests failed"; exit 1; fi
