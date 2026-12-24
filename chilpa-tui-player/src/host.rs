@@ -350,10 +350,7 @@ impl<E: Engine> Core<E> {
     }
 
     fn frame(&mut self, id: u64, msg: Message) -> Option<(EndReason, bool)> {
-        let welcomed = match self.clients.get_mut(id) {
-            None => return None,
-            Some(c) => matches!(c.phase, Phase::Welcomed { .. }),
-        };
+        let welcomed = matches!(self.clients.get_mut(id)?.phase, Phase::Welcomed { .. });
         match (welcomed, msg) {
             (false, Message::Hello { protocol, .. }) => self.hello(id, protocol),
             (true, Message::Subscribe { .. }) => {
@@ -444,7 +441,7 @@ impl<E: Engine> Core<E> {
                 Err(_) => bad(),
             },
             Cmd::Shuffle { on } => player(&mut self.engine, PlayerCmd::Shuffle(on)),
-            Cmd::Repeat { mode } if mode == chilpa_remote::RepeatMode::Unknown => unsupported(),
+            Cmd::Repeat { mode: chilpa_remote::RepeatMode::Unknown } => unsupported(),
             Cmd::Repeat { mode } => player(&mut self.engine, PlayerCmd::Repeat(mode)),
             Cmd::Enqueue { tracks, at } => {
                 if tracks.is_empty() || tracks.len() > MAX_ENQUEUE {
