@@ -51,6 +51,7 @@ written as "in the next build" is on the main branch but not yet in a release.
 - [ ] Accessible: WCAG 2.1 AA (which also covers Section 508) and screen readers, tested with a real one ([#26](https://github.com/aclater/chiltuipa/issues/26))
 - [ ] New Chilpa versions supported within a day ([#31](https://github.com/aclater/chiltuipa/issues/31))
 - [ ] More tests with every feature: sound bit for bit, the library never damaged, libraries of 100,000 tracks ([#28](https://github.com/aclater/chiltuipa/issues/28), [#30](https://github.com/aclater/chiltuipa/issues/30))
+- [ ] The sound that is calculated is measured with audioproof in CI, against stored limits: DSD to PCM and the volume first, then sample-rate changes, equaliser, ReplayGain, surround ([#113](https://github.com/aclater/chiltuipa/issues/113))
 
 Chilpa has [its own roadmap](https://github.com/vicrodh/chilpa/blob/main/docs/roadmap.md).
 Where both plan the same thing, such as a daemon, a control API or controlling
