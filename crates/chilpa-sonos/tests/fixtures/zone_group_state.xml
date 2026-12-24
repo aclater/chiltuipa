@@ -1,0 +1,13 @@
+<ZoneGroupState>
+  <ZoneGroups>
+    <ZoneGroup Coordinator="RINCON_LIVING01400" ID="RINCON_LIVING01400:1">
+      <ZoneGroupMember UUID="RINCON_LIVING01400" Location="http://192.168.1.20:1400/xml/device_description.xml" ZoneName="Living Room" Icon="x-rincon-roomicon:living" Configuration="1" SoftwareVersion="16.1"/>
+      <ZoneGroupMember UUID="RINCON_KITCHEN01400" Location="http://192.168.1.21:1400/xml/device_description.xml" ZoneName="Kitchen" Icon="x-rincon-roomicon:kitchen" Configuration="1" SoftwareVersion="16.1"/>
+    </ZoneGroup>
+    <ZoneGroup Coordinator="RINCON_BEDL01400" ID="RINCON_BEDL01400:7">
+      <ZoneGroupMember UUID="RINCON_BEDL01400" Location="http://192.168.1.30:1400/xml/device_description.xml" ZoneName="Bedroom" Configuration="1" ChannelMapSet="RINCON_BEDL01400:LF,LF;RINCON_BEDR01400:RF,RF"/>
+      <ZoneGroupMember UUID="RINCON_BEDR01400" Location="http://192.168.1.31:1400/xml/device_description.xml" ZoneName="Bedroom" Configuration="1" Invisible="1" ChannelMapSet="RINCON_BEDL01400:LF,LF;RINCON_BEDR01400:RF,RF"/>
+    </ZoneGroup>
+  </ZoneGroups>
+  <VanishedDevices/>
+</ZoneGroupState>
