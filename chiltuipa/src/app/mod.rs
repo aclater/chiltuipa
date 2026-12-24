@@ -7,10 +7,6 @@
 use crate::art::Gallery;
 use crate::config::Config;
 use crate::editions::{self, Song};
-
-/// The part of a record that is its whole disc in one file.
-const WHOLE_DISC: usize = 1000;
-use crate::keys;
 use crate::term::Terminal;
 use chilpa_api::navigation::{Route, Screen, Tabs};
 use chilpa_api::format::clock;
@@ -18,10 +14,12 @@ use chilpa_api::{Chilpa, Filter, Marks, QueryWorker, Repeat, TrackEntry, VolumeV
 use serde_json::Value;
 mod actions;
 mod command;
+mod help;
 mod input;
 mod lists;
 mod state;
 
+pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
 
 use std::collections::HashMap;
@@ -32,6 +30,8 @@ use std::time::Instant;
 const KEYMAP: &str = "ui.keys.keymap";
 /// Rows read from the library at a time.
 const PAGE: usize = 128;
+/// The part of a record that is its whole disc in one file.
+const WHOLE_DISC: usize = 1000;
 
 type Loaded = (u64, Rows);
 
@@ -616,57 +616,6 @@ impl App {
         page.rows = Rows::Mixed(items);
         page.settle(1);
     }
-
-    // --- keys ------------------------------------------------------------
-
-    // --- lists -----------------------------------------------------------
-
-    /// The keys that matter on this page, for the line at the bottom. The
-    /// way to leave is on every one.
-    pub fn hints(&mut self) -> String {
-        let quit = format!("quit {} or :q", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
-        if self.sheet.is_some() {
-            return format!("↑↓ scroll · Esc close · {quit}");
-        }
-        if self.menu.is_some() {
-            return format!("↑↓ choose · Enter do it · Esc close · {quit}");
-        }
-        if self.queue.is_some() {
-            return format!("↑↓ move · Enter play · Esc back to the list · ? keys · {quit}");
-        }
-        let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
-        match self.tabs.current().screen {
-            Screen::Album => format!("↑↓ move · Enter play · Esc back · {search} search · ? keys · {quit}"),
-            Screen::Search => format!("↑↓ move · Enter open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
-            Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
-            _ => format!("Esc back · ? keys · {quit}"),
-        }
-    }
-
-    /// The keys as the facade has them now, the listener's own included.
-    fn show_keys(&mut self) {
-        let mut lines = Vec::new();
-        let mut group = String::new();
-        for row in key_rows(&self.api.keys_json()) {
-            // The mini player and the sidebar are other windows, and a link opens in the desktop: not here.
-            if row.id.starts_with("mini.") || NOT_HERE.contains(&row.id.as_str()) || (row.shown.is_empty() && row.command.is_empty()) {
-                continue;
-            }
-            if row.group != group {
-                group = row.group.clone();
-                lines.push((String::new(), group.clone()));
-            }
-            let mut said = row.label.clone();
-            if !row.command.is_empty() {
-                said = format!("{said}  {}", row.command);
-            }
-            if !self.every_key && !keys::plain_terminal_sends(&row.shown) {
-                said.push_str("  (this terminal cannot send the key)");
-            }
-            lines.push((keys::typed(&row.shown), said));
-        }
-        self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0 });
-    }
 }
 
 fn item(entry: TrackEntry, key: String) -> Item {
@@ -676,28 +625,3 @@ fn item(entry: TrackEntry, key: String) -> Item {
     }
 }
 
-/// Actions of the facade's table that this program does not have, and so does not list.
-pub const NOT_HERE: [&str; 3] = ["ui.sidebar", "ui.openLink", "ui.miniPlayer"];
-
-/// One line of the facade's table of keys.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct KeyRow {
-    pub group: String,
-    pub id: String,
-    pub label: String,
-    pub shown: String,
-    pub command: String,
-}
-
-pub fn key_rows(document: &str) -> Vec<KeyRow> {
-    let document: Value = serde_json::from_str(document).unwrap_or_default();
-    let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
-    ["col1", "col2", "col3"].iter()
-        .flat_map(|column| document[column].as_array().cloned().unwrap_or_default())
-        .flat_map(|group| {
-            let name = text(&group["label"]);
-            group["rows"].as_array().cloned().unwrap_or_default().into_iter()
-                .map(move |row| KeyRow { group: name.clone(), id: text(&row["id"]), label: text(&row["label"]), shown: text(&row["shortcut"]), command: text(&row["command"]) })
-        })
-        .collect()
-}
