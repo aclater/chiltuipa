@@ -12,6 +12,11 @@ All notable changes are documented here. The format follows
   works on a profile of its own that links to Chilpa's library, plugins and sign-ins and keeps its own
   queue, resume places and interface settings ([#56](https://github.com/aclater/chiltuipa/issues/56)).
 
+### Fixed
+
+- Two or more `--add` options in one start add every folder, one after the other, not only the
+  first (#44).
+
 ### Added
 
 - Contributing guide, security policy, architecture, test plan, release and dependency
