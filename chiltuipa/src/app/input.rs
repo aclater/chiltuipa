@@ -18,9 +18,6 @@ impl App {
         if self.command.is_some() {
             return self.type_command(event);
         }
-        if self.queue_edit_key(&event) {
-            return;
-        }
         let pending_z = std::mem::take(&mut self.pending_z);
         if self.rating_chord(&event) {
             return;
@@ -56,6 +53,7 @@ impl App {
                     self.notice = format!("Press Ctrl+C again to quit, or {} or :q", self.api.shortcut_shown("nav.quit"));
                 }
             }
+            Pressed::Pass if self.queue_edit_key(&event) => {}
             Pressed::Pass => self.extra_key(&event, pending_z),
         }
     }
