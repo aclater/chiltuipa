@@ -23,6 +23,8 @@ say "tools for the test (tmux)"
 case $kind in
   rpm) dnf -y -q install tmux diffutils >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
   deb) apt-get update -qq >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get -y -qq install tmux diffutils >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
+  tarrpm) dnf -y -q install tmux diffutils >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
+  tardeb) apt-get update -qq >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get -y -qq install tmux diffutils >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
   flatpak) dnf -y -q install tmux diffutils flatpak >/dev/null 2>&1 && ok "tmux and flatpak installed" || bad "tmux/flatpak" ;;
 esac
 rm -rf "$root"; mkdir -p "$root"
@@ -35,6 +37,14 @@ case $kind in
        rpm -ql chiltuipa; run="chiltuipa" ;;
   deb) apt-get -y install /pkg/chiltuipa_0.1.0-1_amd64.deb 2>&1 | tail -15; dpkg -s chiltuipa | grep -E '^(Status|Version|Depends)' && ok "deb installed" || bad "install"
        dpkg -L chiltuipa; run="chiltuipa" ;;
+  tarrpm) tar -xzf /pkg/chiltuipa-0.1.0-x86_64-linux.tar.gz -C /opt; run=/opt/chiltuipa-0.1.0-x86_64-linux/chiltuipa
+          echo "-- libraries missing before:"; ldd $run | grep "not found"
+          dnf -y -q install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs libgcc >/dev/null 2>&1
+          echo "-- libraries missing after installing them:"; ldd $run | grep "not found" || ok "all libraries found" ;;
+  tardeb) tar -xzf /pkg/chiltuipa-0.1.0-x86_64-linux.tar.gz -C /opt; run=/opt/chiltuipa-0.1.0-x86_64-linux/chiltuipa
+          echo "-- libraries missing before:"; ldd $run | grep "not found"
+          DEBIAN_FRONTEND=noninteractive apt-get -y -qq install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64 >/dev/null 2>&1
+          echo "-- libraries missing after installing them:"; ldd $run | grep "not found" || ok "all libraries found" ;;
   flatpak) flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
        flatpak install --user -y --noninteractive --bundle /pkg/io.github.aclater.Chiltuipa-0.1.0.x86_64.flatpak 2>&1 | tail -15
        flatpak info --user io.github.aclater.Chiltuipa | head -12 && ok "flatpak installed" || bad "install"
@@ -44,7 +54,7 @@ esac
 export TERM=xterm-256color
 
 say "version and probe"
-case $kind in flatpak) flatpak run io.github.aclater.Chiltuipa --version ;; *) chiltuipa --version ;; esac
+case $kind in flatpak) flatpak run io.github.aclater.Chiltuipa --version ;; *) ${run:-chiltuipa} --version ;; esac
 tmux -f /dev/null kill-server 2>/dev/null
 tmux -f /dev/null new-session -d -s probe -x 80 -y 24 "$run --probe > $root/probe.out 2>&1; echo done >> $root/probe.out; sleep 30"
 i=0; while ! grep -q '^done' "$root/probe.out" 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done
@@ -85,6 +95,7 @@ say "remove"
 case $kind in
   rpm) dnf -y remove chiltuipa 2>&1 | tail -5; rpm -q chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
   deb) apt-get -y purge chiltuipa 2>&1 | tail -3; apt-get -y autoremove --purge 2>&1 | tail -2; dpkg -s chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
+  tarrpm|tardeb) rm -rf /opt/chiltuipa-0.1.0-x86_64-linux; ok "removed (deleted the folder)" ;;
   flatpak) flatpak uninstall --user -y --noninteractive io.github.aclater.Chiltuipa 2>&1 | tail -5; flatpak list --user --app | grep -q Chiltuipa && bad "still installed" || ok "removed" ;;
 esac
 snapshot /tmp/after.txt
