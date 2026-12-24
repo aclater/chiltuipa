@@ -3,5 +3,6 @@
 //! window as its client come in later pull requests.
 
 pub mod engine;
+pub mod process;
 
 pub use engine::FacadeEngine;

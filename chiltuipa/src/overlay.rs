@@ -43,7 +43,7 @@ pub fn real_config_base() -> Option<&'static Path> {
 
 /// Moves the program onto its own configuration for this run. Call it before
 /// anything reads `chilpa_api`'s folders and before any thread starts.
-pub fn enter() -> Result<std::fs::File, String> {
+pub fn enter() -> Result<ProfileLock, String> {
     let (data, config) = (base("XDG_DATA_HOME", ".local/share").map_err(|e| e.to_string())?, base("XDG_CONFIG_HOME", ".config").map_err(|e| e.to_string())?);
     let root = data.join("chiltuipa").join("profile");
     // The lock first: a second program on this profile must not touch it.
@@ -54,12 +54,21 @@ pub fn enter() -> Result<std::fs::File, String> {
     Ok(lock)
 }
 
+/// The lock on the profile, as a guard that may be cloned: the last clone to go frees the lock.
+/// The player's listener keeps one while its socket exists and `main` keeps one until the facade has
+/// been dropped (which writes the queue), so a new player cannot start in between.
+#[derive(Clone, Debug)]
+#[allow(dead_code)] // held for its Drop only
+pub struct ProfileLock(std::sync::Arc<std::fs::File>);
+
+impl chilpa_remote::unix::HoldsProfileLock for ProfileLock {}
+
 /// What a second chiltuipa on one profile is told; it says nothing of Chilpa or a window.
 pub const ALREADY_RUNNING: &str = "Chiltuipa is already running in another terminal. Close it there with :q.";
 
 /// The lock on one profile folder: a flock, which needs no session bus and
 /// goes with the process, however it ends.
-pub fn lock_at(root: &Path) -> Result<std::fs::File, String> {
+pub fn lock_at(root: &Path) -> Result<ProfileLock, String> {
     private_dirs(root).map_err(|why| format!("chiltuipa: {} cannot be made: {why}", root.display()))?;
     let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(root.join("running"))
         .map_err(|why| format!("chiltuipa: its lock cannot be opened: {why}"))?;
@@ -68,7 +77,7 @@ pub fn lock_at(root: &Path) -> Result<std::fs::File, String> {
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
         return Err(ALREADY_RUNNING.into());
     }
-    Ok(file)
+    Ok(ProfileLock(std::sync::Arc::new(file)))
 }
 
 /// Folders only the user can read, as the profile holds sign-in settings.
@@ -314,6 +323,26 @@ pub fn gate(file: &Path) -> Gate {
         Some(0) => Gate::Go,
         Some(v) if v < SCHEMA_WE_NEED => Gate::TooOld(v),
         Some(_) => Gate::Go,
+    }
+}
+
+/// Looks at Chilpa's library before anything opens it. `Err` is the text to print before leaving with
+/// code 1; `Ok(true)` means the library was older and the user typed yes to upgrade it (only when
+/// `upgrade` is set: without it an older library is an `Err`, and nothing is asked).
+pub fn check_library(upgrade: bool) -> Result<bool, String> {
+    let Some(file) = existing_library() else { return Ok(false) };
+    match gate(&file) {
+        Gate::Go => Ok(false),
+        Gate::Unreadable => Err(format!("chiltuipa: Chilpa's library {} cannot be read (empty, cut short or not a library). Nothing was changed. Start Chilpa once, or restore the library from a backup.", file.display())),
+        Gate::TooNew(have) => Err(format!("chiltuipa: Chilpa's library is from a newer Chilpa (library version {have}; this chiltuipa understands up to {SCHEMA_WE_NEED}). Nothing was changed. Update chiltuipa.")),
+        Gate::TooOld(have) if !upgrade => Err(format!("chiltuipa: Chilpa's library is from an older Chilpa (library version {have}; this chiltuipa needs {SCHEMA_WE_NEED}).\nUpdate Chilpa, or run `chiltuipa --upgrade-library`: it asks first, Chilpa's own upgrade keeps a backup beside the library, and an older Chilpa cannot open the library afterwards.")),
+        Gate::TooOld(_) if chilpa_running() => Err("chiltuipa: Chilpa is running. Close it before the library is upgraded; nothing was changed.".into()),
+        Gate::TooOld(have) => {
+            println!("Chilpa's library is version {have}. chiltuipa will upgrade it to {SCHEMA_WE_NEED}; an older Chilpa cannot open it afterwards. Chilpa's own upgrade keeps a backup of the library beside it (library.db.before-upgrade). Type yes to go on:");
+            let mut answer = String::new();
+            let _ = std::io::stdin().read_line(&mut answer);
+            if answer.trim() == "yes" { Ok(true) } else { Err("Nothing was changed.".into()) }
+        }
     }
 }
 
