@@ -56,7 +56,17 @@ impl Drop for Pane<'_> {
 
 #[test]
 fn a_listener_rates_a_track_and_takes_the_rating_back() {
-    let root = std::env::temp_dir().join(format!("chiltuipa-stars-{}", std::process::id()));
+    rate_in(80);
+}
+
+/// The question must fit and come first at 40 columns.
+#[test]
+fn the_star_prompt_fits_in_forty_columns() {
+    rate_in(40);
+}
+
+fn rate_in(columns: u32) {
+    let root = std::env::temp_dir().join(format!("chiltuipa-stars-{}-{columns}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     common::library(&root.join("music"));
     let socket = root.join("tmux");
@@ -65,7 +75,7 @@ fn a_listener_rates_a_track_and_takes_the_rating_back() {
         "env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 XDG_CONFIG_HOME={0}/config XDG_DATA_HOME={0}/data XDG_CACHE_HOME={0}/cache TMPDIR={0} {1} --add {0}/music --output file:capture --log {0}/log; echo left with $?; sleep 60",
         root.display(), env!("CARGO_BIN_EXE_chiltuipa")
     );
-    let started = pane.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "chilpa", "-x", "80", "-y", "24", &command]);
+    let started = pane.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "chilpa", "-x", &columns.to_string(), "-y", "24", &command]);
     assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
     pane.wait("Morning Field");
     pane.keys(&["Enter"]);
@@ -77,7 +87,8 @@ fn a_listener_rates_a_track_and_takes_the_rating_back() {
     let cleared = pane.wait("Dew: Unrated");
     assert!(!cleared.contains('\u{2605}'), "{cleared}");
     pane.keys(&["*"]);
-    pane.wait("0 to 5 stars, Esc cancels");
+    let asked = pane.wait("0 to 5 stars, Esc cancels");
+    assert!(asked.lines().any(|line| line.trim() == "0 to 5 stars, Esc cancels"), "{asked}");
     pane.keys(&["Escape"]);
     let gone = pane.wait_gone("0 to 5 stars");
     assert!(gone.contains("1  Dew") && !gone.contains('\u{2605}'), "{gone}");

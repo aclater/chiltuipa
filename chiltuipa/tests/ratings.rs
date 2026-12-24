@@ -257,3 +257,21 @@ fn the_keys_line_names_the_star_key() {
     press(&mut app, "\n");
     assert!(screen(&mut app).contains("* 0-5 stars"));
 }
+
+#[test]
+fn the_prompt_comes_first_on_its_line_and_fits_in_40_columns() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    press(&mut app, "\n");
+    press(&mut app, "\n");
+    for width in [40u16, 80] {
+        let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, 24)).unwrap();
+        app.tick();
+        terminal.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
+        press(&mut app, "*");
+        terminal.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
+        let shown = common::text(terminal.backend());
+        assert!(shown.lines().any(|line| line.trim() == PROMPT), "{width}: {shown}");
+        press(&mut app, "\u{1b}");
+    }
+}

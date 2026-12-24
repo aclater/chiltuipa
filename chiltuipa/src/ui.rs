@@ -360,7 +360,12 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let state = [transport(app), app.playing_marks()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
     let rest = width.saturating_sub(state.width() + 2);
     let (last, style) = if trouble.is_empty() { (format!("{device} · {route}"), look.dim) } else { (trouble, look.bad) };
-    lines.push(Line::from(vec![Span::raw(state), Span::styled(format!("  {}", fit(&last, rest)), style)]));
+    if app.rating_waits() {
+        // A question that waits comes first and alone: the rest of the line gives way, so it fits in 40 columns.
+        lines.push(Line::styled(fit(&app.notice, width), look.accent.add_modifier(Modifier::BOLD)));
+    } else {
+        lines.push(Line::from(vec![Span::raw(state), Span::styled(format!("  {}", fit(&last, rest)), style)]));
+    }
     let at = lines.len().saturating_sub(1) as u16;
     frame.render_widget(Paragraph::new(lines), text);
     if app.rating_waits() {
