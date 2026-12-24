@@ -68,7 +68,7 @@ not in the list fails the check; it is not added to the list without a reason wr
 
 ## `serde`, `serde_json`, `base64` and `libc`, for `chilpa-remote`
 
-The protocol crate of #38 reads and writes JSON messages with `serde` (derive) and `serde_json`, and checks the cover pieces, which travel as base64 text, with `base64` 0.22. All three are in Chilpa's `Cargo.lock` (`base64` at 0.22.1, one of its two versions), so they add nothing to the patch. `libc` (0.2.189 in the lock, already there through other crates, Unix only) is used for the uid of the peer of a socket (`SO_PEERCRED` on Linux, `getpeereid` elsewhere), the effective uid of the process and the lock of the tests, which `std` does not offer on stable; it adds one line to the crate's entry in the lock and in the patch. The tests use `proptest`, as `chilpa-copies` does, so the patch adds nothing for them either.
+The protocol crate of #38 reads and writes JSON messages with `serde` (derive) and `serde_json`, and checks the cover pieces, which travel as base64 text, with `base64` 0.22. All three are in Chilpa's `Cargo.lock` (`base64` at 0.22.1, one of its two versions), so they add nothing to the patch. `libc` (0.2.189 in the lock, licence MIT OR Apache-2.0, already there through other crates, Unix only) is used for the uid of the peer of a socket (`SO_PEERCRED` on Linux, `getpeereid` elsewhere), the effective uid of the process and the lock of the tests, which `std` does not offer on stable; it adds one line to the crate's entry in the lock and in the patch. The tests use `proptest`, as `chilpa-copies` does, so the patch adds nothing for them either.
 
 ## `chilpa-tui-player`
 

@@ -231,7 +231,7 @@ impl Rig {
     pub fn start(engine: FakeEngine, tweak: impl FnOnce(&mut Config)) -> Rig {
         let runtime = Runtime::new();
         let paths = SocketPaths::new(Some(&runtime.0), "test").unwrap();
-        let listener = Listener::bind(&paths, Policy::current(), &Lock).unwrap();
+        let listener = Listener::bind(&paths, Policy::current(), Lock).unwrap();
         let mut cfg = Config::new("test", 5);
         tweak(&mut cfg);
         let host = Host::start(listener, engine.clone(), cfg).unwrap();

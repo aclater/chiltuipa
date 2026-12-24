@@ -250,6 +250,9 @@ const ACCEPT_BACKOFF_MIN: Duration = Duration::from_millis(100);
 const ACCEPT_BACKOFF_MAX: Duration = Duration::from_secs(5);
 /// How long the end waits for the accept thread (it is woken, so this is only a bound).
 const ACCEPT_JOIN: Duration = Duration::from_secs(2);
+/// How long the end takes at most to say goodbye to all windows, and the least each one gets.
+const FAREWELL: Duration = Duration::from_secs(1);
+const FAREWELL_LEAST: Duration = Duration::from_millis(50);
 
 /// Accepts until woken. No error ends it or the host: a stranger or an interrupted call is
 /// ignored, anything else (no free descriptors, no memory, a broken socket) is logged once,
@@ -343,10 +346,13 @@ impl<E: Engine> Core<E> {
         if accept.is_finished() {
             let _ = accept.join();
         }
+        // One bound for all windows together, so sixteen that do not read cannot add up; each
+        // still gets a moment, or the first one stuck would cost the others their farewell.
+        let until = Instant::now() + FAREWELL;
         for c in self.clients.drain() {
             if let Phase::Welcomed { writer, .. } = c.phase {
                 let _ = writer.send(Message::Shutdown { save });
-                writer.finish();
+                writer.finish_within(until.saturating_duration_since(Instant::now()).max(FAREWELL_LEAST));
             }
             let _ = c.stream.shutdown(std::net::Shutdown::Both);
         }

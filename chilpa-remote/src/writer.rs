@@ -8,11 +8,20 @@
 //!   caller can build it from an immutable copy of its state (an `Arc`) without touching the
 //!   command loop or the sound threads. It comes as an iterator of messages (`SnapshotBegin`,
 //!   `QueueChunk`..., `SnapshotEnd`), so a 50 000-entry queue is never one big buffer.
-//! - When the queue holds [`QUEUE_FRAMES`] entries and another arrives, the queue is dropped and
-//!   replaced by a fresh snapshot ("a slow client never slows the player"). Changes with a `seq`
-//!   not above the snapshot's are not written after it, so a window sees `seq` go up by one.
-//! - A client that stops reading is cut off after the write timeout; one that disconnects, also
-//!   in the middle of a snapshot, ends its thread at the next write.
+//! - When the queue holds [`QUEUE_FRAMES`] entries and another arrives, the `Change`, `QueueChunk`
+//!   and snapshot entries in it are dropped and one fresh snapshot is queued behind the rest
+//!   ("a slow client never slows the player"). Answers (`Done`, `Page`, `CoverChunk`), `Refused`
+//!   and `Shutdown` are kept, in order, because a snapshot does not carry them. If those alone
+//!   leave no room for the snapshot, the client is failed (`send` returns `Closed`, the connection
+//!   is shut down), so the memory bound holds. Changes with a `seq` not above the snapshot's are
+//!   not written after it, so a window sees `seq` go up by one.
+//! - A client that stops reading is cut off after the write timeout of one write. The timeout is
+//!   per write, so a peer that takes one byte every few seconds keeps its thread (and nothing else:
+//!   the queue stays bounded); the cap on clients is the host's, in `chilpa-tui-player`. One that
+//!   disconnects, also in the middle of a snapshot, ends its thread at the next write. The thread
+//!   shuts the connection down when it ends, but the descriptors stay open until the
+//!   [`ClientWriter`] is dropped or finished, so a caller polls [`ClientWriter::is_closed`] and
+//!   drops it.
 
 use std::collections::VecDeque;
 use std::io::{BufWriter, Write};
@@ -21,7 +30,7 @@ use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::frame::write_frame;
 use crate::message::Message;
@@ -34,7 +43,7 @@ pub const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 /// Builds a snapshot. Called on the writer thread, once per snapshot.
 pub type SnapshotFn = dyn Fn() -> Box<dyn Iterator<Item = Message> + Send> + Send + Sync;
 
-/// The queue is closed: the client is gone or was cut off.
+/// The queue is closed: the client is gone, was cut off, or was failed because replies filled its queue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Closed;
 
@@ -58,6 +67,7 @@ struct Shared {
     wake: Condvar,
     closed: AtomicBool,
     resyncs: AtomicU64,
+    failed: AtomicBool,
     snapshots: AtomicU64,
 }
 
@@ -95,6 +105,7 @@ impl ClientWriter {
             wake: Condvar::new(),
             closed: AtomicBool::new(false),
             resyncs: AtomicU64::new(0),
+            failed: AtomicBool::new(false),
             snapshots: AtomicU64::new(0),
         });
         let sh = Arc::clone(&shared);
@@ -125,7 +136,22 @@ impl ClientWriter {
         }
         let full = q.items.len() >= self.capacity;
         let out = if full {
-            q.items.clear();
+            // Only what a snapshot carries is dropped; answers and the end notice stay in order.
+            q.items.retain(|i| !item_droppable(i));
+            let reply = matches!(&item, Item::Msg(m) if !msg_droppable(m));
+            if q.items.len() + 1 + usize::from(reply) > self.capacity {
+                // Replies alone fill the queue: the memory bound holds by failing the client.
+                q.finishing = true;
+                self.shared.failed.store(true, Ordering::Release);
+                drop(q);
+                self.shared.closed.store(true, Ordering::Release);
+                let _ = self.stream.shutdown(Shutdown::Both);
+                self.shared.wake.notify_one();
+                return Err(Closed);
+            }
+            if reply {
+                q.items.push_back(item);
+            }
             q.items.push_back(Item::Snapshot);
             self.shared.resyncs.fetch_add(1, Ordering::Relaxed);
             Queued::Resync
@@ -153,14 +179,32 @@ impl ClientWriter {
         self.shared.snapshots.load(Ordering::Relaxed)
     }
 
-    /// Writes what is queued, then ends the thread and closes the connection.
-    pub fn finish(mut self) {
+    /// Writes what is queued, then ends the thread and closes the connection, but in no case
+    /// waits longer than `total` for all of it (the sum over every write, not one write). Returns
+    /// whether everything queued was written. When the time is up the connection is shut down,
+    /// so a write that waits fails at once, and the rest is dropped. It waits for the snapshot
+    /// function the caller gave if one is running, so build snapshots from an immutable copy.
+    /// Call it from a thread other than the command loop, or with a small `total` (the player
+    /// host passes its own bound).
+    pub fn finish_within(mut self, total: Duration) -> bool {
         lock(&self.shared.queue).finishing = true;
         self.shared.wake.notify_one();
+        let until = Instant::now() + total;
+        let mut clean = true;
         if let Some(t) = self.thread.take() {
+            while !t.is_finished() && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            if !t.is_finished() {
+                clean = false;
+                self.shared.closed.store(true, Ordering::Release);
+                let _ = self.stream.shutdown(Shutdown::Both);
+                self.shared.wake.notify_one();
+            }
             let _ = t.join();
         }
         let _ = self.stream.shutdown(Shutdown::Both);
+        clean && !self.shared.failed.load(Ordering::Acquire)
     }
 }
 
@@ -187,7 +231,7 @@ fn run(sh: &Shared, stream: UnixStream, snapshot: &SnapshotFn) {
     let mut out = BufWriter::with_capacity(64 * 1024, stream);
     let mut floor = 0u64;
     // A panic of the caller's snapshot function must end this client, not leave it attached and silent.
-    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<(), ()> {
+    let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<(), ()> {
         loop {
             let item = {
                 let mut q = lock(&sh.queue);
@@ -244,6 +288,22 @@ fn run(sh: &Shared, stream: UnixStream, snapshot: &SnapshotFn) {
             }
         }
     }));
+    if !matches!(ended, Ok(Ok(()))) {
+        sh.failed.store(true, Ordering::Release);
+    }
     sh.closed.store(true, Ordering::Release);
     let _ = out.get_ref().shutdown(Shutdown::Both);
+}
+
+/// What a resync may drop: the changes and snapshot pieces the next snapshot carries. Answers
+/// to requests (`Done`, `Page`, `CoverChunk`), `Refused`, `Shutdown` and the like are not.
+fn msg_droppable(m: &Message) -> bool {
+    matches!(m, Message::Change { .. } | Message::QueueChunk { .. } | Message::SnapshotBegin { .. } | Message::SnapshotEnd)
+}
+
+fn item_droppable(i: &Item) -> bool {
+    match i {
+        Item::Snapshot => true,
+        Item::Msg(m) => msg_droppable(m),
+    }
 }

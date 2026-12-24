@@ -20,7 +20,8 @@ over real sockets in a temporary folder.
 - An error of `accept` (no free descriptors, no memory, a broken socket) never ends the host or the music: it is logged once and tried again after a pause of 100 ms growing to 5 s. The end saves first and then wakes the accept thread through a pipe, not through the socket path, so a path that is gone (a logout clears the runtime directory) cannot hold it up; the wait for that thread is bounded (2 s).
 - A change that cannot be put on the wire is never skipped: every subscribed window gets a fresh snapshot instead, so `seq` has no gap.
 - After a command that starts playing (`Play`, `Toggle`, `Next`, `Previous`, `PlayFrom`) the engine is asked every 250 ms for 3 s, also while it still says stopped.
-- **Limits:** 16 windows (a 17th gets `Refused` and is closed), 200 commands a second for each (`RateLimited`
+- **Limits:** a connection has 5 seconds in all for its hello; a window that leaves 256 answers unread is closed;
+  16 windows (a 17th gets `Refused` and is closed), 200 commands a second for each (`RateLimited`
   beyond), a window that sends something that is not a message, or something other than `Hello` first, or
   nothing for 5 seconds, is closed and the host goes on. A window that does not read is the writer's
   problem (fresh snapshot or cut off) and slows nobody.
