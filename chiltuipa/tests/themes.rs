@@ -4,7 +4,7 @@
 mod common;
 
 use chiltuipa::app::App;
-use chiltuipa::ui::theme::{Theme, ALL};
+use chiltuipa::ui::theme::{palette, Theme, ALL};
 use common::{app, settle, turn};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::{backend::TestBackend, style::{Color, Modifier}};
@@ -34,14 +34,25 @@ fn the_words_are_the_same_in_every_theme_and_the_cells_follow_the_theme() {
         let screen = drawn(&mut app);
         let buffer = screen.backend().buffer();
         let cells: Vec<_> = buffer.content().iter().collect();
+        let wide_tail = |i: usize| i > 0 && cells[i - 1].symbol().chars().next().is_some_and(|c| unicode_width::UnicodeWidthChar::width(c) == Some(2));
         match theme {
             Theme::Terminal => assert!(cells.iter().all(|c| c.bg == Color::Reset), "no background of its own"),
             Theme::None => assert!(cells.iter().all(|c| c.fg == Color::Reset && c.bg == Color::Reset), "no color at all"),
-            _ => { let tail = |i: usize| i > 0 && cells[i - 1].symbol().chars().next().is_some_and(|c| unicode_width::UnicodeWidthChar::width(c) == Some(2));
-            let bare: Vec<_> = cells.iter().enumerate().filter(|(i, c)| c.bg == Color::Reset && !tail(*i)).map(|(i, c)| (i % 80, i / 80, c.symbol())).collect(); assert!(bare.is_empty(), "{theme:?} leaves {bare:?}") }
+            _ => {
+                let bare: Vec<_> = cells.iter().enumerate().filter(|(i, c)| c.bg == Color::Reset && !wide_tail(*i)).map(|(i, _)| (i % 80, i / 80)).collect();
+                assert!(bare.is_empty(), "{theme:?} leaves {bare:?}");
+            }
         }
-        let marked = cells.iter().any(|c| c.modifier.contains(Modifier::REVERSED) || c.bg != cells[0].bg || theme == Theme::Terminal);
-        assert!(marked || theme == Theme::None, "{theme:?}: the chosen row is marked");
+        // The chosen row: reversed in the two themes without a palette, accent background under the
+        // background color in the others. It is on some rows and not on all of them.
+        let chosen = |c: &ratatui::buffer::Cell| match palette(theme) {
+            None => c.modifier.contains(Modifier::REVERSED),
+            Some(p) => c.bg == rgb(p.accent) && c.fg == rgb(p.back),
+        };
+        let rows_with = |want: bool| (0..24usize).filter(|y| cells[y * 80..y * 80 + 80].iter().any(|c| chosen(c) == want && !c.symbol().trim().is_empty())).count();
+        assert!(rows_with(true) >= 1, "{theme:?}: no chosen row is marked");
+        assert!(rows_with(false) > rows_with(true), "{theme:?}: other rows must not carry the mark");
+        assert!(cells.iter().filter(|c| chosen(c)).all(|c| !c.symbol().is_empty()));
     }
 }
 
@@ -65,7 +76,12 @@ fn the_theme_command_sets_says_and_refuses() {
     assert!(settle(&mut app, 80, 24).contains("Theme: high-contrast"));
     press(&mut app, ":theme pink\n");
     assert_eq!(app.config.theme, Theme::HighContrast, "a bad name changes nothing");
-    assert!(settle(&mut app, 80, 24).contains("dark, light"));
+    let screen = settle(&mut app, 80, 24);
+    assert!(screen.contains("Unknown theme pink") && screen.contains("dark, light"), "{screen}");
     press(&mut app, "\u{1b}:theme\n");
     assert!(settle(&mut app, 80, 24).contains("Theme: high-contrast"));
+}
+
+fn rgb([r, g, b]: [u8; 3]) -> Color {
+    Color::Rgb(r, g, b)
 }

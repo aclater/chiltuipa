@@ -4,6 +4,8 @@
 //! 256-color terminal shows exactly the colors a true-color one does and the contrast measured in the
 //! tests is the contrast on the screen. A theme never carries a meaning alone: every state also has a
 //! sign or a word in the drawing, and `none` (also forced by `NO_COLOR`) uses bold, dim and reverse only.
+//! Not measured: the `terminal` theme (its 16 colors are the terminal's to choose) and the `dim`, `good`,
+//! `changed` and `bad` styles on the chosen row, which the own themes draw in the accent and background only.
 
 use super::{cube, Look};
 use crate::cells::Depth;
