@@ -9,7 +9,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 work=${WORK:-$repo/build}
 image=${1:-registry.fedoraproject.org/fedora:45}
 name=chiltuipa-flatpak-proof
-id=io.github.aclater.Chiltuipa
+id=io.github.chiltuipa.Chiltuipa
 . "$repo/packaging/version.sh"
 bundle=$FLATPAK_FILE
 root=/mnt/proofroot

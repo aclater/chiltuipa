@@ -1,6 +1,6 @@
 # Unofficial terminal frontend for Chilpa. Run it with:
-#   flatpak run io.github.aclater.Chiltuipa
-app-id: io.github.aclater.Chiltuipa
+#   flatpak run io.github.chiltuipa.Chiltuipa
+app-id: io.github.chiltuipa.Chiltuipa
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
@@ -41,14 +41,14 @@ modules:
     build-commands:
       - CHILTUIPA_COMMIT="$(cat _pkg/commit)" CHILTUIPA_VERSION="$(cat _pkg/version)" cargo build --locked --release -j "$FLATPAK_BUILDER_N_JOBS" -p chiltuipa
       - install -Dm755 /run/build/chiltuipa/target/release/chiltuipa /app/bin/chiltuipa
-      - install -Dm644 _pkg/LICENSE /app/share/licenses/io.github.aclater.Chiltuipa/LICENSE
-      - install -Dm644 _pkg/LICENSE.chilpa /app/share/licenses/io.github.aclater.Chiltuipa/LICENSE.chilpa
-      - install -Dm644 _pkg/THIRD-PARTY-LICENSES.txt /app/share/licenses/io.github.aclater.Chiltuipa/THIRD-PARTY-LICENSES.txt
-      - install -Dm644 _pkg/README.md /app/share/doc/io.github.aclater.Chiltuipa/README.md
-      - install -Dm644 _pkg/io.github.aclater.Chiltuipa.metainfo.xml /app/share/metainfo/io.github.aclater.Chiltuipa.metainfo.xml
-      - install -Dm644 _pkg/desktop/io.github.aclater.Chiltuipa.desktop /app/share/applications/io.github.aclater.Chiltuipa.desktop
-      - install -Dm644 _pkg/desktop/io.github.aclater.Chiltuipa.svg /app/share/icons/hicolor/scalable/apps/io.github.aclater.Chiltuipa.svg
-      - for s in 16 32 48 64 128 256; do install -Dm644 _pkg/desktop/icons/$s.png /app/share/icons/hicolor/${s}x${s}/apps/io.github.aclater.Chiltuipa.png; done
+      - install -Dm644 _pkg/LICENSE /app/share/licenses/io.github.chiltuipa.Chiltuipa/LICENSE
+      - install -Dm644 _pkg/LICENSE.chilpa /app/share/licenses/io.github.chiltuipa.Chiltuipa/LICENSE.chilpa
+      - install -Dm644 _pkg/THIRD-PARTY-LICENSES.txt /app/share/licenses/io.github.chiltuipa.Chiltuipa/THIRD-PARTY-LICENSES.txt
+      - install -Dm644 _pkg/README.md /app/share/doc/io.github.chiltuipa.Chiltuipa/README.md
+      - install -Dm644 _pkg/io.github.chiltuipa.Chiltuipa.metainfo.xml /app/share/metainfo/io.github.chiltuipa.Chiltuipa.metainfo.xml
+      - install -Dm644 _pkg/desktop/io.github.chiltuipa.Chiltuipa.desktop /app/share/applications/io.github.chiltuipa.Chiltuipa.desktop
+      - install -Dm644 _pkg/desktop/io.github.chiltuipa.Chiltuipa.svg /app/share/icons/hicolor/scalable/apps/io.github.chiltuipa.Chiltuipa.svg
+      - for s in 16 32 48 64 128 256; do install -Dm644 _pkg/desktop/icons/$s.png /app/share/icons/hicolor/${s}x${s}/apps/io.github.chiltuipa.Chiltuipa.png; done
     sources:
       - type: dir
         path: chilpa-src

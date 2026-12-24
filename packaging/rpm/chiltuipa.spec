@@ -25,8 +25,8 @@ Source1:        LICENSE
 Source2:        LICENSE.chilpa
 Source3:        THIRD-PARTY-LICENSES.txt
 Source4:        README.md
-Source5:        io.github.aclater.Chiltuipa.desktop
-Source6:        io.github.aclater.Chiltuipa.svg
+Source5:        io.github.chiltuipa.Chiltuipa.desktop
+Source6:        io.github.chiltuipa.Chiltuipa.svg
 Source7:        icon-16.png
 Source8:        icon-32.png
 Source9:        icon-48.png
@@ -84,26 +84,26 @@ cp "$(find "$CARGO_HOME/git/checkouts" -maxdepth 3 -name LICENSE -path '*/chilpa
 install -Dm755 %{SOURCE0} %{buildroot}%{_bindir}/chiltuipa
 install -Dm644 %{SOURCE4} %{buildroot}%{_docdir}/%{name}/README.md
 d=%{_sourcedir}
-for s in 16 32 48 64 128 256; do install -Dm644 $d/icon-$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/io.github.aclater.Chiltuipa.png; done
-install -Dm644 $d/io.github.aclater.Chiltuipa.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/io.github.aclater.Chiltuipa.svg
-install -Dm644 $d/io.github.aclater.Chiltuipa.desktop %{buildroot}%{_datadir}/applications/io.github.aclater.Chiltuipa.desktop
+for s in 16 32 48 64 128 256; do install -Dm644 $d/icon-$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/io.github.chiltuipa.Chiltuipa.png; done
+install -Dm644 $d/io.github.chiltuipa.Chiltuipa.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/io.github.chiltuipa.Chiltuipa.svg
+install -Dm644 $d/io.github.chiltuipa.Chiltuipa.desktop %{buildroot}%{_datadir}/applications/io.github.chiltuipa.Chiltuipa.desktop
 for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 %{_sourcedir}/$f %{buildroot}%{_licensedir}/%{name}/$f; done
 %else
 install -Dm755 %{_builddir}/target/release/chiltuipa %{buildroot}%{_bindir}/chiltuipa
 install -Dm644 README.md %{buildroot}%{_docdir}/%{name}/README.md
 d=packaging/desktop
-for s in 16 32 48 64 128 256; do install -Dm644 $d/icons/$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/io.github.aclater.Chiltuipa.png; done
-install -Dm644 $d/io.github.aclater.Chiltuipa.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/io.github.aclater.Chiltuipa.svg
-install -Dm644 $d/io.github.aclater.Chiltuipa.desktop %{buildroot}%{_datadir}/applications/io.github.aclater.Chiltuipa.desktop
+for s in 16 32 48 64 128 256; do install -Dm644 $d/icons/$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/io.github.chiltuipa.Chiltuipa.png; done
+install -Dm644 $d/io.github.chiltuipa.Chiltuipa.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/io.github.chiltuipa.Chiltuipa.svg
+install -Dm644 $d/io.github.chiltuipa.Chiltuipa.desktop %{buildroot}%{_datadir}/applications/io.github.chiltuipa.Chiltuipa.desktop
 for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 $f %{buildroot}%{_licensedir}/%{name}/$f; done
 %endif
 strip --strip-unneeded %{buildroot}%{_bindir}/chiltuipa
-desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.aclater.Chiltuipa.desktop
+desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.chiltuipa.Chiltuipa.desktop
 
 %files
 %{_bindir}/chiltuipa
-%{_datadir}/applications/io.github.aclater.Chiltuipa.desktop
-%{_datadir}/icons/hicolor/*/apps/io.github.aclater.Chiltuipa.*
+%{_datadir}/applications/io.github.chiltuipa.Chiltuipa.desktop
+%{_datadir}/icons/hicolor/*/apps/io.github.chiltuipa.Chiltuipa.*
 %doc %{_docdir}/%{name}/README.md
 %dir %{_licensedir}/%{name}
 %license %{_licensedir}/%{name}/LICENSE

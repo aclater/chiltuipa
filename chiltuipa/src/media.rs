@@ -15,7 +15,7 @@ pub const BUS_NAME: &str = "chiltuipa";
 /// What the lock screen and the media widget call the program.
 pub const IDENTITY: &str = "Chiltuipa";
 /// The desktop file the shell reads the icon from, without `.desktop`.
-pub const DESKTOP_ENTRY: &str = "io.github.aclater.Chiltuipa";
+pub const DESKTOP_ENTRY: &str = "io.github.chiltuipa.Chiltuipa";
 
 /// The longest title, artist or album told to the desktop, in characters.
 const TEXT_MAX: usize = 256;
