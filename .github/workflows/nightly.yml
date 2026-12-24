@@ -9,11 +9,17 @@ on:
     - cron: "37 2 * * *"  # daily, 02:37 UTC (odd minute)
   workflow_dispatch:
     inputs:
+      fuzz_seconds:
+        description: Seconds of fuzzing for each target
+        default: "1800"
       cases:
         description: Cases of every property test (PROPTEST_CASES)
         default: "5000"
   workflow_call:
     inputs:
+      fuzz_seconds:
+        type: string
+        default: "1800"
       cases:
         type: string
         default: "5000"
@@ -28,6 +34,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RUST_STABLE: 1.100.0
+  RUST_NIGHTLY: nightly-2026-12-20
   CARGO_INCREMENTAL: "0"
 
 jobs:
@@ -49,3 +56,46 @@ jobs:
         env:
           PROPTEST_CASES: ${{ inputs.cases || '5000' }}
         run: cargo test --locked -p chiltuipa --test deep_pure --test deep_app --test deep_cli
+
+  fuzz:
+    name: fuzz ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [keys, terminal_answers, config, ui_text, editions, picture, cover, command_line]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_NIGHTLY" --profile minimal --no-self-update && rustup default "$RUST_NIGHTLY"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          workspaces: fuzz -> target
+          prefix-key: v0-fuzz
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        with:
+          tool: cargo-fuzz@0.13.2
+      - name: Corpus of the earlier runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0 # zizmor: ignore[cache-poisoning] -- fuzz corpus only, publishes no release artifact
+        with:
+          path: ${{ runner.temp }}/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: |
+            fuzz-corpus-${{ matrix.target }}-
+      - name: Fuzz
+        env:
+          SECONDS_PER_TARGET: ${{ inputs.fuzz_seconds || '1800' }}
+          CORPUS_DIR: ${{ runner.temp }}/corpus
+          TARGET_NAME: ${{ matrix.target }}
+        run: .github/scripts/fuzz-run.sh "$SECONDS_PER_TARGET" "$TARGET_NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: failure()
+        with:
+          name: fuzz-artifacts-${{ matrix.target }}
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
+          retention-days: 30
