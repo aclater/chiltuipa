@@ -16,10 +16,12 @@
 
 mod fit;
 mod group;
+mod join;
 mod key;
 mod rank;
 
 pub use group::{group, pick};
+pub use join::{compilations, Part, Place, LEAST_PARTS};
 pub use key::{credit_key, title_key};
 pub use rank::{compare, Grade, Quality, Tier, FULL_SHARE};
 

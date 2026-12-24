@@ -120,7 +120,7 @@ required check yet: it reports, and a merge is not blocked by it until it is add
 - **On every ticked line**: it must say `(since <version>)`.
 - **For a release** (`.github/scripts/roadmap-release.sh VERSION PREVIOUS_TAG`, before anything is
   published): an issue on the roadmap that is closed needs its line ticked; a ticked line needs all
-  its issues closed; an issue named in a `feat(...)` commit subject since the previous tag needs a
+  its issues closed, except an issue written as `(part of [#26](https://github.com/aclater/chiltuipa/issues/26))` (several: `(part of [#2](link), [#3](link))`), which may stay open while the line is ticked (a malformed form fails); no line, ticked or not, may say "in review" or "next build"; an issue named in a `feat(...)` commit subject since the previous tag needs a
   roadmap line (a number that is a pull request, as squash merges write, is not an issue and is
   skipped); a line ticked since the previous tag must say `(since VERSION)`. The release stops and
   prints the lines that break a rule.

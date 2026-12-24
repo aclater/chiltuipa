@@ -10,7 +10,7 @@
 #       For a release: a closed issue on a roadmap line needs the line ticked; a ticked line
 #       needs all its issues closed; an issue named in a "feat(...)" subject since the last release
 #       needs a roadmap line; with --old (the roadmap of the last release) and --version, a line
-#       ticked since then must say "since V".
+#       ticked since then must say "since V". A ticked line may name an open issue only as "(part of [#n](link))". No line, ticked or not, may say "in review" or "next build".
 #   roadmap-check.sh notes   --roadmap FILE --old FILE
 #       Prints the lines ticked since the old roadmap, without the tick and the "since" text.
 #
@@ -76,15 +76,24 @@ release)
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         nclosed=0; nopen=0
+        # "(part of [#n](link))" on a ticked line: this line is a part of issue n, which may stay open.
+        parts=$(grep -oiE '\(part of \[#[0-9]+\]\(https?://[^] ()[]*\)(, \[#[0-9]+\]\(https?://[^] ()[]*\))*[,)]' <<< "$line" | grep -oE '\[#[0-9]+\]' | tr -d '[]#' || true)
+        if ticked "$line" && grep -qiE 'part of' <<< "$line" && [ "$(grep -oiE '\(part of \[#[0-9]+\]\(https?://[^] ()[]*\)(, \[#[0-9]+\]\(https?://[^] ()[]*\))*[,)]' <<< "$line" | wc -l)" -ne "$(grep -oiE 'part of' <<< "$line" | wc -l)" ]; then bad "\"part of\" must be written \"(part of [#n](link))\": $line"; fi
         for n in $(numbers "$line"); do
             all="$all $n"
             s=$(state_of "$n")
             [ -n "$s" ] || continue                       # not an issue (a label link, a pull request)
             if [ "$s" = closed ]; then nclosed=$((nclosed + 1)); else nopen=$((nopen + 1)); fi
-            if ticked "$line" && [ "$s" != closed ]; then bad "ticked, but #$n is $s: $line"; fi
+            if ticked "$line" && [ "$s" != closed ] && ! grep -qxF "$n" <<< "$parts"; then bad "ticked, but #$n is $s (a part of an open issue is written \"(part of [#$n](link))\"): $line"; fi
         done
         # A line with several issues is ticked when the last one is closed, not before.
         if ! ticked "$line" && [ $nclosed -gt 0 ] && [ $nopen -eq 0 ]; then bad "every issue on the line is closed, so the line must be ticked: $line"; fi
+    done <<< "$(lines "$roadmap")"
+    # A release leaves no line that says it is still waiting: "in review" or "next build" is a
+    # state between a merge and a release, and the release ends it.
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        if grep -qiE 'in[[:space:]]+review|next[[:space:]]+build' <<< "$line"; then bad "waits for a release that is made: $line"; fi
     done <<< "$(lines "$roadmap")"
     # A feature merged since the last release needs a line. Only numbers that are issues count:
     # a squash merge names its pull request in the subject.
