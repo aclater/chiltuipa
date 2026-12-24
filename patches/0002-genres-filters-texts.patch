@@ -1,0 +1,261 @@
+diff --git a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
+index 40380ab..dfe0a06 100644
+--- a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
++++ b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
+@@ -13141,3 +13141,24 @@ msgstr "„{}“ hat Änderungen, die nicht gespeichert wurden. Beim Öffnen die
+ 
+ msgid "“{}” saved"
+ msgstr "„{}“ gespeichert"
++
++msgid "Genres and saved filters"
++msgstr "Genres und gespeicherte Filter"
++
++msgid "No saved filters yet. Type :savefilter and a name."
++msgstr "Noch keine gespeicherten Filter. Gib :savefilter und einen Namen ein."
++
++msgid "No genres in the library yet."
++msgstr "Die Bibliothek enthält noch keine Genres."
++
++msgid "Only a saved query can be deleted."
++msgstr "Nur eine gespeicherte Abfrage kann gelöscht werden."
++
++msgid "No filter to save. Use :filter first."
++msgstr "Kein Filter zum Speichern. Benutze zuerst :filter."
++
++msgid "Saved filter “{}”"
++msgstr "Filter „{}“ gespeichert"
++
++msgid "↑↓ choose · Enter filter by it · d twice deletes a saved filter · Esc close"
++msgstr "↑↓ wählen · Enter danach filtern · zweimal d löscht einen gespeicherten Filter · Esc schließen"
+diff --git a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
+index 1089b64..f150291 100644
+--- a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
++++ b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
+@@ -13141,3 +13141,24 @@ msgstr "“{}” has changes that were not saved. They will get lost if you open
+ 
+ msgid "“{}” saved"
+ msgstr ""
++
++msgid "Genres and saved filters"
++msgstr ""
++
++msgid "No saved filters yet. Type :savefilter and a name."
++msgstr ""
++
++msgid "No genres in the library yet."
++msgstr ""
++
++msgid "Only a saved query can be deleted."
++msgstr ""
++
++msgid "No filter to save. Use :filter first."
++msgstr ""
++
++msgid "Saved filter “{}”"
++msgstr ""
++
++msgid "↑↓ choose · Enter filter by it · d twice deletes a saved filter · Esc close"
++msgstr ""
+diff --git a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
+index 5d023a8..a84cfd6 100644
+--- a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
++++ b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
+@@ -13141,3 +13141,24 @@ msgstr "“{}” tiene cambios sin guardar. Si abres este disco se pierden."
+ 
+ msgid "“{}” saved"
+ msgstr "«{}» guardada"
++
++msgid "Genres and saved filters"
++msgstr "Géneros y filtros guardados"
++
++msgid "No saved filters yet. Type :savefilter and a name."
++msgstr "Aún no hay filtros guardados. Escribe :savefilter y un nombre."
++
++msgid "No genres in the library yet."
++msgstr "La biblioteca aún no tiene géneros."
++
++msgid "Only a saved query can be deleted."
++msgstr "Solo se puede eliminar una consulta guardada."
++
++msgid "No filter to save. Use :filter first."
++msgstr "No hay ningún filtro que guardar. Usa primero :filter."
++
++msgid "Saved filter “{}”"
++msgstr "Filtro «{}» guardado"
++
++msgid "↑↓ choose · Enter filter by it · d twice deletes a saved filter · Esc close"
++msgstr "↑↓ elegir · Intro filtra por él · d dos veces elimina un filtro guardado · Esc cerrar"
+diff --git a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
+index ee3c73a..2910717 100644
+--- a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
++++ b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
+@@ -13141,3 +13141,24 @@ msgstr "« {} » contient des modifications non enregistrées. Si vous ouvre
+ 
+ msgid "“{}” saved"
+ msgstr "« {} » enregistrée"
++
++msgid "Genres and saved filters"
++msgstr "Genres et filtres enregistrés"
++
++msgid "No saved filters yet. Type :savefilter and a name."
++msgstr "Aucun filtre enregistré pour l’instant. Saisissez :savefilter et un nom."
++
++msgid "No genres in the library yet."
++msgstr "La bibliothèque n’a pas encore de genres."
++
++msgid "Only a saved query can be deleted."
++msgstr "Seule une requête enregistrée peut être supprimée."
++
++msgid "No filter to save. Use :filter first."
++msgstr "Aucun filtre à enregistrer. Utilisez d’abord :filter."
++
++msgid "Saved filter “{}”"
++msgstr "Filtre « {} » enregistré"
++
++msgid "↑↓ choose · Enter filter by it · d twice deletes a saved filter · Esc close"
++msgstr "↑↓ choisir · Entrée filtre par ce choix · d deux fois supprime un filtre enregistré · Échap fermer"
+diff --git a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
+index 210252a..70c7a79 100644
+--- a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
++++ b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
+@@ -13052,3 +13052,24 @@ msgstr "「{}」には保存されていない変更があります。このア
+ 
+ msgid "“{}” saved"
+ msgstr "「{}」を保存しました"
++
++msgid "Genres and saved filters"
++msgstr "ジャンルと保存したフィルター"
++
++msgid "No saved filters yet. Type :savefilter and a name."
++msgstr "保存したフィルターはまだありません。:savefilter に続けて名前を入力してください。"
++
++msgid "No genres in the library yet."
++msgstr "ライブラリにはまだジャンルがありません。"
++
++msgid "Only a saved query can be deleted."
++msgstr "削除できるのは保存したクエリだけです。"
++
++msgid "No filter to save. Use :filter first."
++msgstr "保存するフィルターがありません。先に :filter を使ってください。"
++
++msgid "Saved filter “{}”"
++msgstr "フィルター「{}」を保存しました"
++
++msgid "↑↓ choose · Enter filter by it · d twice deletes a saved filter · Esc close"
++msgstr "↑↓ 選択 · Enter でそれで絞り込み · d を2回押すと保存したフィルターを削除 · Esc 閉じる"
+diff --git a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
+index a199674..dffff24 100644
+--- a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
++++ b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
+@@ -13141,3 +13141,24 @@ msgstr "‘{}' heeft niet-opgeslagen wijzigingen. Als je dit album opent, gaan z
+ 
+ msgid "“{}” saved"
+ msgstr "“{}” opgeslagen"
++
++msgid "Genres and saved filters"
++msgstr "Genres en opgeslagen filters"
++
++msgid "No saved filters yet. Type :savefilter and a name."
++msgstr "Nog geen opgeslagen filters. Typ :savefilter en een naam."
++
++msgid "No genres in the library yet."
++msgstr "De bibliotheek heeft nog geen genres."
++
++msgid "Only a saved query can be deleted."
++msgstr "Alleen een opgeslagen zoekopdracht kan worden verwijderd."
++
++msgid "No filter to save. Use :filter first."
++msgstr "Geen filter om op te slaan. Gebruik eerst :filter."
++
++msgid "Saved filter “{}”"
++msgstr "Filter “{}” opgeslagen"
++
++msgid "↑↓ choose · Enter filter by it · d twice deletes a saved filter · Esc close"
++msgstr "↑↓ kiezen · Enter filtert erop · twee keer d verwijdert een opgeslagen filter · Esc sluiten"
+diff --git a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
+index 7c912ba..f9be418 100644
+--- a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
++++ b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
+@@ -13141,3 +13141,24 @@ msgstr "“{}” tem alterações não salvas. Se você abrir este disco, elas s
+ 
+ msgid "“{}” saved"
+ msgstr "“{}” salva"
++
++msgid "Genres and saved filters"
++msgstr "Gêneros e filtros salvos"
++
++msgid "No saved filters yet. Type :savefilter and a name."
++msgstr "Ainda não há filtros salvos. Digite :savefilter e um nome."
++
++msgid "No genres in the library yet."
++msgstr "A biblioteca ainda não tem gêneros."
++
++msgid "Only a saved query can be deleted."
++msgstr "Só é possível excluir uma consulta salva."
++
++msgid "No filter to save. Use :filter first."
++msgstr "Nenhum filtro para salvar. Use :filter primeiro."
++
++msgid "Saved filter “{}”"
++msgstr "Filtro “{}” salvo"
++
++msgid "↑↓ choose · Enter filter by it · d twice deletes a saved filter · Esc close"
++msgstr "↑↓ escolher · Enter filtra por ele · d duas vezes exclui um filtro salvo · Esc fechar"
+diff --git a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
+index abdbe1d..57f698b 100644
+--- a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
++++ b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
+@@ -13230,3 +13230,24 @@ msgstr "В «{}» есть несохранённые изменения. При
+ 
+ msgid "“{}” saved"
+ msgstr "«{}» сохранён"
++
++msgid "Genres and saved filters"
++msgstr "Жанры и сохранённые фильтры"
++
++msgid "No saved filters yet. Type :savefilter and a name."
++msgstr "Сохранённых фильтров пока нет. Введите :savefilter и имя."
++
++msgid "No genres in the library yet."
++msgstr "В медиатеке пока нет жанров."
++
++msgid "Only a saved query can be deleted."
++msgstr "Удалить можно только сохранённый запрос."
++
++msgid "No filter to save. Use :filter first."
++msgstr "Нет фильтра для сохранения. Сначала используйте :filter."
++
++msgid "Saved filter “{}”"
++msgstr "Фильтр «{}» сохранён"
++
++msgid "↑↓ choose · Enter filter by it · d twice deletes a saved filter · Esc close"
++msgstr "↑↓ выбрать · Enter фильтрует по нему · двойное d удаляет сохранённый фильтр · Esc закрыть"
+diff --git a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
+index 3ea0428..7bac995 100644
+--- a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
++++ b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
+@@ -13060,3 +13060,24 @@ msgstr "「{}」有未儲存的變更。開啟此紀錄將會遺失這些變更
+ 
+ msgid "“{}” saved"
+ msgstr "已儲存「{}」"
++
++msgid "Genres and saved filters"
++msgstr "曲風與已儲存的篩選條件"
++
++msgid "No saved filters yet. Type :savefilter and a name."
++msgstr "尚無已儲存的篩選條件。請輸入 :savefilter 與名稱。"
++
++msgid "No genres in the library yet."
++msgstr "資料庫尚無曲風。"
++
++msgid "Only a saved query can be deleted."
++msgstr "只能刪除已儲存的查詢。"
++
++msgid "No filter to save. Use :filter first."
++msgstr "沒有可儲存的篩選條件。請先使用 :filter。"
++
++msgid "Saved filter “{}”"
++msgstr "已儲存篩選條件「{}」"
++
++msgid "↑↓ choose · Enter filter by it · d twice deletes a saved filter · Esc close"
++msgstr "↑↓ 選擇 · Enter 以此篩選 · 連按兩次 d 刪除已儲存的篩選條件 · Esc 關閉"

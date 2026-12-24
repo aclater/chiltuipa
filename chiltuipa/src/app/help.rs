@@ -21,6 +21,9 @@ impl App {
         if self.sheet.is_some() {
             return format!("↑↓ scroll · Esc close · {quit}");
         }
+        if self.picker.is_some() {
+            return format!("{} · {quit}", self.api.t("↑↓ choose · Enter filter by it · d twice deletes a saved filter · Esc close"));
+        }
         if self.menu.is_some() {
             return format!("↑↓ choose · Enter do it · Esc close · {quit}");
         }

@@ -12,6 +12,7 @@ use chilpa_api::{Chilpa, Filter, Marks, QueryWorker, Repeat, VolumeView};
 mod actions;
 mod command;
 mod compilations;
+mod filters;
 mod focus;
 mod help;
 mod input;
@@ -21,6 +22,7 @@ mod screens;
 mod state;
 mod tick;
 
+pub use filters::{Entry as PickerEntry, Picker};
 pub use focus::Focus;
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
@@ -45,6 +47,8 @@ pub struct App {
     pub tabs: Tabs,
     pub pages: HashMap<u64, Page>,
     pub queue: Option<Page>,
+    /// The page of genres and saved filters, while it is open.
+    pub picker: Option<Picker>,
     pub lyrics: bool,
     /// The cover and nothing else: the immersive view.
     pub immersive: bool,
@@ -126,6 +130,7 @@ impl App {
             tabs,
             pages: HashMap::new(),
             queue: None,
+            picker: None,
             lyrics: false,
             immersive: false,
             command: None,

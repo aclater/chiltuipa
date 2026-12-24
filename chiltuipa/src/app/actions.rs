@@ -208,7 +208,7 @@ impl App {
         self.volume_seen = u64::MAX;
     }
 
-    fn apply_filter(&mut self, text: &str) {
+    pub(super) fn apply_filter(&mut self, text: &str) {
         let named = self.api.query_with_names(text);
         match chilpa_api::library_query::read(&named) {
             Err(why) => self.notice = why,

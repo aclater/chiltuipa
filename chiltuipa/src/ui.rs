@@ -1,7 +1,7 @@
 //! What is drawn. Text in the terminal's own colors, with the accent and the
 //! status colors of the theme chosen in Chilpa.
 
-use crate::app::{App, Item, Rows};
+use crate::app::{App, Item, PickerEntry, Rows};
 use crate::cells::Depth;
 use chilpa_api::format::clock;
 use chilpa_api::navigation::Screen;
@@ -102,7 +102,9 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         return immersive(frame, app, &look, area);
     }
     tabs(frame, app, &look, top);
-    if app.sheet.is_some() {
+    if app.picker.is_some() {
+        picker(frame, app, &look, body);
+    } else if app.sheet.is_some() {
         sheet(frame, app, &look, body);
     } else {
         page(frame, app, &look, body);
@@ -448,6 +450,34 @@ fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
         frame.render_widget(Clear, at);
         frame.render_widget(Paragraph::new(choices), at);
     }
+}
+
+/// The genres and saved filters: one line each, the chosen one marked with an arrow as well as the
+/// style, and the terminal cursor on it.
+fn picker(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
+    let title = app.picker_title();
+    let Some(picker) = &mut app.picker else { return };
+    let block = Block::new().borders(Borders::TOP).border_style(look.dim).title(format!(" {title} "));
+    let inside = block.inner(area);
+    frame.render_widget(block, area);
+    let height = usize::from(inside.height).max(1);
+    // Keep the chosen line on screen, and a heading above the first line of its group in view.
+    let above = if picker.cursor > 0 && matches!(picker.entries.get(picker.cursor - 1), Some(PickerEntry::Heading(_))) { 1 } else { 0 };
+    picker.top = picker.top.min(picker.cursor.saturating_sub(above)).max((picker.cursor + 1).saturating_sub(height));
+    let mut lines = Vec::new();
+    for (at, entry) in picker.entries.iter().enumerate().skip(picker.top).take(height) {
+        let text = entry.text();
+        let line = match entry {
+            PickerEntry::Heading(_) => Line::styled(fit(&text, inside.width.into()), look.accent.add_modifier(Modifier::BOLD)),
+            _ if at == picker.cursor => {
+                focus(frame, Rect::new(inside.x, inside.y + (at - picker.top) as u16, inside.width, 1));
+                Line::styled(fit(&format!("> {text}"), inside.width.into()), look.chosen)
+            }
+            _ => Line::raw(fit(&format!("  {text}"), inside.width.into())),
+        };
+        lines.push(line);
+    }
+    frame.render_widget(Paragraph::new(lines), inside);
 }
 
 #[cfg(test)]

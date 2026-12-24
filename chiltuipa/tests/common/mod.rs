@@ -84,7 +84,7 @@ pub fn library(root: &Path) {
     }
 }
 
-fn wav(path: &Path, seconds: u32, tags: &[(&str, &str)]) {
+pub fn wav(path: &Path, seconds: u32, tags: &[(&str, &str)]) {
     wav_as(path, seconds, 44_100, 16, tags);
 }
 
