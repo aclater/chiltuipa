@@ -33,6 +33,16 @@ const OWN_SETTINGS: &[&str] = &["ui.", "layout", "visualizer", "window.", "libra
 /// the program's own from then on, or the next start would undo them.
 const SEEDED_SETTINGS: &[&str] = &["output", "language", "album_sort", "last_folder"];
 
+/// The one `ui.` setting that is Chilpa's choice and not the program's: the
+/// sections of the home page. It follows Chilpa's settings file on every
+/// start, unless the program's own file holds a line for it that was not
+/// copied from Chilpa (a line put there by the user). The line last copied is
+/// remembered in a comment, so a copy is told from a line of the user's.
+const FOLLOWED_SETTING: &str = "ui.home.sections";
+
+/// The comment that remembers the line last copied from Chilpa.
+const COPIED: &str = "# chiltuipa copied from Chilpa: ";
+
 static REAL_CONFIG: OnceLock<PathBuf> = OnceLock::new();
 
 /// Where the program's own `chiltuipa/config` lives: the configuration base
@@ -119,11 +129,14 @@ fn seeded(key: &str) -> bool {
 }
 
 fn own_setting(key: &str) -> bool {
-    seeded(key) || OWN_SETTINGS.iter().any(|own| key == *own || (own.ends_with('.') && key.starts_with(own)))
+    key != FOLLOWED_SETTING && (seeded(key) || OWN_SETTINGS.iter().any(|own| key == *own || (own.ends_with('.') && key.starts_with(own))))
 }
 
 /// The program's settings file: Chilpa's, except the settings that are the
 /// program's own, which keep their last value here.
+///
+/// The home sections are the exception: Chilpa's choice, unless the user set
+/// one here (see `FOLLOWED_SETTING`).
 fn settings(real: &Path, own: &Path) -> io::Result<()> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
@@ -132,9 +145,22 @@ fn settings(real: &Path, own: &Path) -> io::Result<()> {
     let mine: BTreeMap<&str, &str> = ours.lines().filter(|l| l.contains('=') && own_setting(key_of(l))).map(|l| (key_of(l), l)).collect();
     let mut text = String::new();
     let mut seen: Vec<&str> = Vec::new();
+    // The home sections: Chilpa's line, unless the user put one here.
+    let own_line = ours.lines().find(|l| l.contains('=') && key_of(l) == FOLLOWED_SETTING).map(str::trim);
+    let copied = ours.lines().find_map(|l| l.strip_prefix(COPIED)).map(str::trim);
+    let own_wins = own_line.is_some_and(|l| Some(l) != copied);
+    let mut followed: Option<&str> = None;
     // Chilpa's file line by line, as it is (comments and lines this program does
     // not know stay), with its own keys taken from this program's copy.
     for line in theirs.lines() {
+        if line.contains('=') && key_of(line) == FOLLOWED_SETTING {
+            if !own_wins {
+                followed = Some(line.trim());
+                text.push_str(line);
+                text.push('\n');
+            }
+            continue;
+        }
         if line.contains('=') && own_setting(key_of(line)) {
             if let Some(own_line) = mine.get(key_of(line)) {
                 text.push_str(own_line);
@@ -149,6 +175,18 @@ fn settings(real: &Path, own: &Path) -> io::Result<()> {
         }
         text.push_str(line);
         text.push('\n');
+    }
+    match (own_wins, own_line, followed) {
+        (true, Some(line), _) => {
+            text.push_str(line);
+            text.push('\n');
+        }
+        (_, _, Some(line)) => {
+            text.push_str(COPIED);
+            text.push_str(line);
+            text.push('\n');
+        }
+        _ => {}
     }
     for (key, line) in &mine {
         if !seen.contains(key) {
@@ -233,6 +271,66 @@ mod tests {
         assert!(!text.contains("scanPolicies"), "a scan is not scheduled from here: {text}");
         // Chilpa's file is not touched.
         assert!(std::fs::read_to_string(&real).unwrap().contains("ui.tabs = [desktop]"));
+    }
+
+    /// The settings file the program works on after one start, from the text of
+    /// Chilpa's file and of its own (None: the file does not exist yet).
+    fn start_with(name: &str, chilpa: &str, own: Option<&str>) -> String {
+        let root = std::env::temp_dir().join(format!("chiltuipa-overlay-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let (real, ours) = (root.join("real.conf"), root.join("own.conf"));
+        std::fs::write(&real, chilpa).unwrap();
+        if let Some(text) = own {
+            std::fs::write(&ours, text).unwrap();
+        }
+        settings(&real, &ours).unwrap();
+        assert_eq!(std::fs::read_to_string(&real).unwrap(), chilpa, "Chilpa's file is never written");
+        std::fs::read_to_string(&ours).unwrap()
+    }
+
+    fn sections_in(text: &str) -> Vec<&str> {
+        text.lines().filter(|l| l.starts_with("ui.home.sections")).collect()
+    }
+
+    #[test]
+    fn the_home_sections_are_chilpas_choice_unless_the_own_file_sets_them() {
+        let desktop = "ui.home.sections = [{\"id\":\"mostPlayed\"}]\nui.tabs = [desktop]\n";
+        let mine = "ui.home.sections = [{\"id\":\"recentlyAdded\"}]\nui.tabs = [mine]\n";
+        // Chilpa's settings only: the choice comes over; the other ui. keys stay the program's own.
+        let text = start_with("sections-chilpa", desktop, None);
+        assert_eq!(sections_in(&text), ["ui.home.sections = [{\"id\":\"mostPlayed\"}]"], "{text}");
+        assert!(!text.contains("ui.tabs"), "{text}");
+        // The program's own file only: it stays.
+        let text = start_with("sections-own", "playback.volume = 1\n", Some(mine));
+        assert_eq!(sections_in(&text), ["ui.home.sections = [{\"id\":\"recentlyAdded\"}]"], "{text}");
+        // Both: the own value wins, also on the next starts.
+        let text = start_with("sections-both", desktop, Some(mine));
+        assert_eq!(sections_in(&text), ["ui.home.sections = [{\"id\":\"recentlyAdded\"}]"], "{text}");
+        let root = std::env::temp_dir().join(format!("chiltuipa-overlay-{}-sections-both", std::process::id()));
+        settings(&root.join("real.conf"), &root.join("own.conf")).unwrap();
+        assert_eq!(sections_in(&std::fs::read_to_string(root.join("own.conf")).unwrap()), ["ui.home.sections = [{\"id\":\"recentlyAdded\"}]"]);
+        // Neither: no line, the page uses its default.
+        let text = start_with("sections-neither", "playback.volume = 1\n", None);
+        assert!(sections_in(&text).is_empty(), "{text}");
+    }
+
+    #[test]
+    fn a_copied_choice_follows_chilpa_when_the_desktop_changes_it_and_goes_when_the_desktop_drops_it() {
+        let root = std::env::temp_dir().join(format!("chiltuipa-overlay-{}-sections-follow", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let (real, own) = (root.join("real.conf"), root.join("own.conf"));
+        for (chilpa, expected) in [
+            ("ui.home.sections = [1]\n", vec!["ui.home.sections = [1]"]),
+            ("ui.home.sections = [1]\n", vec!["ui.home.sections = [1]"]),
+            ("ui.home.sections = [2]\n", vec!["ui.home.sections = [2]"]),
+            ("playback.volume = 1\n", vec![]),
+        ] {
+            std::fs::write(&real, chilpa).unwrap();
+            settings(&real, &own).unwrap();
+            assert_eq!(sections_in(&std::fs::read_to_string(&own).unwrap()), expected);
+        }
     }
 }
 

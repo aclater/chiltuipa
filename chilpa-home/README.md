@@ -21,6 +21,10 @@ What it does not have: a recommendation section from a plugin as a call (Chilpa'
 - `Rows`, `AlbumCard`, `TrackCard`, `PlaylistCard`, `playlists(text)`: plain cards; `compose` gives the shelves to draw: sections turned off, empty, or not arrived yet are left out.
 - `View` (grid, columns, lines), `Views` (one per page, one key switches, text form `view.<page> = <view>`), `Start` (home, albums, the page left): the terminal frontend's own choices, kept in its own settings file.
 
+## Where the choice comes from
+
+The choice is Chilpa's: chiltuipa starts from the line `ui.home.sections` in Chilpa's settings file and shows what the desktop keeps, on every start. A line `ui.home.sections` that the user puts into chiltuipa's own settings file wins over it. Nothing is ever written into Chilpa's settings, and this program does not write the choice itself (the page only reads it). The line last copied is remembered in a comment line in chiltuipa's own file, which is how a copy is told from a line of the user's. Changes made in the desktop while chiltuipa runs show at the next start of chiltuipa.
+
 ## What it does not cover
 
 - Plugin shelves and "what your services recommend": no call in `chilpa-api` gives them. They are left out here instead of invented; if the pin moves and offers one, it is added then.
