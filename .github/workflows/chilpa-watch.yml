@@ -7,6 +7,8 @@
 name: chilpa-watch
 
 on:
+  push:  # TEMPORARY: test of this workflow from the branch
+    branches: [agent/ci-extra-gates]
   schedule:
     - cron: "17 5 * * *"  # daily
   workflow_dispatch:
@@ -46,7 +48,7 @@ jobs:
       - name: Build and test against the variant
         env:
           VARIANT: ${{ matrix.variant }}
-          FORCE_FAIL: ${{ inputs.force_fail || 'false' }}
+          FORCE_FAIL: ${{ inputs.force_fail || (github.event_name == 'push' && contains(github.event.head_commit.message, '[force-fail]')) }}  # TEMPORARY push part
         run: .github/scripts/chilpa-watch.sh "$VARIANT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
@@ -57,9 +59,24 @@ jobs:
             result/*.log
           retention-days: 7
 
+  roadmap:
+    name: roadmap entries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/roadmap-watch.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: result-roadmap
+          path: result/roadmap.state
+          retention-days: 7
+
   report:
     name: report
-    needs: variant
+    needs: [variant, roadmap]
     if: always() && needs.variant.result != 'cancelled'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -98,3 +115,26 @@ jobs:
               gh issue create --title "$title" --label chilpa-watch --body "$body"
             fi
           done
+      - name: Roadmap entries of Chilpa (control API, hive mode)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -s result/roadmap.state ] || { echo "no roadmap state this run"; exit 0; }
+          # No @-mentions and no owner/repo#N references in text we post.
+          state=$(sed -E 's/@/(at)/g; s/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#[0-9]+/(reference removed)/g' result/roadmap.state)
+          hash=$(printf '%s' "$state" | sha256sum | cut -c1-16)
+          title="Chilpa roadmap: control API and hive mode"
+          fence='```'
+          body=$(printf 'State of the two roadmap entries and of the docs pages about them in Chilpa main:\n\n%s\n%s\n%s\n\nRun: %s\n\n<!-- roadmap-state:%s -->\n' "$fence" "$state" "$fence" "$RUN_URL" "$hash")
+          n=$(gh issue list --label chilpa-watch --state all --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -z "$n" ]; then
+            gh issue create --title "$title" --label chilpa-watch --body "$(printf 'First state seen. Later changes are added as comments.\n\n%s' "$body")"
+            exit 0
+          fi
+          last=$(gh issue view "$n" --json body,comments --jq '[.body, (.comments[].body)] | map(capture("roadmap-state:(?<h>[0-9a-f]+)").h? // empty) | last // empty')
+          echo "last seen $last, now $hash"
+          if [ "$last" != "$hash" ]; then
+            gh issue comment "$n" --body "$(printf 'The state changed.\n\n%s' "$body")"
+          fi
