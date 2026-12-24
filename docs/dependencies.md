@@ -15,7 +15,7 @@ check:
     chilpa-api = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b", version = "0.1.5" }
 
 A commit, not a branch, so that a build is the same tomorrow and a change in Chilpa does not
-reach this project unseen. The commit is the one the demo packages were built against.
+reach this project unseen. The commit is the one the packages are built against.
 `deny.toml` allows exactly one git source, Chilpa's repository.
 
 ## The five `[patch.crates-io]` lines
