@@ -2,8 +2,14 @@
 # starts and ends in the sizes, colors and terminals people have, and writes
 # nothing a library's names could make into a command. The pseudo-terminal
 # tests are fast and run with every change; the terminal emulators on a
-# virtual display take longer and run with them too, and every night, when the
-# known faults are run as well.
+# virtual display take longer and run with them too. Every night the known
+# faults are run as well, and the night fails when one of them has been fixed
+# and its test still says it is broken.
+#
+# Job names are the checks to require: "terminals: pseudo-terminal tests",
+# "terminals: xterm (sixel)" and "terminals: VTE (xfce4-terminal)". The kitty and
+# foot jobs are not to be required: they depend on a graphics stack and on a
+# compositor with no screen.
 name: terminals
 
 on:
@@ -28,7 +34,7 @@ env:
 
 jobs:
   pseudo-terminal:
-    name: restore, matrix, escapes
+    name: "terminals: pseudo-terminal tests"
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -41,17 +47,40 @@ jobs:
         with:
           shared-key: terminals
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The feature makes the window panic on request, to see the terminal put back.
-      - run: cargo test --locked --no-fail-fast -p chiltuipa --features inject-panic --test terminal_restore --test terminal_matrix --test terminal_escapes
-      # What is known to be wrong stays written down as ignored tests; every
-      # night they are run, and they have to fail until the fault is fixed.
-      - name: known faults
-        if: github.event_name == 'schedule'
-        continue-on-error: true
-        run: cargo test --locked --no-fail-fast -p chiltuipa --features inject-panic --test terminal_restore --test terminal_matrix --test terminal_escapes -- --ignored
+      # The three test programs are built only with this feature, which also
+      # makes the window panic on request, to see the terminal put back. Without
+      # it cargo says so, and the job fails.
+      - run: cargo test --locked --no-fail-fast -p chiltuipa --features terminal-tests --test terminal_restore --test terminal_matrix --test terminal_escapes
+
+  known-faults:
+    name: "terminals: known faults"
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: terminals
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Every test that is ignored for a fault in the program has to fail. One
+      # that passes means the fault is fixed: remove its #[ignore].
+      - name: the ignored tests still fail
+        run: |
+          cargo test --locked --no-fail-fast -p chiltuipa --features terminal-tests --test terminal_restore --test terminal_matrix --test terminal_escapes -- --ignored 2>&1 | tee faults.log || true
+          grep -E '^test .* \.\.\. (FAILED|ok)$' faults.log
+          if grep -qE '^test .* \.\.\. ok$' faults.log; then
+            echo "::error::a known fault is fixed: remove the #[ignore] of the tests listed above as ok"
+            exit 1
+          fi
+          grep -qE '^test .* \.\.\. FAILED$' faults.log
 
   emulator:
-    name: ${{ matrix.name }}
+    name: "terminals: ${{ matrix.name }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     continue-on-error: ${{ matrix.experimental }}
@@ -59,10 +88,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: xterm with sixel, terminal: xterm, packages: "xterm xfonts-base", expect: 'terminal="XTerm\(.*Sixel pictures', experimental: false }
+          - { name: xterm (sixel), terminal: xterm, packages: "xterm xfonts-base", expect: 'terminal="XTerm\(.*Sixel pictures', experimental: false }
           - { name: VTE (xfce4-terminal), terminal: vte, packages: "xfce4-terminal dbus-x11", expect: 'terminal="VTE\(.*characters:', experimental: false }
-          - { name: kitty, terminal: kitty, packages: "kitty libgl1-mesa-dri", expect: 'terminal="kitty\(.*Kitty pictures', experimental: true }
-          - { name: foot (ended by SIGTERM), terminal: foot, packages: "foot cage", expect: 'terminal="foot\(.*Sixel pictures', experimental: true }
+          - { name: kitty (not required), terminal: kitty, packages: "kitty libgl1-mesa-dri", expect: 'terminal="kitty\(.*Kitty pictures', experimental: true }
+          - { name: foot (not required), terminal: foot, packages: "foot cage", expect: 'terminal="foot\(.*Sixel pictures', experimental: true }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -73,7 +102,7 @@ jobs:
           TERMINAL_PACKAGES: ${{ matrix.packages }}
         run: |
           # shellcheck disable=SC2086
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends xvfb xdotool bsdutils $TERMINAL_PACKAGES
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends xvfb xdotool $TERMINAL_PACKAGES
       - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
         with:

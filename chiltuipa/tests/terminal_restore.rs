@@ -14,7 +14,7 @@ fn started() -> Session {
     let mut session = Run::new().window().profile(Profile::KITTY).start();
     session.wait_log("first frame after", 60);
     // The signal handlers are set before the first frame; the loop is waiting.
-    std::thread::sleep(std::time::Duration::from_millis(300));
+    session.wait_screen("Nothing playing", 60);
     assert!(modes(&session.stream()).pushes > 0, "the keyboard protocol was never pushed:\n{}", session.text().escape_debug());
     session
 }
@@ -49,10 +49,9 @@ fn sigint_puts_the_terminal_back() {
     ended_by(libc::SIGINT);
 }
 
-/// Needs the build with the feature `inject-panic`, which makes the window
+/// Needs the build with the feature `terminal-tests`, which makes the window
 /// panic on its first frame when CHILTUIPA_PANIC is set, and exists nowhere
 /// else.
-#[cfg(feature = "inject-panic")]
 #[test]
 fn a_panic_puts_the_terminal_back() {
     let mut session = Run::new().window().profile(Profile::KITTY).env("CHILTUIPA_PANIC", "1").start();
@@ -73,7 +72,9 @@ struct Job {
 
 impl Job {
     fn start() -> Job {
-        let root = std::env::temp_dir().join(format!("chiltuipa-job-{}", std::process::id()));
+        static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let count = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!("chiltuipa-job-{}-{count}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let pane = Pane { socket: root.join("tmux") };
@@ -87,7 +88,6 @@ impl Job {
         pane.keys(&["-l", &command]);
         pane.keys(&["Enter"]);
         pane.wait("Nothing playing");
-        std::thread::sleep(std::time::Duration::from_millis(300));
         Job { pane, root }
     }
 
@@ -113,11 +113,10 @@ fn it_goes_on_after_a_stop_and_a_continue() {
     job.stop();
     job.pane.keys(&["-l", "fg"]);
     job.pane.keys(&["Enter"]);
-    std::thread::sleep(std::time::Duration::from_millis(500));
     job.pane.keys(&["-l", "?"]);
     job.pane.wait("Keyboard Shortcuts");
     job.pane.keys(&["Escape"]);
-    std::thread::sleep(std::time::Duration::from_millis(300));
+    job.pane.wait_gone("Keyboard Shortcuts");
     job.pane.keys(&["C-q"]);
     job.pane.wait("left with 0");
     assert_eq!(job.pane.flags(), "0|1|0", "the pane was not put back");

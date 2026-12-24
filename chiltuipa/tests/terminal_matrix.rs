@@ -9,85 +9,69 @@ mod pty;
 
 use pty::{colored, modes, Pane, Profile, Run, Session};
 use std::process::Command;
-use std::time::{Duration, Instant};
 
-/// Up to its first frame or its end, then a key, then the key that ends it.
-/// A size that is no size may end the window without a frame: that is
-/// allowed, a panic is not.
-fn try_out(mut session: Session, may_end_early: bool) -> Session {
-    let until = Instant::now() + Duration::from_secs(60);
-    while !session.log().contains("first frame after") && session.alive() {
-        assert!(Instant::now() < until, "no first frame:\n{}\n{}", session.text().escape_debug(), session.log());
-        std::thread::sleep(Duration::from_millis(25));
-    }
-    if session.alive() {
-        std::thread::sleep(Duration::from_millis(300));
-        session.send(b"?");
-        std::thread::sleep(Duration::from_millis(300));
-        session.send(b"\x1b");
-        std::thread::sleep(Duration::from_millis(300));
-        if session.alive() {
-            session.send(&[0x11]);
-        }
+/// Up to its first frame, which has `drawn` on the screen when a screen is
+/// given, then the keys that open and close the help when there is room for
+/// it, then the key that ends it. Ends with `code`; a panic is never allowed.
+fn try_out(mut session: Session, drawn: Option<&str>, help: bool, code: i32) -> Session {
+    if let Some(drawn) = drawn {
+        session.wait_screen(drawn, 60);
     } else {
-        assert!(may_end_early, "it ended without a frame:\n{}\n{}", session.text().escape_debug(), session.log());
+        session.wait_log("first frame after", 60);
     }
-    let status = session.wait_exit(30);
+    if help {
+        session.send(b"?");
+        session.wait_screen("Keyboard Shortcuts", 20);
+        session.send(b"\x1b");
+        // Escape and the next key are one key to a terminal until it is read.
+        session.wait_gone("Keyboard Shortcuts", 20);
+    }
+    let status = session.quit();
     let log = session.log();
     assert!(!log.contains("panicked"), "a panic:\n{log}");
-    assert!(status.code().is_some_and(|code| code == 0 || (may_end_early && code == 1)), "{status:?}\n{log}");
-    session.assert_restored_if_entered();
+    assert_eq!(status.code(), Some(code), "{status:?}\n{log}");
+    session.assert_restored();
     session
 }
 
 #[test]
 fn eighty_by_twentyfour() {
-    let session = try_out(Run::new().window().start(), false);
-    assert!(session.screen().contains("Nothing playing"), "{}", session.screen());
-}
-
-#[test]
-fn help_opens_at_a_screenful() {
-    let mut session = Run::new().window().start();
-    session.wait_screen("Nothing playing", 60);
-    session.send(b"?");
-    session.wait_screen("Keyboard Shortcuts", 20);
-    session.send(b"\x1b");
-    std::thread::sleep(Duration::from_millis(300));
-    assert!(session.quit().success());
-    session.assert_restored();
+    try_out(Run::new().window().start(), Some("Nothing playing"), true, 0);
 }
 
 #[test]
 fn a_large_terminal() {
-    try_out(Run::new().window().size(100, 300).start(), false);
+    let session = try_out(Run::new().window().size(100, 300).start(), Some("Nothing playing"), true, 0);
+    assert!(session.screen().lines().count() == 100, "{}", session.screen());
 }
 
 #[test]
 fn twenty_by_five() {
-    let session = try_out(Run::new().window().size(5, 20).start(), false);
-    assert!(session.screen().contains("chiltuipa needs 20x8"), "{}", session.screen());
+    try_out(Run::new().window().size(5, 20).start(), Some("chiltuipa needs 20x8"), false, 0);
 }
 
 #[test]
 fn one_by_one() {
-    try_out(Run::new().window().size(1, 1).start(), false);
+    try_out(Run::new().window().size(1, 1).start(), None, false, 0);
 }
 
 #[test]
 fn no_width() {
-    try_out(Run::new().window().size(24, 0).start(), true);
+    try_out(Run::new().window().size(24, 0).start(), None, false, ZERO);
 }
 
 #[test]
 fn no_height() {
-    try_out(Run::new().window().size(0, 80).start(), true);
+    try_out(Run::new().window().size(0, 80).start(), None, false, ZERO);
 }
 
 #[test]
 fn no_size_at_all() {
-    try_out(Run::new().window().size(0, 0).start(), true);
+    try_out(Run::new().window().size(0, 0).start(), None, false, ZERO);
 }
+
+/// What a window with no size ends with.
+const ZERO: i32 = 0;
 
 #[test]
 fn resized_through_every_size_while_it_runs() {
@@ -95,7 +79,7 @@ fn resized_through_every_size_while_it_runs() {
     session.wait_log("first frame after", 60);
     for (rows, cols) in [(5, 20), (1, 1), (24, 0), (0, 0), (50, 200), (24, 80)] {
         session.resize(rows, cols);
-        std::thread::sleep(Duration::from_millis(400));
+        session.drain();
         assert!(session.alive(), "gone at {cols}x{rows}:\n{}", session.log());
     }
     session.wait_screen("Nothing playing", 20);
@@ -106,32 +90,52 @@ fn resized_through_every_size_while_it_runs() {
 
 #[test]
 fn no_color_draws_no_color() {
-    let session = try_out(Run::new().window().env("NO_COLOR", "1").start(), false);
+    let session = try_out(Run::new().window().env("NO_COLOR", "1").start(), Some("Nothing playing"), true, 0);
     assert!(!colored(&session.stream()), "colors with NO_COLOR:\n{}", session.text().escape_debug());
 }
 
 #[test]
 fn a_dumb_terminal_gets_no_color() {
-    let session = try_out(Run::new().window().term("dumb").start(), false);
+    let session = try_out(Run::new().window().term("dumb").start(), Some("Nothing playing"), true, 0);
     assert!(!colored(&session.stream()), "colors on TERM=dumb:\n{}", session.text().escape_debug());
 }
 
 #[test]
 #[ignore = "fault: TERM=xterm-mono (a terminal with no colors) is drawn in 256 colors; only NO_COLOR, dumb and vt* are taken for no color"]
 fn a_monochrome_terminal_gets_no_color() {
-    let session = try_out(Run::new().window().term("xterm-mono").start(), false);
+    let session = try_out(Run::new().window().term("xterm-mono").start(), Some("Nothing playing"), true, 0);
     assert!(!colored(&session.stream()), "colors on TERM=xterm-mono:\n{}", session.text().escape_debug());
 }
 
 #[test]
 fn a_linux_console_starts() {
-    try_out(Run::new().window().term("linux").start(), false);
+    try_out(Run::new().window().term("linux").start(), Some("Nothing playing"), true, 0);
 }
 
 #[test]
 fn over_ssh_with_no_pictures() {
-    let session = try_out(Run::new().window().env("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22").env("SSH_TTY", "/dev/pts/0").start(), false);
+    let ssh = [("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22"), ("SSH_TTY", "/dev/pts/0")];
+    let mut run = Run::new().window();
+    for (key, value) in ssh {
+        run = run.env(key, value);
+    }
+    let session = try_out(run.start(), Some("Nothing playing"), true, 0);
+    assert!(session.screen().contains("Nothing playing"));
+    // Nothing was sent that only a picture terminal takes: a picture.
     assert!(!session.text().contains("\x1b_Ga=T"), "a picture sent to a terminal that cannot show one");
+}
+
+/// Far away, pictures are asked to be packed. The same terminal near by is
+/// not asked, so the test fails when the program stops looking for ssh.
+#[test]
+fn over_ssh_pictures_are_packed_and_not_near_by() {
+    let asked = |run: Run| {
+        let mut session = run.args(&["--probe"]).start();
+        session.wait_exit(30);
+        session.text().contains("\x1b_Gi=32,")
+    };
+    assert!(asked(Run::new().profile(Profile::KITTY).env("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22")), "no compressed query over ssh");
+    assert!(!asked(Run::new().profile(Profile::KITTY)), "a compressed query without ssh");
 }
 
 /// What `--probe` says in a terminal, and what it left on the screen.
@@ -173,6 +177,10 @@ fn probe_in_vte() {
 
 #[test]
 fn probe_over_ssh_with_nothing_to_show_pictures() {
+    // A terminal that does show pictures, reached over ssh, with its answers: still pictures.
+    let said = probe(Run::new().profile(Profile::KITTY).env("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22"));
+    assert!(said.contains("Kitty pictures"), "{said}");
+    // One that does not, over ssh: characters.
     let said = probe(Run::new().env("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22"));
     assert!(said.contains("characters: Quadrants in Indexed color") && !said.contains("pictures"), "{said}");
 }

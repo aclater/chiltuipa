@@ -6,7 +6,7 @@
 # Usage: terminal-session.sh xterm|vte|kitty|foot PATTERN CHILTUIPA
 # PATTERN is a regular expression the program's line about the terminal has to
 # match. X11 terminals are ended with Ctrl+Q typed into them; the Wayland one
-# has no way to type from outside and is ended with SIGTERM.
+# has no way to type from outside and is ended with SIGTERM once it has drawn.
 set -euo pipefail
 name=$1
 expect=$2
@@ -27,13 +27,19 @@ stty -g > termios.before
 "$bin" --probe > /dev/tty
 echo $? > probe.status
 stty -g > termios.probe
-if [ -n "${NO_KEYS:-}" ]; then
-    timeout --preserve-status -s TERM 8 "$bin" --output file:capture --log "$work/log"
-else
-    "$bin" --output file:capture --log "$work/log"
-fi
+"$bin" --output file:capture --log "$work/log"
 echo $? > status
 stty -g > termios.after
+# Which modes the terminal has now, asked of it (DECRQM): 1 is set, 2 is reset.
+saved=$(stty -g)
+stty raw -echo
+printf '\033[?1049$p\033[?25$p\033[?2004$p' > /dev/tty
+: > modes.txt
+for _ in 1 2 3; do
+    IFS= read -r -s -t 3 -d y reply < /dev/tty || break
+    printf '%s\n' "${reply#*\[}" >> modes.txt
+done
+stty "$saved"
 touch done
 INNER
 chmod +x "$work/inner.sh"
@@ -50,7 +56,7 @@ case $name in
         ;;
     kitty)
         class=kitty
-        cmd=(kitty --config NONE -o confirm_os_window_close=0 "$work/inner.sh" "$work" "$bin")
+        cmd=(kitty --config NONE -o confirm_os_window_close=0 -o allow_remote_control=socket-only --listen-on "unix:$work/kitty.sock" "$work/inner.sh" "$work" "$bin")
         ;;
     foot)
         export NO_KEYS=1
@@ -78,9 +84,15 @@ wait_for() {
     done
 }
 
-if [ -z "${NO_KEYS:-}" ]; then
-    if wait_for "grep -q 'first frame after' '$work/log' 2> /dev/null" 90; then
-        sleep 1
+if wait_for "grep -q 'first frame after' '$work/log' 2> /dev/null" 90; then
+    sleep 1
+    if [ "$name" = kitty ]; then
+        kitten @ --to "unix:$work/kitty.sock" get-text > "$work/screen.txt" 2>&1 || true
+    fi
+    if [ -n "${NO_KEYS:-}" ]; then
+        # No keys to type from outside a Wayland compositor: the same end as a closed terminal.
+        pkill -TERM -f "$bin --output" || true
+    else
         window=$(xdotool search --sync --onlyvisible --class "$class" | head -n 1)
         xdotool windowfocus --sync "$window" || true
         xdotool key --clearmodifiers ctrl+q
@@ -109,5 +121,11 @@ before=$(cat "$work/termios.before" 2> /dev/null)
 [ "$before" = "$(cat "$work/termios.probe" 2> /dev/null)" ] || fail "--probe left the terminal's settings changed"
 [ "$before" = "$(cat "$work/termios.after" 2> /dev/null)" ] || fail "the session left the terminal's settings changed"
 [ -e "$work/done" ] || fail "the session never finished"
+for want in "?1049;2$" "?25;1$" "?2004;2$"; do
+    grep -qF -- "$want" "$work/modes.txt" 2> /dev/null || fail "after the session the terminal does not report $want (alternate screen off, cursor shown, paste off): $(tr '\n' ' ' < "$work/modes.txt" 2> /dev/null)"
+done
+if [ "$name" = kitty ]; then
+    grep -q "Nothing playing" "$work/screen.txt" || fail "the screen of the terminal does not show the window: $(cat "$work/screen.txt")"
+fi
 rm -rf "$work"
 exit "$failed"

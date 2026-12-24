@@ -9,7 +9,6 @@ mod pty;
 
 use pty::{foreign, Profile, Run};
 use std::sync::OnceLock;
-use std::time::Duration;
 
 /// Each carries a marker, PWNED and a number, to be found after what it tries.
 fn hostile() -> Vec<String> {
@@ -56,7 +55,7 @@ fn seen() -> &'static Seen {
         }
         let mut session = Run::new().window().profile(Profile::PLAIN).size(40, 160).args(&["--add", &music.display().to_string()]).start();
         session.wait_text("PWNED", 120);
-        let wait = || std::thread::sleep(Duration::from_millis(700));
+        let wait = || session.drain();
         for key in ["\r", "\r", "j", "\r", "\x1b", "j", "\r", "\r", "?", "\x1b", "\x1b", "\x1b"] {
             session.send(key.as_bytes());
             wait();

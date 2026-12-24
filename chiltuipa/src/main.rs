@@ -168,7 +168,7 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
                 chilpa_api::startup_chain::mark_healthy();
                 eprintln!("chiltuipa: first frame after {} ms", started.elapsed().as_millis());
                 // Only in the build the terminal tests use: a panic in the window, to see the terminal put back.
-                #[cfg(feature = "inject-panic")]
+                #[cfg(feature = "terminal-tests")]
                 if std::env::var_os("CHILTUIPA_PANIC").is_some() {
                     panic!("injected by CHILTUIPA_PANIC");
                 }

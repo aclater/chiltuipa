@@ -23,13 +23,13 @@ written or not running).
 | Tests that pass without checking anything | Mutation testing of the library | scheduled | planned |
 | Leaks and slow growth in long use | Soak: hours of playing and key input, memory and threads counted | before a release | planned |
 | Slowness or memory with a large library | A library of 100,000 tracks: start, scroll, search, queue | before a release | planned |
-| A terminal draws wrongly or reads keys differently | A matrix of terminals (kitty, xterm, VTE, iTerm2, WezTerm, tmux, a Linux console) with a recorded result for each | before a release; by hand today, as the README's Covers table | partial: three terminals seen working by hand; the rest not tried |
-| The terminal is left in raw mode or the alternate screen | Exit by quit command, signal, panic and killed child, then check the terminal's state | CI | planned |
+| A terminal draws wrongly or reads keys differently | A matrix of terminals (kitty, xterm, VTE, iTerm2, WezTerm, tmux, a Linux console) with a recorded result for each | CI (`terminals.yml`) for the sizes, colors, ssh, tmux and the terminals the pretend terminal answers as; real xterm with sixel, VTE and kitty on a virtual display; foot with no keys | partial: sizes down to none, `NO_COLOR`, `TERM=dumb` and `linux`, tmux, ssh and `--probe` for kitty, xterm, foot and VTE as answered by a pretend terminal run in CI; xterm, VTE (xfce4-terminal), kitty and foot as real programs (the screen read back only in kitty); not tried: iTerm2, WezTerm, a real Linux console, a real GNOME Terminal, the same terminals on a Mac |
+| The terminal is left in raw mode or the alternate screen | Exit by quit command, signal, panic and killed child, then check the terminal's state | CI (`terminals.yml`) | partial: quit, SIGTERM, SIGHUP, SIGINT and a panic (a build with the feature `terminal-tests`) are checked from the escape sequences and the termios of a pseudo-terminal, and in tmux and real terminals; stop and continue is checked to go on, and a stop leaves the alternate screen on (ignored test, a fault); SIGKILL cannot be handled and is not tested |
 | A damaged library, an unreadable folder, a removed music file during play | Library-damage checks | CI | planned |
 | The sound path changes the samples | Bit-identical proof of the first seconds of a track against the source file, on every package | release install proofs, and a CI test | partial: done by the packaging proof for the packages, not a gate on every change |
 | A package does not install, run or remove cleanly | Install, run, remove and upgrade proofs on fresh Fedora, Debian and Ubuntu; the Flatpak; the plain archive | `packaging/proof/prove.sh` and `prove-flatpak.sh`, run by hand before a release | partial: exist as scripts, not yet a CI gate ([releasing](releasing.md)) |
 | A music file is written to | A check that a run over a read-only copy of a library changes nothing | CI | planned |
-| Tag text carries terminal escape sequences | A test that feeds tags with escape sequences and checks the bytes written to the terminal | CI | partial: a unit test of `ui::fit` (`ui.rs`) shows the escape byte is dropped; no test of the bytes written to the terminal, none for the paste filter (`app.rs`), none for bidirectional overrides, which are not removed |
+| Tag text carries terminal escape sequences | A test that feeds tags with escape sequences and checks the bytes written to the terminal | CI (`terminals.yml`) | partial: folder names, tags and a paste with ESC, CSI, OSC 52, DCS, C1 controls, NUL and a very long name are browsed in a pseudo-terminal and the stream is parsed; bidirectional overrides are not removed (ignored test, a fault); names from a server or a plugin are not tested |
 
 ## Not covered
 
@@ -43,3 +43,7 @@ written or not running).
 - The mouse (not implemented, [#1](https://github.com/aclater/chiltuipa/issues/1)).
 - Accessibility with screen readers and braille displays.
 - Chilpa itself. Its faults are Chilpa's; this plan covers the frontend and the packages.
+- Terminals not tried: iTerm2, WezTerm, a real Linux console (only `TERM=linux` on a pseudo-terminal), a real GNOME Terminal (VTE is tried through xfce4-terminal), Windows Terminal; a Mac.
+- The program killed with SIGKILL or the machine going down: the terminal cannot be put back then, and nothing tests it.
+- A stop by SIGTSTP leaves the alternate screen on until the program is continued (known fault, ignored test); `xterm-mono` is drawn in colors and bidirectional overrides in names reach the terminal (known faults, ignored tests).
+- The screen of a real terminal is read back in kitty only; xterm, VTE and foot are checked by the modes they report after the run.

@@ -632,3 +632,20 @@ pub fn screen(stream: &[u8], rows: usize, cols: usize) -> String {
     }
     grid.iter().map(|line| line.iter().filter(|c| **c != '\0').collect::<String>().trim_end().to_string()).collect::<Vec<_>>().join("\n")
 }
+
+impl Session {
+    /// Waits until the screen no longer shows `needle`.
+    pub fn wait_gone(&mut self, needle: &str, secs: u64) {
+        assert!(self.until(secs, |s| !s.screen().contains(needle)), "{needle:?} is still on the screen:\n{}", self.screen());
+    }
+}
+
+impl Pane {
+    pub fn wait_gone(&self, word: &str) {
+        let until = Instant::now() + Duration::from_secs(40);
+        while self.screen().contains(word) {
+            assert!(Instant::now() < until, "{word:?} never went:\n{}", self.screen());
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+}
