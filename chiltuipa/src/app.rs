@@ -315,7 +315,7 @@ impl App {
                             }
                         };
                         part("Artists", found.artists.into_iter().map(Item::Artist).collect());
-                        part("Albums", found.albums.into_iter().map(Item::Album).collect());
+                        part("Albums", crate::copies::collapse(found.albums).into_iter().map(Item::Album).collect());
                         // By record, in the record's order, so that a song which is on
                         // several records says which one each is.
                         if !found.tracks.is_empty() {
@@ -367,6 +367,14 @@ impl App {
     }
 
     fn fill(&mut self, visit: u64, rows: Rows) {
+        // One entry for each record, however many folders hold it.
+        let rows = match rows {
+            Rows::Albums(ids) if ids.len() > 1 => {
+                let kept: std::collections::HashSet<i64> = crate::copies::collapse(self.api.albums_by_ids(&ids)).iter().map(|album| album.id).collect();
+                Rows::Albums(ids.into_iter().filter(|id| kept.contains(id)).collect())
+            }
+            other => other,
+        };
         let Some(page) = self.pages.get_mut(&visit) else { return };
         page.rows = rows;
         page.albums.clear();
@@ -431,9 +439,25 @@ impl App {
                 }
             }
         }
+        // The rows of the same record in other folders: same artist and title.
+        if let Some(this) = self.api.album(album).filter(|_| album > 0) {
+            let key = crate::copies::key(&this.artist, &this.title);
+            if !key.is_empty() {
+                for other in self.api.artist_albums(&this.artist) {
+                    if crate::copies::key(&other.artist, &other.title) == key && !ids.contains(&other.id) {
+                        ids.push(other.id);
+                    }
+                }
+            }
+        }
         let mut found = Vec::new();
         for id in ids {
-            let rows = self.api.album_track_rows(id);
+            let mut rows = self.api.album_track_rows(id);
+            // The file that holds the whole disc is the disc again: it does not play after it.
+            let lengths: Vec<u64> = rows.iter().map(|row| row.duration_ms).collect();
+            if let Some(whole) = crate::copies::whole_disc_file(&lengths) {
+                rows.remove(whole);
+            }
             if rows.is_empty() {
                 continue;
             }

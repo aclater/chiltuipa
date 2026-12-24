@@ -32,7 +32,7 @@ pub struct Song {
 impl Song {
     pub fn of(row: &TrackRow) -> Song {
         Song {
-            folder: std::path::Path::new(&row.path).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+            folder: image_as_folder(std::path::Path::new(&row.path).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()),
             format: row.quality.brief(),
             rank: (row.quality.tier.rank(), row.quality.bits, row.quality.rate_hz),
             disc: row.disc,
@@ -40,6 +40,14 @@ impl Song {
             title: row.title.clone(),
             ms: row.duration_ms,
         }
+    }
+}
+
+/// A disc image counts as the folder it is in: "Elephant.iso" is "Elephant".
+fn image_as_folder(path: String) -> String {
+    match path.rsplit_once('.') {
+        Some((stem, ext)) if ext.eq_ignore_ascii_case("iso") && !ext.contains('/') => stem.to_string(),
+        _ => path,
     }
 }
 
