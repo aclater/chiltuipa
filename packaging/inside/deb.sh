@@ -8,6 +8,9 @@ cargo build --release --locked -p chiltuipa -j "$JOBS"
 root=/tmp/deb; rm -rf $root /tmp/shl; mkdir -p $root/usr/bin $root/usr/share/doc/chiltuipa $root/DEBIAN /tmp/shl/debian
 install -m755 /target/release/chiltuipa $root/usr/bin/chiltuipa
 strip --strip-unneeded $root/usr/bin/chiltuipa
+for s in 16 32 48 64 128 256; do install -Dm644 /packaging/desktop/icons/$s.png $root/usr/share/icons/hicolor/${s}x${s}/apps/io.github.aclater.Chiltuipa.png; done
+install -Dm644 /packaging/desktop/io.github.aclater.Chiltuipa.svg $root/usr/share/icons/hicolor/scalable/apps/io.github.aclater.Chiltuipa.svg
+install -Dm644 /packaging/desktop/io.github.aclater.Chiltuipa.desktop $root/usr/share/applications/io.github.aclater.Chiltuipa.desktop
 d=$root/usr/share/doc/chiltuipa
 cp /repo/README.md /out/licenses/THIRD-PARTY-LICENSES.txt $d/
 cp /out/licenses/LICENSE $d/LICENSE

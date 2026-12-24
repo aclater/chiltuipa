@@ -86,6 +86,35 @@ The workflow [`audioproof.yml`](https://github.com/aclater/chiltuipa/actions/wor
 - Open an issue for anything the proofs showed that is not fixed yet.
 - A fix is a new version; a published tag is never changed.
 
+## The roadmap in step with the code
+
+[roadmap.md](roadmap.md) is updated with every release, and `.github/scripts/roadmap-check.sh`
+checks it, with no network, from files (tests: `.github/scripts/tests/roadmap-check-test.sh`, on
+saved examples; the job `roadmap line ticked` runs them on every pull request). The job is not a
+required check yet: it reports, and a merge is not blocked by it until it is added to the branch rules.
+
+- **On a pull request** (workflow `roadmap`, job `roadmap line ticked`): when the pull request body
+  or one of its commits says `Closes #n` (or Fixes, Resolves) and issue n is on a roadmap line, that
+  line must be ticked in the same change. A line with several issues is ticked with the last of them: the
+  job asks for the tick only when every issue on the line is closed by this change or (release check) is
+  already closed. The body is read from the event file, so no text of the
+  pull request reaches a shell, and the job needs only read access. A pull request that closes no
+  roadmap issue passes.
+- **On every ticked line**: it must say `(since <version>)`.
+- **For a release** (`.github/scripts/roadmap-release.sh VERSION PREVIOUS_TAG`, before anything is
+  published): an issue on the roadmap that is closed needs its line ticked; a ticked line needs all
+  its issues closed; an issue named in a `feat(...)` commit subject since the previous tag needs a
+  roadmap line (a number that is a pull request, as squash merges write, is not an issue and is
+  skipped); a line ticked since the previous tag must say `(since VERSION)`. The release stops and
+  prints the lines that break a rule.
+- **Release notes**: the lines ticked since the previous tag (the roadmap now against the roadmap
+  of that tag) are written to `roadmap-notes.txt` for the release page.
+- **Done**: when a section gets long, finished lines are moved by hand to the section "Done" at the
+  end of the roadmap, keeping their "since" text. Nothing moves them automatically.
+
+State: the pull request job and the script are in place; the tag workflow that calls
+`roadmap-release.sh` is planned with the rest of the release workflow above.
+
 ## Fedora: COPR
 
 The rpm for Fedora is built from source in COPR (`aclater/chiltuipa`, chroots `fedora-44-x86_64` and

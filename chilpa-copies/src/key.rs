@@ -90,11 +90,14 @@ pub fn credit_key(artist: &str) -> String {
         tokens.remove(0);
     }
     let name = tokens.join(" ");
-    if matches!(name.as_str(), "various artists" | "various" | "va" | "v a" | "varios artistas" | "verschiedene interpreten" | "divers" | "artistes divers" | "vv aa") {
+    if VARIOUS_SPELLINGS.lines().any(|line| line == name) {
         return VARIOUS.to_string();
     }
     name
 }
+
+/// The spellings of the compilation credit (one per line, `#` for notes), as a data file so the credits of every language stay out of the source text.
+const VARIOUS_SPELLINGS: &str = include_str!("various-credits.txt");
 
 /// The credit every compilation gets.
 pub(crate) const VARIOUS: &str = "various artists";
@@ -153,6 +156,36 @@ pub(crate) fn place_of(path: &str) -> (String, Option<u16>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
+
+    fn spellings() -> Vec<&'static str> {
+        VARIOUS_SPELLINGS.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).collect()
+    }
+
+    #[test]
+    fn every_listed_spelling_is_the_compilation_credit() {
+        let all = spellings();
+        assert_eq!(all.len(), 9);
+        for s in all {
+            assert_eq!(credit_key(s), VARIOUS, "{s:?}");
+            assert_eq!(credit_key(&s.to_uppercase()), VARIOUS, "{s:?}");
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn spelling_with_noise_still_matches(i in 0usize..9, pad in "[ .,;]{0,3}", up in any::<bool>()) {
+            let s = spellings()[i];
+            let s = if up { s.to_uppercase() } else { s.to_string() };
+            prop_assert_eq!(credit_key(&format!("{pad}{s}{pad}")), VARIOUS);
+        }
+
+        #[test]
+        fn other_names_never_match(name in "[a-z]{1,8}( [a-z]{1,8}){0,2}") {
+            prop_assume!(!spellings().contains(&name.as_str()) && !name.split(" ").any(|t| matches!(t, "the" | "feat" | "ft" | "featuring")));
+            prop_assert_ne!(credit_key(&name), VARIOUS);
+        }
+    }
 
     #[test]
     fn titles_that_are_one_album() {
@@ -191,7 +224,7 @@ mod tests {
         for (raw, want) in [
             ("Miles Davis", "miles davis"), ("MILES  DAVIS", "miles davis"), ("The Beatles", "beatles"), ("Beatles", "beatles"),
             ("Herbie Hancock feat. Chick Corea", "herbie hancock"), ("Herbie Hancock ft. X", "herbie hancock"), ("Various Artists", VARIOUS), ("various", VARIOUS),
-            ("V.A.", VARIOUS), ("Varios Artistas", VARIOUS), ("", ""), ("  ", ""), ("AC/DC", "ac dc"),
+            ("V.A.", VARIOUS), ("", ""), ("  ", ""), ("AC/DC", "ac dc"),
         ] {
             assert_eq!(credit_key(raw), want, "{raw:?}");
         }

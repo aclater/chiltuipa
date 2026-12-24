@@ -154,7 +154,8 @@ pub fn whole_disc_file(lengths_ms: &[u64]) -> Option<usize> {
     (longest > second.saturating_mul(2) && longest.abs_diff(sum) <= (sum / 33).max(30_000)).then_some(at)
 }
 
-
+/// No compilation has more parts than this; a name held by more albums is not read.
+pub const MOST_PARTS: usize = 200;
 
 /// The albums that a server tore from one compilation (one album for each track
 /// artist), as lists of ids; see `chilpa_copies::compilations` for the rule.
@@ -169,7 +170,12 @@ pub fn compilation_parts(albums: &[Album], mut rows: impl FnMut(i64) -> Vec<Trac
         }
     }
     let mut parts: Vec<chilpa_copies::Part> = Vec::new();
-    for group in by_name.into_values().filter(|g| g.len() >= chilpa_copies::LEAST_PARTS) {
+    // Rule out what cannot be a compilation before any song is read: at least three
+    // distinct artists, and not a name so common it is not a record (a cap on the reads).
+    let likely = |g: &Vec<&Album>| {
+        g.len() <= MOST_PARTS && g.iter().map(|a| chilpa_copies::credit_key(&a.artist)).collect::<HashSet<_>>().len() >= chilpa_copies::LEAST_PARTS
+    };
+    for group in by_name.into_values().filter(likely) {
         for album in group {
             let songs = rows(album.id).iter().map(|r| chilpa_copies::Place { disc: r.disc, number: r.number, path: r.path.clone() }).collect();
             parts.push(chilpa_copies::Part { id: album.id, title: album.title.clone(), year: album.year, album_artist: album.artist.clone(), songs });

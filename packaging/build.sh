@@ -63,6 +63,7 @@ if wants flatpak; then
     # The Flatpak build gets the licence texts and the metadata inside the source folder.
     rm -rf "$work/chilpa/_pkg"; mkdir "$work/chilpa/_pkg"
     printf "%s" "$PKG_COMMIT" > "$work/chilpa/_pkg/commit"; printf "%s" "$PKG_VERSION" > "$work/chilpa/_pkg/version"
+    cp -r "$packaging/desktop" "$work/chilpa/_pkg/desktop"
     cp "$work"/out/licenses/{LICENSE,LICENSE.chilpa,THIRD-PARTY-LICENSES.txt} "$repo/README.md" \
        "$packaging/flatpak/io.github.aclater.Chiltuipa.metainfo.xml" "$work/chilpa/_pkg/"
     # The release in the metainfo is the version of this build (the file in the repository keeps 0.1.0 as a placeholder).
