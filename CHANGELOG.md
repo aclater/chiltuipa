@@ -8,7 +8,6 @@ All notable changes are documented here. The format follows
 
 ### Added
 
-- The mouse ([#1](https://github.com/aclater/chiltuipa/issues/1), first part): a click puts the cursor on a row, a second one on it opens or plays it, the wheel scrolls lists, a click on a tab opens it, a click on the progress line seeks. Reporting is switched on only in the window and off on every way out, also while stopped (SIGTSTP). `:mouse on | off`, `--no-mouse` and `mouse = off` in the config file turn it off. New core crate `chilpa-mouse`.
 - A check that the roadmap is ticked with the code: `roadmap-check.sh` on every pull request (job `roadmap line ticked`, not a required check yet) and `roadmap-release.sh` for a release, with tests on saved examples.
 - The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % (#113). It measures the calculation, not a DAC or loudspeakers.
 
