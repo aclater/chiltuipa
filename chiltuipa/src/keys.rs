@@ -80,6 +80,18 @@ pub fn same_byte(event: &KeyEvent) -> Option<KeyEvent> {
     Some(KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL))
 }
 
+/// The key as it is typed in a terminal. The facade writes a letter in capitals whatever the key
+/// (Qt names the key, not the character): "M" is the letter key alone, which a terminal sends as "m",
+/// and "Shift + M" is the capital.
+pub fn typed(shown: &str) -> String {
+    let letter = |text: &str| text.len() == 1 && text.chars().all(|c| c.is_ascii_uppercase());
+    match shown.strip_prefix("Shift + ") {
+        Some(key) if letter(key) => key.to_string(),
+        None if letter(shown) => shown.to_ascii_lowercase(),
+        _ => shown.to_string(),
+    }
+}
+
 /// Whether a terminal without a keyboard protocol can send this shortcut at
 /// all, written as the facade shows it ("Ctrl + ,"). The bytes for Ctrl and
 /// a key exist only for letters and a few signs.
@@ -104,6 +116,16 @@ mod tests {
 
     fn press(code: KeyCode, modifiers: KeyModifiers) -> QtKey {
         to_qt(&KeyEvent::new(code, modifiers)).unwrap()
+    }
+
+    #[test]
+    fn a_letter_is_shown_as_the_terminal_sends_it() {
+        assert_eq!(typed("M"), "m");
+        assert_eq!(typed("Shift + M"), "M");
+        assert_eq!(typed("Ctrl + L"), "Ctrl + L");
+        assert_eq!(typed("Shift + Tab"), "Shift + Tab");
+        assert_eq!(typed("F1"), "F1");
+        assert_eq!(typed("?"), "?");
     }
 
     #[test]

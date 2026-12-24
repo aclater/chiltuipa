@@ -6,15 +6,21 @@
 #   packaging/build.sh
 #
 # Steps: rpm, deb, flatpak (default: all). Results: build/out/*.rpm, *.deb, *.flatpak and SHA256SUMS.
-# WORK=/some/folder moves the build folder; JOBS=n sets the compiler jobs.
+# WORK=/some/folder moves the build folder; JOBS=n sets the compiler jobs;
+# CPUS=n and MEMORY=size (default 8 and 8g) limit each container.
+# The version is 0.1.N, made by version.sh from the commit count; RELEASE sets the package release;
+# "chiltuipa --version" shows the version and the commit.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work=${WORK:-$repo/build}
 jobs=${JOBS:-8}
+cpus=${CPUS:-8}
+memory=${MEMORY:-8g}
 chilpa_url=${CHILPA_URL:-https://github.com/vicrodh/chilpa.git}
 mkdir -p "$work"/{cargo,out,target-rpm,target-deb,flatpak}
 cd "$repo"
 packaging=$repo/packaging
+. "$packaging/version.sh"
 
 # Chilpa at the commit the crate was written for, with the crate in it.
 if [ -d "$work/chilpa/.git" ]; then
@@ -25,16 +31,20 @@ else
 fi
 "$repo/setup.sh" "$work/chilpa"
 
-podman build -q -t chiltuipa-builder -f "$packaging/containers/builder.Containerfile" "$packaging/containers"
-podman build -q -t chiltuipa-deb -f "$packaging/containers/deb.Containerfile" "$packaging/containers"
-podman build -q -t chiltuipa-flatpak -f "$packaging/containers/flatpak.Containerfile" "$packaging/containers"
+# An image is built when it is missing or its Containerfile has changed (a cached or loaded one is kept).
+image() { # name Containerfile
+    sum=$(sha256sum "$packaging/containers/$2" | cut -d' ' -f1)
+    [ "$(podman image inspect -f '{{index .Config.Labels "containerfile"}}' "$1" 2>/dev/null)" = "$sum" ] ||
+        podman build -q -t "$1" --label "containerfile=$sum" -f "$packaging/containers/$2" "$packaging/containers"
+}
 
 run() { # image script target-folder [extra podman arguments]
     image=$1; script=$2; target=$3; shift 3
-    podman run --rm --memory=8g --cpus=8 --security-opt label=disable "$@" \
+    podman run --rm --memory="$memory" --cpus="$cpus" --security-opt label=disable "$@" \
         -v "$work/chilpa:/src" -v "$work/cargo:/cargo" -v "$target:/target" -v "$work/out:/out" \
         -v "$repo:/repo:ro" -v "$packaging:/packaging:ro" \
         -e CARGO_HOME=/cargo -e CARGO_TARGET_DIR=/target -e JOBS="$jobs" -e HOME=/tmp \
+        -e PKG_VERSION -e PKG_COMMIT -e RELEASE -e CHILTUIPA_VERSION="$PKG_VERSION" -e CHILTUIPA_COMMIT="$PKG_COMMIT" \
         "$image" sh "/packaging/inside/$script"
 }
 
@@ -42,25 +52,31 @@ steps=${*:-all}
 wants() { case " $steps " in *" all "*|*" $1 "*) return 0;; esac; return 1; }
 
 if wants rpm; then
+    image chiltuipa-builder builder.Containerfile
     run chiltuipa-builder licenses.sh "$work/target-rpm"
     run chiltuipa-builder library.sh "$work/target-rpm"
     run chiltuipa-builder rpm.sh "$work/target-rpm"
 fi
-if wants deb; then run chiltuipa-deb deb.sh "$work/target-deb"; fi
+if wants deb; then image chiltuipa-deb deb.Containerfile; run chiltuipa-deb deb.sh "$work/target-deb"; fi
 if wants flatpak; then
+    image chiltuipa-flatpak flatpak.Containerfile
     # The Flatpak build gets the licence texts and the metadata inside the source folder.
     rm -rf "$work/chilpa/_pkg"; mkdir "$work/chilpa/_pkg"
+    printf "%s" "$PKG_COMMIT" > "$work/chilpa/_pkg/commit"; printf "%s" "$PKG_VERSION" > "$work/chilpa/_pkg/version"
+    cp -r "$packaging/desktop" "$work/chilpa/_pkg/desktop"
     cp "$work"/out/licenses/{LICENSE,LICENSE.chilpa,THIRD-PARTY-LICENSES.txt} "$repo/README.md" \
        "$packaging/flatpak/io.github.aclater.Chiltuipa.metainfo.xml" "$work/chilpa/_pkg/"
+    # The release in the metainfo is the version of this build (the file in the repository keeps 0.1.0 as a placeholder).
+    sed -i "s|<release version=\"[^\"]*\"|<release version=\"$PKG_VERSION\"|" "$work/chilpa/_pkg/io.github.aclater.Chiltuipa.metainfo.xml"
     # flatpak-builder needs to make user namespaces inside the container.
-    podman run --rm --memory=8g --cpus=8 --security-opt label=disable --security-opt seccomp=unconfined --security-opt unmask=ALL \
+    podman run --rm --memory="$memory" --cpus="$cpus" --security-opt label=disable --security-opt seccomp=unconfined --security-opt unmask=ALL \
         --cap-add=SYS_ADMIN --cap-add=NET_ADMIN --device /dev/fuse \
         -v "$work/flatpak:/work" -v "$work/out:/out" -v "$repo:/repo:ro" -v "$packaging:/packaging:ro" \
-        -v "$work/chilpa:/work/chilpa-src:ro" -e JOBS="$jobs" \
+        -v "$work/chilpa:/work/chilpa-src:ro" -e JOBS="$jobs" -e PKG_VERSION -e PKG_COMMIT -e RELEASE \
         chiltuipa-flatpak sh /packaging/inside/flatpak.sh
 fi
 
 cd "$work/out"
 rm -f SHA256SUMS
-sha256sum $(ls *.rpm *.deb *.flatpak 2>/dev/null) > SHA256SUMS
+sha256sum $(ls *.rpm *.deb *.tar.gz *.flatpak 2>/dev/null) > SHA256SUMS
 cat SHA256SUMS
