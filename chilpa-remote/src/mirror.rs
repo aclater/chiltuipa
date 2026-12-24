@@ -14,7 +14,8 @@
 use std::collections::HashSet;
 
 use crate::state::{
-    Change, Event, ItemId, Mode, Model, NowPlaying, QueueItem, Transport, MAX_CHUNK, MAX_QUEUE,
+    notice_ok, now_playing_ok, transport_ok, Change, Event, ItemId, Model, NowPlaying, QueueItem,
+    Transport, MAX_CHUNK, MAX_ENQUEUE, MAX_QUEUE,
 };
 
 /// The head of a snapshot: everything but the queue entries, which come in chunks.
@@ -158,7 +159,15 @@ impl Mirror {
                 if head.queue_len > MAX_QUEUE {
                     return Err(MirrorError::Snapshot(SnapshotFault::TooLarge));
                 }
-                if head.volume > 100 {
+                // `seq + 1` must exist, and the values must be ones a player can send.
+                if head.volume > 100
+                    || head.seq == u64::MAX
+                    || !transport_ok(&head.transport)
+                    || head
+                        .now_playing
+                        .as_ref()
+                        .is_some_and(|n| !now_playing_ok(n))
+                {
                     return Err(MirrorError::Snapshot(SnapshotFault::Invalid));
                 }
                 self.loading = Some(Loading {
@@ -220,7 +229,10 @@ impl Mirror {
                     (Some(m), false) => m,
                     _ => return Err(MirrorError::NoSnapshot),
                 };
-                let expected = model.seq + 1;
+                let expected = model
+                    .seq
+                    .checked_add(1)
+                    .ok_or(MirrorError::Snapshot(SnapshotFault::Invalid))?;
                 if ev.seq < expected {
                     return Err(MirrorError::Duplicate { seq: ev.seq });
                 }
@@ -243,10 +255,14 @@ impl Mirror {
 /// (`seq` is the caller's.)
 pub(crate) fn apply_change(m: &mut Model, change: &Change) -> Result<(), ChangeFault> {
     match change {
-        Change::NowPlaying(np) => m.now_playing = np.clone(),
+        Change::NowPlaying(np) => {
+            if np.as_ref().is_some_and(|n| !now_playing_ok(n)) {
+                return Err(ChangeFault::Invalid);
+            }
+            m.now_playing = np.clone();
+        }
         Change::Transport(t) => {
-            // `Mode` is closed, so only the rate could be wrong: zero would freeze a clock.
-            if t.rate_milli == 0 && t.mode == Mode::Playing {
+            if !transport_ok(t) {
                 return Err(ChangeFault::Invalid);
             }
             m.transport = *t;
@@ -258,7 +274,11 @@ pub(crate) fn apply_change(m: &mut Model, change: &Change) -> Result<(), ChangeF
             m.volume = *v;
         }
         Change::LibraryChanged { rev } => m.library_rev = *rev,
-        Change::Notice { .. } => {}
+        Change::Notice { code, args } => {
+            if !notice_ok(code, args) {
+                return Err(ChangeFault::Invalid);
+            }
+        }
         Change::QueueCurrent { id } => {
             if let Some(id) = id {
                 m.index_of(*id).ok_or(ChangeFault::UnknownItem)?;
@@ -270,7 +290,7 @@ pub(crate) fn apply_change(m: &mut Model, change: &Change) -> Result<(), ChangeF
                 None => 0,
                 Some(a) => m.index_of(*a).ok_or(ChangeFault::UnknownItem)? + 1,
             };
-            if m.queue.len() + items.len() > MAX_QUEUE {
+            if items.len() > MAX_ENQUEUE || m.queue.len() + items.len() > MAX_QUEUE {
                 return Err(ChangeFault::TooLarge);
             }
             let mut seen: HashSet<ItemId> = m.queue.iter().map(|q| q.id).collect();
@@ -280,6 +300,9 @@ pub(crate) fn apply_change(m: &mut Model, change: &Change) -> Result<(), ChangeF
             m.queue.splice(pos..pos, items.iter().cloned());
         }
         Change::QueueRemove { ids } => {
+            if ids.len() > MAX_ENQUEUE {
+                return Err(ChangeFault::TooLarge);
+            }
             let mut gone: HashSet<ItemId> = HashSet::new();
             let have: HashSet<ItemId> = m.queue.iter().map(|q| q.id).collect();
             for id in ids {
@@ -291,6 +314,10 @@ pub(crate) fn apply_change(m: &mut Model, change: &Change) -> Result<(), ChangeF
                 }
             }
             m.queue.retain(|q| !gone.contains(&q.id));
+            // Never a current entry that is not in the queue: a `QueueCurrent` follows.
+            if m.current.is_some_and(|c| gone.contains(&c)) {
+                m.current = None;
+            }
         }
         Change::QueueMove { id, after } => {
             let from = m.index_of(*id).ok_or(ChangeFault::UnknownItem)?;

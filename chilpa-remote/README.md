@@ -52,7 +52,8 @@ conversion (a later change, in the player host and the window's connection) is:
 | `Transport { playing, paused, position_ms, rate_milli }` | `Transport { mode, position_ms, rate_milli }`: `playing` is `Playing`, `paused` is `Paused`, neither is `Stopped` (both is refused) |
 | `Volume { volume: u16 }` | `u8`, 0 to 100; more is refused |
 | `At::{Next, Later, After { id }}` | the same three; `Unknown` is answered `unsupported` before the model sees it |
-| `Message::SnapshotBegin`, `QueueChunk`, `SnapshotEnd`, `Change { seq, change }` | `mirror::Update::{Begin, Chunk, End, Change}`; the wire has `outputs`, which the mirror does not hold yet |
+| `Message::SnapshotBegin { seq, now_playing, transport, volume, outputs, library_rev, queue_len }`, `QueueChunk`, `SnapshotEnd`, `Change { seq, change }` | `mirror::Update::{Begin, Chunk, End, Change}`. `SnapshotBegin` in the model also has `run` (from `Welcome.player_run`) and `current`. The wire has no field for either: `run` comes from `Welcome.player_run`, and `current` is the id of the wire `now_playing` item (not enough when something is current but stopped, so the player's change adds an optional `current` to `SnapshotBegin`, a 1.x addition that older readers ignore). `queue_len` is `u64` on the wire and `usize` here: use `usize::try_from`, and refuse what does not fit. The wire `outputs` the mirror does not hold yet |
+| `NowPlaying { item: Option<QueueItem> }` (change and snapshot) | `NowPlaying { item, title, artist, album, duration_ms }` in `Option`: `duration_ms: Option<u64>` on the wire becomes `u64` (unknown is 0) |
 | `Change::Unknown` | skipped by the window, never given to the mirror |
 | `CmdResult::{Ok, Stale}`, `Err { code, args }` | `state::CmdResult`; `ErrCode::{Empty, Invalid, TooMany, TooLong}` become `Code::BadRequest`, `QueueFull` becomes `Code::Busy` |
 
@@ -60,3 +61,24 @@ Tests: `tests/model.rs` (the stale-id cases; generated runs where a mirror start
 at any point plus the changes after it equals the state; a dropped or doubled change is always found;
 any updates never panic). Fuzz: `remote_state` and `remote_updates` over the same checks (`script.rs`),
 seeds in `fuzz/corpus/`.
+
+## Limits on the values of a peer
+
+The mirror (and `State` for what it is given) checks, besides the wire limits of `message`: a
+position or duration up to 2^53 ms (so no float loses it), a rate up to 10 000 thousandths and not
+0 while playing, volume up to 100, texts up to 4 KiB (`MAX_TEXT`), a notice with at most 16 arguments
+(`MAX_ARGS`), at most 5 000 entries in one `QueueInsert` or ids in one `QueueRemove`
+(`MAX_ENQUEUE`), a queue up to 100 000 (`MAX_QUEUE`), a snapshot `seq` below `u64::MAX`. A value past
+a limit is an error, and the mirror then needs a snapshot. Clearing a long queue is therefore
+several `QueueRemove` changes, each of at most 5 000 ids; a window that renders between them sees
+a shorter queue, never a wrong one. Time math on a position uses saturating arithmetic.
+
+## Rules for the sender and the transport
+
+- A snapshot is cut at a `seq`. The sender holds the changes that happen while it is built and,
+  after `End`, sends only those above that `seq`; the mirror refuses one at or below it as a repeat.
+- `QueueInsert` and `QueueRemove` each build a set of the whole queue (up to 100 000 entries):
+  bounded, but the transport must rate-limit a client (the design says 200 commands a second) and
+  the player's own changes are as often as its commands.
+- `Mirror::current` is never an id outside the queue: `QueueRemove` of the current entry clears it
+  at once, and the `QueueCurrent` that follows sets the successor.

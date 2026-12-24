@@ -1,6 +1,10 @@
 //! The control protocol of a player process (issue 38): messages, frames, limits and the
-//! version rule. Pure data: no terminal, no Chilpa, no sockets (a Unix socket transport and the
-//! state model come in later changes), so that Chilpa could take the crate as it is.
+//! version rule, and the state model and mirror (`state`, `mirror`: the player's state and the
+//! copy a window keeps, snapshot plus changes). Pure data: no terminal, no Chilpa, no sockets (a
+//! Unix socket transport comes in a later change), so that Chilpa could take the crate as it is.
+//! The model types are not the wire types: they are not re-exported at the root, see the README.
+//! `script` is the shared scaffolding of the tests and the fuzz targets (bytes into operations),
+//! public so that `fuzz/` can use it; it is not part of the protocol.
 //!
 //! # Provisional envelope
 //!

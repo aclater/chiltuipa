@@ -308,11 +308,13 @@ pub fn run_updates(data: &[u8]) -> Result<(), String> {
         }
         if let Some(m) = mirror.model() {
             if !mirror.is_loading() && !mirror.needs_snapshot() {
-                // Between a removal and the `QueueCurrent` that follows, `current` may name an
-                // entry that has just gone, so only the ids are checked here.
+                // `current` is always an entry of the queue.
                 let ids: HashSet<ItemId> = m.queue.iter().map(|q| q.id).collect();
                 if ids.len() != m.queue.len() {
                     return Err("an id twice in the mirror's queue".into());
+                }
+                if m.current.is_some_and(|c| !ids.contains(&c)) {
+                    return Err("the mirror's current entry is not in its queue".into());
                 }
             }
         }

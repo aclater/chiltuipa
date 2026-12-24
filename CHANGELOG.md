@@ -10,8 +10,10 @@ All notable changes are documented here. The format follows
 
 - `chilpa-remote`, the messages and frames of the control protocol of the player process (#38): JSON
   over length-prefixed frames, limits on frame, string, list and depth, the version rule, property
-  tests and fuzz targets. The envelope is provisional until the player process ships. Nothing uses it
-  yet (the state model, the socket and the player come in later changes).
+  tests and fuzz targets. The envelope is provisional until the player process ships. The state
+  model and the mirror a window keeps (snapshot plus changes, stable item ids, stale answers, limits
+  on every value a peer sends) are in the same crate, with property tests and two more fuzz targets.
+  Nothing uses it yet (the socket and the player come in later changes).
 - A check that the roadmap is ticked with the code: `roadmap-check.sh` on every pull request (job `roadmap line ticked`, not a required check yet) and `roadmap-release.sh` for a release, with tests on saved examples.
 - The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % (#113). It measures the calculation, not a DAC or loudspeakers.
 

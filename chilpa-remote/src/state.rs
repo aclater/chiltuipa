@@ -3,7 +3,7 @@
 //! [`State`] belongs to the player's command loop. [`State::apply`] takes one [`Op`], changes the
 //! state and returns an [`Outcome`]: the answer for the one who asked ([`CmdResult`]) and the
 //! [`Event`]s (changes, each with the next `seq`) for everybody who watches. A window's
-//! [`Mirror`](crate::Mirror) applies the same changes and so ends in the same state.
+//! [`Mirror`](crate::mirror::Mirror) applies the same changes and so ends in the same state.
 //!
 //! # Stable ids and what "stale" means
 //!
@@ -40,6 +40,32 @@ pub const MAX_ENQUEUE: usize = 5_000;
 pub const MAX_CHUNK: usize = 5_000;
 /// Longest text (bytes) in a title, name, notice code or argument.
 pub const MAX_TEXT: usize = 4 * 1024;
+/// Most arguments in a notice.
+pub const MAX_ARGS: usize = 16;
+/// Largest position or duration (ms) taken from a peer: 2^53, the most a JavaScript number holds.
+pub const MAX_POSITION_MS: u64 = 1 << 53;
+/// Largest playback rate (thousandths): ten times normal speed.
+pub const MAX_RATE_MILLI: u32 = 10_000;
+
+/// Texts and duration of a "now playing" within the limits.
+pub(crate) fn now_playing_ok(n: &NowPlaying) -> bool {
+    [&n.title, &n.artist, &n.album]
+        .iter()
+        .all(|s| s.len() <= MAX_TEXT)
+        && n.duration_ms <= MAX_POSITION_MS
+}
+
+/// Position and rate within the limits, and no standing clock (rate 0 while playing).
+pub(crate) fn transport_ok(t: &Transport) -> bool {
+    t.position_ms <= MAX_POSITION_MS
+        && t.rate_milli <= MAX_RATE_MILLI
+        && !(t.rate_milli == 0 && t.mode == Mode::Playing)
+}
+
+/// A notice within the limits.
+pub(crate) fn notice_ok(code: &str, args: &[String]) -> bool {
+    code.len() <= MAX_TEXT && args.len() <= MAX_ARGS && args.iter().all(|a| a.len() <= MAX_TEXT)
+}
 
 /// A queue entry's id: never reused within one run of the player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -91,7 +117,7 @@ impl Default for Transport {
     }
 }
 
-/// All the state a window mirrors. The player's [`State`] and a [`Mirror`](crate::Mirror) hold
+/// All the state a window mirrors. The player's [`State`] and a [`Mirror`](crate::mirror::Mirror) hold
 /// one each and the tests compare them.
 ///
 /// At the end of every operation `current` is `None` or an id in `queue`, and no id appears twice.
@@ -296,6 +322,7 @@ impl State {
         };
         let result = match op {
             Op::Enqueue { tracks, at } => enqueue(&mut b, &mut self.next_id, tracks, at),
+            Op::Remove { ids } if ids.len() > MAX_ENQUEUE => CmdResult::Err(ErrCode::TooMany),
             Op::Remove { ids } => remove(&mut b, &ids),
             Op::Move { id, after } => move_item(&mut b, id, after),
             Op::Clear => {
@@ -317,7 +344,9 @@ impl State {
             Op::Next { from } => step(&mut b, from, true),
             Op::Previous { from } => step(&mut b, from, false),
             Op::Play { position_ms } => {
-                if b.model.queue.is_empty() {
+                if position_ms > MAX_POSITION_MS {
+                    CmdResult::Err(ErrCode::Invalid)
+                } else if b.model.queue.is_empty() {
                     CmdResult::Err(ErrCode::Empty)
                 } else {
                     if b.model.current.is_none() {
@@ -329,17 +358,23 @@ impl State {
                 }
             }
             Op::Pause { position_ms } => {
-                if b.model.transport.mode == Mode::Playing {
-                    b.set_transport(Mode::Paused, position_ms);
+                if position_ms > MAX_POSITION_MS {
+                    CmdResult::Err(ErrCode::Invalid)
+                } else {
+                    if b.model.transport.mode == Mode::Playing {
+                        b.set_transport(Mode::Paused, position_ms);
+                    }
+                    CmdResult::Ok
                 }
-                CmdResult::Ok
             }
             Op::Stop => {
                 b.set_transport(Mode::Stopped, 0);
                 CmdResult::Ok
             }
             Op::Seek { item, to_ms } => {
-                if b.model.current != Some(item) {
+                if to_ms > MAX_POSITION_MS {
+                    CmdResult::Err(ErrCode::Invalid)
+                } else if b.model.current != Some(item) {
                     CmdResult::Stale
                 } else {
                     let mode = b.model.transport.mode;
@@ -359,12 +394,8 @@ impl State {
                 }
             }
             Op::Metadata(np) => {
-                let too_long = np.as_ref().is_some_and(|n| {
-                    [&n.title, &n.artist, &n.album]
-                        .iter()
-                        .any(|s| s.len() > MAX_TEXT)
-                });
-                if too_long {
+                let bad = np.as_ref().is_some_and(|n| !now_playing_ok(n));
+                if bad {
                     CmdResult::Err(ErrCode::TooLong)
                 } else {
                     if b.model.now_playing != np {
@@ -385,7 +416,7 @@ impl State {
                 }
             }
             Op::Notice { code, args } => {
-                if code.len() > MAX_TEXT || args.iter().any(|a| a.len() > MAX_TEXT) {
+                if !notice_ok(&code, &args) {
                     CmdResult::Err(ErrCode::TooLong)
                 } else {
                     b.emit(Change::Notice { code, args });
@@ -536,7 +567,10 @@ fn remove(b: &mut Batch, ids: &[ItemId]) -> CmdResult {
             .find(|id| !gone_set.contains(id))
     });
     b.model.queue.retain(|q| !gone_set.contains(&q.id));
-    b.emit(Change::QueueRemove { ids: gone });
+    // A change holds at most MAX_ENQUEUE ids (the wire list limit): a long list is several changes.
+    for part in gone.chunks(MAX_ENQUEUE) {
+        b.emit(Change::QueueRemove { ids: part.to_vec() });
+    }
     if let Some(next) = successor {
         b.set_current(next);
         let mode = if next.is_none() {
