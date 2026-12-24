@@ -95,7 +95,7 @@ The release notes say what was proved on which system, and say plainly what was 
 
 ## Tested before release
 
-The workflow [`audioproof.yml`](https://github.com/aclater/chiltuipa/actions/workflows/audioproof.yml) measures the sound that is calculated (DSD64 to PCM, and the volume below 100 %) with [audioproof](https://github.com/dsd-toolbox/audioproof) against the [stored limits](../tools/sound/limits); the full set runs on the release tag and nightly. The figures of that run go into the release notes under "Tested before release": the dynamic range, noise, THD+N, level and worst alias image of DSD64 to PCM, and for each volume tested the gain error, noise and harmonics. Say which audioproof version measured them (the pin is in `tools/sound/pin.env`), say that this is the calculation and not a DAC or loudspeakers, and name what the run did not cover (today: equaliser, sample-rate changes, ReplayGain and surround).
+The workflow [`audioproof.yml`](https://github.com/chiltuipa/chiltuipa/actions/workflows/audioproof.yml) measures the sound that is calculated (DSD64 to PCM, and the volume below 100 %) with [audioproof](https://github.com/dsd-toolbox/audioproof) against the [stored limits](../tools/sound/limits); the full set runs on the release tag and nightly. The figures of that run go into the release notes under "Tested before release": the dynamic range, noise, THD+N, level and worst alias image of DSD64 to PCM, and for each volume tested the gain error, noise and harmonics. Say which audioproof version measured them (the pin is in `tools/sound/pin.env`), say that this is the calculation and not a DAC or loudspeakers, and name what the run did not cover (today: equaliser, sample-rate changes, ReplayGain and surround).
 
 ## After the release
 
@@ -120,7 +120,7 @@ required check yet: it reports, and a merge is not blocked by it until it is add
 - **On every ticked line**: it must say `(since <version>)`.
 - **For a release** (`.github/scripts/roadmap-release.sh VERSION PREVIOUS_TAG`, before anything is
   published): an issue on the roadmap that is closed needs its line ticked; a ticked line needs all
-  its issues closed, except an issue written as `(part of [#26](https://github.com/aclater/chiltuipa/issues/26))` (several: `(part of [#2](link), [#3](link))`), which may stay open while the line is ticked (a malformed form fails); no line, ticked or not, may say "in review" or "next build"; an issue named in a `feat(...)` commit subject since the previous tag needs a
+  its issues closed, except an issue written as `(part of [#26](https://github.com/chiltuipa/chiltuipa/issues/26))` (several: `(part of [#2](link), [#3](link))`), which may stay open while the line is ticked (a malformed form fails); no line, ticked or not, may say "in review" or "next build"; an issue named in a `feat(...)` commit subject since the previous tag needs a
   roadmap line (a number that is a pull request, as squash merges write, is not an issue and is
   skipped); a line ticked since the previous tag must say `(since VERSION)`. The release stops and
   prints the lines that break a rule.
