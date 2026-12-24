@@ -10,13 +10,14 @@
 # 0.1.0 is the version in chiltuipa/Cargo.toml, which a release commit sets to the release
 # before it is tagged vX.Y.Z. A build of exactly that tag is the release itself.
 #
-# Needs git, tar and rpmbuild, and the full history of the clone for the commit count.
+# Installs git, tar and rpmbuild (the make_srpm chroot has none of them), and needs the full history of the clone for the commit count.
 
 root := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 outdir ?= $(root)
 spec ?= $(root)/packaging/rpm/chiltuipa.spec
 
 srpm:
+	dnf -y install git-core rpm-build tar gzip
 	cd $(root) && sh .copr/srpm.sh "$(outdir)" "$(spec)"
 
 .PHONY: srpm

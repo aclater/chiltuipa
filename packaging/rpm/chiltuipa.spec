@@ -4,16 +4,16 @@
 # Two ways to build this package:
 #   COPR and plain rpmbuild: from the source archive of this repository, with the
 #   network on (cargo fetches Chilpa at the commit Cargo.lock pins). .copr/Makefile
-#   makes the source rpm and sets pkgversion, pkgrelease and commit below.
+#   makes the source rpm and sets pkg_version, pkg_release and commit below.
 #   packaging/build.sh: "rpmbuild --with prebuilt", the program built beforehand.
 %bcond_with prebuilt
-%{!?pkgversion:%global pkgversion 0.1.0}
-%{!?pkgrelease:%global pkgrelease 2}
+%{!?pkg_version:%global pkg_version 0.1.0}
+%{!?pkg_release:%global pkg_release 2}
 %{!?commit:%global commit unknown}
 %global crate_licenses_default Apache-2.0 AND BSD-3-Clause AND CDLA-Permissive-2.0 AND ISC AND MIT AND MPL-2.0 AND Unicode-3.0 AND Unlicense AND Zlib
 Name:           chiltuipa
-Version:        %{pkgversion}
-Release:        %{pkgrelease}%{?dist}
+Version:        %{pkg_version}
+Release:        %{pkg_release}%{?dist}
 Summary:        Terminal interface for the Chilpa music player
 License:        %{?crate_licenses}%{!?crate_licenses:%{crate_licenses_default}}
 URL:            https://github.com/aclater/chiltuipa

@@ -55,7 +55,7 @@ fn options() -> Result<Options, String> {
             Some("--probe") => found.probe = true,
             Some("--log") => found.log = Some(value()?.into()),
             Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
-            Some("--version") => { println!("chiltuipa {}{}", env!("CARGO_PKG_VERSION"), option_env!("CHILTUIPA_COMMIT").map(|commit| format!(" ({commit})")).unwrap_or_default()); std::process::exit(0) }
+            Some("--version") => { println!("chiltuipa {} (commit {})", env!("CARGO_PKG_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
             _ => return Err(format!("unknown option {}\n\n{HELP}", arg.to_string_lossy())),
         }
     }
