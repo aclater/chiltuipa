@@ -7,8 +7,6 @@
 name: chilpa-watch
 
 on:
-  push:  # TEMPORARY: test of this workflow from the branch
-    branches: [agent/ci-extra-gates]
   schedule:
     - cron: "17 5 * * *"  # daily
   workflow_dispatch:
@@ -48,7 +46,7 @@ jobs:
       - name: Build and test against the variant
         env:
           VARIANT: ${{ matrix.variant }}
-          FORCE_FAIL: ${{ inputs.force_fail || (github.event_name == 'push' && contains(github.event.head_commit.message, '[force-fail]')) }}  # TEMPORARY push part
+          FORCE_FAIL: ${{ inputs.force_fail || 'false' }}
         run: .github/scripts/chilpa-watch.sh "$VARIANT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
