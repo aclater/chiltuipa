@@ -22,6 +22,7 @@ mod pages;
 mod queue_edit;
 mod rating;
 mod screens;
+mod settings;
 mod state;
 mod theme;
 mod tick;
@@ -65,6 +66,8 @@ pub struct App {
     pub outputs_trouble: String,
     /// Whether the facade was told to keep the outputs current: true exactly while the page is open.
     pub outputs_watched: bool,
+    /// The settings page while it is open; it takes every key.
+    pub settings: Option<chilpa_settings::Model>,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -155,6 +158,7 @@ impl App {
             outputs: None,
             outputs_trouble: String::new(),
             outputs_watched: false,
+            settings: None,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),

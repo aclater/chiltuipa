@@ -13,6 +13,12 @@ terminal's keys into the ones the facade reads.
 - `chilpa-ratings` (core crate, no terminal code, no dependency): the scale of a rating (whole stars,
   0 is unrated) and what a number key does to it ([README](../chilpa-ratings/README.md)). The terminal
   part is `chiltuipa/src/app/rating.rs`; the rating is read and written through `chilpa-api` only.
+- `chilpa-settings` (core crate, no terminal code): the settings page as data, generated from Chilpa's own
+  schema (`settings_schema`, `settings_rows`): rows, values, search through the facade, and the questions asked
+  before a change that touches playback, needs a restart, is wide in effect or runs a button
+  ([README](../chilpa-settings/README.md)). It writes nothing; a change is returned as a request.
+- `chilpa-tui-settings` (terminal crate): draws that page and reads its keys. The connecting part is
+  `chiltuipa/src/app/settings.rs`; every write goes through `App::set` or the facade's `maintain`.
 - `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
   the caller gives, so that the lock screen and the media widget do not say "Chilpa"
   ([README](../chilpa-media/README.md)).

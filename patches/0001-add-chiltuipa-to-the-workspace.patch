@@ -1,8 +1,8 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index 780f58024..6eee59640 100644
+index 780f58024..a902f80f3 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -40,6 +40,15 @@ members = [
+@@ -40,6 +40,17 @@ members = [
      "crates/chilpa-winshell",
      "crates/chilpa-core",
      "crates/chilpa-api",
@@ -15,10 +15,12 @@ index 780f58024..6eee59640 100644
 +    "crates/chilpa-mouse",
 +    "crates/chilpa-outputs",
 +    "crates/chilpa-tui-outputs",
++    "crates/chilpa-settings",
++    "crates/chilpa-tui-settings",
      "crates/chilpa-qt-kit",
      "crates/chilpa-qt-sources",
      "crates/chilpa-qt-pages",
-@@ -160,3 +169,11 @@ rupnp = { path = "vendor/rupnp" }
+@@ -160,3 +171,11 @@ rupnp = { path = "vendor/rupnp" }
  # Response headers with a space before the colon, as some radio servers
  # send them, are read instead of failing the whole response.
  ureq-proto = { path = "vendor/ureq-proto" }
@@ -31,7 +33,7 @@ index 780f58024..6eee59640 100644
 +[profile.release.package.crossterm]
 +overflow-checks = false
 diff --git a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
-index 40380abb7..d7c888b49 100644
+index 40380abb7..1c07372df 100644
 --- a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -163,7 +165,17 @@ index 40380abb7..d7c888b49 100644
  msgid "Set up Mood"
  msgstr "Mood einrichten"
  
-@@ -9005,6 +9050,9 @@ msgstr ""
+@@ -8519,6 +8564,9 @@ msgstr "Von vorn beginnen"
+ msgid "Start silent check"
+ msgstr "Stille Prüfung starten"
+ 
++msgid "Started \"{}\"."
++msgstr ""
++
+ msgid "Starting plugins…"
+ msgstr "Plugins werden gestartet…"
+ 
+@@ -9005,6 +9053,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -173,7 +185,7 @@ index 40380abb7..d7c888b49 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9254,6 +9302,9 @@ msgstr "Der Player antwortet nicht. Verbinde ihn neu und versuche es erneut."
+@@ -9254,6 +9305,9 @@ msgstr "Der Player antwortet nicht. Verbinde ihn neu und versuche es erneut."
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "Ein anderes Programm belegt den Player noch. Schließe es und aktualisiere die Liste."
  
@@ -183,7 +195,7 @@ index 40380abb7..d7c888b49 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "Die Playlist hat sich auf {} geändert; sie zeigt jetzt, was der Server hat. Versuche es noch einmal."
  
-@@ -9322,9 +9373,21 @@ msgstr ""
+@@ -9322,9 +9376,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -205,7 +217,7 @@ index 40380abb7..d7c888b49 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "Der Empfänger meldet das Format seines physischen DACs nicht."
  
-@@ -10287,6 +10350,11 @@ msgstr "Quelle unbekannt"
+@@ -10287,6 +10353,11 @@ msgstr "Quelle unbekannt"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Unbekanntes Ziel; vervollständige die Quelle mit Tab."
  
@@ -217,8 +229,25 @@ index 40380abb7..d7c888b49 100644
  msgid "Unknown title"
  msgstr "Unbekannter Titel"
  
+@@ -11535,6 +11606,9 @@ msgstr "quality akzeptiert lossy, cd, hires oder dsd"
+ msgid "quarantined"
+ msgstr "in Quarantäne"
+ 
++msgid "quit"
++msgstr ""
++
+ msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
+ msgstr "rate nimmt Hertz oder Kilohertz wie 44100 oder 44.1k oder einen Bereich mit der unteren Grenze zuerst"
+ 
+@@ -13141,3 +13215,6 @@ msgstr "„{}“ hat Änderungen, die nicht gespeichert wurden. Beim Öffnen die
+ 
+ msgid "“{}” saved"
+ msgstr "„{}“ gespeichert"
++
++msgid "↑↓ move · Enter change · / search · Esc close"
++msgstr ""
 diff --git a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
-index 1089b64b7..092d6d29e 100644
+index 1089b64b7..9e4530d62 100644
 --- a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr ""
@@ -350,7 +379,17 @@ index 1089b64b7..092d6d29e 100644
  msgid "Set up Mood"
  msgstr ""
  
-@@ -9005,6 +9050,9 @@ msgstr ""
+@@ -8519,6 +8564,9 @@ msgstr ""
+ msgid "Start silent check"
+ msgstr ""
+ 
++msgid "Started \"{}\"."
++msgstr ""
++
+ msgid "Starting plugins…"
+ msgstr ""
+ 
+@@ -9005,6 +9053,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -360,7 +399,7 @@ index 1089b64b7..092d6d29e 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9254,6 +9302,9 @@ msgstr "The player is not responding. Reconnect it and try again."
+@@ -9254,6 +9305,9 @@ msgstr "The player is not responding. Reconnect it and try again."
  msgid "The player is still held by another program. Close it and refresh."
  msgstr ""
  
@@ -370,7 +409,7 @@ index 1089b64b7..092d6d29e 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr ""
  
-@@ -9322,9 +9373,21 @@ msgstr ""
+@@ -9322,9 +9376,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -392,7 +431,7 @@ index 1089b64b7..092d6d29e 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr ""
  
-@@ -10287,6 +10350,11 @@ msgstr ""
+@@ -10287,6 +10353,11 @@ msgstr ""
  msgid "Unknown target; use Tab to complete the source."
  msgstr ""
  
@@ -404,8 +443,25 @@ index 1089b64b7..092d6d29e 100644
  msgid "Unknown title"
  msgstr ""
  
+@@ -11535,6 +11606,9 @@ msgstr "quality takes lossy, cd, hires or dsd"
+ msgid "quarantined"
+ msgstr ""
+ 
++msgid "quit"
++msgstr ""
++
+ msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
+ msgstr "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
+ 
+@@ -13141,3 +13215,6 @@ msgstr "“{}” has changes that were not saved. They will get lost if you open
+ 
+ msgid "“{}” saved"
+ msgstr ""
++
++msgid "↑↓ move · Enter change · / search · Esc close"
++msgstr ""
 diff --git a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
-index 5d023a8f2..8457b2c52 100644
+index 5d023a8f2..a7f6c27e1 100644
 --- a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -537,7 +593,17 @@ index 5d023a8f2..8457b2c52 100644
  msgid "Set up Mood"
  msgstr "Configurar Mood"
  
-@@ -9005,6 +9050,9 @@ msgstr "La descarga del episodio se interrumpió."
+@@ -8519,6 +8564,9 @@ msgstr "Empezar de nuevo"
+ msgid "Start silent check"
+ msgstr "Iniciar comprobación silenciosa"
+ 
++msgid "Started \"{}\"."
++msgstr ""
++
+ msgid "Starting plugins…"
+ msgstr "Iniciando plugins…"
+ 
+@@ -9005,6 +9053,9 @@ msgstr "La descarga del episodio se interrumpió."
  msgid "The episode exceeds the download limit."
  msgstr "El episodio supera el límite de descarga."
  
@@ -547,7 +613,7 @@ index 5d023a8f2..8457b2c52 100644
  msgid "The file changed while its metadata was being read."
  msgstr "El archivo cambió mientras se leía su metadata."
  
-@@ -9254,6 +9302,9 @@ msgstr "El reproductor no responde. Vuelve a conectarlo e inténtalo de nuevo."
+@@ -9254,6 +9305,9 @@ msgstr "El reproductor no responde. Vuelve a conectarlo e inténtalo de nuevo."
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "Otro programa sigue ocupando el reproductor. Cierra ese programa y actualiza la lista."
  
@@ -557,7 +623,7 @@ index 5d023a8f2..8457b2c52 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "La playlist cambió en {}; ahora muestra lo que tiene el servidor. Vuelve a intentarlo."
  
-@@ -9322,9 +9373,21 @@ msgstr "El servidor del podcast no devolvió un archivo de audio."
+@@ -9322,9 +9376,21 @@ msgstr "El servidor del podcast no devolvió un archivo de audio."
  msgid "The publisher did not return the episode audio."
  msgstr "El servidor del podcast no devolvió el audio del episodio."
  
@@ -579,7 +645,7 @@ index 5d023a8f2..8457b2c52 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "El receptor no informa el formato de su DAC físico."
  
-@@ -10287,6 +10350,11 @@ msgstr "Fuente desconocida"
+@@ -10287,6 +10353,11 @@ msgstr "Fuente desconocida"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Destino desconocido; usa Tab para completar la fuente."
  
@@ -591,8 +657,25 @@ index 5d023a8f2..8457b2c52 100644
  msgid "Unknown title"
  msgstr "Título desconocido"
  
+@@ -11535,6 +11606,9 @@ msgstr "quality acepta lossy, cd, hires o dsd"
+ msgid "quarantined"
+ msgstr "en cuarentena"
+ 
++msgid "quit"
++msgstr ""
++
+ msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
+ msgstr "rate acepta hercios o kilohercios como 44100 o 44.1k, o un rango con el límite menor primero"
+ 
+@@ -13141,3 +13215,6 @@ msgstr "“{}” tiene cambios sin guardar. Si abres este disco se pierden."
+ 
+ msgid "“{}” saved"
+ msgstr "«{}» guardada"
++
++msgid "↑↓ move · Enter change · / search · Esc close"
++msgstr ""
 diff --git a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
-index ee3c73ae0..c2640aef4 100644
+index ee3c73ae0..25e7222e3 100644
 --- a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -724,7 +807,17 @@ index ee3c73ae0..c2640aef4 100644
  msgid "Set up Mood"
  msgstr "Configurer Mood"
  
-@@ -9005,6 +9050,9 @@ msgstr ""
+@@ -8519,6 +8564,9 @@ msgstr "Recommencer"
+ msgid "Start silent check"
+ msgstr "Démarrer la vérification silencieuse"
+ 
++msgid "Started \"{}\"."
++msgstr ""
++
+ msgid "Starting plugins…"
+ msgstr "Démarrage des plugins…"
+ 
+@@ -9005,6 +9053,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -734,7 +827,7 @@ index ee3c73ae0..c2640aef4 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9254,6 +9302,9 @@ msgstr "Le lecteur ne répond pas. Reconnectez-le et réessayez."
+@@ -9254,6 +9305,9 @@ msgstr "Le lecteur ne répond pas. Reconnectez-le et réessayez."
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "Le lecteur est toujours occupé par un autre programme. Fermez ce programme et actualisez la liste."
  
@@ -744,7 +837,7 @@ index ee3c73ae0..c2640aef4 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "La playlist a changé sur {} ; elle affiche maintenant ce que contient le serveur. Réessayez."
  
-@@ -9322,9 +9373,21 @@ msgstr ""
+@@ -9322,9 +9376,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -766,7 +859,7 @@ index ee3c73ae0..c2640aef4 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "Le récepteur ne signale pas le format de son DAC physique."
  
-@@ -10287,6 +10350,11 @@ msgstr "Source inconnue"
+@@ -10287,6 +10353,11 @@ msgstr "Source inconnue"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Cible inconnue ; utilisez Tab pour compléter la source."
  
@@ -778,8 +871,25 @@ index ee3c73ae0..c2640aef4 100644
  msgid "Unknown title"
  msgstr "Titre inconnu"
  
+@@ -11535,6 +11606,9 @@ msgstr "quality accepte lossy, cd, hires ou dsd"
+ msgid "quarantined"
+ msgstr "en quarantaine"
+ 
++msgid "quit"
++msgstr ""
++
+ msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
+ msgstr "rate accepte des hertz ou des kilohertz comme 44100 ou 44.1k, ou une plage avec la borne basse d'abord"
+ 
+@@ -13141,3 +13215,6 @@ msgstr "« {} » contient des modifications non enregistrées. Si vous ouvre
+ 
+ msgid "“{}” saved"
+ msgstr "« {} » enregistrée"
++
++msgid "↑↓ move · Enter change · / search · Esc close"
++msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
-index 210252a39..e4ba931bc 100644
+index 210252a39..cb528b9fe 100644
 --- a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -911,7 +1021,17 @@ index 210252a39..e4ba931bc 100644
  msgid "Set up Mood"
  msgstr "Mood を設定"
  
-@@ -8991,6 +9036,9 @@ msgstr ""
+@@ -8508,6 +8553,9 @@ msgstr "最初から"
+ msgid "Start silent check"
+ msgstr "無音チェックを開始"
+ 
++msgid "Started \"{}\"."
++msgstr ""
++
+ msgid "Starting plugins…"
+ msgstr "プラグインを起動しています…"
+ 
+@@ -8991,6 +9039,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -921,7 +1041,7 @@ index 210252a39..e4ba931bc 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9240,6 +9288,9 @@ msgstr "プレーヤーが応答しません。再接続してから、もう一
+@@ -9240,6 +9291,9 @@ msgstr "プレーヤーが応答しません。再接続してから、もう一
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "プレーヤーはまだ別のプログラムに占有されています。そのプログラムを閉じてから一覧を更新してください。"
  
@@ -931,7 +1051,7 @@ index 210252a39..e4ba931bc 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "{}でプレイリストが変更されました。サーバー上の内容を表示しています。もう一度お試しください。"
  
-@@ -9307,9 +9358,21 @@ msgstr ""
+@@ -9307,9 +9361,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -953,7 +1073,7 @@ index 210252a39..e4ba931bc 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "受信機は物理DACのフォーマットを報告していません。"
  
-@@ -10271,6 +10334,10 @@ msgstr "ソース不明"
+@@ -10271,6 +10337,10 @@ msgstr "ソース不明"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "不明な宛先です。Tabキーでソースを補完してください。"
  
@@ -964,8 +1084,25 @@ index 210252a39..e4ba931bc 100644
  msgid "Unknown title"
  msgstr "不明なタイトル"
  
+@@ -11516,6 +11586,9 @@ msgstr "quality には lossy、cd、hires、dsd を指定します"
+ msgid "quarantined"
+ msgstr "隔離済み"
+ 
++msgid "quit"
++msgstr ""
++
+ msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
+ msgstr "rate には 44100 や 44.1k のようなヘルツまたはキロヘルツ、または下限を先に書いた範囲を指定できます"
+ 
+@@ -13052,3 +13125,6 @@ msgstr "「{}」には保存されていない変更があります。このア
+ 
+ msgid "“{}” saved"
+ msgstr "「{}」を保存しました"
++
++msgid "↑↓ move · Enter change · / search · Esc close"
++msgstr ""
 diff --git a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
-index a1996740f..dcb7b3289 100644
+index a1996740f..8054dac74 100644
 --- a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -1097,7 +1234,17 @@ index a1996740f..dcb7b3289 100644
  msgid "Set up Mood"
  msgstr "Mood instellen"
  
-@@ -9005,6 +9050,9 @@ msgstr ""
+@@ -8519,6 +8564,9 @@ msgstr "Opnieuw beginnen"
+ msgid "Start silent check"
+ msgstr "Stille controle starten"
+ 
++msgid "Started \"{}\"."
++msgstr ""
++
+ msgid "Starting plugins…"
+ msgstr "Plug-ins starten…"
+ 
+@@ -9005,6 +9053,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -1107,7 +1254,7 @@ index a1996740f..dcb7b3289 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9254,6 +9302,9 @@ msgstr "De speler reageert niet. Sluit hem opnieuw aan en probeer het opnieuw."
+@@ -9254,6 +9305,9 @@ msgstr "De speler reageert niet. Sluit hem opnieuw aan en probeer het opnieuw."
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "Een ander programma houdt de speler nog bezet. Sluit dat programma en vernieuw de lijst."
  
@@ -1117,7 +1264,7 @@ index a1996740f..dcb7b3289 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "De afspeellijst is gewijzigd op {}; hij toont nu wat de server heeft. Probeer het opnieuw."
  
-@@ -9322,9 +9373,21 @@ msgstr ""
+@@ -9322,9 +9376,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -1139,7 +1286,7 @@ index a1996740f..dcb7b3289 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "De ontvanger meldt het formaat van de fysieke DAC niet."
  
-@@ -10287,6 +10350,11 @@ msgstr "Bron onbekend"
+@@ -10287,6 +10353,11 @@ msgstr "Bron onbekend"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Onbekend doel; gebruik Tab om de bron aan te vullen."
  
@@ -1151,8 +1298,25 @@ index a1996740f..dcb7b3289 100644
  msgid "Unknown title"
  msgstr "Onbekende titel"
  
+@@ -11535,6 +11606,9 @@ msgstr "quality accepteert lossy, cd, hires of dsd"
+ msgid "quarantined"
+ msgstr "in quarantaine"
+ 
++msgid "quit"
++msgstr ""
++
+ msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
+ msgstr "rate accepteert hertz of kilohertz zoals 44100 of 44.1k, of een bereik met de ondergrens eerst"
+ 
+@@ -13141,3 +13215,6 @@ msgstr "‘{}' heeft niet-opgeslagen wijzigingen. Als je dit album opent, gaan z
+ 
+ msgid "“{}” saved"
+ msgstr "“{}” opgeslagen"
++
++msgid "↑↓ move · Enter change · / search · Esc close"
++msgstr ""
 diff --git a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
-index 7c912ba25..2a9b8a8f3 100644
+index 7c912ba25..167894013 100644
 --- a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -1284,7 +1448,17 @@ index 7c912ba25..2a9b8a8f3 100644
  msgid "Set up Mood"
  msgstr "Configurar o Mood"
  
-@@ -9005,6 +9050,9 @@ msgstr ""
+@@ -8519,6 +8564,9 @@ msgstr "Começar de novo"
+ msgid "Start silent check"
+ msgstr "Iniciar verificação silenciosa"
+ 
++msgid "Started \"{}\"."
++msgstr ""
++
+ msgid "Starting plugins…"
+ msgstr "Iniciando plugins…"
+ 
+@@ -9005,6 +9053,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -1294,7 +1468,7 @@ index 7c912ba25..2a9b8a8f3 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9254,6 +9302,9 @@ msgstr "O player não está respondendo. Reconecte-o e tente novamente."
+@@ -9254,6 +9305,9 @@ msgstr "O player não está respondendo. Reconecte-o e tente novamente."
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "Outro programa ainda está ocupando o player. Feche esse programa e atualize a lista."
  
@@ -1304,7 +1478,7 @@ index 7c912ba25..2a9b8a8f3 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "A playlist mudou em {}; agora mostra o que o servidor tem. Tente de novo."
  
-@@ -9322,9 +9373,21 @@ msgstr ""
+@@ -9322,9 +9376,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -1326,7 +1500,7 @@ index 7c912ba25..2a9b8a8f3 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "O receptor não informa o formato de seu DAC físico."
  
-@@ -10287,6 +10350,11 @@ msgstr "Fonte desconhecida"
+@@ -10287,6 +10353,11 @@ msgstr "Fonte desconhecida"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Destino desconhecido; use Tab para completar a fonte."
  
@@ -1338,8 +1512,25 @@ index 7c912ba25..2a9b8a8f3 100644
  msgid "Unknown title"
  msgstr "Título desconhecido"
  
+@@ -11535,6 +11606,9 @@ msgstr "quality aceita lossy, cd, hires ou dsd"
+ msgid "quarantined"
+ msgstr "em quarentena"
+ 
++msgid "quit"
++msgstr ""
++
+ msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
+ msgstr "rate aceita hertz ou quilohertz como 44100 ou 44.1k, ou um intervalo com o limite inferior primeiro"
+ 
+@@ -13141,3 +13215,6 @@ msgstr "“{}” tem alterações não salvas. Se você abrir este disco, elas s
+ 
+ msgid "“{}” saved"
+ msgstr "“{}” salva"
++
++msgid "↑↓ move · Enter change · / search · Esc close"
++msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
-index abdbe1d35..a4152d37a 100644
+index abdbe1d35..bcd8f74e5 100644
 --- a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -1471,7 +1662,17 @@ index abdbe1d35..a4152d37a 100644
  msgid "Set up Mood"
  msgstr "Настроить Mood"
  
-@@ -9019,6 +9064,9 @@ msgstr ""
+@@ -8530,6 +8575,9 @@ msgstr "Начать сначала"
+ msgid "Start silent check"
+ msgstr "Начать тихую проверку"
+ 
++msgid "Started \"{}\"."
++msgstr ""
++
+ msgid "Starting plugins…"
+ msgstr "Запуск плагинов…"
+ 
+@@ -9019,6 +9067,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -1481,7 +1682,7 @@ index abdbe1d35..a4152d37a 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9268,6 +9316,9 @@ msgstr "Плеер не отвечает. Переподключите его и
+@@ -9268,6 +9319,9 @@ msgstr "Плеер не отвечает. Переподключите его и
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "Плеер всё ещё занят другой программой. Закройте её и обновите список."
  
@@ -1491,7 +1692,7 @@ index abdbe1d35..a4152d37a 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "Плейлист изменился на {}; теперь он показывает то, что есть на сервере. Попробуйте ещё раз."
  
-@@ -9337,9 +9388,21 @@ msgstr ""
+@@ -9337,9 +9391,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -1513,7 +1714,7 @@ index abdbe1d35..a4152d37a 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "Приёмник не сообщает формат своего физического ЦАП."
  
-@@ -10303,6 +10366,12 @@ msgstr "Источник неизвестен"
+@@ -10303,6 +10369,12 @@ msgstr "Источник неизвестен"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Неизвестная цель; нажмите Tab, чтобы дополнить источник."
  
@@ -1526,8 +1727,25 @@ index abdbe1d35..a4152d37a 100644
  msgid "Unknown title"
  msgstr "Неизвестное название"
  
+@@ -11554,6 +11626,9 @@ msgstr "quality принимает lossy, cd, hires или dsd"
+ msgid "quarantined"
+ msgstr "в карантине"
+ 
++msgid "quit"
++msgstr ""
++
+ msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
+ msgstr "rate принимает герцы или килогерцы вроде 44100 или 44.1k либо диапазон с нижней границей впереди"
+ 
+@@ -13230,3 +13305,6 @@ msgstr "В «{}» есть несохранённые изменения. При
+ 
+ msgid "“{}” saved"
+ msgstr "«{}» сохранён"
++
++msgid "↑↓ move · Enter change · / search · Esc close"
++msgstr ""
 diff --git a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
-index 3ea042877..d1a095fee 100644
+index 3ea042877..df9e010b3 100644
 --- a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 @@ -66,6 +66,9 @@ msgstr "-18 響度（LUFS） · 回放增益"
@@ -1659,7 +1877,17 @@ index 3ea042877..d1a095fee 100644
  msgid "Set up Mood"
  msgstr "設定 Mood"
  
-@@ -8999,6 +9044,9 @@ msgstr "單集下載已中斷。"
+@@ -8516,6 +8561,9 @@ msgstr "重新開始"
+ msgid "Start silent check"
+ msgstr "開始靜音檢查"
+ 
++msgid "Started \"{}\"."
++msgstr ""
++
+ msgid "Starting plugins…"
+ msgstr "正在啟動外掛…"
+ 
+@@ -8999,6 +9047,9 @@ msgstr "單集下載已中斷。"
  msgid "The episode exceeds the download limit."
  msgstr "單集超過下載限制。"
  
@@ -1669,7 +1897,7 @@ index 3ea042877..d1a095fee 100644
  msgid "The file changed while its metadata was being read."
  msgstr "讀取中繼資料期間，檔案內容已發生變更。"
  
-@@ -9248,6 +9296,9 @@ msgstr "播放器沒有回應。請重新連線後再試一次。"
+@@ -9248,6 +9299,9 @@ msgstr "播放器沒有回應。請重新連線後再試一次。"
  msgid "The player is still held by another program. Close it and refresh."
  msgstr "播放器仍被其他程式佔用。請關閉該程式後重新整理清單。"
  
@@ -1679,7 +1907,7 @@ index 3ea042877..d1a095fee 100644
  msgid "The playlist changed on {}; it now shows what the server has. Try again."
  msgstr "播放清單已於 {} 發生變更；現在顯示的是伺服器上的內容。請重試。"
  
-@@ -9315,9 +9366,21 @@ msgstr "發佈者未回傳音訊檔案。"
+@@ -9315,9 +9369,21 @@ msgstr "發佈者未回傳音訊檔案。"
  msgid "The publisher did not return the episode audio."
  msgstr "發佈者未回傳單集音訊。"
  
@@ -1701,7 +1929,7 @@ index 3ea042877..d1a095fee 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "接收端未回報其實體 DAC 格式。"
  
-@@ -10279,6 +10342,10 @@ msgstr "未知來源"
+@@ -10279,6 +10345,10 @@ msgstr "未知來源"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "未知目標；使用 Tab 鍵可自動補全來源。"
  
@@ -1712,8 +1940,25 @@ index 3ea042877..d1a095fee 100644
  msgid "Unknown title"
  msgstr "未知標題"
  
+@@ -11524,6 +11594,9 @@ msgstr "quality 接受 lossy、cd、hires 或 dsd"
+ msgid "quarantined"
+ msgstr "已隔離"
+ 
++msgid "quit"
++msgstr ""
++
+ msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
+ msgstr "rate 接受赫茲或千赫茲數值（如 44100 或 44.1k），或下限在前的範圍"
+ 
+@@ -13060,3 +13133,6 @@ msgstr "「{}」有未儲存的變更。開啟此紀錄將會遺失這些變更
+ 
+ msgid "“{}” saved"
+ msgstr "已儲存「{}」"
++
++msgid "↑↓ move · Enter change · / search · Esc close"
++msgstr ""
 diff --git a/tools/lint/arquitectura b/tools/lint/arquitectura
-index 41a030c0d..591550222 100755
+index 41a030c0d..fa28afde0 100755
 --- a/tools/lint/arquitectura
 +++ b/tools/lint/arquitectura
 @@ -38,6 +38,8 @@ ALLOWED = {
@@ -1741,15 +1986,18 @@ index 41a030c0d..591550222 100755
      # Los catálogos de traducción. No dependen de nada, y viven aparte del
      # shell a propósito: cambiar de ventana no debe poder romper el idioma.
      "chilpa-i18n": set(),
-@@ -120,6 +131,11 @@ ALLOWED = {
+@@ -120,6 +131,14 @@ ALLOWED = {
      "chilpa-web-sign-in": set(),
      "chilpa-core": {"chilpa-models", "chilpa-audio", "chilpa-tags", "chilpa-library", "chilpa-analysis", "chilpa-decode", "chilpa-stream", "chilpa-dsd", "chilpa-sacd", "chilpa-cd", "chilpa-alsa", "chilpa-pipewire", "chilpa-pulse", "chilpa-jack", "chilpa-coreaudio", "chilpa-wasapi", "chilpa-asio"},
      "chilpa-api": {"chilpa-sync", "chilpa-devices", "chilpa-core", "chilpa-theme", "chilpa-cast", "chilpa-models", "chilpa-library", "chilpa-tags", "chilpa-lyrics", "chilpa-plugin", "chilpa-secrets", "chilpa-auth", "chilpa-i18n", "chilpa-meta", "chilpa-servers", "chilpa-appkit", "chilpa-bwrap", "chilpa-mpris", "chilpa-winshell"},
 +    # The terminal frontend: on the facade and the media crate (ADR-001).
-+    "chiltuipa": {"chilpa-api", "chilpa-media", "chilpa-mouse", "chilpa-ratings", "chilpa-copies", "chilpa-outputs", "chilpa-tui-outputs"},
++    "chiltuipa": {"chilpa-api", "chilpa-media", "chilpa-mouse", "chilpa-ratings", "chilpa-copies", "chilpa-outputs", "chilpa-tui-outputs", "chilpa-settings", "chilpa-tui-settings"},
 +    # The outputs page: its data on the facade and the catalogs, its drawing on the data.
 +    "chilpa-outputs": {"chilpa-api", "chilpa-i18n"},
 +    "chilpa-tui-outputs": {"chilpa-outputs"},
++    # The settings page: its data on the facade and the catalogs, its drawing on the data.
++    "chilpa-settings": {"chilpa-api", "chilpa-i18n"},
++    "chilpa-tui-settings": {"chilpa-settings"},
      # El shell solo ve la fachada. Nunca el core ni los modelos.
      "chilpa-qt": {"chilpa-qt-pages", "chilpa-api", "chilpa-qt-kit", "chilpa-qt-sources", "chilpa-qt-discovery", "chilpa-qt-controls", "chilpa-qt-lyrics", "chilpa-qt-metadata", "chilpa-qt-gallery", "chilpa-qt-folders", "chilpa-qt-ambient", "chilpa-qt-mini", "chilpa-qt-dsp", "chilpa-qt-immersive", "chilpa-qt-waveform", "chilpa-qt-artwork", "chilpa-qt-about", "chilpa-qt-stats", "chilpa-qt-tags", "chilpa-qt-slop-lists", "chilpa-qt-graphics", "chilpa-qt-link", "chilpa-qt-query", "chilpa-qt-wizard", "chilpa-qt-playlists", "chilpa-qt-devices", "chilpa-qt-offline", "chilpa-qt-server-playback", "chilpa-qt-servers", "chilpa-qt-themes"},
      # La segunda mitad del shell: lo que traen los sources, como su propio

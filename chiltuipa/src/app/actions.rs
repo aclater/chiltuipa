@@ -97,7 +97,7 @@ impl App {
                     self.go(route(Screen::Album, id, ""));
                 }
                 "artist" => self.go(route(Screen::Artist, 0, &self.now.artist.clone())),
-                "settings" => self.go(Route::of(Screen::Settings)),
+                "settings" => self.open_settings(),
                 _ => self.go(Route::of(Screen::Albums)),
             },
             "nav.back" | "nav.forward" => {
@@ -112,7 +112,7 @@ impl App {
                 }
                 None => self.open_command("search "),
             },
-            "nav.settings" => self.go(Route::of(Screen::Settings)),
+            "nav.settings" => self.open_settings(),
             "nav.newTab" => {
                 self.tabs.open(Route::of(Screen::Albums));
                 self.load();
@@ -183,7 +183,7 @@ impl App {
     /// `:set`, which the facade checks and leaves to the frontend. Most keys
     /// go to `adjust`; the engine's own have a method each, and which is
     /// which is only written in the desktop's `settings_page.rs`.
-    fn set(&mut self, key: &str, value: &str) {
+    pub(super) fn set(&mut self, key: &str, value: &str) {
         let (api, on) = (&mut self.api, value == "true");
         match key {
             "audio.backend" => {

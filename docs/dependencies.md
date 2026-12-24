@@ -75,3 +75,7 @@ The protocol crate of #38 reads and writes JSON messages with `serde` (derive) a
 `chilpa-copies`, `chilpa-ratings` and `chilpa-mouse` have no dependency, but their property tests use `proptest` 1 (a dev-dependency). Chilpa's `Cargo.lock` does not hold it. It enters this repository's `Cargo.lock` with the crates it needs that Chilpa does not lock (see the `Cargo.lock` diff of the pull request), and the patch in `patches/` adds the same packages to Chilpa's lock in the copy-into-Chilpa build. It is kept in the patch because the crate's tests must run there as well (the drop-in job runs `cargo test` for the crate). It is a dev-dependency only: it is not linked into any program. If Chilpa refuses it, the property tests go and the crate stays; the other tests do not need it. The licences are MIT or Apache-2.0, checked by `cargo deny` in CI.
 
 `chilpa-remote` uses `proptest` in the same way (dev-dependency, `tests/model.rs`), already in the lock and the patch through `chilpa-copies`. Its fuzz targets (`chilpa-remote/fuzz/`, a workspace of its own with its own lock file, as cargo-fuzz wants) use `libfuzzer-sys`; that crate is not in the root lock, is not linked into any program and is not part of the copy-into-Chilpa build.
+
+## `chilpa-i18n`, for the settings page
+
+`chilpa-settings` and `chiltuipa` call `chilpa_i18n::t()` and `t_args()` for their texts, as Chilpa's own crates do. It is a git dependency on the same Chilpa commit as `chilpa-api` (the pin check counts it), it is in Chilpa's `Cargo.lock`, and its licence is MIT, the same as Chilpa's.

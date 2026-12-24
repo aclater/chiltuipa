@@ -19,6 +19,9 @@ impl App {
         if self.outputs.is_some() && !self.outputs_passes(&event) {
             return self.outputs_key(event);
         }
+        if self.settings.is_some() && !self.settings_passes(&event) {
+            return self.settings_key(event);
+        }
         if self.command.is_some() {
             return self.type_command(event);
         }

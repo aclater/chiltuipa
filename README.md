@@ -108,7 +108,7 @@ The rpm and deb version uses Chilpa's own data folder in place, so it shows the 
 ## What is missing
 
 <!-- RELEASE 0.2.0: on course as open pull requests at 24 Dec 22:00, not on main: mouse #142, playlists #134, server playlists #140, home #141, settings #155, queue #153, outputs #178, track info #175, themes #181, genres #157. Ratings (#15) and compilations from a server (#131) are in. Playlists (#12), home (#40), settings (#11), output (#17): move each that is in from this list to the guide; keep the rest. -->
-Playlists, settings, choosing the sound output, folders, genres and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track.
+Playlists, choosing the sound output, folders, genres and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track. `:go settings` opens a page with every setting of Chilpa, searchable.
 
 ## Made for everybody
 

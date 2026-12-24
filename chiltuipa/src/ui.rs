@@ -91,6 +91,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         let looks = chilpa_tui_outputs::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
         chilpa_tui_outputs::draw(frame, body, outputs, &looks, fit);
         app.room = usize::from(body.height.saturating_sub(2));
+    } else if let Some(settings) = &mut app.settings {
+        let looks = chilpa_tui_settings::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
+        chilpa_tui_settings::draw(frame, body, settings, &looks, fit);
+        app.room = usize::from(body.height.saturating_sub(2));
     } else if app.sheet.is_some() {
         sheet(frame, app, &look, body);
     } else {

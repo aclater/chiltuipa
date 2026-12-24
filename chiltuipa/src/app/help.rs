@@ -22,6 +22,10 @@ impl App {
             let quit = format!("quit {}", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
             return format!("↑↓ move · Enter use · Esc close · {quit}");
         }
+        if self.settings.is_some() {
+            let quit = self.api.shortcut_shown("nav.quit").replace(" + ", "+");
+            return format!("{} · {} {quit}", self.api.t("↑↓ move · Enter change · / search · Esc close"), self.api.t("quit"));
+        }
         if self.sheet.is_some() {
             return format!("↑↓ scroll · Esc close · {quit}");
         }
