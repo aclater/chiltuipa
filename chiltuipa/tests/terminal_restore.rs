@@ -108,7 +108,6 @@ impl Drop for Job {
 
 /// Stopped and continued: the window still takes keys and ends in order.
 #[test]
-#[ignore = "fault: after fg the program does not read keys (a typed ? is echoed by the terminal in line mode): it does not set raw mode again when continued"]
 fn it_goes_on_after_a_stop_and_a_continue() {
     let job = Job::start();
     job.stop();
@@ -127,7 +126,6 @@ fn it_goes_on_after_a_stop_and_a_continue() {
 /// it left it. The program has no handler for SIGTSTP, so it stops with the
 /// alternate screen on, and the shell's prompt is drawn on it.
 #[test]
-#[ignore = "fault: stopped by SIGTSTP, the program leaves the alternate screen and bracketed paste on until it is continued"]
 fn a_stop_leaves_the_terminal_as_found() {
     let job = Job::start();
     job.stop();

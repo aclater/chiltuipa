@@ -101,7 +101,6 @@ fn a_dumb_terminal_gets_no_color() {
 }
 
 #[test]
-#[ignore = "fault: TERM=xterm-mono (a terminal with no colors) is drawn in 256 colors; only NO_COLOR, dumb and vt* are taken for no color"]
 fn a_monochrome_terminal_gets_no_color() {
     let session = try_out(Run::new().window().term("xterm-mono").start(), Some("Nothing playing"), true, 0);
     assert!(!colored(&session.stream()), "colors on TERM=xterm-mono:\n{}", session.text().escape_debug());
