@@ -5,6 +5,12 @@ Chiltuipa is a terminal frontend for [Chilpa](https://github.com/vicrodh/chilpa)
 does. This crate holds the state of the window, draws it in character cells and turns the
 terminal's keys into the ones the facade reads.
 
+## Crates
+
+- `chiltuipa`: the program and its library, described below.
+- `chilpa-resume` (core crate, no terminal code, no dependency): the rules for who paused or ended
+  playback and when to start it again after a broken output ([README](../chilpa-resume/README.md)).
+
 ## Modules
 
 All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.

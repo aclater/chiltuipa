@@ -8,11 +8,21 @@ All notable changes are documented here. The format follows
 
 ### Fixed
 
+- The Flatpak could not reach a music server, radio or a streaming plugin because it had no
+  network permission. It has the network and the sound card reservation name now ([#45](https://github.com/aclater/chiltuipa/issues/45)).
+
 - Two or more `--add` options in one start add every folder, one after the other, not only the
   first (#44).
 
+### Changed
+
+- CI and packages are x86-64 only: the ARM64 test job and the aarch64 COPR build are dropped for now (ARM stays a later wish, #29).
+
 ### Added
 
+- `chilpa-resume`, the rules for saying who paused or ended playback and for starting again when
+  the output broke (the rules only: showing the line in the window and starting the track again
+  come in a later change) (#35).
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
@@ -36,7 +46,9 @@ The first prereleases, `v0.1.0-demo.2` and `v0.1.0-demo.3`, built on Chilpa 0.1.
   and `?` for all keys (demo 3).
 - Records kept in one folder as several editions (a CD rip and a 24-bit copy) are told apart
   and not played twice.
-- Copies of a record are told apart by their whole folder path and by track and length: a set of discs in folders of their own is one copy, a disc image beside its files is one copy, two rips in one folder come apart (#5).
+- Copies of a record are told apart by their folder and by track and length: a set of discs
+  in folders of their own is one copy, a disc image beside its files is one copy, two rips in
+  one folder come apart (#5).
 
 ### Changed
 
