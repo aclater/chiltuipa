@@ -10,10 +10,6 @@ All notable changes are documented here. The format follows
 
 - The release check refuses a roadmap line that says "in review" or "next build", ticked or not, and a ticked line that names an open issue unless it is written "(part of [#N](link))".
 
-## 0.1.217, demo 5 (2026-12-24)
-
-Built from commit abb8bce6; the packages are on its [release page](https://github.com/aclater/chiltuipa/releases/tag/v0.1.217).
-
 ### Added
 
 - CI job `drop-in` (advisory): our crates are copied into a clean Chilpa checkout at the pinned commit with `setup.sh`, built and tested there with Chilpa's own lints and `cargo deny` (only what our crates add), together and each crate alone. It runs on pushes to main, nightly, and on pull requests that touch the crates, patches or the job.

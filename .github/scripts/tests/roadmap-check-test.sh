@@ -28,6 +28,12 @@ expect "release: a line that says in review is refused" 1 "waits for a release t
 expect "release: the same line without the waiting words passes" 0 "roadmap: ok" rel roadmap-waiting-fixed.md subjects-ok.txt
 expect "release: part of an open issue on a ticked line passes" 0 "roadmap: ok" rel roadmap-partof-open.md subjects-ok.txt
 expect "release: part of two open issues passes" 0 "roadmap: ok" rel roadmap-partof-many.md subjects-ok.txt
+expect "release: a plain open issue after a part of fails" 1 "ticked, but #47 is open" rel roadmap-partof-plain-after.md subjects-ok.txt
+expect "release: a plain open issue before a part of fails" 1 "ticked, but #47 is open" rel roadmap-partof-plain-before.md subjects-ok.txt
+expect "release: an issue number in the link address is not an issue" 1 "ticked, but #47 is open" rel roadmap-partof-fragment.md subjects-ok.txt
+expect "release: a bracketed number in the link address fails" 1 "must be written" rel roadmap-partof-bracket.md subjects-ok.txt
+expect "release: Part of with a capital passes" 0 "roadmap: ok" rel roadmap-partof-capital.md subjects-ok.txt
+expect "release: part  of with two spaces fails" 1 "ticked, but #1 is open" rel roadmap-partof-spacing.md subjects-ok.txt
 expect "release: the same line without part of fails" 1 "ticked, but #1 is open" rel roadmap-partof-missing.md subjects-ok.txt
 expect "release: part of a closed issue passes" 0 "roadmap: ok" rel roadmap-partof-closed.md subjects-ok.txt
 expect "release: a malformed part of fails" 1 "must be written" rel roadmap-partof-bad.md subjects-ok.txt
