@@ -720,6 +720,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-home"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "chilpa-i18n"
 version = "0.1.5"
 source = "git+https://github.com/vicrodh/chilpa?rev=13cd9b4b#13cd9b4be0fd343bddad79946e54d919532e84f4"
@@ -977,6 +984,7 @@ name = "chiltuipa"
 version = "0.1.0"
 dependencies = [
  "chilpa-api",
+ "chilpa-home",
  "chilpa-media",
  "crossterm",
  "image",

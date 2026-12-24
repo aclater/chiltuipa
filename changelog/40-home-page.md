@@ -1,0 +1,2 @@
+type: Added
+A home page as the first page: the library's recently played albums, recently added albums and most played tracks, in the order and size Chilpa's own Home keeps (`ui.home.sections`, read, never written), each section under a heading; Enter opens an album or plays a track, and the page asks Chilpa again after a play. Recently played playlists, sections of a source, the choice of view and the side bar are later slices of #40. New core crate `chilpa-home` (data only).

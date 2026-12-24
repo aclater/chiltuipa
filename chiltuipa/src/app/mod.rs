@@ -65,6 +65,8 @@ pub struct App {
     pub filter_text: String,
     pub quit: bool,
     pub config: Config,
+    /// The sections of the home page and what arrived for them.
+    home: screens::Home,
     ctrl_c: Option<Instant>,
     pending_z: bool,
     /// The terminal tells every key apart (the kitty keyboard protocol).
@@ -107,10 +109,13 @@ impl App {
             api.keys_command("keymap", "vi");
             api.remember_preference(KEYMAP, "");
         }
-        let mut tabs = Tabs::at(Route::of(Screen::Albums));
-        tabs.open(Route::of(Screen::Artists));
-        tabs.open(Route::of(Screen::Tracks));
-        tabs.activate(0);
+        let config = Config::load();
+        // Home first, unless the albums were chosen; the same tabs follow either way.
+        let mut tabs = Tabs::at(Route::of(Screen::Home));
+        for screen in [Screen::Albums, Screen::Artists, Screen::Tracks] {
+            tabs.open(Route::of(screen));
+        }
+        tabs.activate(usize::from(config.start == chilpa_home::Start::Albums));
         let (tell, told) = channel();
         let gallery = Gallery::new(terminal.art.clone());
         let mut app = App {
@@ -139,7 +144,8 @@ impl App {
             reach: Default::default(),
             filter_text: String::new(),
             quit: false,
-            config: Config::load(),
+            config,
+            home: screens::Home::default(),
             ctrl_c: None,
             pending_z: false,
             every_key,

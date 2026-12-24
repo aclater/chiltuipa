@@ -31,7 +31,7 @@ impl App {
         match self.tabs.current().screen {
             Screen::Album => format!("↑↓ move · Enter play · Esc back · {search} search · ? keys · {quit}"),
             Screen::Search => format!("↑↓ move · Enter open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
-            Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
+            Screen::Home | Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
             _ => format!("Esc back · ? keys · {quit}"),
         }
     }

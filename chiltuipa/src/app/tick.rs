@@ -100,6 +100,7 @@ impl App {
             self.show_hits();
             changed = true;
         }
+        changed |= self.home_tick();
         changed |= self.reach_tick();
         changed |= self.gallery.collect();
         changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone())
