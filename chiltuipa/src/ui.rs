@@ -49,7 +49,7 @@ fn cube(v: u8) -> u8 {
 }
 
 /// The characters that draw nothing and change the order text reads in or hide text. The two joiners stay: Persian and emoji need them.
-fn is_format(c: char) -> bool {
+pub(crate) fn is_format(c: char) -> bool {
     chilpa_playlists::is_invisible(c) && !matches!(c, '\u{200c}' | '\u{200d}')
 }
 
@@ -100,10 +100,10 @@ pub(crate) fn paint(frame: &mut Frame, app: &mut App) {
     let rule = u16::from(!app.reader.on);
     let input = if app.reader.on { 1 } else { input };
     let [top, body, bar, hint, line, place] = Layout::vertical([Constraint::Length(1), Constraint::Min(1), Constraint::Length(rule + THUMB.1), Constraint::Length(keyline), Constraint::Length(input), Constraint::Length(said)]).areas(area);
-    app.reader.place = Rect { x: place.x + 1, width: place.width - 2, ..place };
+    app.reader.place = Rect { x: place.x + 1, width: place.width.saturating_sub(2), ..place };
     app.reader.under = body.bottom();
-    let area = Rect { height: area.height - said, ..area };
-    if app.immersive && app.sheet.is_none() && app.command.is_none() && !app.page_over() && !app.playlist_asks() {
+    let area = Rect { height: area.height.saturating_sub(said), ..area };
+    if cover_view(app) {
         return immersive(frame, app, &look, area);
     }
     tabs(frame, app, &look, top);
@@ -124,6 +124,11 @@ pub(crate) fn paint(frame: &mut Frame, app: &mut App) {
     if app.command.is_some() {
         command(frame, app, &look, line, body);
     }
+}
+
+/// Whether the cover view is what is drawn: the cover and what plays, with nothing open over it.
+pub(crate) fn cover_view(app: &App) -> bool {
+    app.immersive && app.sheet.is_none() && app.command.is_none() && !app.page_over() && !app.playlist_asks()
 }
 
 /// The page that lies over the tab, and where its list is, so that the mouse reaches it and not the list under it.
@@ -161,7 +166,8 @@ fn tabs(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     }
     app.pointer.map.tabs = places.into_iter().map(|(rect, at)| (crate::app::area_of(rect), at)).collect();
     if app.queue.is_some() {
-        spans.push(Span::styled("[Queue]", look.chosen));
+        let name = if app.reader.on { format!(" {} {} ", app.api.t("Queue"), app.api.t("selected")) } else { "[Queue]".to_string() };
+        spans.push(Span::styled(name, look.chosen));
         let total = app.queue_total();
         if !total.is_empty() {
             spans.push(Span::styled(format!("  {total}"), look.dim));
@@ -513,6 +519,9 @@ fn sheet(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     // A screen reader follows the cursor: it sits on the sung line while one is marked.
     if let Some(at) = sheet.mark.and_then(|m| m.checked_sub(sheet.top)).filter(|at| *at < usize::from(inside.height)) {
         focus(frame, Rect::new(inside.x + 1, inside.y + at as u16, inside.width.saturating_sub(1), 1));
+    } else if app.reader.on {
+        // Without a sung line the cursor stands on the first visible line, so j and the arrows are spoken as a list.
+        focus(frame, Rect::new(inside.x + 1, inside.y, inside.width.saturating_sub(1), 1));
     }
     app.room = usize::from(inside.height);
 }

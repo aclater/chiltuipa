@@ -83,12 +83,12 @@ albums
 
 section "Queue"
 press Return; press a; record "a (add to the queue)"
-spoken "adding to the queue is confirmed in words" 'Added to the queue'
+said_once "adding to the queue is confirmed in words exactly once" 'Added to the queue'
 press j; press a; record "a on the next track"
-spoken "the second one is confirmed too" "Added to the queue"
+said_once "the second one is confirmed too exactly once" "Added to the queue"
 press space; spoken "pause is said in words on the album page" "paused"
 press q; record "q (queue page)"
-spoken "the queue page title is spoken" 'Queue'
+said_once "the queue page title is spoken exactly once" 'Queue'
 spoken "the queued track is spoken" 'Dew'
 spoken "the next track is spoken" 'Gate'
 cursor_on "the cursor is on the queued track" 'Dew|Gate'
@@ -107,11 +107,13 @@ albums
 
 section "Help"
 press question; record "? (help)"
-spoken "the help page title is spoken" 'Keyboard Shortcuts'
+said_once "the help page title is spoken exactly once" 'Keyboard Shortcuts'
 spoken "a key and its command are spoken together" 'Space.*Play|:play'
 no_garbage "no drawing characters or arrows-as-boxes on the help page"
-press j; record "j on the help page"
-something_spoken "scrolling the help says something"
+for key in j Down Down k Up; do
+  press "$key"; record "$key on the help page"
+  speaks_sheet_line "$key on the help page speaks the first line of the sheet" "Keyboard Shortcuts"
+done
 press Escape; record "leaving the help"
 spoken "leaving the help speaks the row one is on" 'Morning Field'
 albums
@@ -121,20 +123,20 @@ press colon; record ": (command line)"
 something_spoken "opening the command line says something"
 spoken "the command line prompt shows what to type" ':|command'
 typeit "bogus"; press Return; record "an unknown command"
-spoken "an unknown command is spoken as an error" 'Unknown command'
+said_once "an unknown command is spoken as an error exactly once" 'Unknown command'
 spoken "the error is a whole sentence ending with a full stop" 'Unknown command; enter :help\.'
 press Escape
 command_line "add /nonexistent"; record "adding a folder that is not there"
-spoken "a missing folder is spoken as an error" '/nonexistent does not exist'
+said_once "a missing folder is spoken as an error exactly once" '/nonexistent does not exist'
 not_spoken "the error is plain language, not an operating system code" 'os error'
 press Escape
 command_line "set playback.gapless maybe"; record "a refused setting"
-spoken "a refused setting is spoken as an error" 'Invalid preference value'
+said_once "a refused setting is spoken as an error exactly once" 'Invalid preference value'
 press Escape
 
 section "Settings page"
 command_line "go settings"; record ":go settings"
-spoken "the settings page title is spoken" 'Settings'
+said_once "the settings page title is spoken exactly once" 'Settings'
 no_garbage "no drawing characters on the settings page"
 rows_speak "settings" 6
 press Home; press Return; record "Enter on a setting"
@@ -148,7 +150,7 @@ albums; cursor_on "after the settings page the cursor is on an album" 'Morning F
 
 section "Plugins page"
 command_line "plugins"; record ":plugins"
-spoken "the plugins page title is spoken" 'Plugins'
+said_once "the plugins page title is spoken exactly once" 'Plugins'
 no_garbage "no drawing characters on the plugins page"
 rows_speak "plugins" 4
 press Home; press Return; record "Enter on a plugin"
@@ -165,7 +167,7 @@ press Escape; albums
 
 section "Playlists"
 command_line "playlists"; record ":playlists"
-spoken "the playlists page title is spoken" 'Playlists'
+said_once "the playlists page title is spoken exactly once" 'Playlists'
 spoken "a page without playlists says how to make one" 'No playlists yet'
 command_line "playlist new Autumn"; record ":playlist new Autumn"
 spoken "a new playlist is said in words" 'Made the playlist Autumn'
@@ -173,11 +175,11 @@ command_line "playlist new Summer"; command_line "playlist new Winter"
 rows_speak "playlists" 4
 no_garbage "no drawing characters on the playlists page"
 press Home; press D; record "D (delete a playlist)"
-spoken "the question before a playlist is deleted is a sentence" 'Delete the playlist Autumn\? y deletes, n keeps it'
+said_once "the question before a playlist is deleted is a sentence exactly once" 'Delete the playlist Autumn\? y deletes, n keeps it'
 press n; record "n (keep it)"
 spoken "that the playlist is kept is said in words" 'Kept Autumn'
 press D; press y; record "D and y"
-spoken "that a playlist is deleted is said in words" 'Deleted the playlist Autumn'
+said_once "that a playlist is deleted is said in words exactly once" 'Deleted the playlist Autumn'
 albums; press D; record "D on an album"
 spoken "D where no playlist is says what to do" 'Open a playlist, or put the cursor on one'
 albums; press Return; press P; record "P on a track"
@@ -234,7 +236,13 @@ press Return; press Return; record "Enter on a track (play)"
 spoken "starting playback is spoken as words" 'playing: Dew'
 no_garbage "no progress bar drawing is spoken while playing"
 settle 1; mark; sleep 8; collect
-[ ${#SAID_FLAT} -lt 40 ]; _result "playing is quiet when nothing is pressed (no chatter from the clock)" $? "" "spoken without a key: $SAID_FLAT"
+silent "playing is quiet when nothing is pressed (no chatter from the clock)"
+press z; record "z (cover view)"
+said_once "the cover view says so exactly once" 'Cover view'
+not_spoken "the arrow between source and output is not read as a sign" 'arrow|right|→'
+no_garbage "no drawing characters in the cover view"
+press z; record "z again (leave the cover view)"
+spoken "leaving the cover view says the row one is on" 'Dew'
 press End; press j; record "j at the end of a list while music plays"
 spoken "the end of a list is said while music plays" 'End of list'
 press Down; spoken "and with Down" 'End of list'
@@ -246,7 +254,7 @@ spoken "playing again is said in words" "playing"
 command_line "vol 50"; record ":vol 50"
 spoken "the new volume is said in words" 'Volume 50 %'
 command_line "lyrics"; record ":lyrics"
-spoken "the lyrics page title is spoken" 'Lyrics'
+said_once "the lyrics page title is spoken exactly once" 'Lyrics' BUG=#lyrics-page-speaks-the-screen
 no_garbage "no drawing characters on the lyrics page"
 press j; record "j on the lyrics page"
 something_spoken "j on the lyrics page says something"
@@ -279,7 +287,7 @@ section "Outputs page"
 # has no sound device, so playing on one is the error a person gets when a device is gone.
 press Escape; albums
 command_line "outputs"; record ":outputs"
-spoken "the outputs page title is spoken" 'Outputs'
+said_once "the outputs page title is spoken exactly once" 'Outputs'
 no_garbage "no drawing characters on the outputs page"
 rows_speak "outputs" 2
 press Home; press Down; press Return; record "Enter on an output"
