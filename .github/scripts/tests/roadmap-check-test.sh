@@ -27,6 +27,7 @@ expect "release: ticked line with an open issue" 1 "ticked, but #1 is open" rel 
 expect "release: a line that says in review is refused" 1 "waits for a release that is made" rel roadmap-waiting.md subjects-ok.txt
 expect "release: the same line without the waiting words passes" 0 "roadmap: ok" rel roadmap-waiting-fixed.md subjects-ok.txt
 expect "release: part of an open issue on a ticked line passes" 0 "roadmap: ok" rel roadmap-partof-open.md subjects-ok.txt
+expect "release: part of two open issues passes" 0 "roadmap: ok" rel roadmap-partof-many.md subjects-ok.txt
 expect "release: the same line without part of fails" 1 "ticked, but #1 is open" rel roadmap-partof-missing.md subjects-ok.txt
 expect "release: part of a closed issue passes" 0 "roadmap: ok" rel roadmap-partof-closed.md subjects-ok.txt
 expect "release: a malformed part of fails" 1 "must be written" rel roadmap-partof-bad.md subjects-ok.txt

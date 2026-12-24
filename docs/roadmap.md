@@ -15,7 +15,8 @@ by hand, with their "since" text.
 
 ## Now: easy to use
 
-- [x] Arrow keys beside the vi keys, a line with the keys that matter, and every usual way to quit ([#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4)) (since 0.1.0-demo.3)
+- [x] Arrow keys beside the vi keys, a line with the keys that matter, and every usual way to quit (part of [#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4)) (since 0.1.0-demo.3)
+- [ ] Arrow keys and quit commands, what is left: tests for Backspace, Ctrl+H and the Esc delay; what `:q` does once the remote window exists; the key line and the help from one key table ([#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4))
 - [x] Play from streaming plugins, such as Qobuz and Spotify ([#33](https://github.com/aclater/chiltuipa/issues/33)) (since 0.1.176)
 - [x] Network access for the Flatpak, so that servers and streaming work there too ([#45](https://github.com/aclater/chiltuipa/issues/45)) (since 0.1.176)
 - [x] Run beside Chilpa on one library, each with its own window, a second chiltuipa told plainly ([#56](https://github.com/aclater/chiltuipa/issues/56)) (since 0.1.217)

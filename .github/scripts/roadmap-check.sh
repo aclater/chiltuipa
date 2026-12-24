@@ -77,8 +77,8 @@ release)
         [ -n "$line" ] || continue
         nclosed=0; nopen=0
         # "(part of [#n](link))" on a ticked line: this line is a part of issue n, which may stay open.
-        parts=$(grep -oE '\(part of \[#[0-9]+\]' <<< "$line" | grep -oE '[0-9]+' || true)
-        if ticked "$line" && grep -qiE 'part of' <<< "$line" && [ "$(grep -oiE '\(part of \[#[0-9]+\]\(https?://[^)]+\)[,)]' <<< "$line" | wc -l)" -ne "$(grep -oiE 'part of' <<< "$line" | wc -l)" ]; then bad "\"part of\" must be written \"(part of [#n](link))\": $line"; fi
+        parts=$(grep -oE '\(part of \[#[0-9]+\]\([^)]*\)(, \[#[0-9]+\]\([^)]*\))*[,)]' <<< "$line" | grep -oE '#[0-9]+' | tr -d '#' || true)
+        if ticked "$line" && grep -qiE 'part of' <<< "$line" && [ "$(grep -oE '\(part of \[#[0-9]+\]\([^)]*\)(, \[#[0-9]+\]\([^)]*\))*[,)]' <<< "$line" | wc -l)" -ne "$(grep -oiE 'part of' <<< "$line" | wc -l)" ]; then bad "\"part of\" must be written \"(part of [#n](link))\": $line"; fi
         for n in $(numbers "$line"); do
             all="$all $n"
             s=$(state_of "$n")
