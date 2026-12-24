@@ -47,7 +47,7 @@ the smallest file or steps that reproduce it.
 
 ## What to expect
 
-This is a small project. We aim to acknowledge a report within a week and to keep you informed
-while it is investigated. A confirmed issue is fixed in a new release and published as a GitHub
-security advisory, with credit to you unless you prefer otherwise. Please give us the chance to
-release a fix before you disclose the issue.
+This is a small project. The maintainer aims to acknowledge a report within a week and to keep
+the reporter informed while it is investigated. A confirmed issue is fixed in a new release and
+published as a GitHub security advisory, with credit to the reporter unless they prefer
+otherwise. Please leave time for a fix to be released before the issue is disclosed.

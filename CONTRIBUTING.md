@@ -6,6 +6,7 @@ Chiltuipa is an independent project, not part of Chilpa. Faults in Chilpa itself
 
 ## Reporting
 
+- Using Chiltuipa: [docs/guide.md](docs/guide.md) is the user documentation.
 - Bugs and requests: open a [GitHub issue](https://github.com/aclater/chiltuipa/issues/new/choose).
   A bug report needs the system and package, the terminal and its size, and the output of
   `chiltuipa --probe`.
@@ -27,7 +28,9 @@ Chiltuipa is an independent project, not part of Chilpa. Faults in Chilpa itself
   (anything that reads from outside, the terminal, files, `unsafe`, dependencies) and a general
   review (correctness, tests, readability, docs).
 - `main` is protected: changes arrive only through a pull request, and the required checks must
-  pass on a branch that is up to date with `main`.
+  be green on the pull request: `clippy + docs`, `test (x86-64)`, `test (arm64)`,
+  `minimum Rust version`, `cargo deny`, `workflow lint`, `pin agrees`, and the two review
+  statuses `review/security` and `review/general`.
 
 ## Building
 
@@ -44,8 +47,13 @@ it, and Chilpa's own lock file is the start of `Cargo.lock`.
 The end-to-end test runs the program in a `tmux` pane, so `tmux` must be installed. The tests
 make their own small library and play to a file; they need no sound card.
 
-Before you push, also run `cargo clippy --locked --all-targets`, which the CI runs too. Do not edit `Cargo.lock` by hand. If a change needs a new dependency, say why in
-the pull request; every dependency is checked by `cargo deny`.
+Before you push, also run what the CI runs:
+
+    cargo clippy --locked --all-targets -- -D warnings
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --document-private-items
+
+Do not edit `Cargo.lock` by hand. If a change needs a new dependency, say why in the pull
+request; every dependency is checked by `cargo deny`.
 
 ## Licence
 

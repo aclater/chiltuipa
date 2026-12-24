@@ -24,12 +24,17 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 
 ## Invariants
 
-1. **No tag text reaches the terminal unsanitised.** Titles, artists, album names, file names and
-   server text are cut to the column width and lose their control characters before drawing
-   (`ui::fit`); text pasted into the command line is filtered the same way. Terminal escape
-   sequences in a tag are therefore never sent on.
-2. **No write to a music file.** Chiltuipa reads the library through the facade. The only files
-   it writes are its own: `chiltuipa/config` in the config folder and its log file. Covers are kept in memory only.
+1. **Tag text does not steer the terminal.** Titles, artists, album names and file names are cut
+   to the column width and lose their control characters before drawing (`ui::fit`); text
+   pasted into the command line is filtered the same way. Other text drawn (the source line,
+   notices and errors, the verdict summary, the search filter) does not go through `ui::fit`;
+   ratatui's buffer drops control characters from everything it draws. Bidirectional overrides
+   (such as U+202E) are not removed, so a tag can reorder the text shown; that is display
+   spoofing only.
+2. **No write to a music file.** Chiltuipa reads the library through the facade and writes no
+   music file. Its own files are `chiltuipa/config` in the config folder and its log file;
+   covers are kept in memory only. Everything else it changes (the queue, what is added with
+   `:add`) goes through `chilpa-api` into Chilpa's profile, which Chilpa writes.
 3. **The terminal is restored on exit**, on a quit command, an error, a panic and the common signals (`Restore`
    and the panic hook in `main.rs`, which restores before the message is printed): raw mode off,
    alternate screen left, cursor shown, keyboard and paste modes reset.

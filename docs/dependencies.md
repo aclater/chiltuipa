@@ -1,6 +1,9 @@
 # Dependencies
 
-This page describes the root workspace: `Cargo.toml`, `Cargo.lock` and `deny.toml` at the repository root. `setup.sh` and `patches/` do the same job inside a Chilpa clone and are still used by the packaging.
+This page describes the root workspace: `Cargo.toml`, `Cargo.lock` and `deny.toml` at the
+repository root. `setup.sh` and `patches/` do the same job inside a Chilpa clone and are still
+used by the packaging. The CI job `pin agrees` checks that the commit named below is the same in
+every place that names it (see [Moving the pin](#moving-the-pin)).
 
 ## chilpa-api, pinned
 
@@ -11,9 +14,9 @@ check:
 
     chilpa-api = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b", version = "0.1.5" }
 
-A commit, not a branch, so that a build is the same tomorrow and a change in Chilpa never reaches
-us unseen. The commit is the one the demo packages were built against. `deny.toml` allows exactly
-one git source, Chilpa's repository.
+A commit, not a branch, so that a build is the same tomorrow and a change in Chilpa does not
+reach this project unseen. The commit is the one the demo packages were built against.
+`deny.toml` allows exactly one git source, Chilpa's repository.
 
 ## The five `[patch.crates-io]` lines
 
@@ -35,15 +38,22 @@ asks for were updated for advisories; the rest are in `deny.toml`.
 
 ## Moving the pin
 
+The CI job `pin agrees` fails unless the same commit is named everywhere below and the patch
+still applies, so all of these move together:
+
 1. Choose the Chilpa commit. Read what changed in `chilpa-api` since the old one.
-2. Change the `rev` in the root `Cargo.toml` and in the five `[patch.crates-io]` lines, and the
-   `version` if it changed.
-3. Update the lock file from Chilpa's lock at the new commit, then run `cargo update` only for
-   the crates `cargo deny` names.
-4. Remove from `deny.toml` every advisory the new lock no longer has.
-5. Build, run `cargo test --locked` and `cargo deny check`, and run the packaging proof.
-6. One pull request, with the old and new commit in the description. Update the commit named in
-   the README's Build section.
+2. Change the `rev` in the root `Cargo.toml`: on the `chilpa-api` line and on each of the five
+   `[patch.crates-io]` lines (six in all), and the `version` if it changed.
+3. Change the commit in `setup.sh` (`git checkout --quiet <rev>`).
+4. Update the lock file from Chilpa's lock at the new commit, then run `cargo update` only for
+   the crates `cargo deny` names. The `chilpa-api` entry in `Cargo.lock` must read
+   `chilpa?rev=<rev>#<rev>`.
+5. Check that the patch in `patches/` still applies to the new commit
+   (`git apply --check` in a Chilpa clone at that commit); refresh it if not.
+6. Remove from `deny.toml` every advisory the new lock no longer has.
+7. Update the commit named in the README's Build section (the line ``Chilpa commit `<rev>` ``).
+8. Build, run `cargo test --locked` and `cargo deny check`, and run the packaging proof.
+9. One pull request, with the old and new commit in the description.
 
 ## Why deny.toml ignores some advisories
 

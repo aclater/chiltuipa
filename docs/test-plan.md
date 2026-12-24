@@ -9,7 +9,7 @@ written or not running).
 
 | Risk | Test | Where it runs | State |
 | --- | --- | --- | --- |
-| Logic errors in the window state, lists, search, queue, command line | Unit tests in `chiltuipa/src` | `cargo test --locked` | exists |
+| Logic errors in the window state, lists, search, queue, command line | `tests/views.rs` and `tests/editions.rs` drive `app.rs`; it has no unit tests of its own (unit tests are in `ui`, `art`, `term`, `cells`, `keys`, `scale`, `editions`, `config`) | `cargo test --locked` | exists |
 | A page draws wrongly: album page, search, queue, help, small windows, no colours | `tests/views.rs`: renders views to a buffer and checks them | `cargo test --locked` | exists |
 | A key does the wrong thing in one of the three keymaps | `tests/keys.rs` | `cargo test --locked` | exists |
 | Cover resizing darkens or distorts | `tests/scaling.rs` | `cargo test --locked` | exists |
@@ -29,14 +29,14 @@ written or not running).
 | The sound path changes the samples | Bit-identical proof of the first seconds of a track against the source file, on every package | release install proofs, and a CI test | partial: done by the packaging proof for the packages, not a gate on every change |
 | A package does not install, run or remove cleanly | Install, run, remove and upgrade proofs on fresh Fedora, Debian and Ubuntu; the Flatpak; the plain archive | `packaging/proof/prove.sh` and `prove-flatpak.sh`, run by hand before a release | partial: exist as scripts, not yet a CI gate ([releasing](releasing.md)) |
 | A music file is written to | A check that a run over a read-only copy of a library changes nothing | CI | planned |
-| Tag text carries terminal escape sequences | A test that feeds tags with escape sequences and checks the bytes written to the terminal | CI | planned (the code strips control characters; no test of its own yet) |
+| Tag text carries terminal escape sequences | A test that feeds tags with escape sequences and checks the bytes written to the terminal | CI | partial: a unit test of `ui::fit` (`ui.rs`) shows the escape byte is dropped; no test of the bytes written to the terminal, none for the paste filter (`app.rs`), none for bidirectional overrides, which are not removed |
 
 ## Not covered
 
 - Most sound cards. The program has played on one laptop through PipeWire. Exclusive output,
   external converters (DACs) and native DSD are untested; the tests play to a file.
-- Anything but x86_64 for the packages. ARM runs the unit and end-to-end tests only, once the CI
-  workflow is merged.
+- Anything but x86_64 for the packages. ARM64 runs the same `cargo test --locked` as x86-64 in
+  CI; the packages are x86_64 only.
 - Music servers and plugins (the streaming services Chilpa can use). The tests use a synthetic
   local library; no server is contacted.
 - Libraries of 100,000 tracks and more, until the large-library row above exists.

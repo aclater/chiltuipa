@@ -24,7 +24,7 @@ The first prereleases, `v0.1.0-demo.2` and `v0.1.0-demo.3`, built on Chilpa 0.1.
   terminals with no picture protocol. `--probe`, `--art cells` and `--art off`; `NO_COLOR` is
   respected.
 - Packages: rpm (Fedora 45), deb (Debian 13, Ubuntu 24.04), Flatpak and a plain archive, with
-  `SHA256SUMS`, and an install, run and remove check for each.
+  `SHA256SUMS` for the rpm, deb and Flatpak, and an install, run and remove check for each.
 - `:add`, `--add` to add a music folder; arrow keys, quit commands, the key line (`:keyline off`)
   and `?` for all keys (demo 3).
 - Records kept in one folder as several editions (a CD rip and a 24-bit copy) are told apart
