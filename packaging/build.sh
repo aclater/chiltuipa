@@ -53,7 +53,7 @@ if wants flatpak; then
     cp "$work"/out/licenses/{LICENSE,LICENSE.chilpa,THIRD-PARTY-LICENSES.txt} "$repo/README.md" \
        "$packaging/flatpak/io.github.aclater.ChilpaTui.metainfo.xml" "$work/chilpa/_pkg/"
     # flatpak-builder needs to make user namespaces inside the container.
-    podman run --rm --memory=8g --cpus=8 --security-opt label=disable --security-opt seccomp=unconfined \
+    podman run --rm --memory=8g --cpus=8 --security-opt label=disable --security-opt seccomp=unconfined --security-opt unmask=ALL \
         --cap-add=SYS_ADMIN --device /dev/fuse \
         -v "$work/flatpak:/work" -v "$work/out:/out" -v "$repo:/repo:ro" -v "$packaging:/packaging:ro" \
         -v "$work/chilpa:/work/chilpa-src:ro" -e JOBS="$jobs" \
