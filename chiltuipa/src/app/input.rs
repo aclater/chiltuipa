@@ -15,6 +15,9 @@ use std::time::{Duration, Instant};
 
 impl App {
     pub fn key(&mut self, event: KeyEvent) {
+        if self.servers_page.is_some() && !self.servers_passes(&event) {
+            return self.servers_key(event);
+        }
         if self.command.is_some() {
             return self.type_command(event);
         }
@@ -100,7 +103,7 @@ impl App {
         }
     }
 
-    fn pressed
+    pub(super) fn pressed
 (&mut self, scope: Scope, event: &KeyEvent) -> Pressed {
         match keys::to_qt(event) {
             Some(key) => self.api.key_pressed_in(scope, key.key, key.modifiers, &key.text, false),

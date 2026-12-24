@@ -15,5 +15,6 @@
 | `input.rs` | key handling | lane 2 (mouse, key changes) |
 | `actions.rs` | what each action does, the calls into `chilpa-api` | lane 3 (outputs) for audio and output actions; lane 1 for playback |
 | `tick.rs` | what is collected from the facade on each tick | lane 3 (outputs, devices), lane 1 |
+| `servers.rs` | the music servers page (`:servers`): opens it, hands it the keys, carries out its requests through the facade | lane 2 (pages) |
 
 Outside `app/`: `ui.rs` (drawing) lane 2; `main.rs` lane 1.

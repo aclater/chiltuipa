@@ -18,6 +18,7 @@ mod input;
 mod lists;
 mod pages;
 mod rating;
+mod servers;
 mod screens;
 mod state;
 mod tick;
@@ -52,6 +53,8 @@ pub struct App {
     pub command: Option<CommandLine>,
     pub sheet: Option<Sheet>,
     pub menu: Option<Menu>,
+    /// The music servers page while it is open; it takes every key.
+    pub servers_page: Option<chilpa_serverlist::Model>,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -134,6 +137,7 @@ impl App {
             command: None,
             sheet: None,
             menu: None,
+            servers_page: None,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),

@@ -102,6 +102,7 @@ impl App {
         }
         changed |= self.reach_tick();
         changed |= self.gallery.collect();
+        changed |= self.servers_tick();
         changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone())
     }
 
