@@ -164,8 +164,10 @@ fn the_choice_and_the_question_lie_over_every_page_and_take_the_keys() {
         settle(&mut app, 100, 30);
         for (command, on_screen) in [("playlist delete", "Delete the playlist Evening? y deletes, n keeps it"), ("playlist add", "Add 1 track to a playlist")] {
             if command == "playlist add" {
-                typed(&mut app, ":go library\n\n");
-                settle(&mut app, 100, 30);
+                typed(&mut app, ":go library\n");
+                wait(&mut app, "the records", |a| !a.busy());
+                typed(&mut app, "\n");
+                wait(&mut app, "the songs of the first", |a| a.tabs.current().screen == Screen::Album && !a.busy());
             }
             match under {
                 "settings" => app.open_settings(),
