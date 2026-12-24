@@ -4,7 +4,7 @@
 //! 24/96 download, an SACD image with its extracted files. A list that shows
 //! every track shows the songs twice. This crate takes plain rows (what the
 //! library says of each track) and returns one [`Album`] per record, with
-//! its [`Copy`]s ranked best first by a rule written down in [`compare`].
+//! its [`Copy`](struct@Copy)s ranked best first by a rule written down in [`compare`].
 //! Which copy the listener chose is kept by the caller; [`pick`] applies it.
 //!
 //! No terminal code, no I/O, no clock, no Chilpa crate: the caller turns its
