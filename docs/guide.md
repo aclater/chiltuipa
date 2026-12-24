@@ -183,7 +183,7 @@ The steps in desktop Chilpa are from Chilpa's documentation and **not tried**; I
 | Streaming plugins such as Qobuz and Spotify | no: they show in the search, Enter gives an error about `chilpa_resolver` ([#33](https://github.com/aclater/chiltuipa/issues/33)). Desktop Chilpa plays them |
 | Podcasts, playlist importer, DSP, Mood, Nest | not tried |
 
-Plugins that run as separate programs need `bubblewrap` and user namespaces, as in desktop Chilpa; chiltuipa does not install them. The Flatpak has no network permission, so online plugins and servers cannot work in it ([#45](https://github.com/aclater/chiltuipa/issues/45)); use the rpm, deb or archive for them.
+Plugins that run as separate programs need `bubblewrap` and user namespaces, as in desktop Chilpa; chiltuipa does not install them. The Flatpak has the network permission, so servers, radio and online plugins can work in it. Plugins that run as separate programs also need bubblewrap inside the Flatpak (**not tried**).
 
 ## Music servers
 
@@ -283,7 +283,6 @@ Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art 
 
 - The plugin is a streaming plugin: [#33](https://github.com/aclater/chiltuipa/issues/33).
 - The plugin shows nothing at all: it is probably not approved. See [Plugins](#plugins).
-- Online plugins in the Flatpak: no network ([#45](https://github.com/aclater/chiltuipa/issues/45)).
 
 ### The log
 
