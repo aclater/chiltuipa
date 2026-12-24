@@ -6,4 +6,5 @@ cd "${1:?a clone of Chilpa}"
 git checkout --quiet 13cd9b4b
 git apply "$here"/patches/*.patch
 cp -r "$here/chiltuipa" crates/chiltuipa
+for c in "$here"/crates/*; do cp -r "$c" crates/; done
 echo "ready: cargo build --release -p chiltuipa"

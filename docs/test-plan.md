@@ -18,6 +18,7 @@ written or not running).
 | Lint, documentation, minimum Rust version, dependency advisories, licences and sources | clippy, rustdoc, `cargo deny`, workflow linters | CI on every pull request | runs in `ci.yml`; also daily |
 | Tests pass only on x86-64 | The same tests on ARM | CI | runs in `ci.yml` (x86-64 and ARM64) |
 | Odd input from outside is handled: tag text, file names, key sequences, pasted text, terminal replies, cover pictures | Property tests | CI | planned |
+| A Sonos speaker (or something pretending to be one) sends hostile, huge, slow or malformed answers | Property tests and a simulated speaker on the loopback address (`crates/chilpa-sonos/tests`) | `cargo test --locked` | exists for discovery, description, HTTP and SOAP reading; not for the other parts of #47; no real speaker is used |
 | A crash or hang from damaged or hostile input: tags, covers, terminal replies, server answers | Fuzzing of every parser and decoder this crate runs on outside input | CI, short on pull requests and long on a schedule | planned |
 | Memory errors and undefined behaviour | Sanitizers (address, leak, undefined behaviour, thread) and Miri on the code that has `unsafe` or no external calls | CI, scheduled | planned |
 | Tests that pass without checking anything | Mutation testing of the library | scheduled | planned |
