@@ -18,7 +18,7 @@ cp /out/licenses/LICENSE.chilpa $d/LICENSE.chilpa
 cat > $d/copyright <<'EOT'
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: chiltuipa
-Source: https://github.com/aclater/chiltuipa
+Source: https://github.com/chiltuipa/chiltuipa
 
 Files: *
 Copyright: 2026 vicrodh (the licence text of the Chilpa project, which this program is built on)
@@ -46,7 +46,7 @@ Depends: $deps
 Replaces: chilpa-tui
 Conflicts: chilpa-tui
 Provides: chilpa-tui
-Homepage: https://github.com/aclater/chiltuipa
+Homepage: https://github.com/chiltuipa/chiltuipa
 Description: terminal interface for the Chilpa music player
  Chilpa in a terminal: library, search, queue and playback.
  An independent project, not part of Chilpa. It has its own program name, chiltuipa, and shares no

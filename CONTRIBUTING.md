@@ -7,7 +7,7 @@ Chiltuipa is an independent project, not part of Chilpa. Faults in Chilpa itself
 ## Reporting
 
 - Using Chiltuipa: [docs/guide.md](docs/guide.md) is the user documentation.
-- Bugs and requests: open a [GitHub issue](https://github.com/aclater/chiltuipa/issues/new/choose).
+- Bugs and requests: open a [GitHub issue](https://github.com/chiltuipa/chiltuipa/issues/new/choose).
   A bug report needs the system and package, the terminal and its size, and the output of
   `chiltuipa --probe`.
 - Security problems: privately, as [SECURITY.md](SECURITY.md) says, never in a public issue.
