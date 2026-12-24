@@ -25,7 +25,7 @@ impl App {
             return format!("↑↓ choose · Enter do it · Esc close · {quit}");
         }
         if self.queue.is_some() {
-            return format!("↑↓ move · Enter play · Alt+↑↓ or K J reorder · d remove · n play next · u undo · Esc back to the list · ? keys · {quit}");
+            return format!("↑↓ move · Enter play · Alt+↑↓ or K J reorder · d remove · n play next · u undo · Esc back · ? keys · {quit}");
         }
         let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
         match self.tabs.current().screen {
