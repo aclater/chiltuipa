@@ -1,0 +1,40 @@
+# Architecture
+
+Chiltuipa is a terminal frontend for [Chilpa](https://github.com/vicrodh/chilpa). Chilpa's
+`chilpa-api` crate (the facade) decides what plays, what each key means and what the sound output
+does. This crate holds the state of the window, draws it in character cells and turns the
+terminal's keys into the ones the facade reads.
+
+## Modules
+
+All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
+
+| Module | What it does |
+| --- | --- |
+| `main.rs` | Starts the program: options (`--add`, `--probe`, `--art`), the log file, the terminal's raw mode and alternate screen, the event loop, and putting the terminal back. |
+| `app.rs` | The state of the window (tabs, lists, search, queue, command line) and what each action does to it. Asks the facade; keeps no copy of the library. |
+| `ui.rs` | Draws that state with ratatui: lists, the playing line, the key line, help. Text is cut to the column width and stripped of control characters. |
+| `keys.rs` | Turns the terminal's key events into the key numbers, modifiers and text the facade reads. Which key does what stays in Chilpa. |
+| `term.rs` | Asks the terminal what it can show (picture protocol, colour depth, cell size) and how the listener wants it (`--art`, `NO_COLOR`). |
+| `art.rs` | Covers: read, resized and encoded on a thread of its own at a lower priority than the player, kept in memory (32 at most). The window draws only what is ready. |
+| `cells.rs` | A cover as coloured characters (octants, quadrants, half blocks) for terminals with no picture protocol. |
+| `scale.rs` | Resizing in linear light with Lanczos. |
+| `editions.rs` | Tells apart editions of one record that sit in the same folder (by format and a repeated track number), so a list does not play songs twice. |
+| `config.rs` | The program's own settings, `key = value` a line, in its own folder. |
+
+## Invariants
+
+1. **No tag text reaches the terminal unsanitised.** Titles, artists, album names, file names and
+   server text are cut to the column width and lose their control characters before drawing
+   (`ui::fit`); text pasted into the command line is filtered the same way. Terminal escape
+   sequences in a tag are therefore never sent on.
+2. **No write to a music file.** Chiltuipa reads the library through the facade. The only files
+   it writes are its own: `chiltuipa/config` in the config folder and its log file. Covers are kept in memory only.
+3. **The terminal is restored on exit**, on a quit command, an error, a panic and the common signals (`Restore`
+   and the panic hook in `main.rs`, which restores before the message is printed): raw mode off,
+   alternate screen left, cursor shown, keyboard and paste modes reset.
+4. **`chilpa-api` is the only Chilpa crate used.** No other part of Chilpa is a dependency, so
+   Chilpa can change inside the facade without this crate noticing
+   ([dependencies](dependencies.md)).
+
+How each is checked, and what is not yet checked, is in [test-plan.md](test-plan.md).

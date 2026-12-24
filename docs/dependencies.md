@@ -1,0 +1,57 @@
+# Dependencies
+
+This page describes the root workspace of [#34](https://github.com/aclater/chiltuipa/pull/34): `Cargo.toml`, `Cargo.lock` and `deny.toml` at the repository root. Until that is merged, `setup.sh` and `patches/` do the same job inside a Chilpa clone.
+
+## chilpa-api, pinned
+
+Chiltuipa uses one crate of [Chilpa](https://github.com/vicrodh/chilpa): `chilpa-api`, the
+facade that decides what plays and what each key means. It is not published on crates.io, so it
+is a git dependency in the root `Cargo.toml`, at one commit (`rev`), with its version named as a
+check:
+
+    chilpa-api = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b", version = "0.1.5" }
+
+A commit, not a branch, so that a build is the same tomorrow and a change in Chilpa never reaches
+us unseen. The commit is the one the demo packages were built against. `deny.toml` allows exactly
+one git source, Chilpa's repository.
+
+## The five `[patch.crates-io]` lines
+
+Chilpa vendors patched copies of five crates and names them in its own `[patch.crates-io]`:
+`oxideav-core`, `symphonia-format-isomp4`, `symphonia-format-ogg`, `rupnp` and `ureq-proto`.
+Cargo reads `[patch]` only from the root of the workspace being built, not from a dependency, so
+the same five lines are in this repository's root `Cargo.toml`, pointing at the same Chilpa
+commit. They mirror Chilpa's and must be kept in step: when the pin moves, compare them with
+Chilpa's `Cargo.toml` at the new commit, and add, drop or move lines to match. A missing line
+builds with the unpatched crate from crates.io, which may compile and behave differently, so check
+the list on every move.
+
+## Cargo.lock
+
+`Cargo.lock` is committed and every build and test uses `--locked`. It started from Chilpa's own
+lock file at the pinned commit, so the crates are the versions Chilpa builds and tests with, with
+this crate's own dependencies added. Crates that could move inside the version range chilpa-api
+asks for were updated for advisories; the rest are in `deny.toml`.
+
+## Moving the pin
+
+1. Choose the Chilpa commit. Read what changed in `chilpa-api` since the old one.
+2. Change the `rev` in the root `Cargo.toml` and in the five `[patch.crates-io]` lines, and the
+   `version` if it changed.
+3. Update the lock file from Chilpa's lock at the new commit, then run `cargo update` only for
+   the crates `cargo deny` names.
+4. Remove from `deny.toml` every advisory the new lock no longer has.
+5. Build, run `cargo test --locked` and `cargo deny check`, and run the packaging proof.
+6. One pull request, with the old and new commit in the description. Update the commit named in
+   the README's Build section.
+
+## Why deny.toml ignores some advisories
+
+`cargo deny` checks the RustSec database on every pull request. Chilpa's own lock holds some
+crate versions with advisories that cannot be moved inside the version range `chilpa-api` asks
+for (for example a major version of a decompression or database crate), or that have no fix yet.
+Each is ignored by its identifier in `deny.toml`, with the reasons in the comment above the list.
+Chiltuipa itself reads no zip file, runs no plugin and opens no network connection of its own;
+the exposure is through `chilpa-api`, and the open work is tracked in an issue. Every ignore is
+removed when the pin moves to a Chilpa that has moved off that version. A new advisory that is
+not in the list fails the check; it is not added to the list without a reason written beside it.
