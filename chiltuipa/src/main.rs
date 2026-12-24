@@ -17,7 +17,7 @@ const HELP: &str = "Chilpa in a terminal.
   --output ID     play to this output from now on
   --outputs       list the outputs and leave
   --art HOW       auto, kitty, iterm, sixel, cells or off
-  --upgrade-library  upgrade an older Chilpa library (asks first)
+  --upgrade-library  upgrade an older Chilpa library (asks first), then end: start chiltuipa again
   --probe         say what the terminal can show and leave
   --log FILE      where Chilpa's messages go
 
@@ -162,7 +162,7 @@ fn main() {
         upgrade_and_leave(api);
     }
     // Not start_services: it also starts Chilpa's own media controls, which call themselves Chilpa.
-    // The library is current here (the gate above), and each of these waits for a library that is not.
+    // The library is current here (the gate above); each of these returns at once while the facade says the library is upgrading.
     api.start_plugins();
     api.start_scrobbling();
     api.start_servers();

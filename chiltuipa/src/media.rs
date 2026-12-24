@@ -113,7 +113,7 @@ pub fn track(now: &Playing) -> Track {
         title: text(&now.title),
         artist: text(&now.artist),
         album: text(&now.album),
-        length: (now.total.is_finite() && now.total > 0.0).then(|| Duration::from_secs_f64(now.total)),
+        length: (now.total.is_finite() && now.total > 0.0 && now.total < 1e9).then(|| Duration::from_secs_f64(now.total)),
         art_url: cover(&now.artwork),
     }
 }
@@ -142,7 +142,7 @@ impl<D: Desk> Media<D> {
             }
         }
         let (track, status) = (track(now), status(now));
-        let seconds = now.seconds.max(0.0);
+        let seconds = if now.seconds.is_finite() { now.seconds.max(0.0) } else { 0.0 };
         let position = Duration::from_secs_f64(seconds);
         let Some(before) = &self.told else {
             self.desk.set_track(&track);
