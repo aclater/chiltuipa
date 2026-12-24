@@ -108,17 +108,13 @@ fn library_db(data: &Path) -> PathBuf {
     find(data).unwrap_or_else(|| panic!("no library.db under {}", data.display()))
 }
 
-/// SQLite's own check of the database file, as it is left on disk.
+/// SQLite's own check of the database file, as it is left on disk, run by the
+/// `sqlite3` program (a dev-dependency crate for it was refused by the
+/// dependency review: rusqlite 0.40 carries advisories).
 fn integrity(data: &Path) {
-    let db = rusqlite::Connection::open(library_db(data)).unwrap();
-    let rows: Vec<String> = db
-        .prepare("PRAGMA integrity_check")
-        .unwrap()
-        .query_map([], |row| row.get(0))
-        .unwrap()
-        .map(Result::unwrap)
-        .collect();
-    assert_eq!(rows, ["ok"], "PRAGMA integrity_check");
+    let out = Command::new("sqlite3").arg(library_db(data)).arg("PRAGMA integrity_check").output().expect("the sqlite3 program is needed for this test");
+    assert!(out.status.success(), "sqlite3: {}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "ok", "PRAGMA integrity_check");
 }
 
 fn scan(api: &mut Chilpa, music: &Path) {

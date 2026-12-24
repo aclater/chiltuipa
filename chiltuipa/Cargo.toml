@@ -22,6 +22,5 @@ unicode-width = "0.2"
 libc = "0.2"
 
 [dev-dependencies]
-# Library safety tests: the files' checksums and the database's own check.
+# Library safety tests: the files' checksums (the database is checked with the sqlite3 program).
 sha2 = "0.10"
-rusqlite = "0.40"
