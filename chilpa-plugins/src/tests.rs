@@ -14,7 +14,7 @@ fn page() -> Model {
 
 fn review_of(id: &str, permissions: Vec<String>) -> Snapshot {
     let mut s = read(DOC).unwrap();
-    s.approval = Some((id.into(), permissions, "rev1".into()));
+    s.approval = Some((id.into(), permissions, "rev1".into(), true));
     s
 }
 
@@ -217,4 +217,81 @@ fn the_cursor_row_is_always_in_a_short_window() {
     let (lines, at) = p.lines(2);
     assert!(lines.len() <= 2);
     assert!(matches!(lines[at.unwrap()], Line::Row { selected: true, .. }));
+}
+
+#[test]
+fn a_held_yes_never_counts_but_a_single_one_does() {
+    let mut p = Model::new(read(DOC).unwrap());
+    p.set_arm(Duration::from_millis(60));
+    ask_to_enable(&mut p, vec!["write a folder".into()]);
+    // A key held since before the question opened: its first yes comes before it is drawn.
+    assert_eq!(p.input(Input::Yes), Request::Nothing);
+    drawn(&mut p, 60, 10);
+    // Auto-repeat: a yes every 20 ms keeps the page quiet-less, so none counts.
+    for _ in 0..8 {
+        assert_eq!(p.input(Input::Yes), Request::Nothing);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    std::thread::sleep(Duration::from_millis(80));
+    assert!(matches!(p.input(Input::Yes), Request::Enable { .. }));
+}
+
+#[test]
+fn a_window_too_small_for_the_head_the_keys_and_a_line_never_arms() {
+    let mut p = page();
+    ask_to_enable(&mut p, vec!["write a folder".into()]);
+    let q = drawn(&mut p, 60, 2);
+    assert_eq!((q.body.len(), q.foot.as_str()), (0, "The window is too small to ask. Make it larger."));
+    assert_eq!(p.input(Input::Yes), Request::Nothing);
+    let q = drawn(&mut p, 60, 3);
+    assert_eq!(q.body, ["- write a folder"]);
+    assert!(matches!(p.input(Input::Yes), Request::Enable { .. }));
+}
+
+#[test]
+fn a_head_that_wraps_past_three_rows_is_cut_with_an_ellipsis() {
+    let long = format!(r#"{{"installed":[{{"id":"{}","name":"{}"}}]}}"#, "i".repeat(120), "n".repeat(120));
+    let mut p = Model::new(read(&long).unwrap());
+    p.input(Input::Remove);
+    let q = drawn(&mut p, 20, 20);
+    assert_eq!(q.head.len(), 3);
+    assert!(q.head[2].ends_with('…'));
+}
+
+#[test]
+fn a_cut_list_or_text_is_marked_and_a_yes_is_refused() {
+    let many = format!(r#"{{"installed":[{{"id":"b.two"}}],"approval":{{"id":"b.two","revision":"r","permissions":[{}]}}}}"#, (0..70).map(|n| format!("\"p{n}\"")).collect::<Vec<_>>().join(","));
+    let s = read(&many).unwrap();
+    let (_, perms, _, whole) = s.approval.clone().unwrap();
+    assert_eq!((perms.len(), perms.last().unwrap().as_str(), whole), (65, "(+6 more not shown)", false));
+    let mut p = page();
+    p.set_arm(Duration::ZERO);
+    p.input(Input::Down);
+    p.input(Input::Toggle);
+    p.update(s);
+    p.input(Input::End);
+    drawn(&mut p, 60, 10);
+    assert_eq!(p.input(Input::Yes), Request::Nothing);
+    assert_eq!(p.notice, "Chilpa lists more than can be shown. The plugin stays off.");
+    let long = format!(r#"{{"approval":{{"id":"x","permissions":["{}"]}}}}"#, "a".repeat(500));
+    let (_, perms, _, whole) = read(&long).unwrap().approval.unwrap();
+    assert_eq!((perms[0].chars().count(), perms[0].ends_with('…'), whole), (400, true, false));
+}
+
+#[test]
+fn tag_characters_line_separators_and_fillers_are_stripped() {
+    assert_eq!(clean("a\u{e0041}b\u{2028}c\u{3164}d\u{600}e\u{fff9}f\u{ad}g", 50), "abcdefg");
+    assert_eq!(clean("ab\u{200d}c", 50), "abc");
+}
+
+#[test]
+fn after_a_removal_the_cursor_is_on_the_neighbour() {
+    let mut p = page();
+    p.input(Input::Remove);
+    drawn(&mut p, 80, 6);
+    p.input(Input::Yes);
+    let mut gone = read(DOC).unwrap();
+    gone.items.remove(0);
+    p.update(gone);
+    assert_eq!(p.current().unwrap().id, "b.two");
 }

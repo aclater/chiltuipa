@@ -65,9 +65,9 @@ fn cube(v: u8) -> u8 {
     if v < 48 { 0 } else if v < 115 { 1 } else { (v - 35) / 40 }
 }
 
-/// Characters that draw nothing but change how text reads: bidirectional marks and overrides, zero-width and joiner marks, the byte order mark.
+/// The bidirectional marks and overrides, which change the order text reads in. Joiners and the like stay: Persian and emoji need them.
 fn is_format(c: char) -> bool {
-    matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+    matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
 /// `text` in exactly `width` columns, cut with an ellipsis.

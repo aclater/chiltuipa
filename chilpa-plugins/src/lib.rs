@@ -30,7 +30,9 @@ const MAX_PLUGINS: usize = 500;
 const MAX_PERMISSIONS: usize = 64;
 const MAX_TEXT: usize = 400;
 /// How long a question must have been on screen before a yes counts.
-const ARM: Duration = Duration::from_millis(300);
+const ARM: Duration = Duration::from_millis(500);
+/// A yes counts only when no yes or no came this shortly before it: a held key repeats faster.
+const QUIET: Duration = Duration::from_millis(500);
 /// How long the facade has to prepare a review.
 const REVIEW_WAIT: Duration = Duration::from_secs(10);
 
@@ -52,8 +54,8 @@ pub struct Item {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Snapshot {
     pub items: Vec<Item>,
-    /// A review it prepared: (plugin id, permissions, revision).
-    pub approval: Option<(String, Vec<String>, String)>,
+    /// A review it prepared: (plugin id, permissions, revision, whether all permissions are here).
+    pub approval: Option<(String, Vec<String>, String, bool)>,
     pub error: String,
 }
 
@@ -62,16 +64,36 @@ pub fn clean(text: &str, max: usize) -> String {
     text.chars().filter(|c| !c.is_control() && !format(*c)).take(max).collect()
 }
 
+/// Characters that draw nothing or change how text reads: soft hyphen, Arabic number signs, bidirectional controls and line separators, zero-width and joiner marks, invisible operators, Hangul and half-width fillers, byte order mark, interlinear marks, tag characters. A fixed list of the format (Cf) characters, plus the fillers that look empty.
 fn format(c: char) -> bool {
-    matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+    matches!(c, '\u{ad}' | '\u{600}'..='\u{605}' | '\u{61c}' | '\u{6dd}' | '\u{70f}' | '\u{890}'..='\u{891}' | '\u{8e2}' | '\u{115f}'..='\u{1160}' | '\u{17b4}'..='\u{17b5}' | '\u{180b}'..='\u{180f}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}' | '\u{fff9}'..='\u{fffb}' | '\u{110bd}' | '\u{110cd}' | '\u{13430}'..='\u{1343f}' | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0000}'..='\u{e007f}')
 }
 
 fn text(v: &Value, max: usize) -> String {
     clean(v.as_str().unwrap_or(""), max)
 }
 
-fn words(v: &Value) -> Vec<String> {
-    v.as_array().into_iter().flatten().take(MAX_PERMISSIONS).map(|w| text(w, MAX_TEXT)).collect()
+/// The words of a list, and whether all of it is here: false when the list or one of its texts was cut (a cut text ends in an ellipsis, a cut list in a line that says how many are missing).
+fn words(v: &Value) -> (Vec<String>, bool) {
+    let all = v.as_array().map(|a| a.as_slice()).unwrap_or_default();
+    let mut whole = all.len() <= MAX_PERMISSIONS;
+    let mut out: Vec<String> = all
+        .iter()
+        .take(MAX_PERMISSIONS)
+        .map(|w| {
+            let full = clean(w.as_str().unwrap_or(""), usize::MAX);
+            if full.chars().count() > MAX_TEXT {
+                whole = false;
+                format!("{}…", full.chars().take(MAX_TEXT - 1).collect::<String>())
+            } else {
+                full
+            }
+        })
+        .collect();
+    if all.len() > MAX_PERMISSIONS {
+        out.push(t_args("(+{} more not shown)", &[&(all.len() - MAX_PERMISSIONS).to_string()]));
+    }
+    (out, whole)
 }
 
 /// Reads the plugin centre's document (`plugin_center_json`).
@@ -90,11 +112,14 @@ pub fn read(json: &str) -> Result<Snapshot, Error> {
             description: text(&row["description"], MAX_TEXT),
             enabled: row["enabled"].as_bool().unwrap_or(false),
             problem: text(&row["problem"], MAX_TEXT),
-            permissions: words(&row["permissions"]),
+            permissions: words(&row["permissions"]).0,
         })
         .collect();
     let a = &doc["approval"];
-    let approval = a["id"].as_str().map(|id| (clean(id, 120), words(&a["permissions"]), text(&a["revision"], 128)));
+    let approval = a["id"].as_str().map(|id| {
+        let (permissions, whole) = words(&a["permissions"]);
+        (clean(id, 120), permissions, text(&a["revision"], 128), whole)
+    });
     Ok(Snapshot { items, approval, error: text(&doc["error"], MAX_TEXT) })
 }
 
@@ -135,7 +160,7 @@ enum Step {
     /// Waiting for the facade's review of this plugin.
     Reviewing(String, Instant),
     /// The permissions are shown; yes turns it on.
-    Allow { id: String, name: String, permissions: Vec<String>, revision: String },
+    Allow { id: String, name: String, permissions: Vec<String>, revision: String, complete: bool },
     ConfirmRemove { id: String, name: String },
 }
 
@@ -177,7 +202,10 @@ pub struct Model {
     offset: usize,
     seen_last: bool,
     drawn_since: Option<Instant>,
+    /// When the last yes or no came, counted or not.
+    last_answer: Option<Instant>,
     arm: Duration,
+    quiet: Duration,
 }
 
 impl Model {
@@ -194,7 +222,9 @@ impl Model {
             offset: 0,
             seen_last: false,
             drawn_since: None,
+            last_answer: None,
             arm: ARM,
+            quiet: QUIET,
         };
         model.take_error(&snapshot.error);
         model
@@ -203,6 +233,7 @@ impl Model {
     /// For tests: how long a question must be on screen before a yes counts.
     pub fn set_arm(&mut self, arm: Duration) {
         self.arm = arm;
+        self.quiet = arm;
     }
 
     /// An error the plugin centre reports now and did not before; true when there is one.
@@ -243,9 +274,11 @@ impl Model {
     /// The facade answered again: the cursor stays on the same plugin when it is still there, a review that was asked for opens, and a step is reported when the document shows it.
     pub fn update(&mut self, snapshot: Snapshot) {
         let keep = self.current().map(|i| i.id.clone());
+        let was = self.cursor.unwrap_or(0);
         self.items = snapshot.items;
         let at = keep.as_ref().and_then(|id| self.items.iter().position(|i| i.id == *id));
-        self.cursor = at.or(if self.items.is_empty() { None } else { Some(0) });
+        // A plugin that vanished leaves the cursor on its neighbour, not at the top.
+        self.cursor = at.or(if self.items.is_empty() { None } else { Some(was.min(self.items.len() - 1)) });
         let failed = self.take_error(&snapshot.error);
         if let Some(expect) = self.expect.clone() {
             let (id, done) = match &expect {
@@ -269,11 +302,11 @@ impl Model {
             self.step = Step::List;
         }
         if let Step::Reviewing(want, _) = self.step.clone() {
-            let found = snapshot.approval.filter(|(id, _, _)| *id == want);
-            if let Some((id, permissions, revision)) = found {
+            let found = snapshot.approval.filter(|(id, ..)| *id == want);
+            if let Some((id, permissions, revision, complete)) = found {
                 let name = self.name_of(&id);
                 self.reset_question();
-                self.step = Step::Allow { id, name, permissions, revision };
+                self.step = Step::Allow { id, name, permissions, revision, complete };
                 self.notice.clear();
             } else if failed {
                 self.step = Step::List;
@@ -311,14 +344,20 @@ impl Model {
     }
 
     /// Whether the question was shown to its last line and has been on screen long enough for a yes to be meant.
-    fn armed(&self) -> bool {
-        self.seen_last && self.drawn_since.is_some_and(|since| since.elapsed() >= self.arm)
+    fn armed(&mut self) -> bool {
+        let quiet = self.last_answer.is_none_or(|at| at.elapsed() >= self.quiet);
+        self.last_answer = Some(Instant::now());
+        quiet && self.seen_last && self.drawn_since.is_some_and(|since| since.elapsed() >= self.arm)
     }
 
     pub fn input(&mut self, input: Input) -> Request {
+        if input == Input::No {
+            self.last_answer = Some(Instant::now());
+        }
         match self.step.clone() {
-            Step::Allow { id, revision, .. } => {
+            Step::Allow { id, revision, complete, .. } => {
                 match input {
+                    Input::Yes if !complete => self.notice = t("Chilpa lists more than can be shown. The plugin stays off."),
                     Input::Yes if self.armed() => {
                         self.step = Step::List;
                         self.expect = Some(Expect::On(id.clone()));
@@ -413,9 +452,20 @@ impl Model {
             _ => return None,
         };
         let width = width.max(8);
-        let head = wrap(&head, width);
+        let mut head = wrap(&head, width);
+        if head.len() > 3 {
+            head.truncate(3);
+            let last = head.remove(2);
+            head.push(format!("{}…", last.chars().take(width.saturating_sub(1)).collect::<String>()));
+        }
         let body: Vec<String> = body.iter().flat_map(|p| wrap(&format!("- {p}"), width)).collect();
-        let room = height.saturating_sub(head.len() + 1).max(1);
+        if height < head.len() + 2 {
+            // No room for the head, one line of what it asks and the keys: nothing can be read, so nothing can be allowed.
+            self.seen_last = false;
+            self.drawn_since = None;
+            return Some(Question { head, body: vec![], foot: t("The window is too small to ask. Make it larger.") });
+        }
+        let room = height - head.len() - 1;
         self.room = room;
         let start = self.offset.min(body.len().saturating_sub(room));
         self.offset = start;

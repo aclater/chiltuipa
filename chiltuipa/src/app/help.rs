@@ -20,8 +20,11 @@ impl App {
         let quit = format!("quit {} or :q", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
         if self.plugins.is_some() {
             let quit = format!("quit {}", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
-            if self.plugins.as_ref().is_some_and(|p| p.asking()) {
+            if self.plugins.as_ref().is_some_and(|p| p.allowing()) {
                 return format!("↓ scroll · y yes · n or Esc no · {quit}");
+            }
+            if self.plugins.as_ref().is_some_and(|p| p.asking()) {
+                return format!("y yes · n or Esc no · {quit}");
             }
             return format!("↑↓ move · Enter turn on or off · u remove · Esc close · {quit}");
         }
