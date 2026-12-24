@@ -143,7 +143,7 @@ jobs:
           git -C "$RUNNER_TEMP/chilpa" checkout --quiet "$rev"
           git -C "$RUNNER_TEMP/chilpa" apply --check "$PWD"/patches/*.patch
           # Every crate Chilpa patches (except the Qt-only one) is patched here too.
-          for name in $(sed -n '/^\[patch.crates-io\]/,/^\[/p' "$RUNNER_TEMP/chilpa/Cargo.toml" | sed -n 's/^\([a-z0-9_-]*\) = {.*/\1/p'); do
+          sed -n '/^\[patch.crates-io\]/,/^\[/p' "$RUNNER_TEMP/chilpa/Cargo.toml" | sed -n 's/^\([a-z0-9_-]*\) = {.*/\1/p' | while read -r name; do
             [ "$name" = qt-build-utils ] && continue
             grep -q "^$name = " Cargo.toml || { echo "missing patch: $name"; exit 1; }
           done
