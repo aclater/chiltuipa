@@ -121,3 +121,12 @@ fn a_listing_failure_reaches_the_bar() {
     let text = common::text(screen.backend());
     assert!(text.contains("the output listing stopped"), "{text}");
 }
+
+#[test]
+fn the_hint_line_names_the_quit_chord_and_not_the_command_line() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    open(&mut app);
+    let hints = app.hints();
+    assert!(hints.contains("quit ") && !hints.contains(":q"), "{hints}");
+}
