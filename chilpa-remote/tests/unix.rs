@@ -385,3 +385,28 @@ fn a_frame_crosses_the_socket_whole() {
     drop(c);
     assert_eq!(read_frame(&mut s).unwrap(), None);
 }
+
+#[test]
+fn a_waker_ends_a_wait_in_accept_without_the_socket_path() {
+    let rt = Runtime::new();
+    let paths = rt.paths("wake");
+    let lock = FileLock::try_take(&rt.0.join("lock")).unwrap();
+    let l = Listener::bind(&paths, Policy::current(), &lock).unwrap();
+    let w = Arc::new(Waker::new().unwrap());
+    // A connection is still handed out, then the path is removed and the waker ends the wait.
+    let c = UnixStream::connect(paths.socket()).unwrap();
+    assert!(l.accept_or_wake(&w).unwrap().is_some());
+    drop(c);
+    fs::remove_file(paths.socket()).unwrap();
+    let w2 = Arc::clone(&w);
+    let t = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        w2.wake();
+    });
+    let start = std::time::Instant::now();
+    assert!(l.accept_or_wake(&w).unwrap().is_none());
+    assert!(start.elapsed() < Duration::from_secs(2));
+    t.join().unwrap();
+    // Woken once, woken for good: a later wait returns at once.
+    assert!(l.accept_or_wake(&w).unwrap().is_none());
+}

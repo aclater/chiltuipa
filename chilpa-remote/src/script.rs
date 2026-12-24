@@ -249,7 +249,7 @@ pub fn run_updates(data: &[u8]) -> Result<(), String> {
                     rate_milli: u32::from(by.u8()) * 10,
                 },
                 volume: by.u8() % 120,
-                shuffle: by.u8() % 2 == 0,
+                shuffle: by.u8().is_multiple_of(2),
                 repeat: [Repeat::Off, Repeat::All, Repeat::One][usize::from(by.u8() % 3)],
                 library_rev: 0,
                 current: opt_id(&mut by),
@@ -282,7 +282,7 @@ pub fn run_updates(data: &[u8]) -> Result<(), String> {
                         id: opt_id(&mut by),
                     },
                     8 => match by.u8() % 3 {
-                        0 => Change::Shuffle(by.u8() % 2 == 0),
+                        0 => Change::Shuffle(by.u8().is_multiple_of(2)),
                         1 => Change::Repeat([Repeat::Off, Repeat::All, Repeat::One][usize::from(by.u8() % 3)]),
                         _ => Change::Volume(by.u8() % 130),
                     },
