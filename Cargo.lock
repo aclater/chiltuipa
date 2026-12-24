@@ -854,6 +854,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-playlists"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "chilpa-plugin"
 version = "0.1.5"
 source = "git+https://github.com/vicrodh/chilpa?rev=13cd9b4b#13cd9b4be0fd343bddad79946e54d919532e84f4"
@@ -1079,6 +1086,7 @@ dependencies = [
  "chilpa-media",
  "chilpa-mouse",
  "chilpa-outputs",
+ "chilpa-playlists",
  "chilpa-plugins",
  "chilpa-ratings",
  "chilpa-settings",

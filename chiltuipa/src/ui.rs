@@ -15,6 +15,8 @@ use ratatui::{
 };
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
+mod playlists;
+
 /// Under this many columns there is no room beside the list.
 const BESIDE_FROM: u16 = 64;
 /// The cover next to what plays, in cells.
@@ -46,9 +48,9 @@ fn cube(v: u8) -> u8 {
     if v < 48 { 0 } else if v < 115 { 1 } else { (v - 35) / 40 }
 }
 
-/// The bidirectional marks and overrides, which change the order text reads in. Joiners and the like stay: Persian and emoji need them.
+/// The characters that draw nothing and change the order text reads in or hide text. The two joiners stay: Persian and emoji need them.
 fn is_format(c: char) -> bool {
-    matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    chilpa_playlists::is_invisible(c) && !matches!(c, '\u{200c}' | '\u{200d}')
 }
 
 /// `text` in exactly `width` columns, cut with an ellipsis.
@@ -88,7 +90,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     // The line with the keys needs room to be worth its row.
     let keyline = u16::from(app.config.keyline && area.height >= 14);
     let [top, body, bar, hint, line] = Layout::vertical([Constraint::Length(1), Constraint::Min(1), Constraint::Length(1 + THUMB.1), Constraint::Length(keyline), Constraint::Length(input)]).areas(area);
-    if app.immersive && app.sheet.is_none() && app.command.is_none() && !app.page_over() {
+    if app.immersive && app.sheet.is_none() && app.command.is_none() && !app.page_over() && !app.playlist_asks() {
         return immersive(frame, app, &look, area);
     }
     tabs(frame, app, &look, top);
@@ -99,6 +101,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     } else {
         page(frame, app, &look, body);
     }
+    playlists::draw(frame, app, &look, body);
     player(frame, app, &look, bar);
     if keyline > 0 {
         let text = app.hints();
@@ -203,6 +206,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let numbered = app.queue.is_none() && app.tabs.current().screen == Screen::Album;
     let playing = app.now.path.clone();
     let (scanning, screen) = (app.scan.clone(), app.tabs.current().screen);
+    let no_playlists = app.api.t("No playlists yet. Press c, or type :playlist new and a name, to make one.");
     let still = app.pointer.still;
     let all_off = app.home_all_off();
     let page = app.page();
@@ -215,6 +219,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
             Some("No music yet. Type :add ~/Music (or the folder you keep it in) to add it.".to_string()),
         rows if rows.is_empty() && screen == Screen::Home && !all_off =>
             Some("No music yet. Type :add ~/Music (or the folder you keep it in) to add it.".to_string()),
+        rows if rows.is_empty() && screen == Screen::PlaylistManager => Some(no_playlists.clone()),
         rows if rows.is_empty() => Some("Nothing here".to_string()),
         _ => None,
     };
@@ -258,6 +263,10 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 let stars = app.stars(track.id).compact();
                 let stars = if stars.is_empty() { stars } else { format!("{stars} ") };
                 right = format!("{stars}{heart}{}  {:>5}", if width >= 44 { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
+            }
+            Item::Playlist { name, detail, .. } => {
+                left = name;
+                right = detail;
             }
             Item::Edition { label, detail, .. } => {
                 left = label;

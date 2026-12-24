@@ -24,6 +24,12 @@ impl App {
         if self.page_over() && !self.page_passes(&event) {
             return self.page_press(event);
         }
+        if self.picker.is_some() {
+            return self.picker_key(event);
+        }
+        if self.confirm.is_some() {
+            return self.confirm_key(event);
+        }
         let pending_z = std::mem::take(&mut self.pending_z);
         if self.rating_chord(&event) {
             return;
@@ -84,6 +90,9 @@ impl App {
             KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
             KeyCode::Tab if plain && self.sheet.is_none() => self.group(1),
             KeyCode::BackTab if self.sheet.is_none() => self.group(-1),
+            KeyCode::Char('P') if self.sheet.is_none() => self.pick_playlist(),
+            KeyCode::Char('c') if plain && self.sheet.is_none() => self.new_playlist_key(),
+            KeyCode::Char('D') if self.sheet.is_none() => self.delete_key(),
             KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
                 self.rate_key(digit);
             }

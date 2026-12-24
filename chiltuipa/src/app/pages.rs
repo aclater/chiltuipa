@@ -99,6 +99,14 @@ impl App {
                     self.fill(visit, Rows::Mixed(Vec::new()));
                 }
             }
+            Screen::PlaylistManager => {
+                let items = self.playlist_list_items();
+                self.fill(visit, Rows::Mixed(items));
+            }
+            Screen::Playlist => {
+                let rows = self.playlist_track_items(at.id);
+                self.fill(visit, rows);
+            }
             other => self.fill(visit, Rows::Failed(format!("The {} page is not in the console version", other.name()))),
         }
     }

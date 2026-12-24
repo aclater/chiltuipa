@@ -23,6 +23,7 @@ mod pagemouse;
 mod pages;
 mod plugins;
 mod queue_edit;
+mod playlists;
 mod rating;
 mod screens;
 mod settings;
@@ -73,6 +74,10 @@ pub struct App {
     pub settings: Option<chilpa_settings::Model>,
     /// The lyrics page, while it is open.
     pub(super) lyricpage: Option<lyricpage::LyricPage>,
+    /// Where tracks go (and which tracks): open while the listener chooses a playlist.
+    pub picker: Option<(chilpa_playlists::Picker, Vec<i64>)>,
+    /// The question before a playlist is deleted.
+    pub confirm: Option<chilpa_playlists::Confirm>,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -176,6 +181,8 @@ impl App {
             outputs_watched: false,
             settings: None,
             lyricpage: None,
+            picker: None,
+            confirm: None,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),

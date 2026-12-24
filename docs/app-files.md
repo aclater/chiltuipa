@@ -22,6 +22,7 @@
 | `queue_edit.rs` | the edits of the queue page (move, remove, play next, undo) and their keys | lane 2 |
 | `theme.rs` | the `:theme` command; the colors are in `ui/theme.rs` | lane 2 |
 | `actions.rs` | what each action does, the calls into `chilpa-api` | lane 3 (outputs) for audio and output actions; lane 1 for playback |
+| `playlists.rs` | playlists: the list, one open, play, add to, make, delete (reads and writes through `chilpa-api`; the decisions are in `chilpa-playlists`) | lane 2 (interface), calls into the facade by lane 3 |
 | `tick.rs` | what is collected from the facade on each tick | lane 3 (outputs, devices), lane 1 |
 
 Outside `app/`: `ui.rs` (drawing) lane 2; `main.rs` lane 1.
