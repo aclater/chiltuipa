@@ -28,7 +28,7 @@ pub fn draw(frame: &mut Frame, app: &App, look: &Look, area: Rect) {
         let inside = block.inner(at);
         frame.render_widget(block, at);
         let width = usize::from(inside.width);
-        let mut lines = vec![Line::styled(fit(&format!(" {}: {}", app.api.t("Name"), picker.text()), width), look.dim)];
+        frame.render_widget(Line::styled(fit(&format!(" {}: {}", app.api.t("Name"), picker.text()), width), look.dim), Rect::new(inside.x, inside.y, inside.width, 1));
         let room = usize::from(inside.height).saturating_sub(1);
         let first = picker.cursor().saturating_sub(room.saturating_sub(1));
         for (at, row) in rows.iter().enumerate().skip(first).take(room) {

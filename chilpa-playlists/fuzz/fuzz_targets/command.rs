@@ -5,7 +5,7 @@ use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|text: &str| {
     if let Ok(Some(chilpa_playlists::Command::New(name))) = chilpa_playlists::parse(text) {
-        assert_eq!(chilpa_playlists::clean(&name).as_deref(), Ok(name.as_str()));
+        assert_eq!(chilpa_playlists::clean(&name), Ok(name.clone()));
     }
     let mut picker = chilpa_playlists::Picker::new(Vec::new(), text);
     let _ = picker.rows();

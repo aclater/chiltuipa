@@ -13,7 +13,7 @@
 //! opens through its plugin, are not listed yet); while the picker or the
 //! question is open every key goes to it.
 
-use super::{route, App, Item, Rows};
+use super::{App, Item, Rows};
 use chilpa_api::navigation::{Route, Screen};
 use chilpa_playlists::{parse, Choice, Command, Confirm, Picker, Target};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};

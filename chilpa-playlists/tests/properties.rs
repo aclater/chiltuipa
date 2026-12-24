@@ -10,7 +10,7 @@ proptest! {
             prop_assert_eq!(name.trim(), name.as_str());
             prop_assert!(!name.is_empty() && name.chars().count() <= MAX_NAME);
             prop_assert!(!name.chars().any(char::is_control));
-            prop_assert_eq!(clean(&name).as_deref(), Ok(name.as_str()));
+            prop_assert_eq!(clean(&name), Ok(name.clone()));
         }
     }
 
@@ -18,7 +18,7 @@ proptest! {
     fn the_command_parser_never_panics_and_names_come_out_clean(text in "\\PC{0,120}", verb in prop::sample::select(vec!["playlist new ", "playlist create ", "playlist add ", "playlists ", "playlist "])) {
         let _ = parse(&text);
         match parse(&format!("{verb}{text}")) {
-            Ok(Some(Command::New(name))) => prop_assert_eq!(clean(&name).as_deref(), Ok(name.as_str())),
+            Ok(Some(Command::New(name))) => prop_assert_eq!(clean(&name), Ok(name.clone())),
             Ok(Some(Command::Add(typed))) => prop_assert!(!typed.chars().any(char::is_control)),
             _ => {}
         }
@@ -45,7 +45,7 @@ proptest! {
         prop_assert!(rows.is_empty() || picker.cursor() < rows.len());
         match picker.choice() {
             Ok(Choice::Existing(id)) => prop_assert!(targets.iter().any(|t| t.id == id && t.accepts)),
-            Ok(Choice::New(name)) => prop_assert_eq!(clean(&name).as_deref(), Ok(name.as_str())),
+            Ok(Choice::New(name)) => prop_assert_eq!(clean(&name), Ok(name.clone())),
             Err(_) => {}
         }
     }
