@@ -16,7 +16,7 @@ written or not running).
 | Several editions in one folder play songs twice | `tests/editions.rs` | `cargo test --locked` | exists |
 | The whole program fails in a real terminal, or plays the wrong thing | `tests/end_to_end.rs`: the program in a `tmux` pane, keys in, screen out, plays to Chilpa's file output; the played samples are compared with the file | `cargo test --locked` (needs `tmux`) | exists |
 | Lint, documentation, minimum Rust version, dependency advisories, licences and sources | clippy, rustdoc, `cargo deny`, workflow linters | CI on every pull request | runs in `ci.yml`; also daily |
-| Tests pass only on x86-64 | The same tests on ARM | CI | runs in `ci.yml` (x86-64 and ARM64) |
+| Tests pass only on x86-64 | The same tests on ARM | CI | not covered: no ARM runner; all builds and tests are x86-64 (more systems: #29) |
 | Odd input from outside is handled: tag text, file names, key sequences, pasted text, terminal replies, cover pictures | Property tests | CI | planned |
 | A crash or hang from damaged or hostile input: tags, covers, terminal replies, server answers | Fuzzing of every parser and decoder this crate runs on outside input | CI, short on pull requests and long on a schedule | planned |
 | Memory errors and undefined behaviour | Sanitizers (address, leak, undefined behaviour, thread) and Miri on the code that has `unsafe` or no external calls | CI, scheduled | planned |
@@ -35,8 +35,7 @@ written or not running).
 
 - Most sound cards. The program has played on one laptop through PipeWire. Exclusive output,
   external converters (DACs) and native DSD are untested; the tests play to a file.
-- Anything but x86_64 for the packages. ARM64 runs the same `cargo test --locked` as x86-64 in
-  CI; the packages are x86_64 only.
+- Anything but x86-64: CI, the tests and the packages are x86-64 only; ARM is a later wish (#29).
 - Music servers and plugins (the streaming services Chilpa can use). The tests use a synthetic
   local library; no server is contacted.
 - Libraries of 100,000 tracks and more, until the large-library row above exists.

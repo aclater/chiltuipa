@@ -14,6 +14,10 @@ All notable changes are documented here. The format follows
 - Two or more `--add` options in one start add every folder, one after the other, not only the
   first (#44).
 
+### Changed
+
+- CI and packages are x86-64 only: the ARM64 test job and the aarch64 COPR build are dropped for now (ARM stays a later wish, #29).
+
 ### Added
 
 - Contributing guide, security policy, architecture, test plan, release and dependency
