@@ -3,23 +3,27 @@
 //! Give it the songs of a library with what is known of each, and one song to
 //! start from (the seed). It returns the songs that fit the seed best, the seed
 //! first, each with the reason it is in the list in plain words. The score
-//! comes from tags (artist, album, genre, year) and from the listener's own
+//! comes from tags (genre, year, artist, album, composer, label) and from the listener's own
 //! history (what was played together, likes, ratings, what was played a short
 //! while ago). The rules are written in `docs/more-like-this.md`.
 //!
 //! No terminal code, no I/O, no clock, no network, no database, no Chilpa
 //! crate, and no music server is asked: songs that live on a server take part
 //! with their tags and history like all others. The same input gives the same
-//! list. Randomness exists only when the caller passes a nonzero
-//! [`Options::variation`], and then it is a fixed function of that number.
+//! list; another list ("again") comes from another
+//! [`Options::variation`].
 
+mod index;
 mod key;
 mod score;
 mod why;
 
+pub use index::Library;
+pub use key::kind_of;
 pub use why::Why;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use index::Row;
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 /// The most songs one list can hold, whatever `len` asks for.
 pub const MAX_LEN: usize = 1000;
@@ -33,6 +37,8 @@ pub enum Kind {
     Spoken,
     /// A silent track (a hidden-track gap, a pause).
     Silent,
+    /// Too short to be a song (a jingle, a skit).
+    Fragment,
 }
 
 /// What the mix reads of one track. Ids must be unique; the first row with an
@@ -46,6 +52,8 @@ pub struct Track {
     pub album_artist: String,
     pub album: String,
     pub genres: Vec<String>,
+    pub composers: Vec<String>,
+    pub label: String,
     /// Zero when the file does not say.
     pub year: u16,
     pub kind: Kind,
@@ -72,8 +80,8 @@ pub struct Context {
 pub struct Options {
     /// How many songs, the seed included when it is. Cut to [`MAX_LEN`].
     pub len: usize,
-    /// Zero: ties are broken by track id. Nonzero: by a fixed mixing of this
-    /// number and the id, so "again" gives another, equally good order.
+    /// Zero gives the best list. Another number moves every song a little and
+    /// gives another list that fits as well ("again"); the same number the same list.
     pub variation: u64,
     /// The seed is the first song of the list.
     pub include_seed: bool,
@@ -119,7 +127,8 @@ pub struct Pick {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mix {
-    /// Best first; the seed first when included.
+    /// The seed first when included, then best first, but no artist twice in a row
+    /// while another is left.
     pub picks: Vec<Pick>,
     /// How many songs were scored (the library without the seed and the
     /// duplicate ids).
@@ -142,84 +151,148 @@ impl std::fmt::Display for MixError {
 
 impl std::error::Error for MixError {}
 
-fn mixing(variation: u64, id: i64) -> u64 {
-    if variation == 0 {
-        return 0;
-    }
-    // splitmix64: a fixed, well-spread function of both numbers.
-    let mut z = variation ^ (id as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+/// splitmix64: a fixed, well-spread function of both numbers.
+fn mixing(a: u64, id: i64) -> u64 {
+    let mut z = a ^ (id as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
     z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
     z ^ (z >> 31)
 }
 
-/// The songs that fit `seed` best, see the crate docs and `docs/more-like-this.md`.
-pub fn mix(seed: i64, tracks: &[Track], ctx: &Context, opts: &Options) -> Result<Mix, MixError> {
-    let mut seen = HashSet::new();
-    let rows: Vec<&Track> = tracks.iter().filter(|t| seen.insert(t.id)).collect();
-    let seed_track = *rows.iter().find(|t| t.id == seed).ok_or(MixError::SeedNotFound(seed))?;
-    let len = opts.len.min(MAX_LEN);
-    let sp = key::Prepared::new(seed_track);
-    let seed_ctx = score::SeedCtx::new(&sp, seed_track, ctx);
-    let skip: HashSet<i64> = opts.skip.iter().copied().collect();
+/// With a variation, a song's points move by up to this many: enough for
+/// another list, too little to let in what does not fit.
+const VARIATION: u64 = 150;
 
-    let mut scored: Vec<(u32, u64, i64, key::Prepared, Vec<Why>)> = Vec::new();
-    let mut considered = 0;
-    for t in rows.iter().filter(|t| t.id != seed) {
-        considered += 1;
-        if t.kind != Kind::Music || skip.contains(&t.id) {
-            continue;
-        }
-        if let Some(h) = t.hours_since_played {
-            if h < opts.min_hours_since_played {
+/// One list from one song. For more than one, keep a [`Library`].
+pub fn mix(seed: i64, tracks: &[Track], ctx: &Context, opts: &Options) -> Result<Mix, MixError> {
+    Library::new(tracks).mix(seed, ctx, opts)
+}
+
+impl Library {
+    /// The songs that fit `seed` best, see the crate docs and `docs/more-like-this.md`.
+    pub fn mix(&self, seed: i64, ctx: &Context, opts: &Options) -> Result<Mix, MixError> {
+        let start = self
+            .by_id
+            .get(&seed)
+            .map(|&i| &self.rows[i])
+            .ok_or(MixError::SeedNotFound(seed))?;
+        let len = opts.len.min(MAX_LEN);
+        let scoring = score::Seed::new(self, start, ctx);
+        let skip: HashSet<i64> = opts.skip.iter().copied().collect();
+        let fits = |r: &&Row| {
+            r.id != seed
+                && r.kind == Kind::Music
+                && r.seasonal == start.seasonal
+                && !skip.contains(&r.id)
+                && r.hours_since_played
+                    .is_none_or(|h| h >= opts.min_hours_since_played)
+        };
+        // Equal points are the rule where tags are coarse. In order of id they
+        // would come out by the alphabet, so a fixed mixing decides.
+        let shuffle = mixing(opts.variation, seed);
+        let mut scored: Vec<(u32, u64, &Row)> = Vec::new();
+        for r in self.rows.iter().filter(fits) {
+            let Some(points) = scoring.score(r, opts.min_score) else {
                 continue;
+            };
+            let chance = mixing(shuffle, r.id);
+            let more = if opts.variation == 0 {
+                0
+            } else {
+                (chance % (VARIATION + 1)) as u32
+            };
+            scored.push((points + more, chance, r));
+        }
+        scored.sort_unstable_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.id.cmp(&b.2.id)));
+
+        let mut limits = Limits::new(start, opts);
+        let with_seed = usize::from(opts.include_seed && len > 0);
+        let mut chosen: Vec<(u32, &Row)> = Vec::new();
+        for (points, _, r) in scored {
+            if chosen.len() + with_seed >= len {
+                break;
+            }
+            if limits.take(r) {
+                chosen.push((points, r));
             }
         }
-        let p = key::Prepared::new(t);
-        let Some((points, why)) = score::score(&seed_ctx, t, &p, ctx, opts.min_score) else { continue };
-        scored.push((points, mixing(opts.variation, t.id), t.id, p, why));
+        let mut picks = Vec::with_capacity(chosen.len() + with_seed);
+        if with_seed == 1 {
+            picks.push(pick(seed, u32::MAX, vec![Why::Seed]));
+        }
+        picks.extend(
+            spread(start.artist(), chosen)
+                .into_iter()
+                .map(|(points, r)| pick(r.id, points, scoring.why(r))),
+        );
+        Ok(Mix {
+            picks,
+            considered: self.rows.len() - 1,
+        })
     }
-    scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+}
 
-    let mut picks = Vec::new();
-    let mut artists: HashMap<String, usize> = HashMap::new();
-    let mut albums: HashMap<String, usize> = HashMap::new();
-    let mut recordings: HashSet<String> = HashSet::new();
-    *artists.entry(sp.artist.clone()).or_default() += 1;
-    *albums.entry(sp.album_key.clone()).or_default() += 1;
-    recordings.insert(sp.recording.clone());
-    if opts.include_seed && len > 0 {
-        picks.push(pick(seed, u32::MAX, vec![Why::Seed]));
+/// How often an artist, an album and a song may still come.
+struct Limits<'a> {
+    opts: &'a Options,
+    artists: HashMap<u32, usize>,
+    albums: HashMap<u32, usize>,
+    songs: HashSet<u32>,
+}
+
+impl<'a> Limits<'a> {
+    fn new(seed: &Row, opts: &'a Options) -> Self {
+        Limits {
+            opts,
+            artists: HashMap::from([(seed.artist(), 1)]),
+            albums: HashMap::from([(seed.album, 1)]),
+            songs: HashSet::from([seed.song]),
+        }
     }
-    for (points, _, id, p, why) in scored {
-        if picks.len() >= len {
-            break;
+
+    /// Whether the song may come; then it counts. What is not known (0) has no limit.
+    fn take(&mut self, r: &Row) -> bool {
+        let full = |n: u32, cap: usize, seen: &HashMap<u32, usize>| {
+            n != 0 && cap > 0 && seen.get(&n).is_some_and(|&c| c >= cap)
+        };
+        if (r.song != 0 && self.songs.contains(&r.song))
+            || full(r.artist(), self.opts.max_per_artist, &self.artists)
+            || full(r.album, self.opts.max_per_album, &self.albums)
+        {
+            return false;
         }
-        if !p.recording.is_empty() && recordings.contains(&p.recording) {
-            continue;
-        }
-        if opts.max_per_artist > 0 && !p.artist.is_empty() && artists.get(&p.artist).copied().unwrap_or(0) >= opts.max_per_artist {
-            continue;
-        }
-        if opts.max_per_album > 0 && !p.album_key.is_empty() && albums.get(&p.album_key).copied().unwrap_or(0) >= opts.max_per_album {
-            continue;
-        }
-        if !p.recording.is_empty() {
-            recordings.insert(p.recording.clone());
-        }
-        if !p.artist.is_empty() {
-            *artists.entry(p.artist.clone()).or_default() += 1;
-        }
-        if !p.album_key.is_empty() {
-            *albums.entry(p.album_key.clone()).or_default() += 1;
-        }
-        picks.push(pick(id, points, why));
+        self.songs.insert(r.song);
+        *self.artists.entry(r.artist()).or_default() += 1;
+        *self.albums.entry(r.album).or_default() += 1;
+        true
     }
-    Ok(Mix { picks, considered })
+}
+
+/// Best first, but no artist twice in a row while another one is left.
+fn spread(seed_artist: u32, chosen: Vec<(u32, &Row)>) -> Vec<(u32, &Row)> {
+    let mut left: VecDeque<(u32, &Row)> = chosen.into();
+    let mut out: Vec<(u32, &Row)> = Vec::with_capacity(left.len());
+    let mut last = seed_artist;
+    while !left.is_empty() {
+        let at = left
+            .iter()
+            .position(|(_, r)| r.artist() == 0 || r.artist() != last)
+            .unwrap_or(0);
+        if let Some(next) = left.remove(at) {
+            last = next.1.artist();
+            out.push(next);
+        }
+    }
+    out
 }
 
 fn pick(id: i64, score: u32, why: Vec<Why>) -> Pick {
     let reason = why::sentence(&why);
-    Pick { id, score, why, reason }
+    Pick {
+        id,
+        score,
+        why,
+        reason,
+    }
 }

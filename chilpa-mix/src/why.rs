@@ -6,14 +6,25 @@ pub enum Why {
     Seed,
     SameArtist,
     SimilarArtist,
-    /// A genre both have (the song's own spelling).
+    /// Both artists are on this album (a compilation, a soundtrack).
+    SharedAlbum(String),
+    SameComposer(String),
+    /// A genre both songs have, the rarest first.
     SameGenre(String),
+    /// A genre of the song that artists with the seed's genres also play.
+    NearGenre(String),
+    /// The song has no genre that fits; other songs of its artist have this one.
+    ArtistGenre(String),
     /// Played in the same sessions as the seed, this many times.
     PlayedTogether(u32),
     SameYear(u16),
-    /// From a nearby year: the year, and how close (within this many years).
-    NearYear { year: u16, within: u16 },
-    SameAlbum,
+    NearYear {
+        year: u16,
+        apart: u16,
+    },
+    /// One of the two songs has no year; its artist's songs are from around then.
+    ArtistYear(u16),
+    SameLabel(String),
     Liked,
     Rated(u8),
 }
@@ -25,12 +36,17 @@ impl Why {
             Why::Seed => "the song you started from".into(),
             Why::SameArtist => "same artist".into(),
             Why::SimilarArtist => "similar artist".into(),
+            Why::SharedAlbum(a) => format!("artists share an album ({a})"),
+            Why::SameComposer(c) => format!("same composer ({c})"),
             Why::SameGenre(g) => format!("same genre ({g})"),
+            Why::NearGenre(g) => format!("related genre ({g})"),
+            Why::ArtistGenre(g) => format!("artist plays {g}"),
             Why::PlayedTogether(1) => "played together once".into(),
             Why::PlayedTogether(n) => format!("played together {n} times"),
             Why::SameYear(y) => format!("same year ({y})"),
-            Why::NearYear { year, within } => format!("from {year}, within {within} years"),
-            Why::SameAlbum => "same album".into(),
+            Why::NearYear { year, .. } => format!("from {year}"),
+            Why::ArtistYear(y) => format!("from around {y}"),
+            Why::SameLabel(l) => format!("same label ({l})"),
             Why::Liked => "you liked it".into(),
             Why::Rated(r) => format!("you rated it {r} of 5"),
         }

@@ -1,44 +1,73 @@
 # A playlist from one song
 
-`chilpa-mix` makes a list of songs that fit one song you pick (the seed), from your own library and your own listening, on your own computer. Nothing is sent anywhere. Music servers are not asked for "similar songs": songs that live on a server take part with their tags and history like all others. This page is the written rule. The crate has no screen yet; the key and the `:mix` command come in a later change ([#143](https://github.com/aclater/chiltuipa/issues/143)).
+`chilpa-mix` makes a list of songs that fit one song you pick (the seed), from your own library and your own listening, on your own computer. Nothing is sent anywhere. Music servers are not asked for "similar songs": songs that live on a server take part with their tags and history like all others. This page is the written rule and what was measured. The crate has no screen yet; the key and the `:mix` command come in a later change ([#143](https://github.com/aclater/chiltuipa/issues/143)).
 
 ## What it reads
 
-For each song: title, artist, album artist, album, genres, year, whether it is spoken or silent, whether you liked it, your rating (1 to 5), and how many hours ago it was last played. About the seed: how often each other song was played in the same sessions as the seed, and the artists a plug-in says are similar to the seed's artist (when you switched one on). Where the caller has no value, it leaves it empty, and that rule does not count.
+For each song: title, artist, album artist, album, genres, year, composers, label, whether it is spoken, silent or a fragment, whether you liked it, your rating (1 to 5), and how many hours ago it was last played. About the seed: how often each other song was played in the same sessions, and the artists a plug-in says are similar to the seed's artist (when you switched one on). Where the caller has no value, it leaves it empty, and that rule does not count.
 
-Names are compared with case, spaces and punctuation ignored, so "AC/DC" and "ac dc" are one artist.
+Names are compared with case, spaces, punctuation and a leading "The" ignored. "A feat. B" is by A and by B. "Various Artists" is no artist. Tags that say nothing ("Other", "Unknown") are no genre.
 
 ## The points
 
-A song gets points for how it fits the seed. Whole numbers only.
-
 | Rule | Points | Reason shown |
 |---|---|---|
-| Same artist (artist or album artist) | 30 | Same artist |
-| Else an artist the plug-in calls similar | 25 | Similar artist |
-| Shares a genre; 5 more for each further shared genre, up to 40 | 30 | Same genre (Jazz) |
-| Played in the seed's sessions: 8 for each time, up to 3 times | 8 to 24 | Played together 3 times |
-| Same year | 20 | Same year (1977) |
-| Within 3 years | 15 | From 1979, within 3 years |
-| Within 7 years | 10 | From 1983, within 7 years |
-| Within 12 years | 5 | From 1987, within 12 years |
-| Same album | 10 | Same album |
+| Genres: 1000 times how near the genres of the two songs are, 0 to 1 | up to 1000 | Same genre (Punk) / Related genre (Ska) / Artist plays Punk |
+| An artist the plug-in calls similar | 500 | Similar artist |
+| The two artists are on one album (a compilation, a soundtrack); more albums and smaller ones count more | up to 500 | Artists share an album (its name) |
+| Played in the seed's sessions: 120 for each time, up to 3 times | up to 360 | Played together 3 times |
+| Same artist (then not the two rows above on artists and not the composer) | 300 | Same artist |
+| Year: 300 for the same one, half of it 8 years apart, less further apart | up to 300 | Same year (1977) / From 1979 |
+| Same composer, unless it is one that a fiftieth of the library has | 150 | Same composer (name) |
+| Same label | 100 | Same label (name) |
 
-A song needs at least 25 points from these to be in the list. A year alone is therefore not enough, a genre alone is, and a song you always play after the seed is not enough by history alone (24) but is with one more fit. Then two small bonuses, only for songs that already fit: liked, 8 ("You liked it"); rated 4 or 5, 5 ("You rated it 5 of 5"). A song that fits by nothing is never chosen, whatever the bar.
+How near genres are:
+- A genre that few artists have counts more than one that many have. "Rock" on half the library says little.
+- A song's genres are its own tags (0.4) and what the other songs of its artist carry (0.6). So a song without a genre tag still has one, and "Rock" on a ska band's song still finds ska.
+- Genres that the same artists of this library have are related, at 0.4 of the weight.
+
+A song needs at least 150 points from these. Then come small additions for songs that already fit: up to 200 for an artist of whom you have many albums, 100 for a song you liked, 60 for one you rated 4 or 5. A song that fits by nothing is never chosen. At most three reasons are shown, the strongest first, then likes and ratings.
 
 ## The list
 
 1. The seed comes first, with the reason "The song you started from" (it can be left out).
-2. The others follow, most points first. Equal points are ordered by song id, or, when the caller passes a variation number other than 0, by a fixed mixing of that number and the id: the same number gives the same order again, another number gives another order of equally good songs ("again").
-3. Left out: spoken and silent tracks; songs played in the last 6 hours (changeable, 0 keeps all); songs the caller names to skip (for example the list you just saw); a second copy of a recording already in the list (same artist and title, whatever the album or edition); and, to keep the list varied, more than 2 songs of one artist or more than 1 of one album, the seed's own counted. Both caps can be changed or switched off.
-4. The list ends at the length asked (25 by default, at most 1000). If fewer songs fit, it is shorter; it is never padded with songs that do not fit.
+2. The others follow, most points first, but no artist twice in a row while another one is left. Equal points are ordered by a fixed mixing of the ids, not by the alphabet.
+3. "Again": the caller passes another variation number. It moves every song by up to 150 points, so other songs that fit as well come in. The same number gives the same list.
+4. Left out: spoken and silent tracks and those under 40 seconds; songs played in the last 6 hours (changeable, 0 keeps all); songs the caller names to skip; the same song again, whatever the album or edition ("Song", "Song (2009 Remaster)", "Song - Live"); Christmas music, unless the seed is Christmas music, and then nothing else; and more than 2 songs of one artist or more than 1 of one album, the seed's own counted. Both limits can be changed or switched off.
+5. The list ends at the length asked for (25 by default, 1000 at most) or when nothing more fits.
 
-Every song in the list carries its reason as words in English and as data, so the terminal part can say it in your language and a screen reader reads title, artist and reason.
+## What was measured
 
-## Always the same
+On a copy of one real library: 93,263 songs of 3,767 artists, 197 genres, 79 % of the songs with a genre (39 % with "Rock"), 92 % with a year, no listening history. The weights were chosen with one half of the seeds; these numbers are from the other half. Lists of 24 songs under the same limits.
 
-No clock, no network, no database, no randomness. The same library, seed and options give the same list on any machine. Duplicate song ids in the input count once.
+| Way to make the list | Own neighbours | Genre, hidden | Places filled |
+|---|---|---|---|
+| Chance | 0.03 | 0.14 | 24.0 |
+| Same genre, shuffled | 0.08 | 0.13 | 18.2 |
+| First version of this score (same genre, near year, fixed points) | 0.08 | 0.19 | 19.1 |
+| **This score** | **0.15** | **0.40** | **24.0** |
 
-## What it cannot do
+- **Own neighbours**: for 88 songs of 11 well-known artists, the share of the list by the 30 artists that ListenBrainz calls nearest to the seed's artist, less the same share for the neighbours of the other artists. Without that second part the measure is worthless: a list of simply the most collected artists then scores best of all.
+- **Genre, hidden**: for 111 songs of as many artists, all genre tags of the seed's artist are taken away; the share of the list that has one of the hidden genres.
+- Likes, ratings and "played together" could not be measured without a history. Their points are careful guesses.
+- **Time**, 100,000 songs, release build: 0.18 seconds to read the library once, 4 milliseconds for each list.
 
-It knows your music and your own listening, not what other people like: a library with few genres or years gives a plain list. Tempo, key, loudness and how a song sounds come in a later step. The tag rules are measured by a small test library of five groups that overlap on purpose (two share a genre, two share the years): from any seed, the whole list is of the seed's group, where chance is one in five and "same genre, shuffled" one in two for the two jazz groups. 100,000 songs are scored in well under a second in tests; the aim is 0.2 s in a release build.
+`tests/quality.rs` holds the comparison as a test, on a made-up library with the same faults (chance 0.08, same genre 0.24, this score 0.83 of the places from the seed's scene).
+
+**By sound**: 493 songs of 15 genres, 60 seconds from the middle of each; timbre (mel bands), spectral contrast, chroma and rhythm, all from published papers. Nearest 10 songs by other artists.
+
+| | Same genre | ListenBrainz neighbours |
+|---|---|---|
+| Chance | 0.11 | 0.13 |
+| What `chilpa-analysis` gives (tempo, beat, level) | 0.15 | 0.16 |
+| All sound features | 0.25 | 0.22 |
+| Year only | 0.17 | 0.20 |
+| Year and sound | 0.25 | 0.25 |
+| Genre and year | (is the truth) | 0.37 |
+| Genre, year and sound | (is the truth) | 0.33 to 0.36 |
+
+So sound helps where a song has no genre, and adds nothing where it has one. In that library 5 % of the songs have no genre even through their artist. Reading and decoding took about 0.8 seconds a song from a network disk, the features 0.03. It is therefore a later step, for those songs only.
+
+## What it does not do
+
+It does not know what other listeners like, and cannot tell a genre the tags do not name. It does not listen to the sound, and it reads no files and asks no server or database. Nothing is stored.
