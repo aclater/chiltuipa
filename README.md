@@ -1,3 +1,5 @@
+<img src="packaging/desktop/icons/64.png" width="64" height="64" alt="Chiltuipa's icon: a prompt sign and a wasp made of level bars">
+
 # chiltuipa
 
 *chil-TWEE-pah*
