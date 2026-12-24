@@ -99,6 +99,7 @@ pub(crate) fn paint(frame: &mut Frame, app: &mut App) {
     let input = if app.reader.on { 1 } else { input };
     let [top, body, bar, hint, line, place] = Layout::vertical([Constraint::Length(1), Constraint::Min(1), Constraint::Length(rule + THUMB.1), Constraint::Length(keyline), Constraint::Length(input), Constraint::Length(said)]).areas(area);
     app.reader.place = Rect { x: place.x + 1, width: place.width - 2, ..place };
+    app.reader.under = body.bottom();
     let area = Rect { height: area.height - said, ..area };
     if app.immersive && app.sheet.is_none() && app.command.is_none() && !app.page_over() {
         return immersive(frame, app, &look, area);

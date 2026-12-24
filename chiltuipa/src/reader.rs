@@ -107,6 +107,8 @@ pub struct Reader {
     pub on: bool,
     /// Where the place for a sentence is; the player's part of the window sets it.
     pub place: Rect,
+    /// The first line under the page: the player's lines change by themselves and say nothing about a list.
+    pub under: u16,
     /// The seconds shown since the last key: a clock that runs would be told as a change.
     pub seconds: f64,
     /// A key came since the last frame.
@@ -230,7 +232,7 @@ pub fn lines(height: u16) -> u16 {
 pub fn draw(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
     let Ok(mut page) = Terminal::new(TestBackend::new(area.width, area.height));
-    app.reader.place = Rect::default();
+    (app.reader.place, app.reader.under) = (Rect::default(), 0);
     if app.reader.pressed {
         app.reader.seconds = app.now.seconds;
     }
@@ -308,7 +310,7 @@ fn words(app: &mut App, cells: &Buffer, row: Option<&(u16, String)>, from_page: 
     }
     app.reader.command = opened;
     let reader = &mut app.reader;
-    let same = reader.page.len() == usize::from(reader.place.y) && (0..).zip(&reader.page).all(|(y, line)| *line == row_text(cells, y)) && row.map(|r| r.0) == reader.row.as_ref().map(|r| r.0);
+    let same = reader.page.len() == usize::from(reader.place.y) && (0..reader.under).zip(&reader.page).all(|(y, line)| *line == row_text(cells, y)) && row.map(|r| r.0) == reader.row.as_ref().map(|r| r.0);
     if let (true, Some(step), true, true) = (same && !opened && !closed, reader.step, reader.pressed, words.is_empty()) {
         words.push(if step == Step::Down { app.api.t("End of list") } else { app.api.t("Start of list") });
         // The cursor goes to the sentence here, so the row is in it.
@@ -356,6 +358,10 @@ fn player(app: &mut App, words: &mut Vec<String>) {
         chilpa_api::Repeat::One => app.api.t("Repeat one"),
     };
     let now = Player { title: app.now.title.clone(), playing: app.now.playing, paused: app.now.paused, volume, shuffle: app.shuffle, repeat, mouse: app.config.mouse };
+    // The title comes a moment after the start; both are said together.
+    if now.playing && now.title.is_empty() && !app.now.live {
+        return;
+    }
     if let Some(before) = &app.reader.player {
         if (now.playing, now.paused) != (before.playing, before.paused) || (now.playing && now.title != before.title) {
             let state = state(app);

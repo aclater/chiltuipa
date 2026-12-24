@@ -126,3 +126,38 @@ fn the_wish_is_read_and_auto_starts_off() {
     assert!(Reader::new(Wanted::On).on);
     assert!(!Reader::new(Wanted::Auto).on && !Reader::new(Wanted::Off).on, "the start does not wait for the desktop");
 }
+
+#[test]
+fn a_clock_that_moved_on_does_not_hide_the_end_of_a_list() {
+    let _turn = turn();
+    let mut app = reading();
+    press(&mut app, KeyCode::End);
+    look(&mut app);
+    // The time shown is taken at the key, so with music playing the player's lines differ after each one.
+    app.now = chiltuipa::app::Playing { path: "/x.wav".into(), title: "Dew".into(), playing: true, seconds: 5.0, total: 30.0, ..Default::default() };
+    let mut screen = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
+    screen.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
+    app.now.seconds = 9.0;
+    press(&mut app, KeyCode::Char('j'));
+    screen.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
+    let text = common::text(screen.backend());
+    assert!(text.contains("0:09 / 0:30") && text.contains("End of list"), "{text}");
+}
+
+#[test]
+fn a_start_is_said_with_the_title_even_when_it_comes_a_moment_later() {
+    let _turn = turn();
+    let mut app = reading();
+    look(&mut app);
+    let mut screen = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
+    let mut shown = |app: &mut App| {
+        screen.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
+        let text = common::text(screen.backend());
+        text.lines().skip(usize::from(app.reader.place.y)).map(str::trim).collect::<String>()
+    };
+    press(&mut app, KeyCode::Enter);
+    app.now = chiltuipa::app::Playing { path: "/x.wav".into(), playing: true, ..Default::default() };
+    assert!(!shown(&mut app).contains("Playing"));
+    app.now.title = "Dew".into();
+    assert!(shown(&mut app).contains("Playing: Dew"));
+}
