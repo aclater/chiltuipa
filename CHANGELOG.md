@@ -6,6 +6,11 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Two or more `--add` options in one start add every folder, one after the other, not only the
+  first (#44).
+
 ### Added
 
 - Contributing guide, security policy, architecture, test plan, release and dependency
