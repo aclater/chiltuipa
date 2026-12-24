@@ -18,3 +18,9 @@ symphonia-format-isomp4 = { git = "https://github.com/vicrodh/chilpa", rev = "13
 symphonia-format-ogg = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
 rupnp = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
 ureq-proto = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
+
+# The whole of Chilpa's engine is linked into every test program. With full
+# debug information the linker needs more than 8 GB; line tables are enough
+# for backtraces.
+[profile.dev]
+debug = "line-tables-only"
