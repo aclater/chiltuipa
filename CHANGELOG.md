@@ -9,6 +9,7 @@ All notable changes are documented here. The format follows
 ### Added
 
 - CI job `drop-in` (advisory): our crates are copied into a clean Chilpa checkout at the pinned commit with `setup.sh`, built and tested there with Chilpa's own lints and `cargo deny` (only what our crates add), together and each crate alone. It runs on pushes to main, nightly, and on pull requests that touch the crates, patches or the job.
+- A check that the roadmap is ticked with the code: `roadmap-check.sh` on every pull request (job `roadmap line ticked`, not a required check yet) and `roadmap-release.sh` for a release, with tests on saved examples.
 - The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % (#113). It measures the calculation, not a DAC or loudspeakers.
 
 ### Fixed
@@ -26,6 +27,7 @@ All notable changes are documented here. The format follows
 
 ### Changed
 
+- `app.rs` is now the `app/` module, one file for each part of the window; no change in behaviour.
 - chiltuipa no longer asks Chilpa to show its window or to quit: both can run at the same time on
   Chilpa's own data folder, with settings of its own for tabs, keys and scans. An older Chilpa library is
   not upgraded unless `--upgrade-library` is given (it asks; Chilpa's own upgrade keeps a backup). A lock
