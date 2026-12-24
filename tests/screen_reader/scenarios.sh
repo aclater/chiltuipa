@@ -163,6 +163,39 @@ press Escape; record "leaving the plugins page"
 something_spoken "leaving the plugins page says where one is"
 press Escape; albums
 
+section "Playlists"
+command_line "playlists"; record ":playlists"
+spoken "the playlists page title is spoken" 'Playlists'
+spoken "a page without playlists says how to make one" 'No playlists yet'
+command_line "playlist new Autumn"; record ":playlist new Autumn"
+spoken "a new playlist is said in words" 'Made the playlist Autumn'
+command_line "playlist new Summer"; command_line "playlist new Winter"
+rows_speak "playlists" 4
+no_garbage "no drawing characters on the playlists page"
+press Home; press D; record "D (delete a playlist)"
+spoken "the question before a playlist is deleted is a sentence" 'Delete the playlist Autumn\? y deletes, n keeps it'
+press n; record "n (keep it)"
+spoken "that the playlist is kept is said in words" 'Kept Autumn'
+press D; press y; record "D and y"
+spoken "that a playlist is deleted is said in words" 'Deleted the playlist Autumn'
+albums; press D; record "D on an album"
+spoken "D where no playlist is says what to do" 'Open a playlist, or put the cursor on one'
+albums; press Return; press P; record "P on a track"
+spoken "the title of the picker is spoken" 'Add 1 track to a playlist'
+press Down; record "Down in the picker"
+spoken "Down speaks the row of the picker" 'Winter'
+cursor_on "the cursor is on the row of the picker" 'Winter'
+press Up; record "Up in the picker"
+spoken "Up speaks the row of the picker" 'Summer'
+typeit "wi"; record "typing in the picker"
+spoken "typing speaks the row that is left" 'Winter'
+no_garbage "no drawing characters in the picker"
+press Return; record "Enter in the picker"
+spoken "that the track was added is said in words" 'Added 1 track to Winter'
+command_line "playlists"; press End; press Return; record "Enter on a playlist"
+spoken "the songs of a playlist are spoken" 'Dew'
+albums
+
 section "Themes and the first page"
 command_line "theme dark"; record ":theme dark"
 spoken "a new theme is said in words" 'dark'
