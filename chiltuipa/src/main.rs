@@ -294,7 +294,7 @@ fn on_signals() {
     extern "C" fn leave(_: libc::c_int) {
         LEAVE.store(true, Ordering::Relaxed);
     }
-    for signal in [libc::SIGTERM, libc::SIGHUP, libc::SIGINT] {
+    for signal in [libc::SIGTERM, libc::SIGINT] {
         // SAFETY: the handler only stores a flag.
         unsafe { libc::signal(signal, leave as *const () as libc::sighandler_t) };
     }

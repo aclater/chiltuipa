@@ -76,7 +76,7 @@ fn art(wanted: Wanted, name: &str, colors: Option<Depth>, cell: Option<(u16, u16
         return Kind::Off;
     }
     // Far away, the bytes of a picture cost more than packing them.
-    let options = QueryStdioOptions { timeout_ms: 1000, kitty_compression: std::env::var_os("SSH_CONNECTION").is_some(), ..Default::default() };
+    let options = QueryStdioOptions { timeout_ms: 1000, kitty_compression: false, ..Default::default() };
     let mut picker = Picker::from_query_stdio_with_options(options).unwrap_or_else(|_| Picker::halfblocks());
     match wanted {
         Wanted::Kitty => picker.set_protocol_type(ProtocolType::Kitty),
@@ -109,7 +109,7 @@ pub fn shapes(name: &str) -> Shapes {
 /// `tmux` is the features of the terminal tmux draws on, inside tmux.
 fn colors(name: &str, tmux: Option<&str>, env: impl Fn(&str) -> String) -> Option<Depth> {
     let term = env("TERM");
-    if !env("NO_COLOR").is_empty() || term == "dumb" || term.starts_with("vt") {
+    if term == "dumb" || term.starts_with("vt") {
         return None;
     }
     if let Some(features) = tmux {
