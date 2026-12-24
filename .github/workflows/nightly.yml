@@ -19,6 +19,8 @@
 name: nightly
 
 on:
+  push: # TEMP-PUSH: removed again before the PR is final
+    branches: [agent/deep-tests]
   schedule:
     - cron: "37 2 * * *"  # daily, 02:37 UTC (odd minute)
   workflow_dispatch:
@@ -69,7 +71,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Property tests
         env:
-          PROPTEST_CASES: ${{ inputs.cases || '20000' }}
+          PROPTEST_CASES: ${{ inputs.cases || (github.event_name == 'push' && '2000' || '20000') }}
         run: cargo test --locked -p chiltuipa --test deep_pure --test deep_app --test deep_cli
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: failure()
@@ -110,7 +112,7 @@ jobs:
             fuzz-corpus-${{ matrix.target }}-
       - name: Fuzz
         env:
-          SECONDS_PER_TARGET: ${{ inputs.fuzz_seconds || '1800' }}
+          SECONDS_PER_TARGET: ${{ inputs.fuzz_seconds || (github.event_name == 'push' && '120' || '1800') }}
           CORPUS_DIR: ${{ runner.temp }}/corpus
           TARGET_NAME: ${{ matrix.target }}
         run: .github/scripts/fuzz-run.sh "$SECONDS_PER_TARGET" "$TARGET_NAME"
@@ -187,7 +189,7 @@ jobs:
   mutants:
     name: mutants (shard ${{ matrix.shard }}/8)
     runs-on: ubuntu-24.04
-    timeout-minutes: 350
+    timeout-minutes: ${{ github.event_name == 'push' && 45 || 350 }}  # TEMP-PUSH
     strategy:
       fail-fast: false
       matrix:
