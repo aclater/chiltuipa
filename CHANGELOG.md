@@ -21,9 +21,13 @@ All notable changes are documented here. The format follows
 
 - The log is now added to at each start and no longer replaced; there is no rotation, so delete it
   when it grows (#58).
+- CI and packages are x86-64 only: the ARM64 test job and the aarch64 COPR build are dropped for now (ARM stays a later wish, #29).
 
 ### Added
 
+- `chilpa-resume`, the rules for saying who paused or ended playback and for starting again when
+  the output broke (the rules only: showing the line in the window and starting the track again
+  come in a later change) (#35).
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
