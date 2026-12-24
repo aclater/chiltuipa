@@ -6,13 +6,37 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % once audioproof 0.3.0 is pinned (#113). It measures the calculation, not a DAC or loudspeakers.
+
 ### Fixed
 
-- Playing or queueing a track from a music server first asks that server whether it answers
-  (a connection with a 1.5 s limit, off the key loop). A server that does not answer is named
-  by the label you gave it, instead of Chilpa's truncated "Playback not possible" line (#10).
-  Chilpa itself still marks a server that came back as available only at its once-a-minute
-  check, so the first Enter right after an outage can still be skipped until then.
+- Playing a track row, or queueing with the queue key, from a music server first checks that the
+  server accepts a connection (1.5 s limit, off the key loop). A server that does not is named by
+  the label you gave it, with "check it and try again". Source and search-hit rows are not checked.
+  Chilpa still marks a server that came back as available only at its once-a-minute check, so the
+  first Enter right after an outage can still be skipped; #10 stays open.
+
+### Changed
+
+- chiltuipa no longer asks Chilpa to show its window or to quit: both can run at the same time on
+  Chilpa's own data folder, with settings of its own for tabs, keys and scans. An older Chilpa library is
+  not upgraded unless `--upgrade-library` is given (it asks; Chilpa's own upgrade keeps a backup). A lock
+  on the profile folder (a file lock, no session bus needed) replaces the check for a running Chilpa ([#56](https://github.com/aclater/chiltuipa/issues/56)).
+
+## 0.1.176, demo 4 (2026-12-24)
+
+Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releasing.md)); demo 4 is the build of the commit tagged `v0.1.176`, on its release page. x86_64 only.
+
+### Fixed
+
+- After `:add FOLDER` has been read, the bar says "Finished reading FOLDER: N files read, M unchanged" and is
+  drawn at once, instead of keeping "Reading FOLDER" until a key was pressed (found by a long-running
+  session; no issue).
+- The help showed the letter keys in capitals ("M" for Mute), and typing that capital ran another
+  action (the mini player), which this program does not have. Letters are listed as a terminal sends
+  them, and the three actions that do not exist here (sidebar, open link, mini player) are not listed.
 - The log file is opened in a private folder of the user, without following a link planted
   in its place; with no such folder chiltuipa asks for `--log FILE` instead of using the
   temporary folder (#58). A log or folder left open to others by an earlier version is closed
@@ -30,15 +54,20 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- `chilpa-media`, a media control server (MPRIS) with a name, identity and desktop entry of its own,
+  for the lock screen and media widget to show the program and not "Chilpa" (the crate and its test;
+  using it in the program, the desktop file and the icon come next).
 - `chilpa-resume`, the rules for saying who paused or ended playback and for starting again when
   the output broke (the rules only: showing the line in the window and starting the track again
   come in a later change) (#35).
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.
-- `chilpa-copies`: the copies of an album as one entry, with the best copy chosen by a written
-  rule (core crate, no terminal part yet; part of #5).
+- One entry for the copies of a record across folders, nothing hidden: the album page shows each
+  copy (#108). The core crate `chilpa-copies` has the written rule for the best copy; choosing a
+  copy in the window is not done yet (part of #5, which stays open).
+- Two discs of one album stay one copy, and a disc image beside its files is one copy (#84).
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
-- Playing from streaming plugins such as Qobuz and Spotify (#33); on the main branch, not yet in a release.
+- Playing from streaming plugins such as Qobuz and Spotify (#33).
 
 ## 0.1.0 (demo)
 
@@ -61,6 +90,9 @@ The first prereleases, `v0.1.0-demo.2` and `v0.1.0-demo.3`, built on Chilpa 0.1.
 - Copies of a record are told apart by their folder and by track and length: a set of discs
   in folders of their own is one copy, a disc image beside its files is one copy, two rips in
   one folder and format stay one record, as nothing says which song is whose (#5).
+- A record the library keeps in several folders (a CD, a Japanese CD, an SACD and its image, a
+  download) is one entry in the list (it says "5 folders") and in a search (without that note); its page shows
+  the copies of every folder, one line each. A file as long as the whole disc is left out of the play-through of its copy and is a line of its own (#5, #88).
 
 ### Changed
 

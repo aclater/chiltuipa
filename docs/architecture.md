@@ -10,6 +10,9 @@ terminal's keys into the ones the facade reads.
 - `chiltuipa`: the program and its library, described below.
 - `chilpa-resume` (core crate, no terminal code, no dependency): the rules for who paused or ended
   playback and when to start it again after a broken output ([README](../chilpa-resume/README.md)).
+- `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
+  the caller gives, so that the lock screen and the media widget do not say "Chilpa"
+  ([README](../chilpa-media/README.md)).
 
 ## Modules
 
@@ -25,6 +28,7 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | `art.rs` | Covers: read, resized and encoded on a thread of its own at a lower priority than the player, kept in memory (32 at most). The window draws only what is ready. |
 | `cells.rs` | A cover as coloured characters (octants, quadrants, half blocks) for terminals with no picture protocol. |
 | `scale.rs` | Resizing in linear light with Lanczos. |
+| `copies.rs` | Joins the rows a library keeps for one record in several folders (same artist and title) into one list entry, and finds the file that holds a whole disc. |
 | `editions.rs` | Tells apart editions of one record that sit in the same folder (by folder, format and a track that comes again with another length), so a list does not play songs twice. |
 | `config.rs` | The program's own settings, `key = value` a line, in its own folder. |
 

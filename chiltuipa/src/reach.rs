@@ -9,17 +9,15 @@
 
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::mpsc::{channel, Receiver};
-use std::time::Duration;
+use crate::app::{App, Item};
+use chilpa_api::navigation::Route;
+use std::time::{Duration, Instant};
 
 /// How long a server gets to accept a connection.
 pub const WAIT: Duration = Duration::from_millis(1500);
 
-/// What was asked, and what to do when the answer is yes.
-pub struct Pending<A> {
-    pub name: String,
-    pub then: A,
-    answer: Receiver<bool>,
-}
+/// How long the whole question may take, name lookup included, before the answer is no.
+pub const DEADLINE: Duration = Duration::from_secs(3);
 
 /// The provider and instance of a track on a server (`remote:provider/instance/id`).
 pub fn provider_of(path: &str) -> Option<(String, String)> {
@@ -54,82 +52,132 @@ pub fn answers(host: &str, port: u16, wait: Duration) -> bool {
     found.into_iter().any(|addr| TcpStream::connect_timeout(&addr, wait).is_ok())
 }
 
-/// Starts the question on its own thread. `None` when the address cannot be read.
-pub fn ask<A>(name: String, address: &str, then: A) -> Option<Pending<A>> {
-    let (host, port) = host_port(address)?;
-    let (tell, answer) = channel();
-    std::thread::spawn(move || {
-        let _ = tell.send(answers(&host, port, WAIT));
-    });
-    Some(Pending { name, then, answer })
-}
-
-impl<A> Pending<A> {
-    /// `None` while the answer is not in; `Some(up)` once it is.
-    pub fn poll(&self) -> Option<bool> {
-        match self.answer.try_recv() {
-            Ok(up) => Some(up),
-            Err(std::sync::mpsc::TryRecvError::Empty) => None,
-            Err(_) => Some(false),
-        }
-    }
-}
-
-/// What the user reads when the server does not answer.
-pub fn down_notice(name: &str) -> String {
-    format!("{name} does not answer; nothing was played or added")
-}
-
-use crate::app::App;
-
-/// What waits for the answer.
+/// What a held action is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Again {
     Play,
     Queue,
 }
 
+/// The question to one server, and the action that waits for its answer.
+pub struct Pending {
+    name: String,
+    again: Again,
+    route: Route,
+    cursor: usize,
+    paths: Vec<String>,
+    started: Instant,
+    answer: Receiver<bool>,
+}
+
+/// The state of the gate: one field of the app.
+#[derive(Default)]
+pub struct Reach {
+    pending: Option<Pending>,
+    /// Set while a held action runs again after a yes.
+    passed: bool,
+}
+
+/// The path of a track row, which is what its server is read from.
+pub fn track_path(item: &Item) -> Option<String> {
+    match item {
+        Item::Track { row, key } => Some(if key.is_empty() { row.path.clone() } else { key.clone() }),
+        _ => None,
+    }
+}
+
+/// Starts the question on its own thread. `None` when the address cannot be read.
+fn ask(address: &str) -> Option<Receiver<bool>> {
+    let (host, port) = host_port(address)?;
+    let (tell, answer) = channel();
+    std::thread::spawn(move || {
+        let _ = tell.send(answers(&host, port, WAIT));
+    });
+    Some(answer)
+}
+
+impl Pending {
+    /// `None` while the answer is not in; `Some(up)` once it is, or no once the
+    /// deadline has passed.
+    fn poll(&self, now: Instant) -> Option<bool> {
+        match self.answer.try_recv() {
+            Ok(up) => Some(up),
+            Err(std::sync::mpsc::TryRecvError::Empty) => (now.duration_since(self.started) >= DEADLINE).then_some(false),
+            Err(_) => Some(false),
+        }
+    }
+
+    /// Whether what the user sees is still what was asked about: the same
+    /// page, the same row and the same tracks. Otherwise the action is dropped.
+    fn still_wanted(&self, route: &Route, cursor: usize, paths: &[String]) -> bool {
+        self.route == *route && self.cursor == cursor && self.paths == paths
+    }
+}
+
+/// What the user reads when the server does not accept a connection.
+pub fn down_notice(name: &str) -> String {
+    format!("{name} does not accept a connection; nothing was played or added. Check it and try again")
+}
+
 impl App {
-    /// True when the track may be played or queued now. False when the server
-    /// is being asked first: the action then runs from [`App::reach_tick`], or
-    /// the user is told the server does not answer.
-    pub fn gate(&mut self, paths: &[String], again: Again) -> bool {
-        if std::mem::take(&mut self.reached) {
+    /// True when the action is held: the server is being asked first, or an
+    /// earlier question is still out and this key is ignored. The held action
+    /// runs from [`App::reach_tick`] on a yes.
+    pub fn hold(&mut self, paths: &[String], again: Again) -> bool {
+        if std::mem::take(&mut self.reach.passed) {
+            return false;
+        }
+        if self.reach.pending.is_some() {
             return true;
         }
-        let Some((provider, _)) = paths.iter().find_map(|p| provider_of(p)) else { return true };
+        let Some((provider, _)) = paths.iter().find_map(|p| provider_of(p)) else { return false };
         let servers: Vec<_> = self.api.servers().into_iter().filter(|s| s.enabled && s.provider == provider).collect();
         // Two servers of one kind cannot be told apart from the path alone: Chilpa decides then.
-        let [server] = servers.as_slice() else { return true };
-        let cursor = self.page().cursor;
-        match ask(server.name.clone(), &server.address, (again, cursor)) {
-            Some(pending) => {
-                self.notice = format!("Checking {}…", pending.name);
-                self.reach = Some(pending);
-                false
-            }
-            None => true,
+        let [server] = servers.as_slice() else { return false };
+        let Some(answer) = ask(&server.address) else { return false };
+        self.notice = format!("Checking {}…", server.name);
+        self.reach.pending = Some(Pending {
+            name: server.name.clone(),
+            again,
+            route: self.tabs.current(),
+            cursor: self.page().cursor,
+            paths: paths.to_vec(),
+            started: Instant::now(),
+            answer,
+        });
+        true
+    }
+
+    /// The Enter of a row: held when it is a track of a server being asked.
+    pub fn hold_row(&mut self, item: &Item) -> bool {
+        match track_path(item) {
+            Some(path) => self.hold(&[path], Again::Play),
+            None => false,
         }
     }
 
     /// Collects the answer. True when something drawn changed.
     pub fn reach_tick(&mut self) -> bool {
-        let Some(up) = self.reach.as_ref().and_then(|p| p.poll()) else { return false };
-        let Some(pending) = self.reach.take() else { return false };
+        let Some(up) = self.reach.pending.as_ref().and_then(|p| p.poll(Instant::now())) else { return false };
+        let Some(pending) = self.reach.pending.take() else { return false };
         if !up {
             self.notice = down_notice(&pending.name);
             return true;
         }
         self.notice.clear();
-        let (again, cursor) = pending.then;
+        let cursor = self.page().cursor;
+        let now = match pending.again {
+            Again::Play => self.item(cursor).as_ref().and_then(track_path).into_iter().collect(),
+            Again::Queue => self.chosen_paths(),
+        };
         // The user may have moved on while it was asked: then it is not what they meant.
-        if self.page().cursor == cursor {
-            self.reached = true;
-            match again {
-                Again::Play => self.list("play"),
-                Again::Queue => self.list("queue"),
-            }
-            self.reached = false;
+        if pending.still_wanted(&self.tabs.current(), cursor, &now) {
+            self.reach.passed = true;
+            self.list(match pending.again {
+                Again::Play => "play",
+                Again::Queue => "queue",
+            });
+            self.reach.passed = false;
         }
         true
     }
@@ -138,7 +186,16 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chilpa_api::navigation::Screen;
     use std::net::TcpListener;
+
+    fn route(id: i64) -> Route {
+        Route { screen: Screen::Album, id, key: String::new() }
+    }
+
+    fn pending(answer: Receiver<bool>, started: Instant) -> Pending {
+        Pending { name: "Music".into(), again: Again::Play, route: route(1), cursor: 2, paths: vec!["remote:a/b/c".into()], started, answer }
+    }
 
     #[test]
     fn a_track_path_names_provider_and_instance() {
@@ -170,20 +227,43 @@ mod tests {
     #[test]
     fn the_answer_arrives_without_blocking() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let pending = ask("Music".into(), &format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port()), ()).unwrap();
-        let start = std::time::Instant::now();
+        let answer = ask(&format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port())).unwrap();
+        let held = pending(answer, Instant::now());
+        let start = Instant::now();
         let mut up = None;
         while up.is_none() && start.elapsed() < Duration::from_secs(5) {
-            up = pending.poll();
+            up = held.poll(Instant::now());
             std::thread::sleep(Duration::from_millis(5));
         }
         assert_eq!(up, Some(true));
     }
 
     #[test]
-    fn the_message_has_the_name_and_nothing_else() {
+    fn no_answer_in_time_is_a_no() {
+        let (_keep, answer) = channel::<bool>();
+        let started = Instant::now();
+        let held = pending(answer, started);
+        assert_eq!(held.poll(started + DEADLINE - Duration::from_millis(1)), None);
+        assert_eq!(held.poll(started + DEADLINE), Some(false));
+    }
+
+    #[test]
+    fn an_action_for_a_page_or_row_that_changed_is_dropped() {
+        let (_keep, answer) = channel::<bool>();
+        let held = pending(answer, Instant::now());
+        let paths = vec!["remote:a/b/c".to_string()];
+        assert!(held.still_wanted(&route(1), 2, &paths));
+        assert!(!held.still_wanted(&route(9), 2, &paths), "another page");
+        assert!(!held.still_wanted(&route(1), 3, &paths), "another row");
+        assert!(!held.still_wanted(&route(1), 2, &["remote:a/b/d".to_string()]), "another track");
+        assert!(!held.still_wanted(&route(1), 2, &[]), "nothing under the cursor");
+    }
+
+    #[test]
+    fn the_message_has_the_name_and_a_next_step_and_no_address() {
         let said = down_notice("Home Navidrome");
         assert!(said.starts_with("Home Navidrome "));
+        assert!(said.ends_with("Check it and try again"));
         assert!(!said.contains("://") && !said.contains('/'));
     }
 }
