@@ -26,3 +26,7 @@ Sizes: S under an hour, M a day, L several days. The steps are meant to be done 
 ## Name check
 
 Nothing is published to crates.io or to a package repository. The names planned for the split, looked up on the crates.io API on 24 December 2026, are all free: `chiltuipa`, `chilpa-remote`, `chilpa-tui-keys`, `chilpa-tui-art`, `chilpa-tui-term`, `chilpa-tui-library`, `chilpa-tui-player`, `chilpa-tui-client`, `chiltuipa-protocol`, `chiltuipa-player`. The `chilpa-` prefix is Chilpa's own namespace: it is used on purpose so a crate can be dropped into Chilpa, and it could be mistaken for a Chilpa crate. Inside this repository such crates should stay marked `publish = false`, and the README should say they are not Chilpa's. Chilpa's workspace has no `chilpa-remote` or `chilpa-tui-*` crate at the pin. The installed program and packages are called `chiltuipa`, which differs from Chilpa's `chilpa`.
+
+### New msgids of server playlists (deviation 2, not yet in the nine catalogs)
+
+`{} is a playlist of {}; it is not deleted from here`, `{} belongs to its source and cannot be deleted here`, `{} was not deleted; it is still there`, `That playlist is gone`, `Sent {} track to {} on {}; it shows once the server has taken it` (and its plural), `{} cannot take these tracks`, `read only`, `its server cannot take changes now`, `takes only tracks of its own source`, `not changed from here yet`, and the four picker refusals that repeat those reasons. They go into the nine catalogs with the others, in the drop-in patch, when deviation 2 is closed.

@@ -16,7 +16,7 @@
 
 use super::{App, Item, Rows};
 use chilpa_api::Playlist;
-use chilpa_playlists::{marked, plain, Target, Why, MAX_ORIGIN};
+use chilpa_playlists::{delete_refusal, marked, plain, DeleteRefusal, Target, Why, MAX_ORIGIN};
 use std::collections::{HashMap, HashSet};
 
 impl App {
@@ -31,9 +31,9 @@ impl App {
         if playlist.mixed || playlist.source.is_empty() {
             String::new()
         } else if playlist.id < 0 {
-            playlist.provider.clone()
+            plain(&playlist.provider, MAX_ORIGIN)
         } else {
-            names.get(&playlist.source).cloned().unwrap_or_else(|| playlist.provider.clone())
+            names.get(&playlist.source).cloned().unwrap_or_else(|| plain(&playlist.provider, MAX_ORIGIN))
         }
     }
 
@@ -44,7 +44,8 @@ impl App {
         if !playlist.writable {
             detail = format!("{detail} · {}", self.api.t("read only"));
         }
-        Item::Playlist { id: playlist.id, name: playlist.name, detail }
+        let name = if playlist.mixed { playlist.name } else { plain(&playlist.name, 120) };
+        Item::Playlist { id: playlist.id, name, detail }
     }
 
     /// The rows of the list of playlists: the library's own, and those of servers and plugins.
@@ -73,7 +74,8 @@ impl App {
         let origin = Self::origin_of(&playlist, &names);
         let rows = self.playlist_rows_of(id);
         let count = self.say_n("{} track", "{} tracks", rows.len(), &[]);
-        let mut heading = format!("{} · {}", playlist.name, marked(&count, &origin));
+        let shown = if playlist.mixed { playlist.name.clone() } else { plain(&playlist.name, 120) };
+        let mut heading = format!("{} · {}", shown, marked(&count, &origin));
         if !playlist.writable {
             heading = format!("{heading} · {}", self.api.t("read only"));
         }
@@ -124,13 +126,14 @@ impl App {
 
     /// Why a playlist is not deleted from here: it is a server's or a plugin's.
     pub(super) fn not_deleted_here(&mut self, id: i64, name: &str) -> Option<String> {
-        let playlist = self.api.playlist(id)?;
-        if playlist.mixed {
-            return None;
-        }
+        // A playlist the facade no longer knows is refused as well: nothing is deleted blind.
+        let Some(playlist) = self.api.playlist(id) else { return Some(self.api.t("That playlist is gone")) };
         let names = self.origin_names();
         let origin = Self::origin_of(&playlist, &names);
-        Some(self.say("{} is a playlist of {}; it is not deleted from here", &[name, &origin]))
+        match delete_refusal(playlist.mixed, playlist.writable, &origin)? {
+            DeleteRefusal::Of(origin) => Some(self.say("{} is a playlist of {}; it is not deleted from here", &[name, &origin])),
+            DeleteRefusal::Source => Some(self.say("{} belongs to its source and cannot be deleted here", &[name])),
+        }
     }
 
     /// The playlists the picker offers for these tracks: those that take them, and every
@@ -161,11 +164,11 @@ impl App {
     }
 
     /// What is said after tracks went to a playlist of a server: they are sent, and show up
-    /// once the server has taken them. The facade's own words name the server when it refuses.
+    /// once the server has taken them. A refusal gets the generic words: the facade's last
+    /// error may be an old one, so it is never shown as the reason.
     pub(super) fn said_after_server_add(&mut self, name: &str, origin: &str, sent: usize, rejected: bool) -> String {
         if rejected {
-            let why = self.api.now_playing().error.clone();
-            return if why.is_empty() { self.say("{} cannot take these tracks", &[name]) } else { why };
+            return self.say("{} cannot take these tracks", &[name]);
         }
         self.say_n("Sent {} track to {} on {}; it shows once the server has taken it", "Sent {} tracks to {} on {}; they show once the server has taken them", sent, &[name, origin])
     }

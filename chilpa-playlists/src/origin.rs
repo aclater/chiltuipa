@@ -62,6 +62,26 @@ pub fn marked(detail: &str, origin: &str) -> String {
     }
 }
 
+/// Why a playlist is not deleted from here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DeleteRefusal {
+    /// It belongs to this music server or plugin (the plain name).
+    Of(String),
+    /// It belongs to its source, which keeps it.
+    Source,
+}
+
+/// Whether a playlist may be deleted from here: only the library's own that the facade says is
+/// open (`mixed` is the library's own). Everything else is refused, and a missing owner name
+/// reads as "its source", never as an empty name.
+pub fn delete_refusal(mixed: bool, writable: bool, origin: &str) -> Option<DeleteRefusal> {
+    if mixed && writable {
+        return None;
+    }
+    let origin = plain(origin, MAX_ORIGIN);
+    Some(if mixed || origin.is_empty() { DeleteRefusal::Source } else { DeleteRefusal::Of(origin) })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,5 +94,14 @@ mod tests {
         assert_eq!(marked("3 tracks", "Ho\u{1b}[2Jme\n"), "3 tracks · Ho[2Jme");
         assert_eq!(plain(&"x".repeat(60), 10).chars().count(), 10);
         assert_eq!(Why::ReadOnly.to_string(), "read only");
+    }
+
+    #[test]
+    fn only_the_librarys_own_open_playlist_is_deleted() {
+        assert_eq!(delete_refusal(true, true, ""), None);
+        assert_eq!(delete_refusal(true, false, ""), Some(DeleteRefusal::Source));
+        assert_eq!(delete_refusal(false, true, "Home"), Some(DeleteRefusal::Of("Home".into())));
+        assert_eq!(delete_refusal(false, true, "  \u{1b}\n"), Some(DeleteRefusal::Source));
+        assert_eq!(delete_refusal(false, false, ""), Some(DeleteRefusal::Source));
     }
 }

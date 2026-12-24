@@ -20,7 +20,7 @@ pub mod picker;
 pub use command::{parse, Command, CommandError};
 pub use confirm::Confirm;
 pub use name::{clean, NameError, MAX_NAME};
-pub use origin::{marked, plain, Why, MAX_ORIGIN};
+pub use origin::{marked, plain, Why, MAX_ORIGIN, delete_refusal, DeleteRefusal};
 pub use picker::{Choice, PickError, Picker, Row, Target};
 
 /// The crate's result type.

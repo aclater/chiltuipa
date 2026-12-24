@@ -103,9 +103,6 @@ impl App {
         if let Some(why) = self.not_deleted_here(id, &name) {
             return Err(why);
         }
-        if !self.api.playlist(id).is_some_and(|p| p.writable) {
-            return Err(self.say("{} belongs to its source and cannot be deleted here", &[&name]));
-        }
         self.confirm = Some(Confirm::new(id, &name));
         Ok(())
     }
@@ -139,15 +136,20 @@ impl App {
             }
             chilpa_playlists::confirm::Answer::Yes => {
                 self.confirm = None;
+                // Asked a while ago: check again before the call, which cannot be taken back.
+                if let Some(why) = self.not_deleted_here(ask.id, &ask.name) {
+                    self.notice = why;
+                    return;
+                }
                 self.api.delete_playlist(ask.id);
-                // A tab that was on it goes back to where it came from.
-                self.tabs.forget(&Route { screen: Screen::Playlist, id: ask.id, key: String::new() });
                 self.pages.clear();
                 self.load();
                 // The call returns nothing: say "Deleted" only when the playlist is gone.
                 self.notice = if self.api.playlist(ask.id).is_some() {
                     self.say("{} was not deleted; it is still there", &[&ask.name])
                 } else {
+                    // A tab that was on it goes back to where it came from.
+                    self.tabs.forget(&Route { screen: Screen::Playlist, id: ask.id, key: String::new() });
                     self.say("Deleted the playlist {}", &[&ask.name])
                 };
             }
