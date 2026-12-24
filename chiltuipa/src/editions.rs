@@ -3,9 +3,12 @@
 //! Chilpa keeps records in different folders apart as editions. Files of
 //! several editions in one folder (a CD rip and a 24-bit copy side by side)
 //! are one record to its library, and a list of it plays songs twice. They
-//! are told apart here by format and by a track number that comes again,
-//! and only when that gives whole runs, 1 to n, for every edition: a box set
-//! or a bonus track in another format stays as it is.
+//! are told apart here by folder and format, as copies when the same disc and
+//! track number is in more than one of them, and only when that gives whole
+//! runs, 1 to n, for every copy. Parts that share no track with another are
+//! the discs of a set and join the copy whose folder name they resemble; the
+//! same song twice in one folder and format (a disc image beside its files) is
+//! one copy. A box set or a bonus track in another format stays as it is.
 
 use chilpa_api::TrackRow;
 use std::collections::BTreeMap;
@@ -39,31 +42,57 @@ impl Song {
 /// The songs of a record, by position, as one list per edition. One list,
 /// holding everything, when there is nothing to tell apart.
 pub fn split(songs: &[Song]) -> Vec<Vec<usize>> {
+    use std::collections::HashSet;
     let whole = || vec![(0..songs.len()).collect::<Vec<usize>>()];
+    // A part is the songs of one folder in one format. The same song twice in
+    // it (a disc image beside the files made from it) stays in the part: one copy.
     let mut parts: Vec<((&str, &str), Vec<usize>)> = Vec::new();
     for (at, song) in songs.iter().enumerate() {
-        let key = (song.folder.as_str(), song.format.as_str());
-        match parts.iter_mut().find(|(k, _)| *k == key) {
-            // The same song twice in one folder and one format (a disc image
-            // beside the files it was made into) is one copy, not two.
-            Some((_, members)) if members.iter().any(|&m| same_song(&songs[m], song)) => return whole(),
+        match parts.iter_mut().find(|(k, _)| *k == (song.folder.as_str(), song.format.as_str())) {
             Some((_, members)) => members.push(at),
-            None => parts.push((key, vec![at])),
+            None => parts.push(((song.folder.as_str(), song.format.as_str()), vec![at])),
         }
     }
-    // They are copies of one record only when the same songs are in more than
-    // one of them. Discs of a set in folders or rates of their own are one copy.
-    let shared = |a: &[usize], b: &[usize]| a.iter().any(|&x| b.iter().any(|&y| same_place(&songs[x], &songs[y])));
-    let overlaps = parts.iter().enumerate().all(|(i, (_, a))| parts.iter().enumerate().any(|(j, (_, b))| i != j && shared(a, b)));
-    if parts.len() < 2 || !overlaps || !parts.iter().all(|(_, members)| complete(songs, members)) {
+    if parts.len() < 2 || parts.len() > 64 {
+        return whole();
+    }
+    let places: Vec<HashSet<(u16, u16)>> = parts.iter().map(|(_, m)| m.iter().filter(|&&i| songs[i].number > 0).map(|&i| (songs[i].disc, songs[i].number)).collect()).collect();
+    // Parts that share no disc and track with any other are the discs of a set
+    // in folders or rates of their own: they join the part whose folder name
+    // they most resemble, among those that lack their discs.
+    let alone: Vec<bool> = (0..parts.len()).map(|i| (0..parts.len()).all(|j| i == j || places[i].is_disjoint(&places[j]))).collect();
+    let mut lists: Vec<Vec<usize>> = Vec::new();
+    let mut at_list: Vec<Option<usize>> = vec![None; parts.len()];
+    for (i, (_, members)) in parts.iter().enumerate() {
+        if !alone[i] {
+            at_list[i] = Some(lists.len());
+            lists.push(members.clone());
+        }
+    }
+    if lists.len() < 2 {
+        // Nothing overlaps anywhere: one copy, or a box set. Not told apart.
+        return whole();
+    }
+    for (i, (key, members)) in parts.iter().enumerate() {
+        if !alone[i] {
+            continue;
+        }
+        let common = |j: usize| parts[j].0 .0.chars().zip(key.0.chars()).take_while(|(a, b)| a == b).count();
+        let target = (0..parts.len()).filter(|&j| !alone[j]).max_by_key(|&j| (common(j), std::cmp::Reverse(j)));
+        match target.and_then(|j| at_list[j]) {
+            Some(l) => lists[l].extend(members),
+            None => return whole(),
+        }
+    }
+    if !lists.iter().all(|members| complete(songs, members)) {
         return whole();
     }
     // The best quality first, in the order the files came otherwise.
     let best = |members: &Vec<usize>| members.iter().map(|&m| songs[m].rank).max();
-    let mut lists: Vec<Vec<usize>> = parts.into_iter().map(|(_, members)| members).collect();
     lists.sort_by_key(|members| std::cmp::Reverse(best(members)));
     lists
 }
+
 
 fn same_place(a: &Song, b: &Song) -> bool {
     a.number > 0 && a.number == b.number && a.disc == b.disc
@@ -81,6 +110,7 @@ fn complete(songs: &[Song], members: &[usize]) -> bool {
     }
     discs.values_mut().all(|numbers| {
         numbers.sort_unstable();
+        numbers.dedup();
         numbers.iter().enumerate().all(|(at, &number)| usize::from(number) == at + 1)
     })
 }
@@ -131,6 +161,40 @@ mod tests {
         assert_eq!(label(&rows, &parts[0]), "FLAC 24-192 · 14 songs · Elephant");
         // Each edition keeps the record's order.
         assert!(parts[0].windows(2).all(|w| w[0] < w[1]));
+    }
+
+    #[test]
+    fn three_editions_two_of_them_in_one_format_come_apart() {
+        // The CD and the high rate copy are in one folder; a third copy of the same format is in another.
+        let mut rows = album(16, "FLAC 16-44.1", 16);
+        rows.extend(alternate(album(16, "FLAC 16-44.1", 16), album(16, "FLAC 24-192", 24)));
+        let parts = split(&rows);
+        assert_eq!(parts.len(), 2, "{parts:?}");
+    }
+
+    #[test]
+    fn copies_in_other_folders_in_one_format_come_apart() {
+        let mut rows: Vec<Song> = (1..=14).map(|n| song("CD one", "FLAC 16-44.1", 16, n, 1, &format!("Song {n}"))).collect();
+        rows.extend((1..=14).map(|n| song("CD two", "FLAC 16-44.1", 16, n, 1, &format!("Song {n}"))));
+        assert_eq!(split(&rows).len(), 2);
+    }
+
+    #[test]
+    fn an_image_and_its_files_are_one_copy_beside_a_cd_in_another_folder() {
+        let mut rows: Vec<Song> = (1..=14).map(|n| song("Elephant SACD", "DSD 1-bit", 1, n, 1, &format!("Song {n}"))).collect();
+        rows.extend((1..=14).map(|n| song("Elephant SACD", "DSD 1-bit", 1, n, 1, &format!("Song {n}"))));
+        rows.extend((1..=14).map(|n| song("Elephant CD", "FLAC 16-44.1", 16, n, 1, &format!("Song {n}"))));
+        let parts = split(&rows);
+        assert_eq!(parts.iter().map(Vec::len).collect::<Vec<_>>().len(), 2, "{parts:?}");
+        assert!(parts.iter().any(|p| p.len() == 28) && parts.iter().any(|p| p.len() == 14));
+    }
+
+    #[test]
+    fn different_albums_of_one_name_with_other_songs_are_not_told_apart_here() {
+        // No song of one is the position of another in two runs: nothing overlapping, no split.
+        let mut rows: Vec<Song> = (1..=10).map(|n| song("Live", "FLAC 16-44.1", 16, n, 1, &format!("Live {n}"))).collect();
+        rows.extend((11..=20).map(|n| song("Studio", "FLAC 16-44.1", 16, n, 1, &format!("Studio {n}"))));
+        assert_eq!(split(&rows).len(), 1);
     }
 
     #[test]
