@@ -42,6 +42,8 @@ work=${WORK:-$(mktemp -d "${RUNNER_TEMP:-/tmp}/drop-in.XXXXXX")}
 chilpa="$work/chilpa"
 rm -rf "$chilpa"
 git clone --quiet "${CHILPA_URL:-https://github.com/vicrodh/chilpa}" "$chilpa"
+# The short rev of Cargo.toml, in full: one commit, not a prefix that could match two.
+rev=$(git -C "$chilpa" rev-parse --verify --quiet "${rev}^{commit}") || { echo "drop-in: $rev is not a commit of Chilpa" >&2; exit 2; }
 git -C "$chilpa" checkout --quiet "$rev"
 pristine=$(git -C "$chilpa" rev-parse HEAD)
 
@@ -55,14 +57,14 @@ done
 
 keep=$ours
 if [ -n "$only" ]; then
-    echo "$ours" | grep -qx "$only" || { echo "drop-in: $only is not one of our crates" >&2; exit 2; }
+    echo "$ours" | grep -qxF -- "$only" || { echo "drop-in: $only is not one of our crates" >&2; exit 2; }
     # $only and, transitively, the crates of ours it names as dependencies.
     keep=$only
     while :; do
         more=$keep
         for k in $keep; do
             for c in $ours; do
-                if grep -Eq "^$c([ .=]|$)" "$chilpa/crates/$k/Cargo.toml"; then more="$more
+                if grep -Eq -- "^${c}([ .=]|$)" "$chilpa/crates/$k/Cargo.toml"; then more="$more
 $c"; fi
             done
         done
@@ -71,7 +73,7 @@ $c"; fi
         keep=$more
     done
     for c in $ours; do
-        echo "$keep" | grep -qx "$c" && continue
+        echo "$keep" | grep -qxF -- "$c" && continue
         rm -rf "$chilpa/crates/$c"
         sed -i "\#^ *\"crates/$c\",\$#d" "$chilpa/Cargo.toml"
     done
@@ -146,7 +148,7 @@ unexpected=$(git status --porcelain --untracked-files=all | sed 's/^...//' | whi
     case "$f" in
         crates/*)
             c=${f#crates/}; c=${c%%/*}
-            echo "$keep" | grep -qx "$c" && continue ;;
+            echo "$keep" | grep -qxF -- "$c" && continue ;;
     esac
     echo "$f" | grep -Eq "$allowed_tracked" || echo "$f"
 done)

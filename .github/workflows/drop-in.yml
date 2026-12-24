@@ -6,10 +6,26 @@
 # Chilpa versions) is chilpa-watch.yml.
 name: drop-in
 
+# It adds seven jobs, so on a pull request it runs only when something it covers
+# changes: the crates, the patches, setup.sh, the manifests and itself. It is advisory
+# and not a required check (a required check that a paths filter skips blocks the merge).
 on:
   pull_request:
+    paths:
+      - "crates/**"
+      - "chiltuipa/**"
+      - "chilpa-*/**"
+      - "patches/**"
+      - "setup.sh"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/drop-in-known.txt"
+      - ".github/scripts/drop-in.sh"
+      - ".github/workflows/drop-in.yml"
   push:
     branches: [main]
+  schedule:
+    - cron: "43 3 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -44,11 +60,12 @@ jobs:
         run: |
           set -eu
           git fetch --quiet --depth=1 origin "$BASE"
-          count() { grep -cvE '^(#|$)' || true; }
-          now=$(count < .github/drop-in-known.txt)
-          before=$(git show "FETCH_HEAD:.github/drop-in-known.txt" 2>/dev/null | count || echo 0)
-          echo "known faults: $before on $BASE, $now here"
-          test "$now" -le "$before"
+          entries() { grep -vE '^(#|$)' | sort -u || true; }
+          entries < .github/drop-in-known.txt > "$RUNNER_TEMP/known-now.txt"
+          git show "FETCH_HEAD:.github/drop-in-known.txt" 2>/dev/null | entries > "$RUNNER_TEMP/known-base.txt" || true
+          # A set, not a count: swapping one fault for another is also an addition.
+          added=$(comm -13 "$RUNNER_TEMP/known-base.txt" "$RUNNER_TEMP/known-now.txt")
+          test -z "$added" || { echo "known faults added by this pull request:"; echo "$added"; exit 1; }
       # crates/* and the old root names (chiltuipa, chilpa-*), so this works before and after the move.
       - id: list
         run: |
@@ -56,7 +73,8 @@ jobs:
           # "all" is every crate together, as setup.sh puts them; then each one on its own.
           echo "crates=$(.github/scripts/drop-in.sh --list | jq -R . | jq -sc '["all"] + .')" >> "$GITHUB_OUTPUT"
 
-  # The one check to name as required: it is green only when every variant is.
+  # One result for all variants: green only when every variant is. Advisory, not a required
+  # check: on a pull request the paths filter above may skip it.
   drop-in:
     name: drop-in
     needs: crate
@@ -86,7 +104,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
         with:
           shared-key: drop-in
-          workspaces: ${{ runner.temp }}/drop-in/chilpa
+          # The script replaces Chilpa's checkout on every run, so what is kept is the
+          # build directory beside it (CARGO_TARGET_DIR below) and the cargo registry.
+          cache-directories: ${{ runner.temp }}/drop-in-target
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
         with:
@@ -95,6 +115,7 @@ jobs:
         env:
           CRATE: ${{ matrix.crate }}
           WORK: ${{ runner.temp }}/drop-in
+          CARGO_TARGET_DIR: ${{ runner.temp }}/drop-in-target
         run: |
           mkdir -p "$WORK"
           if [ "$CRATE" = all ]; then .github/scripts/drop-in.sh; else .github/scripts/drop-in.sh "$CRATE"; fi
