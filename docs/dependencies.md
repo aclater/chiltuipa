@@ -72,7 +72,11 @@ The protocol crate of #38 reads and writes JSON messages with `serde` (derive) a
 
 ## `chilpa-tui-player`
 
-The player host depends on `chilpa-remote` (this repository) and on nothing else: no crate of Chilpa's, and not `chilpa-api` yet, so it adds nothing to Chilpa's lock and only its own entry to the patch. Its tests use the standard library and the fake engine in `tests/common`.
+The player host depends on `chilpa-remote` (this repository) and on nothing else: no crate of Chilpa's, not even `chilpa-api`, so it adds nothing to Chilpa's lock and only its own entry to the patch. Its tests use the standard library and the fake engine in `tests/common`.
+
+## `chilpa-tui-player` and `chilpa-remote`, for `chiltuipa`
+
+The engine of the player (`chiltuipa/src/player`) puts Chilpa's facade behind the host's `Engine` trait, so `chiltuipa` now depends on the two crates of this repository. They are workspace paths: nothing is downloaded, nothing of Chilpa's lock changes except the two lines in the `chiltuipa` entry of the patch (and of this repository's lock). The test of the engine uses the crates `chiltuipa` has already.
 
 ## `proptest`, for the tests of `chilpa-copies`, `chilpa-ratings` and `chilpa-remote`
 

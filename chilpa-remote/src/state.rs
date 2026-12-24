@@ -71,12 +71,28 @@ pub(crate) fn notice_ok(code: &str, args: &[String]) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ItemId(pub u64);
 
-/// One entry of the queue: its id and the library id of the track (no path).
+/// The text of an entry that is not a library track (a server song, a loose file): the player
+/// keeps it, a window cannot look it up by number. Library entries have none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemText {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: u64,
+}
+
+/// One entry of the queue: its id and the id of the track (no path). A library track is a small
+/// number; an entry that is not one has a number from [`INTERNED_FROM`] up and carries its text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueueItem {
     pub id: ItemId,
     pub track: u64,
+    pub text: Option<ItemText>,
 }
+
+/// Track numbers from here up are not library ids: the player hands them out for entries it
+/// keeps by path.
+pub const INTERNED_FROM: u64 = 1 << 63;
 
 /// What is playing: text from tags (untrusted, drawn only after stripping control characters).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -561,7 +577,7 @@ fn enqueue(b: &mut Batch, next_id: &mut u64, tracks: Vec<u64>, at: At) -> CmdRes
         .map(|track| {
             let id = ItemId(*next_id);
             *next_id += 1;
-            QueueItem { id, track }
+            QueueItem { id, track, text: None }
         })
         .collect();
     b.model.queue.splice(pos..pos, items.iter().cloned());

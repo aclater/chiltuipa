@@ -547,6 +547,7 @@ fn items(from: u64, n: usize) -> Vec<QueueItem> {
         .map(|i| QueueItem {
             id: id(from + i),
             track: i,
+            text: None,
         })
         .collect()
 }

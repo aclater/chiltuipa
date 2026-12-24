@@ -79,13 +79,21 @@ fn track_from_wire(s: &str) -> Result<u64, Invalid> {
     s.parse().map_err(|_| Invalid("track"))
 }
 
-/// An entry of the queue as the wire carries it in a chunk: no text, a window fetches it.
+/// An entry of the queue as the wire carries it in a chunk: a library track has no text (a window
+/// fetches it), an entry that is not one carries its own.
 pub fn item_to_wire(q: &m::QueueItem) -> w::QueueItem {
-    w::QueueItem { id: q.id.0, track: q.track.to_string(), title: String::new(), artist: String::new(), album: String::new(), duration_ms: None }
+    let mut item = w::QueueItem { id: q.id.0, track: q.track.to_string(), title: String::new(), artist: String::new(), album: String::new(), duration_ms: None };
+    // An entry that is not a library track carries its text, so a window can show it.
+    if let Some(t) = &q.text {
+        (item.title, item.artist, item.album, item.duration_ms) = (t.title.clone(), t.artist.clone(), t.album.clone(), Some(t.duration_ms));
+    }
+    item
 }
 
 pub fn item_from_wire(q: &w::QueueItem) -> Result<m::QueueItem, Invalid> {
-    Ok(m::QueueItem { id: ItemId(q.id), track: track_from_wire(&q.track)? })
+    let has_text = q.duration_ms.is_some() || !(q.title.is_empty() && q.artist.is_empty() && q.album.is_empty());
+    let text = has_text.then(|| m::ItemText { title: q.title.clone(), artist: q.artist.clone(), album: q.album.clone(), duration_ms: q.duration_ms.unwrap_or(0) });
+    Ok(m::QueueItem { id: ItemId(q.id), track: track_from_wire(&q.track)?, text })
 }
 
 /// What plays, with its text. The track comes from the queue of `model`.

@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use chilpa_remote::state::Mode;
-use chilpa_remote::unix::{connect, Policy, TransportError};
+use chilpa_remote::unix::{connect, connect_retry, Policy, TransportError};
 use chilpa_remote::*;
 use chilpa_tui_player::EndReason;
 use common::*;
@@ -313,7 +313,7 @@ fn accept_errors_never_stop_the_music_or_the_host() {
     let source = ScriptSource::new(vec![Err(Io(Other)), Err(Io(OutOfMemory)), Err(NoPlayer), Err(Io(PermissionDenied)), Ok(ours)]);
     let asked = std::sync::Arc::clone(&source.asked);
     let engine = FakeEngine::new(3, Mode::Playing);
-    let host = chilpa_tui_player::Host::start_with(source, engine.clone(), chilpa_tui_player::Config::new("test", 5)).unwrap();
+    let host = chilpa_tui_player::Host::start_with(source, { let e = engine.clone(); move || e }, chilpa_tui_player::Config::new("test", 5)).unwrap();
     let mut w = Win::join(theirs);
     assert!(asked.load(Ordering::Relaxed) >= 5);
     // The pauses grew: four errors take at least 100 + 200 + 400 + 800 ms, and not a busy loop.
@@ -358,4 +358,106 @@ fn shuffle_and_repeat_reach_every_window_and_a_late_one() {
     }
     let late = rig.window();
     assert_eq!(late.mirror.model().map(|m| (m.shuffle, m.repeat)), Some((true, chilpa_remote::state::Repeat::All)));
+}
+
+fn bad() -> CmdResult {
+    CmdResult::Err { code: Code::BadRequest, args: vec![] }
+}
+
+#[test]
+fn play_tracks_replaces_the_queue_and_starts_where_it_was_told_in_one_step() {
+    let rig = Rig::start(FakeEngine::new(2, Mode::Paused), |_| {});
+    let mut w = rig.window();
+    let tracks: Vec<String> = ["7", "8", "9"].map(String::from).to_vec();
+    assert!(ok(w.call(Cmd::PlayTracks { tracks: tracks.clone(), start: 2 })));
+    assert_eq!(rig.engine.with(|f| (f.queue.iter().map(|q| q.0).collect::<Vec<_>>(), f.cur, f.mode)), (vec![7, 8, 9], Some(2), Mode::Playing));
+    // The answer comes after the changes: the window's copy is already the new queue.
+    let m = w.mirror.model().unwrap();
+    assert_eq!(m.queue.iter().map(|q| q.track).collect::<Vec<_>>(), vec![7, 8, 9]);
+    assert_eq!(m.current, Some(m.queue[2].id));
+    // Nothing to play, a start past the end, and too many are bad requests that change nothing.
+    assert_eq!(w.call(Cmd::PlayTracks { tracks: vec![], start: 0 }), bad());
+    assert_eq!(w.call(Cmd::PlayTracks { tracks: tracks.clone(), start: 3 }), bad());
+    assert_eq!(w.call(Cmd::PlayTracks { tracks: tracks.clone(), start: u64::MAX }), bad());
+    assert_eq!(w.call(Cmd::PlayTracks { tracks: vec!["x".into()], start: 0 }), bad());
+    assert_eq!(rig.engine.with(|f| f.queue.len()), 3);
+}
+
+#[test]
+fn a_path_reference_becomes_an_entry_with_text_and_a_library_entry_has_none() {
+    let rig = Rig::start(FakeEngine::new(1, Mode::Paused), |_| {});
+    let mut w = rig.window();
+    assert!(ok(w.call(Cmd::Enqueue { tracks: vec!["path:/m/a.flac".into(), "path:/m/b.flac".into(), "path:/m/a.flac".into()], at: At::Later })));
+    let m = w.mirror.model().unwrap();
+    let from = 1u64 << 63;
+    assert_eq!(m.queue.iter().map(|q| q.track).collect::<Vec<_>>(), vec![1 + 99, from, from + 1, from]);
+    assert_eq!(m.queue[0].text, None);
+    assert_eq!(m.queue[1].text.as_ref().map(|t| t.title.as_str()), Some("file /m/a.flac"));
+    assert_eq!(m.queue[2].text.as_ref().map(|t| t.title.as_str()), Some("file /m/b.flac"));
+    // The same path twice is the same number and both entries carry the text.
+    assert_eq!(m.queue[3].text, m.queue[1].text);
+    // A fresh window gets the text in its snapshot.
+    let late = rig.window();
+    assert_eq!(late.mirror.model().unwrap().queue[2].text, m.queue[2].text);
+    // PlayTracks takes the same references.
+    assert!(ok(w.call(Cmd::PlayTracks { tracks: vec!["path:/m/b.flac".into(), "5".into()], start: 0 })));
+    assert_eq!(w.mirror.model().unwrap().queue[0].text.as_ref().map(|t| t.title.as_str()), Some("file /m/b.flac"));
+}
+
+#[test]
+fn a_path_reference_that_cannot_be_used_is_refused_and_changes_nothing() {
+    let rig = Rig::start(FakeEngine::new(2, Mode::Paused), |_| {});
+    let mut w = rig.window();
+    let enqueue = |t: String| Cmd::Enqueue { tracks: vec![t], at: At::Later };
+    assert_eq!(w.call(enqueue("path:".into())), bad());
+    assert_eq!(w.call(enqueue("path:/a\0b".into())), bad());
+    assert_eq!(w.call(Cmd::PlayTracks { tracks: vec!["1".into(), "path:".into()], start: 0 }), bad());
+    assert_eq!(w.call(enqueue("path:/nope/x".into())), CmdResult::Err { code: Code::NotFound, args: vec![] });
+    // The longest the frame allows (4096 bytes with the prefix) is taken; a longer one never gets here.
+    assert!(ok(w.call(enqueue(format!("path:/{}", "a".repeat(4090))))));
+    assert_eq!(rig.engine.with(|f| (f.queue.len(), f.paths.len())), (3, 1));
+}
+
+#[test]
+fn the_engine_is_made_on_the_loop_thread_and_need_not_be_send() {
+    // An engine that holds an Rc: it cannot cross threads, so only the factory does.
+    struct NotSend(#[allow(dead_code)] std::rc::Rc<()>, FakeEngine);
+    impl chilpa_tui_player::Engine for NotSend {
+        fn observe(&mut self) -> chilpa_remote::observe::Observed { self.1.observe() }
+        fn player(&mut self, c: chilpa_tui_player::PlayerCmd) -> std::result::Result<(), chilpa_tui_player::EngineError> { self.1.player(c) }
+        fn queue(&mut self, c: chilpa_tui_player::QueueCmd) -> std::result::Result<(), chilpa_tui_player::EngineError> { self.1.queue(c) }
+        fn save(&mut self) -> std::result::Result<(), chilpa_tui_player::EngineError> { self.1.save() }
+        fn library_rev(&mut self) -> u64 { self.1.library_rev() }
+    }
+    let fake = FakeEngine::new(3, Mode::Paused);
+    let inner = fake.clone();
+    let (host, paths, _runtime) = Rig::start_factory(move || NotSend(std::rc::Rc::new(()), inner));
+    let mut w = Win::join(connect_retry(&paths, Policy::current(), Duration::from_secs(5), || {}).unwrap());
+    assert_eq!(w.mirror.model().unwrap().queue.len(), 3);
+    assert!(ok(w.call(Cmd::Play)));
+    host.handle().shutdown(true);
+    assert_eq!(host.wait().reason, EndReason::Requested);
+    assert_eq!(fake.with(|f| f.saved), 1);
+}
+
+#[test]
+fn a_factory_that_fails_or_panics_ends_the_host_with_a_reason_and_takes_the_socket_away() {
+    use chilpa_tui_player::EngineError;
+    let (host, paths, _runtime) = Rig::start_factory(|| -> std::result::Result<FakeEngine, EngineError> { Err(EngineError::Failed) });
+    let end = host.wait();
+    assert_eq!((end.reason, end.save_failed), (EndReason::EngineFailed, false));
+    assert!(connect(&paths, Policy::current()).is_err(), "the socket is gone");
+    let (host, paths, _runtime) = Rig::start_factory(|| -> FakeEngine { panic!("no engine today") });
+    assert_eq!(host.wait().reason, EndReason::EngineFailed);
+    assert!(connect(&paths, Policy::current()).is_err(), "the socket is gone");
+}
+
+#[test]
+fn the_engine_is_ticked_every_time_round_the_loop() {
+    let rig = Rig::start(FakeEngine::new(1, Mode::Playing), |c| c.poll_playing = Duration::from_millis(20));
+    let end = Instant::now() + Duration::from_secs(5);
+    while rig.engine.with(|f| f.ticks) < 5 {
+        assert!(Instant::now() < end, "the engine was not ticked");
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }

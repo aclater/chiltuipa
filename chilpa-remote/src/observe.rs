@@ -43,14 +43,8 @@ pub struct ObservedItem {
     pub key: Option<u64>,
 }
 
-/// The text of what plays.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ObservedText {
-    pub title: String,
-    pub artist: String,
-    pub album: String,
-    pub duration_ms: u64,
-}
+/// The text of what plays (the same shape as the text of an entry that is not a library track).
+pub use crate::state::ItemText as ObservedText;
 
 /// Everything about the engine that a window shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,6 +61,9 @@ pub struct Observed {
     pub shuffle: bool,
     pub repeat: Repeat,
     pub now_playing: Option<ObservedText>,
+    /// The text of the queue's entries that are not library tracks (numbers from [`crate::state::INTERNED_FROM`] up), by
+    /// track number. It is only read for an entry that is new in the queue.
+    pub texts: HashMap<u64, ObservedText>,
 }
 
 impl State {
@@ -112,7 +109,7 @@ impl State {
                 let items: Vec<QueueItem> = part
                     .iter()
                     .enumerate()
-                    .map(|(k, id)| QueueItem { id: *id, track: queue[base + k].track })
+                    .map(|(k, id)| QueueItem { id: *id, track: queue[base + k].track, text: o.texts.get(&queue[base + k].track).map(cut_text) })
                     .collect();
                 let last = part.last().copied();
                 self.push(Change::QueueInsert { after, items }, &mut out);
@@ -320,6 +317,10 @@ fn longest_increasing(seq: &[usize]) -> Vec<bool> {
 }
 
 /// A text within the limit, cut at a character.
+fn cut_text(t: &ObservedText) -> ObservedText {
+    ObservedText { title: cut(&t.title), artist: cut(&t.artist), album: cut(&t.album), duration_ms: t.duration_ms.min(MAX_POSITION_MS) }
+}
+
 fn cut(s: &str) -> String {
     if s.len() <= MAX_TEXT {
         return s.to_owned();
@@ -366,6 +367,7 @@ mod tests {
             shuffle: false,
             repeat: Repeat::Off,
             now_playing: None,
+            texts: Default::default(),
         };
         s.observe(&o, t0 + Duration::from_secs(5));
         s.observe(&o, t0);

@@ -19,4 +19,5 @@ pub mod reach;
 pub mod scale;
 pub mod term;
 pub mod torn;
+pub mod player;
 pub mod ui;

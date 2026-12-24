@@ -1005,6 +1005,8 @@ dependencies = [
  "chilpa-copies",
  "chilpa-media",
  "chilpa-ratings",
+ "chilpa-remote",
+ "chilpa-tui-player",
  "crossterm",
  "image",
  "libc",

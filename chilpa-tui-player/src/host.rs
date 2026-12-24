@@ -29,11 +29,20 @@
 //! while the host goes on. A client that does not read is the writer's problem (`chilpa-remote`'s
 //! `writer`): it gets a fresh snapshot or is cut off, and never slows another.
 //!
+//! # Track references
+//!
+//! `Enqueue` and `PlayTracks` take references: a number is a library id; `path:` and a path (not
+//! empty, at most [`MAX_PATH`] bytes, no NUL) is an entry that is not in the library, which
+//! the engine gives a number to ([`Engine::intern`]) and keeps the text of ([`Engine::text`]). A
+//! path the engine cannot use is `NotFound`. Every window of this host is on the local Unix socket,
+//! which is where `path:` is honoured.
+//!
 //! # Not yet
 //!
 //! `Query`, `Cover`, `AddLocal` and `SetOutput` answer `unsupported`. Topics are accepted and
 //! ignored: a subscribed client gets everything.
 
+use std::collections::HashMap;
 use std::io;
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
@@ -42,13 +51,14 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use chilpa_remote::convert::{self, SnapshotMessages};
-use chilpa_remote::state::{ItemId, Mode, Model, Op, Snapshot, State, MAX_ENQUEUE};
+use chilpa_remote::observe::{Observed, ObservedText};
+use chilpa_remote::state::{ItemId, Mode, Model, Op, Snapshot, State, INTERNED_FROM, MAX_ENQUEUE};
 use chilpa_remote::unix::{Listener, TransportError};
 use chilpa_remote::writer::{ClientWriter, SnapshotFn};
 use chilpa_remote::{write_frame, Cmd, CmdResult, Code, Message, RefuseReason, CURRENT};
 
 use crate::clients::{Client, Clients, Event, Gone, Phase};
-use crate::engine::{Engine, EngineError, EnqueueAt, PlayerCmd, QueueCmd};
+use crate::engine::{Engine, EngineError, EnqueueAt, IntoEngine, PlayerCmd, QueueCmd};
 use crate::idle::Quiet;
 
 /// Most windows at once.
@@ -100,6 +110,8 @@ pub enum EndReason {
     Quiet,
     /// The loop thread died by a panic (a bug); nothing was saved.
     LoopFailed,
+    /// The factory could not make the engine (it returned an error or panicked); nothing was played.
+    EngineFailed,
 }
 
 /// How it ended.
@@ -161,13 +173,24 @@ impl HostHandle {
 impl Host {
     /// Starts the host on a bound socket. The caller holds the profile lock (it was needed to
     /// bind) for as long as the host runs.
-    pub fn start<E: Engine>(listener: Listener, engine: E, config: Config) -> Result<Host, HostError> {
+    pub fn start<F, R>(listener: Listener, factory: F, config: Config) -> Result<Host, HostError>
+    where
+        F: FnOnce() -> R + Send + 'static,
+        R: IntoEngine,
+    {
         let pipe = chilpa_remote::unix::Waker::new().map_err(|e| HostError::Thread(e.kind()))?;
-        Host::start_with(SocketSource { listener, pipe: Arc::new(pipe) }, engine, config)
+        Host::start_with(SocketSource { listener, pipe: Arc::new(pipe) }, factory, config)
     }
 
     /// Starts the host on any source of connections (a test injects faults through it).
-    pub fn start_with<A: AcceptSource, E: Engine>(source: A, engine: E, config: Config) -> Result<Host, HostError> {
+    /// The engine is made by `factory` on the loop thread. If that fails (an error or a panic) the host
+    /// ends with [`EndReason::EngineFailed`] and the socket goes.
+    pub fn start_with<A, F, R>(source: A, factory: F, config: Config) -> Result<Host, HostError>
+    where
+        A: AcceptSource,
+        F: FnOnce() -> R + Send + 'static,
+        R: IntoEngine,
+    {
         let (tx, rx) = sync_channel(INBOX);
         let state = State::new(config.player_run);
         let published: Published = Arc::new(Mutex::new(Arc::new(state.snapshot())));
@@ -179,21 +202,31 @@ impl Host {
             .name("player-accept".into())
             .spawn(move || accept_loop(source, &accept_tx, &accept_stop))
             .map_err(|e| HostError::Thread(e.kind()))?;
-        let core = Core {
-            engine,
-            state,
-            clients: Clients::new(config.max_clients),
-            published: Arc::clone(&published),
-            quiet: Quiet::new(config.quiet),
-            cfg: config,
-            rx,
-            tx: tx.clone(),
-            last_sync: Instant::now(),
-            fast_until: None,
-        };
+        let (loop_tx, loop_published) = (tx.clone(), Arc::clone(&published));
         let thread = std::thread::Builder::new()
             .name("player-loop".into())
-            .spawn(move || core.run(accept, &stopping, &*waker))
+            .spawn(move || {
+                // The engine is made here, on the thread that uses it for good.
+                let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| factory().into_engine()));
+                let Ok(Ok(engine)) = made else {
+                    let end = HostEnd { reason: EndReason::EngineFailed, save_failed: false };
+                    return finish(accept, &stopping, &*waker, Vec::new(), end, false);
+                };
+                let core = Core {
+                    engine,
+                    state,
+                    clients: Clients::new(config.max_clients),
+                    published: loop_published,
+                    quiet: Quiet::new(config.quiet),
+                    cfg: config,
+                    rx,
+                    tx: loop_tx,
+                    last_sync: Instant::now(),
+                    fast_until: None,
+                    texts: HashMap::new(),
+                };
+                core.run(accept, &stopping, &*waker)
+            })
             .map_err(|e| HostError::Thread(e.kind()))?;
         Ok(Host { handle: HostHandle { tx, published }, thread })
     }
@@ -288,6 +321,36 @@ fn accept_loop<A: AcceptSource>(mut source: A, tx: &SyncSender<Event>, stopping:
     }
 }
 
+/// The end, after the engine saved. No new window from here: the accept thread is woken (not
+/// through the socket path, which may be gone), ends and takes the socket with it; the wait has a
+/// bound. Then every window is told and closed.
+fn finish(
+    accept: JoinHandle<()>,
+    stopping: &std::sync::atomic::AtomicBool,
+    wake: &(dyn Fn() + Send + Sync),
+    clients: Vec<Client>,
+    end: HostEnd,
+    save: bool,
+) -> HostEnd {
+    stopping.store(true, std::sync::atomic::Ordering::Release);
+    wake();
+    let until = Instant::now() + ACCEPT_JOIN;
+    while !accept.is_finished() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    if accept.is_finished() {
+        let _ = accept.join();
+    }
+    for c in clients {
+        if let Phase::Welcomed { writer, .. } = c.phase {
+            let _ = writer.send(Message::Shutdown { save });
+            writer.finish();
+        }
+        let _ = c.stream.shutdown(std::net::Shutdown::Both);
+    }
+    end
+}
+
 struct Core<E> {
     engine: E,
     state: State,
@@ -301,6 +364,8 @@ struct Core<E> {
     /// After a command that starts playing the engine is asked every `poll_playing` until this
     /// time, also while it still says stopped (a track takes a moment to start).
     fast_until: Option<Instant>,
+    /// The text of the entries that are not library tracks, by track number, so the engine is asked once.
+    texts: HashMap<u64, ObservedText>,
 }
 
 impl<E: Engine> Core<E> {
@@ -308,6 +373,7 @@ impl<E: Engine> Core<E> {
         self.sync();
         let (reason, save) = loop {
             let now = Instant::now();
+            self.engine.tick();
             let mut wait = self.next_poll().saturating_duration_since(now);
             if let Some(d) = self.quiet.deadline() {
                 wait = wait.min(d.saturating_duration_since(now));
@@ -332,25 +398,30 @@ impl<E: Engine> Core<E> {
         };
         // Save first: nothing below may keep the player from writing the queue down.
         let save_failed = save && self.engine.save().is_err();
-        // No new window from here: the accept thread is woken (not through the socket path,
-        // which may be gone), ends and takes the socket with it. The wait has a bound.
-        stopping.store(true, std::sync::atomic::Ordering::Release);
-        wake();
-        let until = Instant::now() + ACCEPT_JOIN;
-        while !accept.is_finished() && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(5));
+        finish(accept, stopping, wake, self.clients.drain(), HostEnd { reason, save_failed }, save)
+    }
+
+    /// Puts the text of the queue's entries that are not library tracks into `observed`: the engine is
+    /// asked once for each, and what is no longer in the queue is forgotten.
+    fn fill_texts(&mut self, observed: &mut Observed) {
+        // Texts only matter for entries that are new to the model; if the queue is the same tracks in the
+        // same places nothing can be new, and the usual observation costs nothing here.
+        let model = self.state.model();
+        if observed.queue.len() == model.queue.len() && observed.queue.iter().zip(&model.queue).all(|(o, m)| o.track == m.track) {
+            return;
         }
-        if accept.is_finished() {
-            let _ = accept.join();
-        }
-        for c in self.clients.drain() {
-            if let Phase::Welcomed { writer, .. } = c.phase {
-                let _ = writer.send(Message::Shutdown { save });
-                writer.finish();
+        for it in &observed.queue {
+            if it.track >= INTERNED_FROM && !self.texts.contains_key(&it.track) {
+                if let Some(t) = self.engine.text(it.track) {
+                    self.texts.insert(it.track, t);
+                }
             }
-            let _ = c.stream.shutdown(std::net::Shutdown::Both);
         }
-        HostEnd { reason, save_failed }
+        if self.texts.len() > observed.queue.len() + 64 {
+            let keep: std::collections::HashSet<u64> = observed.queue.iter().map(|i| i.track).collect();
+            self.texts.retain(|k, _| keep.contains(k));
+        }
+        observed.texts.clone_from(&self.texts);
     }
 
     fn playing(&self) -> bool {
@@ -366,7 +437,8 @@ impl<E: Engine> Core<E> {
     fn sync(&mut self) {
         let now = Instant::now();
         self.last_sync = now;
-        let observed = self.engine.observe();
+        let mut observed = self.engine.observe();
+        self.fill_texts(&mut observed);
         let mut events = self.state.observe(&observed, now);
         let rev = self.engine.library_rev();
         events.extend(self.state.apply(Op::LibraryChanged { rev }).events);
@@ -529,7 +601,10 @@ impl<E: Engine> Core<E> {
                 if tracks.is_empty() || tracks.len() > MAX_ENQUEUE {
                     return bad();
                 }
-                let Ok(tracks) = tracks.iter().map(|t| t.parse::<u64>()).collect::<Result<Vec<_>, _>>() else { return bad() };
+                let tracks = match resolve(&mut self.engine, &tracks) {
+                    Ok(t) => t,
+                    Err(e) => return e,
+                };
                 let at = match at {
                     chilpa_remote::At::Next => EnqueueAt::Next,
                     chilpa_remote::At::Later => EnqueueAt::Later,
@@ -540,6 +615,16 @@ impl<E: Engine> Core<E> {
                     chilpa_remote::At::Unknown => return unsupported(),
                 };
                 answer(self.engine.queue(QueueCmd::Enqueue { tracks, at }))
+            }
+            Cmd::PlayTracks { tracks, start } => {
+                if tracks.is_empty() || tracks.len() > MAX_ENQUEUE || usize::try_from(start).map_or(true, |s| s >= tracks.len()) {
+                    return bad();
+                }
+                let tracks = match resolve(&mut self.engine, &tracks) {
+                    Ok(t) => t,
+                    Err(e) => return e,
+                };
+                answer(self.engine.queue(QueueCmd::PlayTracks { tracks, start: start as usize }))
             }
             Cmd::PlayFrom { id } => match index(id) {
                 Some(i) => answer(self.engine.queue(QueueCmd::PlayIndex(i))),
@@ -569,6 +654,24 @@ impl<E: Engine> Core<E> {
             Cmd::Query { .. } | Cmd::Cover { .. } | Cmd::AddLocal { .. } | Cmd::SetOutput { .. } | Cmd::Unknown => unsupported(),
         }
     }
+}
+
+/// Longest path a window may send as `path:...` (bytes).
+pub const MAX_PATH: usize = 4096;
+
+/// Turns the references of a window into track numbers: a number is a library id, `path:` and a path
+/// is an entry the engine keeps by path. Anything else is a bad request; a path the engine cannot
+/// use is not found.
+fn resolve<E: Engine>(engine: &mut E, tracks: &[String]) -> Result<Vec<u64>, CmdResult> {
+    let err = |code| CmdResult::Err { code, args: Vec::new() };
+    tracks
+        .iter()
+        .map(|t| match t.strip_prefix("path:") {
+            Some(p) if p.is_empty() || p.len() > MAX_PATH || p.contains('\0') => Err(err(Code::BadRequest)),
+            Some(p) => engine.intern(p).ok_or_else(|| err(Code::NotFound)),
+            None => t.parse::<u64>().map_err(|_| err(Code::BadRequest)),
+        })
+        .collect()
 }
 
 fn unsupported() -> CmdResult {

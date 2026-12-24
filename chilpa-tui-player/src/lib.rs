@@ -3,9 +3,10 @@
 //!
 //! This crate is the host and nothing else: it accepts windows, speaks the protocol of
 //! `chilpa-remote`, keeps the state model, and asks an [`Engine`] to do what the windows ask.
-//! The engine is a trait because Chilpa's facade (`chilpa-api`) is connected behind it in the
-//! next pull request; this crate does not depend on `chilpa-api` yet, and a fake engine over
-//! real sockets is how it is tested. No terminal drawing, no user text.
+//! The engine is a trait because Chilpa's facade (`chilpa-api`) is put behind it by the
+//! frontend crate (`chiltuipa`), not here: this crate does not depend on `chilpa-api`, and a fake
+//! engine over real sockets is how it is tested. The engine is made on the loop thread by a factory
+//! given to [`Host::start`], so it need not be `Send`. No terminal drawing, no user text.
 //!
 //! - [`host`]: the command loop, [`Host::start`] and the limits.
 //! - [`clients`]: the list of windows, one reader thread each, the rate limit.
@@ -17,5 +18,5 @@ pub mod engine;
 pub mod host;
 pub mod idle;
 
-pub use engine::{Engine, EngineError, EnqueueAt, PlayerCmd, QueueCmd};
+pub use engine::{Engine, EngineError, EnqueueAt, IntoEngine, PlayerCmd, QueueCmd};
 pub use host::{AcceptSource, Config, EndReason, Host, HostEnd, HostError, HostHandle};

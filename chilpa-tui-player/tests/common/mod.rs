@@ -34,6 +34,9 @@ pub struct Fake {
     /// After `Play`, `observe` says stopped this many times before it says playing.
     pub play_lag: u32,
     pub lag: u32,
+    /// Paths given a number by `intern`, the number being `1 << 63` and the place.
+    pub paths: Vec<String>,
+    pub ticks: u32,
 }
 
 #[derive(Clone)]
@@ -57,6 +60,8 @@ impl FakeEngine {
             advance_every: None,
             play_lag: 0,
             lag: 0,
+            paths: Vec::new(),
+            ticks: 0,
         })))
     }
 
@@ -99,6 +104,7 @@ impl Engine for FakeEngine {
             shuffle: f.shuffle,
             repeat: f.repeat,
             now_playing: f.cur.map(|i| ObservedText { title: format!("track {}", f.queue[i].0), artist: "a".into(), album: "b".into(), duration_ms: 1000 }),
+            texts: Default::default(),
         }
     }
 
@@ -152,6 +158,17 @@ impl Engine for FakeEngine {
                 }
                 // Enough for the tests: only the first insert shifts the current one.
             }
+            QueueCmd::PlayTracks { tracks, start } => {
+                f.queue.clear();
+                for t in tracks {
+                    let key = f.next_key;
+                    f.next_key += 1;
+                    f.queue.push((t, key));
+                }
+                f.cur = Some(start);
+                f.mode = Mode::Playing;
+                f.pos = 0;
+            }
             QueueCmd::PlayIndex(i) => {
                 f.cur = Some(i);
                 f.mode = Mode::Playing;
@@ -196,6 +213,28 @@ impl Engine for FakeEngine {
     fn library_rev(&mut self) -> u64 {
         1
     }
+
+    fn intern(&mut self, path: &str) -> Option<u64> {
+        if path.starts_with("/nope") {
+            return None;
+        }
+        let mut f = self.0.lock().unwrap();
+        let at = f.paths.iter().position(|p| p == path).unwrap_or_else(|| {
+            f.paths.push(path.to_owned());
+            f.paths.len() - 1
+        });
+        Some((1 << 63) + at as u64)
+    }
+
+    fn text(&mut self, track: u64) -> Option<ObservedText> {
+        let f = self.0.lock().unwrap();
+        let path = f.paths.get(usize::try_from(track - (1 << 63)).ok()?)?;
+        Some(ObservedText { title: format!("file {path}"), artist: String::new(), album: String::new(), duration_ms: 5 })
+    }
+
+    fn tick(&mut self) {
+        self.0.lock().unwrap().ticks += 1;
+    }
 }
 
 /// A private directory standing in for `XDG_RUNTIME_DIR`, removed afterwards.
@@ -234,8 +273,20 @@ impl Rig {
         let listener = Listener::bind(&paths, Policy::current(), &Lock).unwrap();
         let mut cfg = Config::new("test", 5);
         tweak(&mut cfg);
-        let host = Host::start(listener, engine.clone(), cfg).unwrap();
+        let host = Host::start(listener, { let e = engine.clone(); move || e }, cfg).unwrap();
         Rig { host: Some(host), paths, engine, _runtime: runtime }
+    }
+
+    /// A host whose engine comes from this factory, run on the loop thread.
+    pub fn start_factory<F, R>(factory: F) -> (Host, SocketPaths, Runtime)
+    where
+        F: FnOnce() -> R + Send + 'static,
+        R: chilpa_tui_player::IntoEngine,
+    {
+        let runtime = Runtime::new();
+        let paths = SocketPaths::new(Some(&runtime.0), "test").unwrap();
+        let listener = Listener::bind(&paths, Policy::current(), &Lock).unwrap();
+        (Host::start(listener, factory, Config::new("test", 5)).unwrap(), paths, runtime)
     }
 
     pub fn handle(&self) -> chilpa_tui_player::HostHandle {

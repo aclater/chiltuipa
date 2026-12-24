@@ -216,6 +216,7 @@ fn item(by: &mut Bytes) -> QueueItem {
     QueueItem {
         id: ItemId(u64::from(by.u8() % 24)),
         track: u64::from(by.u8()),
+        text: None,
     }
 }
 

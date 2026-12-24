@@ -60,6 +60,10 @@ pub fn examples() -> Vec<(&'static str, Message)> {
             Message::Command { req: 2, cmd: Cmd::Enqueue { tracks: vec!["t1".into()], at: At::After { id: 41 } } },
         ),
         (
+            "command_play_tracks",
+            Message::Command { req: 4, cmd: Cmd::PlayTracks { tracks: vec!["41".into(), "path:/m/a.flac".into()], start: 1 } },
+        ),
+        (
             "command_query",
             Message::Command {
                 req: 3,
@@ -159,6 +163,7 @@ fn cmd() -> impl Strategy<Value = Cmd> {
     ];
     let queue = prop_oneof![
         (proptest::collection::vec(text(), 0..6), at()).prop_map(|(tracks, at)| Cmd::Enqueue { tracks, at }),
+        (proptest::collection::vec(text(), 0..6), any::<u64>()).prop_map(|(tracks, start)| Cmd::PlayTracks { tracks, start }),
         any::<u64>().prop_map(|id| Cmd::PlayFrom { id }),
         ids().prop_map(|ids| Cmd::Remove { ids }),
         (any::<u64>(), proptest::option::of(any::<u64>())).prop_map(|(id, after)| Cmd::Move { id, after }),

@@ -179,7 +179,13 @@ pub enum Cmd {
     SetOutput { id: String },
     Shuffle { on: bool },
     Repeat { mode: RepeatMode },
+    /// A track is a library id (a number), or `path:` and a path the player can read (an entry that
+    /// is not in the library: a loose file or a server song). `path:` is honoured on the local Unix
+    /// socket only; the path is at most 4096 bytes and has no NUL.
     Enqueue { tracks: Vec<String>, at: At },
+    /// Replaces the queue with these tracks (the same references as `Enqueue`) and starts the one at
+    /// `start`, as one step. The same limits as `Enqueue`; `start` is an index into `tracks`.
+    PlayTracks { tracks: Vec<String>, start: u64 },
     PlayFrom { id: u64 },
     Remove { ids: Vec<u64> },
     Move { id: u64, after: Option<u64> },

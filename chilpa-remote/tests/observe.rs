@@ -23,6 +23,7 @@ fn observed(queue: &[ObservedItem], current: Option<usize>, mode: Mode, position
         shuffle: false,
         repeat: chilpa_remote::state::Repeat::Off,
         now_playing: current.map(|i| ObservedText { title: format!("t{}", queue[i].track), artist: "a".into(), album: "b".into(), duration_ms: 1000 }),
+        texts: Default::default(),
     }
 }
 
@@ -370,4 +371,23 @@ fn shuffle_and_repeat_are_one_change_each_and_only_when_they_differ() {
     // A window that joins now gets them in the snapshot, through the wire.
     let late = start(&s);
     assert_eq!((late.model().unwrap().shuffle, late.model().unwrap().repeat), (true, Repeat::One));
+}
+
+#[test]
+fn an_entry_that_is_not_a_library_track_carries_its_text_through_changes_and_a_snapshot() {
+    use chilpa_remote::state::INTERNED_FROM;
+    let mut s = State::new(1);
+    let mut m = start(&s);
+    let t = Instant::now();
+    let loose = INTERNED_FROM + 3;
+    let q = [item(7, 1), item(loose, 2)];
+    let mut o = observed(&q, Some(0), Mode::Paused, 0);
+    o.texts.insert(loose, ObservedText { title: "loose".into(), artist: "x".into(), album: String::new(), duration_ms: 42 });
+    let ev = s.observe(&o, t);
+    feed(&mut m, ev);
+    let want = [None, Some("loose")];
+    assert_eq!(s.model().queue.iter().map(|q| q.text.as_ref().map(|t| t.title.as_str())).collect::<Vec<_>>(), want);
+    // The window that was there for the change and one that joins later see the same.
+    assert_eq!(m.model(), Some(s.model()));
+    assert_eq!(start(&s).model(), Some(s.model()));
 }
