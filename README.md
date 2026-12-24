@@ -8,7 +8,7 @@
 
 Runs on its own; Chilpa doesn't have to be installed. If you have it, your setup is simply there. **[User guide](docs/guide.md):** settings, music folders and servers, plugins, keys, problems. **[Roadmap](docs/roadmap.md):** what comes next.
 
-Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open an issue here](https://github.com/aclater/chiltuipa/issues).
+Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open an issue here](https://github.com/chiltuipa/chiltuipa/issues).
 
 ![An album page of chiltuipa in the kitty terminal: the track list on the left, the cover in full resolution on the right, and the playing track with its format at the bottom](docs/chiltuipa-kitty.png)
 
@@ -29,7 +29,7 @@ On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build o
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
 
-On other systems, download the file of your system from the [prerelease](https://github.com/aclater/chiltuipa/releases/tag/v0.1.217), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The files are called after the version `0.1.N` (the number of commits, see [releasing](docs/releasing.md)); the names below are test version 5 (0.1.217).
+On other systems, download the file of your system from the [prerelease](https://github.com/chiltuipa/chiltuipa/releases/tag/v0.1.217), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The files are called after the version `0.1.N` (the number of commits, see [releasing](docs/releasing.md)); the names below are test version 5 (0.1.217).
 
 | System | Command |
 | --- | --- |
@@ -91,7 +91,7 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `:keyline off` | hide the line with the keys at the bottom |
 
 <!-- RELEASE 0.2.0: mouse (#1). When it is in: describe click, double click and wheel here, and remove the line below. -->
-The mouse does not work yet ([#1](https://github.com/aclater/chiltuipa/issues/1)).
+The mouse does not work yet ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)).
 
 ### First steps
 
@@ -107,7 +107,7 @@ The rpm and deb version uses Chilpa's own data folder in place, so it shows the 
 
 ## What is missing
 
-<!-- RELEASE 0.2.0: playlists (#12), ratings (#15), home (#40), settings (#11), output (#17): move each that is in from this list to the guide; keep the rest. -->
+<!-- RELEASE 0.2.0: on course as open pull requests at 24 Dec 22:00, not on main: mouse #142, playlists #134, server playlists #140, home #141, settings #155, queue #153, outputs #178, track info #175, themes #181, genres #157. Ratings (#15) and compilations from a server (#131) are in. Playlists (#12), home (#40), settings (#11), output (#17): move each that is in from this list to the guide; keep the rest. -->
 Playlists, settings, choosing the sound output, folders, genres and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track.
 
 ## Made for everybody
@@ -115,23 +115,23 @@ Playlists, settings, choosing the sound output, folders, genres and translations
 Chiltuipa is being built to meet WCAG 2.1 AA (which also covers Section 508) and to work with a screen reader, as part of every feature and not as an extra at the end.
 
 - **Today:** everything works from the keyboard alone, in three sets of keys, and without any colour (`NO_COLOR`), which a test checks.
-- **In progress ([#26](https://github.com/aclater/chiltuipa/issues/26)):** a plain mode in one column, a cursor a screen reader can follow, and tests in which a real screen reader, Orca, reads the program and its words are checked.
+- **In progress ([#26](https://github.com/chiltuipa/chiltuipa/issues/26)):** a plain mode in one column, a cursor a screen reader can follow, and tests in which a real screen reader, Orca, reads the program and its words are checked.
 
 In an earlier run on 24 December (not rerun since the cursor fix), a machine test ran Orca (a screen reader) in a container with a VTE terminal and checked what was spoken ([`docs/screen-reader-bench.md`](docs/screen-reader-bench.md)). It is not usable with a screen reader yet. The problems found:
 
-- `j`, `k` and Down at the end of a list are still not spoken; Up and Down on the album list were spoken in an earlier bench run, because the cursor now sits on the selected row ([#99](https://github.com/aclater/chiltuipa/issues/99)).
-- Lines and progress bars are read as "100 ─ characters" ([#100](https://github.com/aclater/chiltuipa/issues/100)).
-- The active tab is shown by colour only ([#101](https://github.com/aclater/chiltuipa/issues/101)).
-- Whether the cursor is on the selected row on the queue, album and search pages is not yet verified ([#102](https://github.com/aclater/chiltuipa/issues/102)).
-- Smaller ones: error wording, split words, the repeated status line ([#103](https://github.com/aclater/chiltuipa/issues/103)).
+- `j`, `k` and Down at the end of a list are still not spoken; Up and Down on the album list were spoken in an earlier bench run, because the cursor now sits on the selected row ([#99](https://github.com/chiltuipa/chiltuipa/issues/99)).
+- Lines and progress bars are read as "100 ─ characters" ([#100](https://github.com/chiltuipa/chiltuipa/issues/100)).
+- The active tab is shown by colour only ([#101](https://github.com/chiltuipa/chiltuipa/issues/101)).
+- Whether the cursor is on the selected row on the queue, album and search pages is not yet verified ([#102](https://github.com/chiltuipa/chiltuipa/issues/102)).
+- Smaller ones: error wording, split words, the repeated status line ([#103](https://github.com/chiltuipa/chiltuipa/issues/103)).
 
-Fixes are in progress. Only Orca was tried; braille displays and other screen readers were not. Do you use a screen reader? Say what gets in your way [in the accessibility issue](https://github.com/aclater/chiltuipa/issues/26).
+Fixes are in progress. Only Orca was tried; braille displays and other screen readers were not. Do you use a screen reader? Say what gets in your way [in the accessibility issue](https://github.com/chiltuipa/chiltuipa/issues/26).
 
 ## Built the way Chilpa is built
 
 Chiltuipa is developed by Chilpa's own rules for structure, style, tests and texts. **The rule is that whatever is added drops into Chilpa as it is:** what a feature does lives in a crate of its own without any terminal code, uses the same dependencies, and reaches the engine only through `chilpa-api`; the terminal part stays separate.
 
-Code that does not fit into Chilpa without rework is a bug, and [is reported](https://github.com/aclater/chiltuipa/issues?q=label%3Adrop-in) like any other. Today most of the code is still one crate with its own terminal dependencies, so this describes where the project is going, not where it is. The code is MIT, as Chilpa's is.
+Code that does not fit into Chilpa without rework is a bug, and [is reported](https://github.com/chiltuipa/chiltuipa/issues?q=label%3Adrop-in) like any other. Today most of the code is still one crate with its own terminal dependencies, so this describes where the project is going, not where it is. The code is MIT, as Chilpa's is.
 
 The rules are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). The places where the code differs are listed in [docs/conventions-deviations.md](docs/conventions-deviations.md) and tracked as issues with the `drop-in` label.
 
@@ -139,11 +139,11 @@ The rules are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). The places where th
 
 - **Every package is installed and used before it is published:** on a fresh Fedora, Debian or Ubuntu system it starts, plays through Chilpa's engine, and is removed again without leaving anything behind.
 - **The sound is compared bit for bit** with the source file in each of those runs (the first two seconds of a track).
-- **Where something is calculated, the sound is measured, not compared:** where nothing may change, the sound is compared bit for bit; where the engine calculates (DSD to PCM, and the volume below 100 %), it is measured with [audioproof](https://github.com/dsd-toolbox/audioproof) through Chilpa's file output, against [stored limits](tools/sound/limits), and a worse figure stops the change (not a required check yet). The latest figures are on the [workflow's page](https://github.com/aclater/chiltuipa/actions/workflows/audioproof.yml). DSD64 to PCM measured a dynamic range of 126 dB (A-weighted), THD+N of -128 dB (A-weighted) and noise of -147 dBFS (20 Hz to 20 kHz, A-weighted; `noise.a_weighted_dbfs` in the stored result); these are limited by the DSD64 test signal, and the measuring chain itself could show about 25 dB more. This measures the calculation, not a DAC or loudspeakers. The volume is measured at 50 % and 23 % on pull requests and also at 10 % in the full set; the gain follows the volume curve (percent cubed) to within a millionth of a dB ([#113](https://github.com/aclater/chiltuipa/issues/113)).
+- **Where something is calculated, the sound is measured, not compared:** where nothing may change, the sound is compared bit for bit; where the engine calculates (DSD to PCM, and the volume below 100 %), it is measured with [audioproof](https://github.com/dsd-toolbox/audioproof) through Chilpa's file output, against [stored limits](tools/sound/limits), and a worse figure stops the change (not a required check yet). The latest figures are on the [workflow's page](https://github.com/chiltuipa/chiltuipa/actions/workflows/audioproof.yml). DSD64 to PCM measured a dynamic range of 126 dB (A-weighted), THD+N of -128 dB (A-weighted) and noise of -147 dBFS (20 Hz to 20 kHz, A-weighted; `noise.a_weighted_dbfs` in the stored result); these are limited by the DSD64 test signal, and the measuring chain itself could show about 25 dB more. This measures the calculation, not a DAC or loudspeakers. The volume is measured at 50 % and 23 % on pull requests and also at 10 % in the full set; the gain follows the volume curve (percent cubed) to within a millionth of a dB ([#113](https://github.com/chiltuipa/chiltuipa/issues/113)).
 - **The interface is tested in a real pseudo-terminal:** keys in all three keymaps, album pages, search, queue, small windows, no colours.
 - **Everything we add is proved to drop into Chilpa:** on every change our crates are copied into a clean Chilpa checkout at the pinned commit, built and tested there with Chilpa's own lints and licence rules, and each crate again on its own.
 - **Every change goes through a pull request.** It merges only when clippy (warnings are errors), the tests on x86-64, the minimum Rust version (1.96), the dependency, licence and advisory check and the workflow linters are green, and two independent review agents, one for security and one for everything else, which see only the code and not the author's opinion, have approved that exact commit.
-- **Next, in progress ([#30](https://github.com/aclater/chiltuipa/issues/30)):** fuzzing of everything that comes from outside, memory and leak checks, and libraries with 100,000 tracks.
+- **Next, in progress ([#30](https://github.com/chiltuipa/chiltuipa/issues/30)):** fuzzing of everything that comes from outside, memory and leak checks, and libraries with 100,000 tracks.
 
 Chiltuipa is built with AI agents; [MODELS.md](MODELS.md) lists which model did what.
 
@@ -169,7 +169,7 @@ Inside tmux, `ratatui-image` turns `allow-passthrough` on for the pane.
 
 ## Build
 
-Against the Chilpa commit pinned in `setup.sh`:
+Against Chilpa commit `13cd9b4b`, the one pinned in `setup.sh`:
 
     ./setup.sh /path/to/a/chilpa/clone
     cd /path/to/a/chilpa/clone && cargo build --release -p chiltuipa
