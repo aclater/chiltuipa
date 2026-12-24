@@ -17,6 +17,7 @@ terminal's keys into the ones the facade reads.
   process of [#38](https://github.com/aclater/chiltuipa/issues/38): JSON messages, length-prefixed
   frames, limits and the version rule, the state model and the mirror (snapshot plus changes, stable item ids, stale answers; and the Unix socket transport with one writer thread per client). It
   depends on `serde`, `serde_json`, `base64` and, on Unix, `libc`, all in Chilpa's lock ([README](../chilpa-remote/README.md)).
+- `chilpa-tui-player` (frontend crate, no terminal drawing, no `chilpa-api` yet): the player host of [#38](https://github.com/aclater/chiltuipa/issues/38). One process owns sound and queue and windows are clients on the Unix socket of `chilpa-remote`: accept loop, `Hello`/`Welcome`/`Refused` with the version rule, one reader thread and one writer per client, one command loop that checks ids against the model, asks an `Engine` (a trait; Chilpa's facade is connected behind it in the next pull request) and sends the changes it observes, the limits (16 windows, 200 commands a second each) and the quiet period. It depends on `chilpa-remote` only ([README](../chilpa-tui-player/README.md)).
 
 ## Modules
 

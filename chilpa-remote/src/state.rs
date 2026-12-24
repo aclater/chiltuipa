@@ -289,8 +289,12 @@ pub struct Outcome {
 /// The player's state.
 #[derive(Clone, Debug)]
 pub struct State {
-    model: Model,
-    next_id: u64,
+    pub(crate) model: Model,
+    pub(crate) next_id: u64,
+    /// The engine's own key of an entry, where it has a stable one (see `observe`).
+    pub(crate) keys: std::collections::HashMap<ItemId, u64>,
+    /// When the transport anchor was set (see `observe`).
+    pub(crate) anchor_at: Option<std::time::Instant>,
 }
 
 impl State {
@@ -299,6 +303,8 @@ impl State {
         State {
             model: Model::empty(run),
             next_id: 1,
+            keys: Default::default(),
+            anchor_at: None,
         }
     }
 

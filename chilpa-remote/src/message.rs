@@ -243,6 +243,10 @@ pub enum Message {
         outputs: Vec<Output>,
         library_rev: u64,
         queue_len: u64,
+        /// The id of the current entry. It can be set while nothing plays (stopped on an entry), so
+        /// `now_playing` is not enough; a 1.x addition, older readers ignore it and a missing one is `None`.
+        #[serde(default)]
+        current: Option<u64>,
     },
     QueueChunk { items: Vec<QueueItem> },
     SnapshotEnd,

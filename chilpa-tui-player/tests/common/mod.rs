@@ -1,0 +1,304 @@
+//! A fake engine and a window, for the tests of the host over real sockets in a temporary folder.
+#![allow(dead_code)]
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use chilpa_remote::convert::update_from_wire;
+use chilpa_remote::mirror::Mirror;
+use chilpa_remote::observe::{Observed, ObservedItem, ObservedText};
+use chilpa_remote::state::Mode;
+use chilpa_remote::unix::{connect_retry, HoldsProfileLock, Listener, Policy, SocketPaths};
+use chilpa_remote::*;
+use std::result::Result;
+use chilpa_tui_player::{Config, Engine, EngineError, EnqueueAt, Host, PlayerCmd, QueueCmd};
+
+pub struct Fake {
+    pub queue: Vec<(u64, u64)>,
+    pub cur: Option<usize>,
+    pub mode: Mode,
+    pub pos: u64,
+    pub vol: u8,
+    pub next_key: u64,
+    pub nexts: u32,
+    pub saved: u32,
+    pub observes: u32,
+    pub advance_every: Option<u32>,
+}
+
+#[derive(Clone)]
+pub struct FakeEngine(pub Arc<Mutex<Fake>>);
+
+impl FakeEngine {
+    pub fn new(tracks: u64, mode: Mode) -> FakeEngine {
+        let queue = (0..tracks).map(|i| (100 + i, i + 1)).collect();
+        FakeEngine(Arc::new(Mutex::new(Fake {
+            queue,
+            cur: (tracks > 0).then_some(0),
+            mode,
+            pos: 0,
+            vol: 70,
+            next_key: tracks + 1,
+            nexts: 0,
+            saved: 0,
+            observes: 0,
+            advance_every: None,
+        })))
+    }
+
+    pub fn with<T>(&self, f: impl FnOnce(&mut Fake) -> T) -> T {
+        f(&mut self.0.lock().unwrap())
+    }
+}
+
+impl Fake {
+    fn advance(&mut self) {
+        self.cur = match self.cur {
+            Some(c) if c + 1 < self.queue.len() => Some(c + 1),
+            _ => {
+                self.mode = Mode::Stopped;
+                None
+            }
+        };
+        self.pos = 0;
+    }
+}
+
+impl Engine for FakeEngine {
+    fn observe(&mut self) -> Observed {
+        let mut f = self.0.lock().unwrap();
+        f.observes += 1;
+        if let Some(n) = f.advance_every {
+            if f.mode == Mode::Playing && f.observes % n == 0 {
+                f.advance();
+            }
+        }
+        Observed {
+            queue: f.queue.iter().map(|(track, key)| ObservedItem { track: *track, key: Some(*key) }).collect(),
+            current: f.cur,
+            mode: f.mode,
+            position_ms: f.pos,
+            rate_milli: 1000,
+            volume: f.vol,
+            now_playing: f.cur.map(|i| ObservedText { title: format!("track {}", f.queue[i].0), artist: "a".into(), album: "b".into(), duration_ms: 1000 }),
+        }
+    }
+
+    fn player(&mut self, cmd: PlayerCmd) -> Result<(), EngineError> {
+        let mut f = self.0.lock().unwrap();
+        match cmd {
+            PlayerCmd::Play => f.mode = Mode::Playing,
+            PlayerCmd::Pause => f.mode = Mode::Paused,
+            PlayerCmd::Toggle => f.mode = if f.mode == Mode::Playing { Mode::Paused } else { Mode::Playing },
+            PlayerCmd::Stop => {
+                f.mode = Mode::Stopped;
+                f.pos = 0;
+            }
+            PlayerCmd::Next => {
+                f.nexts += 1;
+                f.advance();
+            }
+            PlayerCmd::Previous => f.pos = 0,
+            PlayerCmd::Seek { to_ms } => f.pos = to_ms,
+            PlayerCmd::SeekBy { by_ms } => f.pos = f.pos.saturating_add_signed(by_ms),
+            PlayerCmd::SetVolume(v) => f.vol = v,
+            PlayerCmd::Shuffle(_) | PlayerCmd::Repeat(_) => {}
+        }
+        Ok(())
+    }
+
+    fn queue(&mut self, cmd: QueueCmd) -> Result<(), EngineError> {
+        let mut f = self.0.lock().unwrap();
+        match cmd {
+            QueueCmd::Enqueue { tracks, at } => {
+                let pos = match at {
+                    EnqueueAt::Next => f.cur.map_or(0, |c| c + 1),
+                    EnqueueAt::Later => f.queue.len(),
+                    EnqueueAt::After(i) => i + 1,
+                };
+                for (k, t) in tracks.into_iter().enumerate() {
+                    let key = f.next_key;
+                    f.next_key += 1;
+                    f.queue.insert(pos + k, (t, key));
+                }
+                if let Some(c) = f.cur {
+                    if c >= pos {
+                        f.cur = Some(c + 1);
+                    }
+                }
+                // Enough for the tests: only the first insert shifts the current one.
+            }
+            QueueCmd::PlayIndex(i) => {
+                f.cur = Some(i);
+                f.mode = Mode::Playing;
+                f.pos = 0;
+            }
+            QueueCmd::Remove(at) => {
+                let cur_key = f.cur.map(|c| f.queue[c].1);
+                let was = f.cur;
+                for i in at.iter().rev() {
+                    f.queue.remove(*i);
+                }
+                f.cur = match (cur_key, was) {
+                    (Some(k), Some(c)) => match f.queue.iter().position(|q| q.1 == k) {
+                        Some(i) => Some(i),
+                        None => (c < f.queue.len()).then_some(c),
+                    },
+                    _ => None,
+                };
+            }
+            QueueCmd::Move { from, after } => {
+                let cur_key = f.cur.map(|c| f.queue[c].1);
+                let anchor = after.map(|a| f.queue[a].1);
+                let item = f.queue.remove(from);
+                let to = anchor.map_or(0, |k| f.queue.iter().position(|q| q.1 == k).map_or(0, |i| i + 1));
+                f.queue.insert(to, item);
+                f.cur = cur_key.and_then(|k| f.queue.iter().position(|q| q.1 == k));
+            }
+            QueueCmd::Clear => {
+                f.queue.clear();
+                f.cur = None;
+                f.mode = Mode::Stopped;
+            }
+        }
+        Ok(())
+    }
+
+    fn save(&mut self) -> Result<(), EngineError> {
+        self.0.lock().unwrap().saved += 1;
+        Ok(())
+    }
+
+    fn library_rev(&mut self) -> u64 {
+        1
+    }
+}
+
+/// A private directory standing in for `XDG_RUNTIME_DIR`, removed afterwards.
+pub struct Runtime(pub PathBuf);
+
+impl Runtime {
+    pub fn new() -> Self {
+        static N: AtomicUsize = AtomicUsize::new(0);
+        let p = std::env::temp_dir().join(format!("hp-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        fs::create_dir(&p).unwrap();
+        fs::set_permissions(&p, fs::Permissions::from_mode(0o700)).unwrap();
+        Runtime(p)
+    }
+}
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+struct Lock;
+impl HoldsProfileLock for Lock {}
+
+pub struct Rig {
+    pub host: Option<Host>,
+    pub paths: SocketPaths,
+    pub engine: FakeEngine,
+    _runtime: Runtime,
+}
+
+impl Rig {
+    pub fn start(engine: FakeEngine, tweak: impl FnOnce(&mut Config)) -> Rig {
+        let runtime = Runtime::new();
+        let paths = SocketPaths::new(Some(&runtime.0), "test").unwrap();
+        let listener = Listener::bind(&paths, Policy::current(), &Lock).unwrap();
+        let mut cfg = Config::new("test", 5);
+        tweak(&mut cfg);
+        let host = Host::start(listener, engine.clone(), cfg).unwrap();
+        Rig { host: Some(host), paths, engine, _runtime: runtime }
+    }
+
+    pub fn handle(&self) -> chilpa_tui_player::HostHandle {
+        self.host.as_ref().unwrap().handle()
+    }
+
+    pub fn raw(&self) -> UnixStream {
+        connect_retry(&self.paths, Policy::current(), Duration::from_secs(5), || {}).unwrap()
+    }
+
+    pub fn window(&self) -> Win {
+        Win::join(self.raw())
+    }
+}
+
+/// A window: a connection and the mirror it keeps.
+pub struct Win {
+    pub stream: UnixStream,
+    pub mirror: Mirror,
+    pub run: u64,
+    req: u64,
+}
+
+pub fn hello(v: Version) -> Message {
+    Message::Hello { protocol: v, build: "test".into(), client: ClientKind::Window }
+}
+
+pub fn recv(stream: &mut UnixStream, timeout: Duration) -> Option<Message> {
+    stream.set_read_timeout(Some(timeout)).unwrap();
+    read_frame(stream).ok().flatten()
+}
+
+impl Win {
+    /// Says `Hello` and `Subscribe` and waits for the snapshot.
+    pub fn join(mut stream: UnixStream) -> Win {
+        write_frame(&mut stream, &hello(CURRENT)).unwrap();
+        let run = match recv(&mut stream, Duration::from_secs(5)) {
+            Some(Message::Welcome { player_run, .. }) => player_run,
+            other => panic!("no welcome: {other:?}"),
+        };
+        write_frame(&mut stream, &Message::Subscribe { topics: vec![Topic::Playback, Topic::Queue] }).unwrap();
+        let mut w = Win { stream, mirror: Mirror::new(), run, req: 0 };
+        while w.mirror.needs_snapshot() || w.mirror.is_loading() {
+            let m = recv(&mut w.stream, Duration::from_secs(5)).expect("snapshot");
+            w.apply(&m);
+        }
+        w
+    }
+
+    pub fn apply(&mut self, msg: &Message) {
+        if let Some(u) = update_from_wire(msg, self.run).unwrap() {
+            self.mirror.apply(u).unwrap();
+        }
+    }
+
+    pub fn call(&mut self, cmd: Cmd) -> CmdResult {
+        self.req += 1;
+        let req = self.req;
+        write_frame(&mut self.stream, &Message::Command { req, cmd }).unwrap();
+        loop {
+            let m = recv(&mut self.stream, Duration::from_secs(5)).expect("an answer");
+            if let Message::Done { req: r, result } = &m {
+                if *r == req {
+                    return result.clone();
+                }
+            }
+            self.apply(&m);
+        }
+    }
+
+    pub fn current(&self) -> u64 {
+        self.mirror.model().unwrap().current.unwrap().0
+    }
+
+    /// Reads until this window's copy has everything the host has.
+    pub fn settle(&mut self, host: &chilpa_tui_player::HostHandle) {
+        let end = Instant::now() + Duration::from_secs(10);
+        while self.mirror.model().map(|m| m.seq) != Some(host.model().seq) {
+            assert!(Instant::now() < end, "never caught up");
+            if let Some(m) = recv(&mut self.stream, Duration::from_millis(100)) {
+                self.apply(&m);
+            }
+        }
+    }
+}

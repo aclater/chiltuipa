@@ -24,6 +24,7 @@ fn begin(seq: u64, queue_len: u64) -> Message {
         outputs: vec![],
         library_rev: 1,
         queue_len,
+        current: None,
     }
 }
 

@@ -42,6 +42,7 @@ pub fn examples() -> Vec<(&'static str, Message)> {
                 outputs: vec![Output { id: "default".into(), name: "Built-in".into(), current: true }],
                 library_rev: 3,
                 queue_len: 2,
+                current: Some(41),
             },
         ),
         ("queue_chunk", Message::QueueChunk { items: vec![item(41), item(42)] }),
@@ -201,16 +202,18 @@ pub fn message() -> impl Strategy<Value = Message> {
             0u16..=1000,
             proptest::collection::vec((text(), text(), any::<bool>()).prop_map(|(id, name, current)| Output { id, name, current }), 0..4),
             any::<u64>(),
-            any::<u64>()
+            any::<u64>(),
+            proptest::option::of(any::<u64>())
         )
-            .prop_map(|(seq, now_playing, transport, volume, outputs, library_rev, queue_len)| Message::SnapshotBegin {
+            .prop_map(|(seq, now_playing, transport, volume, outputs, library_rev, queue_len, current)| Message::SnapshotBegin {
                 seq,
                 now_playing,
                 transport,
                 volume,
                 outputs,
                 library_rev,
-                queue_len
+                queue_len,
+                current
             }),
         items(8).prop_map(|items| Message::QueueChunk { items }),
         Just(Message::SnapshotEnd),

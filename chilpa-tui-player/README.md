@@ -1,0 +1,31 @@
+# chilpa-tui-player
+
+The player host of [#38](https://github.com/aclater/chiltuipa/issues/38): one process owns sound and
+queue, and windows are clients on the Unix socket of [`chilpa-remote`](../chilpa-remote/README.md).
+No terminal drawing and no user text. It does not depend on `chilpa-api` yet: the engine is the trait
+`Engine`, and Chilpa's facade is connected behind it in the next pull request. Tests use a fake engine
+over real sockets in a temporary folder.
+
+- **Needs:** `chilpa-remote` only.
+- **Entry points:** `Host::start(listener, engine, config) -> Result<Host, HostError>`, `Host::handle()`,
+  `Host::has_ended()`, `Host::wait() -> HostEnd`; `HostHandle::shutdown(save)` and `HostHandle::model()`.
+  `Config::new(build, player_run)` has the quiet period (`quiet`, zero is never), the limits and the poll
+  times.
+- **The loop:** one thread owns the engine and the state model. Frames of all windows come through one
+  bounded channel, so commands run in the order they arrive. For a command it observes the engine, checks
+  the ids it names against the model (a gone or no longer current id answers `Stale` and does nothing; two
+  windows' `Next` for one entry move on once), calls the engine, observes again, sends the changes to every
+  subscribed window, then answers the one who asked. `Query`, `Cover`, `AddLocal` and `SetOutput`
+  answer `unsupported` in this version; topics are accepted and ignored.
+- **Limits:** 16 windows (a 17th gets `Refused` and is closed), 200 commands a second for each (`RateLimited`
+  beyond), a window that sends something that is not a message, or something other than `Hello` first, or
+  nothing for 5 seconds, is closed and the host goes on. A window that does not read is the writer's
+  problem (fresh snapshot or cut off) and slows nobody.
+- **Sleeping:** the loop waits on the channel with a timeout. The engine is asked every 250 ms while something
+  plays and at most once a second otherwise; the quiet-period timer (`idle`, pure, times as arguments) says how
+  long it may sleep at most. Paused counts as not playing.
+- **End:** `Shutdown` from a window, `HostHandle::shutdown`, or the quiet period. The socket is removed first (no
+  new window), then the engine saves (if asked), every window is told `Shutdown` and its queue is written.
+- **Tests:** unit tests of `idle` and the rate limit; `tests/host.rs` (two windows in a key storm end equal to
+  the host, `Next` twice advances once, a window killed in the middle of a snapshot, versions, a window that
+  does not read, rubbish, the rate limit, 16 windows, the quiet period, shutdown, the polling rate).

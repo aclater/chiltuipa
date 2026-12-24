@@ -1,0 +1,287 @@
+//! The host over real sockets in a temporary folder, with a fake engine.
+
+mod common;
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+
+use chilpa_remote::state::Mode;
+use chilpa_remote::unix::{connect, Policy, TransportError};
+use chilpa_remote::*;
+use chilpa_tui_player::EndReason;
+use common::*;
+
+fn ok(r: CmdResult) -> bool {
+    r == CmdResult::Ok
+}
+
+#[test]
+fn two_windows_in_a_key_storm_end_equal_to_the_host() {
+    let engine = FakeEngine::new(30, Mode::Playing);
+    engine.with(|f| f.advance_every = Some(3));
+    let rig = Rig::start(engine, |c| c.poll_playing = Duration::from_millis(20));
+    let answered = AtomicUsize::new(0);
+    let handle = rig.handle();
+    let mut wins = vec![rig.window(), rig.window()];
+    std::thread::scope(|s| {
+        for (n, w) in wins.iter_mut().enumerate() {
+            let answered = &answered;
+            s.spawn(move || {
+                for i in 0..150u64 {
+                    let m = w.mirror.model().unwrap();
+                    let some_id = m.queue.get(i as usize * 7 % m.queue.len().max(1)).map(|q| q.id.0);
+                    let cmd = match (i + n as u64) % 6 {
+                        0 => m.current.map(|c| Cmd::Next { from: c.0 }),
+                        1 => Some(Cmd::Toggle),
+                        2 => Some(Cmd::SetVolume { volume: (i as u16 * 13) % 1001 }),
+                        3 => Some(Cmd::Enqueue { tracks: vec![(500 + i).to_string()], at: At::Later }),
+                        4 => some_id.map(|id| Cmd::Move { id, after: None }),
+                        _ => some_id.filter(|_| i % 4 == 0).map(|id| Cmd::Remove { ids: vec![id] }),
+                    };
+                    if let Some(cmd) = cmd {
+                        w.call(cmd);
+                        answered.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            });
+        }
+    });
+    assert!(answered.load(Ordering::Relaxed) > 200);
+    // Nothing moves any more: stopped, and the answer comes after the change.
+    wins[0].call(Cmd::Stop);
+    for w in &mut wins {
+        w.settle(&handle);
+        // `apply` unwrapped every update: no gap and no repeat on the way.
+        assert_eq!(w.mirror.model(), Some(&handle.model()));
+    }
+    let host = handle.model();
+    let engine_tracks: Vec<u64> = rig.engine.with(|f| f.queue.iter().map(|q| q.0).collect());
+    assert_eq!(host.queue.iter().map(|q| q.track).collect::<Vec<_>>(), engine_tracks);
+}
+
+#[test]
+fn next_twice_with_one_id_advances_once() {
+    let rig = Rig::start(FakeEngine::new(5, Mode::Playing), |_| {});
+    let mut a = rig.window();
+    let mut b = rig.window();
+    let id = a.current();
+    assert_eq!(b.current(), id);
+    assert!(ok(a.call(Cmd::Next { from: id })));
+    assert_eq!(b.call(Cmd::Next { from: id }), CmdResult::Stale);
+    assert_eq!(rig.engine.with(|f| f.nexts), 1);
+    // After the answer the window's copy already has the change.
+    assert_ne!(b.current(), id);
+}
+
+#[test]
+fn stale_unsupported_and_bad_requests_change_nothing() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let mut w = rig.window();
+    let id = w.current();
+    assert_eq!(w.call(Cmd::Remove { ids: vec![9999] }), CmdResult::Stale);
+    assert_eq!(w.call(Cmd::PlayFrom { id: 9999 }), CmdResult::Stale);
+    assert_eq!(w.call(Cmd::Move { id, after: Some(id) }), CmdResult::Err { code: Code::BadRequest, args: vec![] });
+    assert_eq!(w.call(Cmd::Enqueue { tracks: vec!["x1".into()], at: At::Later }), CmdResult::Err { code: Code::BadRequest, args: vec![] });
+    for cmd in [
+        Cmd::Query { what: What::Albums, order: Order::Name, offset: 0, limit: 10 },
+        Cmd::Cover { of: CoverOf::Item { id } },
+        Cmd::AddLocal { path: "x".into() },
+        Cmd::SetOutput { id: "x".into() },
+        Cmd::Unknown,
+    ] {
+        assert_eq!(w.call(cmd), CmdResult::Err { code: Code::Unsupported, args: vec![] });
+    }
+    assert_eq!(rig.engine.with(|f| f.queue.len()), 3);
+}
+
+#[test]
+fn a_window_killed_in_the_middle_of_a_snapshot_costs_nobody_anything() {
+    let rig = Rig::start(FakeEngine::new(5000, Mode::Paused), |_| {});
+    let mut raw = rig.raw();
+    write_frame(&mut raw, &hello(CURRENT)).unwrap();
+    assert!(matches!(recv(&mut raw, Duration::from_secs(5)), Some(Message::Welcome { .. })));
+    write_frame(&mut raw, &Message::Subscribe { topics: vec![Topic::Queue] }).unwrap();
+    assert!(matches!(recv(&mut raw, Duration::from_secs(5)), Some(Message::SnapshotBegin { .. })));
+    assert!(matches!(recv(&mut raw, Duration::from_secs(5)), Some(Message::QueueChunk { .. })));
+    drop(raw);
+    let mut other = rig.window();
+    assert_eq!(other.mirror.model().unwrap().queue.len(), 5000);
+    assert!(ok(other.call(Cmd::Play)));
+}
+
+#[test]
+fn a_newer_major_is_refused_and_a_newer_minor_works() {
+    let rig = Rig::start(FakeEngine::new(1, Mode::Paused), |_| {});
+    let mut s = rig.raw();
+    write_frame(&mut s, &hello(Version { major: CURRENT.major + 1, minor: 0 })).unwrap();
+    match recv(&mut s, Duration::from_secs(5)) {
+        Some(Message::Refused { reason: RefuseReason::Protocol, player_protocol, .. }) => assert_eq!(player_protocol, CURRENT),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(recv(&mut s, Duration::from_secs(5)), None, "the connection is closed");
+    let mut s = rig.raw();
+    write_frame(&mut s, &hello(Version { major: CURRENT.major, minor: CURRENT.minor + 7 })).unwrap();
+    match recv(&mut s, Duration::from_secs(5)) {
+        Some(Message::Welcome { protocol, player_run, .. }) => {
+            assert_eq!(protocol, CURRENT);
+            assert_eq!(player_run, 5);
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_window_that_does_not_read_does_not_delay_another() {
+    let rig = Rig::start(FakeEngine::new(4000, Mode::Paused), |_| {});
+    // Joined, snapshot asked for, never read: its writer is stuck on a full socket.
+    let mut idle = rig.raw();
+    write_frame(&mut idle, &hello(CURRENT)).unwrap();
+    write_frame(&mut idle, &Message::Subscribe { topics: vec![Topic::Queue] }).unwrap();
+    let mut busy = rig.window();
+    let t = Instant::now();
+    for i in 0..300u16 {
+        assert!(ok(busy.call(Cmd::SetVolume { volume: (i % 100) * 10 })));
+    }
+    assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
+    drop(idle);
+}
+
+#[test]
+fn rubbish_closes_that_window_only() {
+    use std::io::Write;
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let mut good = rig.window();
+    // Not a frame at all.
+    let mut bad = rig.raw();
+    bad.write_all(&[0xff; 32]).unwrap();
+    assert_eq!(recv(&mut bad, Duration::from_secs(5)), None);
+    // A frame, but not a Hello first.
+    let mut bad = rig.raw();
+    write_frame(&mut bad, &Message::Subscribe { topics: vec![] }).unwrap();
+    assert_eq!(recv(&mut bad, Duration::from_secs(5)), None);
+    // Welcomed, then a message that only a player sends.
+    let mut bad = rig.window();
+    write_frame(&mut bad.stream, &Message::SnapshotEnd).unwrap();
+    assert_eq!(recv(&mut bad.stream, Duration::from_secs(5)), None);
+    assert!(ok(good.call(Cmd::Play)));
+}
+
+#[test]
+fn a_window_over_200_commands_a_second_is_rate_limited() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let mut s = rig.raw();
+    write_frame(&mut s, &hello(CURRENT)).unwrap();
+    assert!(matches!(recv(&mut s, Duration::from_secs(5)), Some(Message::Welcome { .. })));
+    for req in 0..400 {
+        write_frame(&mut s, &Message::Command { req, cmd: Cmd::Play }).unwrap();
+    }
+    let (mut done, mut limited) = (0, 0);
+    while done + limited < 400 {
+        match recv(&mut s, Duration::from_secs(5)).expect("an answer") {
+            Message::Done { result: CmdResult::Ok, .. } => done += 1,
+            Message::Done { result: CmdResult::Err { code: Code::RateLimited, .. }, .. } => limited += 1,
+            other => panic!("{other:?}"),
+        }
+    }
+    assert!((200..=260).contains(&done), "{done} done, {limited} limited");
+    assert!(limited >= 140);
+}
+
+#[test]
+fn the_seventeenth_window_is_refused_until_one_leaves() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let mut wins: Vec<Win> = (0..16).map(|_| rig.window()).collect();
+    let mut s = rig.raw();
+    assert!(matches!(recv(&mut s, Duration::from_secs(5)), Some(Message::Refused { reason: RefuseReason::Other, .. })));
+    assert_eq!(recv(&mut s, Duration::from_secs(5)), None);
+    wins.pop();
+    let end = Instant::now() + Duration::from_secs(5);
+    loop {
+        let mut s = rig.raw();
+        write_frame(&mut s, &hello(CURRENT)).unwrap();
+        match recv(&mut s, Duration::from_secs(5)) {
+            Some(Message::Welcome { .. }) => break,
+            _ => assert!(Instant::now() < end, "a place never came free"),
+        }
+    }
+}
+
+#[test]
+fn a_quiet_player_ends_itself_and_a_used_one_does_not() {
+    // Paused with nobody there: it ends.
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |c| c.quiet = Duration::from_millis(300));
+    let t = Instant::now();
+    let end = rig.host.unwrap().wait();
+    assert_eq!(end.reason, EndReason::Quiet);
+    assert!(t.elapsed() < Duration::from_secs(5));
+
+    // A window keeps it; when the window leaves, it ends.
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |c| c.quiet = Duration::from_millis(300));
+    let w = rig.window();
+    std::thread::sleep(Duration::from_millis(900));
+    assert!(!rig.host.as_ref().unwrap().has_ended());
+    drop(w);
+    assert_eq!(rig.host.unwrap().wait().reason, EndReason::Quiet);
+
+    // Playing keeps it too, with nobody there.
+    let rig = Rig::start(FakeEngine::new(3, Mode::Playing), |c| c.quiet = Duration::from_millis(200));
+    std::thread::sleep(Duration::from_millis(800));
+    assert!(!rig.host.as_ref().unwrap().has_ended());
+    rig.handle().shutdown(true);
+    assert_eq!(rig.host.unwrap().wait().reason, EndReason::Requested);
+}
+
+#[test]
+fn shutdown_saves_tells_the_windows_and_removes_the_socket() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Playing), |_| {});
+    let mut a = rig.window();
+    let mut b = rig.window();
+    write_frame(&mut a.stream, &Message::Shutdown { save: true }).unwrap();
+    let told = |w: &mut Win| loop {
+        match recv(&mut w.stream, Duration::from_secs(5)) {
+            Some(Message::Shutdown { save }) => break save,
+            Some(m) => w.apply(&m),
+            None => panic!("the window was not told"),
+        }
+    };
+    assert!(told(&mut a));
+    assert!(told(&mut b));
+    let end = rig.host.unwrap().wait();
+    assert_eq!(end, chilpa_tui_player::HostEnd { reason: EndReason::Requested, save_failed: false });
+}
+
+#[test]
+fn the_socket_is_gone_after_the_end() {
+    let rig = Rig::start(FakeEngine::new(1, Mode::Paused), |_| {});
+    let sock = rig.paths.socket().to_path_buf();
+    assert!(sock.exists());
+    rig.handle().shutdown(false);
+    let mut rig = rig;
+    assert_eq!(rig.host.take().unwrap().wait().reason, EndReason::Requested);
+    assert!(!sock.exists());
+    assert_eq!(rig.engine.with(|f| f.saved), 0);
+    assert!(matches!(connect(&rig.paths, Policy::current()), Err(TransportError::NoPlayer)));
+}
+
+#[test]
+fn shutdown_with_save_saves_once() {
+    let mut rig = Rig::start(FakeEngine::new(1, Mode::Paused), |_| {});
+    rig.handle().shutdown(true);
+    rig.host.take().unwrap().wait();
+    assert_eq!(rig.engine.with(|f| f.saved), 1);
+}
+
+#[test]
+fn the_engine_is_asked_slowly_when_nothing_happens() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let _w = rig.window();
+    std::thread::sleep(Duration::from_millis(2300));
+    let idle = rig.engine.with(|f| f.observes);
+    assert!((2..=5).contains(&idle), "{idle} asks in 2.3 s");
+    let mut w = rig.window();
+    assert!(ok(w.call(Cmd::Play)));
+    let before = rig.engine.with(|f| f.observes);
+    std::thread::sleep(Duration::from_millis(1100));
+    let playing = rig.engine.with(|f| f.observes) - before;
+    assert!((3..=6).contains(&playing), "{playing} asks in 1.1 s while playing");
+}
