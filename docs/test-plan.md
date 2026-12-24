@@ -9,11 +9,12 @@ written or not running).
 
 | Risk | Test | Where it runs | State |
 | --- | --- | --- | --- |
+| Two programs on Chilpa's data folder: a write log beside a link, a library of another version, a second chiltuipa | `overlay` unit tests (links, settings, gate for older, newer, empty, cut and version-0 libraries with unchanged bytes, the profile lock with a killed holder) and `tests/overlay.rs`; the two-program bench (kills, integrity, ratings, queue, locks, schema refusal and `--upgrade-library`) is run by hand with the real desktop Chilpa and is not in CI | CI (unit tests); bench by hand | partial |
 | Logic errors in the window state, lists, search, queue, command line | `tests/views.rs` and `tests/editions.rs` drive `app.rs`; it has no unit tests of its own (unit tests are in `ui`, `art`, `term`, `cells`, `keys`, `scale`, `editions`, `config`) | `cargo test --locked` | exists |
 | A page draws wrongly: album page, search, queue, help, small windows, no colours | `tests/views.rs`: renders views to a buffer and checks them | `cargo test --locked` | exists |
 | A key does the wrong thing in one of the three keymaps | `tests/keys.rs` | `cargo test --locked` | exists |
 | Cover resizing darkens or distorts | `tests/scaling.rs` | `cargo test --locked` | exists |
-| Several editions in one folder play songs twice | `tests/editions.rs` | `cargo test --locked` | exists |
+| One record in several folders is one list entry; records of one name stay apart on its page | `tests/samename.rs`, `tests/wholedisc.rs`, `copies::tests` | `cargo test --locked` | exists |
 | One album shown as several, a copy chosen wrongly, an album merged with another, a track lost or shown twice | `chilpa-copies`: unit tests of the spelling and ranking rules, fixtures of tag mess, property tests (input order, each track once, no merge, no split), and a 100,000-track test in three shapes with a time bound | `cargo test -p chilpa-copies --locked` | exists |
 | Several copies of a record (also in one folder) play songs twice | `tests/editions.rs`, `tests/copies.rs` | `cargo test --locked` | exists |
 | The whole program fails in a real terminal, or plays the wrong thing | `tests/end_to_end.rs`: the program in a `tmux` pane, keys in, screen out, plays to Chilpa's file output; the played samples are compared with the file | `cargo test --locked` (needs `tmux`) | exists |

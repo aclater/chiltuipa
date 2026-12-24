@@ -22,14 +22,19 @@ A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github
 
 ## Install
 
-Download the file of your system from the [prerelease](https://github.com/aclater/chiltuipa/releases/tag/v0.1.0-demo.3), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only.
+On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build of every change that passed the checks, so `sudo dnf update` keeps chiltuipa current:
+
+    sudo dnf copr enable aclater/chiltuipa
+    sudo dnf install chiltuipa
+
+On other systems, download the file of your system from the [prerelease](https://github.com/aclater/chiltuipa/releases/tag/v0.1.176), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The files are called after the version `0.1.N` (the number of commits, see [releasing](docs/releasing.md)); the names below are demo 4.
 
 | System | Command |
 | --- | --- |
-| Fedora 45 | `sudo dnf install ./chiltuipa-0.1.0-2.x86_64.rpm` |
-| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.1.0-2_amd64.deb` |
-| Flatpak (any distribution) | `flatpak install --user ./io.github.aclater.Chiltuipa-0.1.0.x86_64.flatpak` |
-| Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.1.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
+| Fedora 45 (without COPR) | `sudo dnf install ./chiltuipa-0.1.176-1.x86_64.rpm` |
+| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.1.176-1_amd64.deb` |
+| Flatpak (any distribution) | `flatpak install --user ./io.github.aclater.Chiltuipa-0.1.176.x86_64.flatpak` |
+| Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.1.176-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
 
 The package is called `chiltuipa` and the program `chiltuipa`. It owns no file of the Chilpa packages and does not conflict with them.
 
@@ -37,7 +42,7 @@ The Flatpak is started with `flatpak run io.github.aclater.Chiltuipa`. It has it
 
 ### The plain archive
 
-`chiltuipa-0.1.0-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
+`chiltuipa-0.1.176-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
 
 Flatpak permissions, each with its reason:
 
@@ -94,7 +99,7 @@ The mouse does not work yet ([#1](https://github.com/aclater/chiltuipa/issues/1)
 
 `chiltuipa --probe` says what the terminal can show, `--art cells` or `--art off` overrides it, and `NO_COLOR` is respected. Chilpa's messages go to `$XDG_STATE_HOME/chiltuipa/chiltuipa.log` (`~/.local/state/chiltuipa/chiltuipa.log` by default; `$XDG_RUNTIME_DIR` when there is no home).
 
-The rpm and deb version uses Chilpa's own profile, so it shares the library, the queue and the settings with an installed desktop Chilpa, and only one of the two should run at a time.
+The rpm and deb version uses Chilpa's own data folder in place, so it shows the same music, queue and resume places as an installed desktop Chilpa, and both can run at the same time. Only the settings are its own copy (tabs, keys, scans, output, language, album order, last folder). Limits: the media keys and the media widget go to the program that started last; if both save the queue, the one that saves last wins; if both renew the same sign-in in the same second, a service may ask you to sign in again.
 
 ## What is missing
 

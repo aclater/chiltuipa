@@ -2,7 +2,7 @@
 
 chiltuipa is an independent project, not part of Chilpa. This guide says what works today, how to do it, and where something has to be done in desktop Chilpa for now.
 
-How it was checked: every command below was run in a fresh Fedora 45 container with the rpm (a build of version 0.1.0, demo 3), and the Flatpak was installed and started in a container. There was no sound device and no real account. Things I could not try say **not tried**, and things only a user has told us say **reported**. Where chiltuipa cannot do something yet, the open issue is linked.
+How it was checked: every command below was run in a fresh Fedora 45 container with the rpm (a build of version 0.1.0, demo 3; the rows changed for demo 4 say so), and the Flatpak was installed and started in a container. There was no sound device and no real account. Things I could not try say **not tried**, and things only a user has told us say **reported**. Where chiltuipa cannot do something yet, the open issue is linked.
 
 ## Contents
 
@@ -27,7 +27,16 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 
 No. The player engine is inside chiltuipa. Install the package and run `chiltuipa`.
 
-If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or archive, both use the same setup: library, queue, settings, plugins, music servers and stored passwords. What you set up in one is there in the other. Only one of the two can run at a time (see [only one program at a time](#only-one-program-at-a-time)); [#9](https://github.com/aclater/chiltuipa/issues/9) is about running both.
+On Fedora 44 and 45 (x86_64) the package comes from COPR, and `sudo dnf update` then keeps it current. I ran these two commands in fresh Fedora 44 and Fedora 45 containers:
+
+    sudo dnf copr enable aclater/chiltuipa
+    sudo dnf install chiltuipa
+
+`dnf copr enable` asks you to confirm, because COPR is not part of Fedora. The packages are signed: the repository file sets `gpgcheck=1` with the key of the COPR project, and dnf may ask you to confirm that key at the first install.
+
+The other systems download the file of their system, see the [README](../README.md#install).
+
+If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or archive, both use the same setup: library, plugins, music servers and stored passwords; the tab and key settings are each program's own. Both can run at the same time (see [running next to desktop Chilpa](#running-next-to-desktop-chilpa)).
 
 The Flatpak is different: it has its own profile and shares nothing with desktop Chilpa.
 
@@ -180,7 +189,7 @@ The steps in desktop Chilpa are from Chilpa's documentation and **not tried**; I
 | Local library | yes (tried) |
 | Radio plugin | yes (reported by a user) |
 | Music server tracks | yes (reported by a user), see [music servers](#music-servers) |
-| Streaming plugins such as Qobuz and Spotify | no: they show in the search, Enter gives an error about `chilpa_resolver` ([#33](https://github.com/aclater/chiltuipa/issues/33)). Desktop Chilpa plays them |
+| Streaming plugins such as Qobuz and Spotify | they should play since 0.1.176 ([#33](https://github.com/aclater/chiltuipa/issues/33), fixed in demo 4): **not tried** with a real account, as I have none in the container; tell us if one fails |
 | Podcasts, playlist importer, DSP, Mood, Nest | not tried |
 
 Plugins that run as separate programs need `bubblewrap` and user namespaces, as in desktop Chilpa; chiltuipa does not install them. The Flatpak has the network permission, so servers, radio and online plugins can work in it. Plugins that run as separate programs also need bubblewrap inside the Flatpak (**not tried**).
@@ -258,9 +267,13 @@ chiltuipa asks your terminal what it can show and picks the best way. `chiltuipa
 
 ## Problems
 
-### Only one program at a time
+### Running next to desktop Chilpa
 
-If desktop Chilpa (or another chiltuipa) is open, chiltuipa says "Chilpa is already open; its window was asked to come to the front." and ends. Close the other one first. The same applies the other way ([#9](https://github.com/aclater/chiltuipa/issues/9)). Needs a session; without a session bus the check cannot run and chiltuipa starts anyway.
+chiltuipa and desktop Chilpa can run at the same time, open or in the tray. chiltuipa does not ask Chilpa to quit and never shows its window. Both work on Chilpa's own data folder, used in place: the library, plugins, sign-ins, servers, covers, and the queue and resume places are the same files, so what one does the other sees. Only the settings are chiltuipa's own copy under `~/.local/share/chiltuipa/profile/config` (Flatpak: inside `~/.var/app/io.github.aclater.Chiltuipa`): Chilpa's, except the tabs and keys, the scan settings (a scan that Chilpa scheduled is not started from here), and what chiltuipa saves itself (output, language, album order, last folder).
+
+Limits: the media keys and the media widget (the MPRIS name) go to the program started last, and the other one loses them (the name is requested with zbus's default flags, which allow replacement; seen with Chilpa 0.1.5 on a private bus in both start orders, nothing crashed); if both save the queue or the resume places, the last to save wins; if both programs renew the same sign-in in the same second, a service may ask you to sign in again. A second chiltuipa on the same profile says "Chiltuipa is already running in another terminal. Close it there with :q." and ends (an older build, which still asks the session bus, says "Chilpa is already open" instead: update every chiltuipa).
+
+If Chilpa's library is from an older Chilpa than this chiltuipa needs, chiltuipa does not start and says so: updating Chilpa is the way, or `chiltuipa --upgrade-library`, which asks first, refuses while Chilpa runs, and relies on Chilpa's own upgrade, which keeps a backup of the library beside it as `library.db.before-upgrade` (an older Chilpa cannot open the upgraded library). A library from a newer Chilpa is never written to.
 
 ### "chiltuipa needs a terminal"
 
@@ -281,7 +294,7 @@ Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art 
 
 ### Plugin results do not play
 
-- The plugin is a streaming plugin: [#33](https://github.com/aclater/chiltuipa/issues/33).
+- The plugin is a streaming plugin and you have an older version than 0.1.176: update; streaming plugins play from demo 4 on ([#33](https://github.com/aclater/chiltuipa/issues/33)).
 - The plugin shows nothing at all: it is probably not approved. See [Plugins](#plugins).
 
 ### The log

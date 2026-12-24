@@ -37,7 +37,7 @@ modules:
       build-args:
         - --share=network
     build-commands:
-      - cargo build --locked --release -j "$FLATPAK_BUILDER_N_JOBS" -p chiltuipa
+      - CHILTUIPA_COMMIT="$(cat _pkg/commit)" CHILTUIPA_VERSION="$(cat _pkg/version)" cargo build --locked --release -j "$FLATPAK_BUILDER_N_JOBS" -p chiltuipa
       - install -Dm755 /run/build/chiltuipa/target/release/chiltuipa /app/bin/chiltuipa
       - install -Dm644 _pkg/LICENSE /app/share/licenses/io.github.aclater.Chiltuipa/LICENSE
       - install -Dm644 _pkg/LICENSE.chilpa /app/share/licenses/io.github.aclater.Chiltuipa/LICENSE.chilpa

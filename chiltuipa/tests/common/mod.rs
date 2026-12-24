@@ -221,3 +221,29 @@ pub fn copies(root: &Path) {
     make("Elephant (HD)", 14, 1, 192_000, 24, "1/2", true);
     make("Elephant (HD) disc 2", 27, 1, 96_000, 24, "2/2", true);
 }
+
+/// Two different records of one name by one artist, and one record of
+/// another name in two folders.
+pub fn same_name(root: &Path) {
+    let base = root.join("Band");
+    for (folder, album, titles) in [("Hits 2001", "Greatest Hits", ["Old A", "Old B", "Old C"]), ("Hits 2019", "Greatest Hits", ["New A", "New B", "New C"]), ("Live CD", "Live", ["L1", "L2", "L3"]), ("Live HD", "Live", ["L1", "L2", "L3"])] {
+        let place = base.join(folder);
+        std::fs::create_dir_all(&place).unwrap();
+        let (rate, bits) = if folder.ends_with("HD") { (96_000, 24) } else { (44_100, 16) };
+        for (n, title) in titles.iter().enumerate() {
+            let number = (n + 1).to_string();
+            wav_as(&place.join(format!("{number} {title}.wav")), 3, rate, bits, &[("TIT2", title), ("TPE1", "Band"), ("TPE2", "Band"), ("TALB", album), ("TRCK", &number)]);
+        }
+    }
+}
+
+/// A record of seven songs of 3 s and one file of 21 s that holds the whole disc.
+pub fn whole_disc(root: &Path) {
+    let place = root.join("Band").join("Whole");
+    std::fs::create_dir_all(&place).unwrap();
+    for n in 1..=7u32 {
+        let title = format!("Part {n}");
+        wav_as(&place.join(format!("{n:02} {title}.wav")), 3, 44_100, 16, &[("TIT2", &title), ("TPE1", "Band"), ("TPE2", "Band"), ("TALB", "Whole"), ("TRCK", &n.to_string())]);
+    }
+    wav_as(&place.join("00 Whole disc.wav"), 21, 44_100, 16, &[("TIT2", "Whole disc"), ("TPE1", "Band"), ("TPE2", "Band"), ("TALB", "Whole"), ("TRCK", "8")]);
+}
