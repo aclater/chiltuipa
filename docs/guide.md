@@ -287,7 +287,7 @@ Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art 
 
 ### The log
 
-Chilpa's messages go to the log file named in [Where is everything stored?](#where-is-everything-stored). **The file is replaced every time chiltuipa starts**, so copy it before you start again. `chiltuipa --log some.log` writes it elsewhere.
+Chilpa's messages go to the log file named in [Where is everything stored?](#where-is-everything-stored). **New messages are added at the end of the file** (it is private to you, mode 0600, in a folder only you can use), so delete it when it grows. Without a state or runtime folder of your own chiltuipa does not log and asks for `--log FILE`. `chiltuipa --log some.log` writes it elsewhere.
 
 ### What to put into a report
 

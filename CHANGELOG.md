@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The log file is opened in a private folder of the user, without following a link planted
+  in its place, and is appended to; with no such folder chiltuipa asks for `--log FILE`
+  instead of using the temporary folder (#58).
+
 ### Added
 
 - Contributing guide, security policy, architecture, test plan, release and dependency
