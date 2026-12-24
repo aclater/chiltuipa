@@ -1,4 +1,4 @@
-//! `chiltuipa player`: the music without a window ([#38](https://github.com/aclater/chiltuipa/issues/38)).
+//! `chiltuipa player`: the music without a window ([#38](https://github.com/chiltuipa/chiltuipa/issues/38)).
 //!
 //! One process per profile: it holds the profile lock, plays on Chilpa's facade and serves windows on
 //! a socket through the host of `chilpa-tui-player`. Nothing starts it by itself yet.
@@ -33,8 +33,9 @@ const HARD_LIMIT: Duration = Duration::from_millis(4500);
 const READY_WITHIN: Duration = Duration::from_secs(120);
 /// How often the media controls are looked at.
 const MEDIA_EVERY: Duration = Duration::from_millis(250);
-/// The facade writes the queue only when it ends, so a crash would lose it: after a change of the
-/// queue the player writes it down once this long has passed without another.
+/// The facade writes the queue down when a track starts and every ten seconds while it plays, but not
+/// after every change (nothing playing, for one): after a change of the queue the player writes it
+/// down itself once this long has passed without another.
 const SAVE_AFTER: Duration = Duration::from_secs(2);
 
 static STOP: AtomicBool = AtomicBool::new(false);
@@ -104,10 +105,11 @@ pub fn main() -> ! {
     if let Err(text) = overlay::check_library(false) {
         fail(1, &text);
     }
-    chilpa_api::startup_chain::arm();
     let paths = SocketPaths::from_env(PROFILE).unwrap_or_else(|why| fail(1, &format!("chiltuipa player: no socket: {why}")));
     // The listener has a clone; this one is kept until the facade has been dropped, which writes the queue.
     let listener = Listener::bind(&paths, Policy::current(), lock.clone()).unwrap_or_else(|why| fail(1, &format!("chiltuipa player: the socket cannot be made: {why}")));
+    // Counted as a start only from here: a socket that cannot be made says nothing about the library.
+    chilpa_api::startup_chain::arm();
     let mut config = Config::new(env!("CHILTUIPA_VERSION"), run_number());
     config.quiet = quiet();
     let (ready_tx, ready) = channel::<()>();

@@ -298,12 +298,12 @@ fn after_kill_9_the_left_socket_is_no_obstacle_and_the_queue_is_there() {
     let mut p = home.start();
     let mut w = home.window();
     let ids = six_playing(&mut w);
-    // The facade writes the queue only when it ends: the player writes it soon after a change.
+    // The player writes it soon after a change, and the place with it.
     std::thread::sleep(Duration::from_millis(3500));
     p.kill9();
     assert!(home.paths().socket().exists(), "the crash left its socket");
     integrity(&home);
-    restored(&home, &ids, None);
+    restored(&home, &ids, Some(2));
     integrity(&home);
 }
 
