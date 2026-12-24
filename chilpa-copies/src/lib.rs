@@ -54,7 +54,7 @@ pub struct Track {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Album {
     /// The same for the same record, in any order of rows: credit and title
-    /// in one spelling ("miles davis / kind of blue"); "credit / [untagged]
+    /// in one spelling ("miles davis / kind of blue"); "credit / \[untagged\]
     /// folder" for tracks with no album tag. Unique among the albums returned.
     pub key: String,
     /// The title as most of its tracks write it.
