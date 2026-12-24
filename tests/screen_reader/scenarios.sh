@@ -18,12 +18,12 @@ spoken "the active tab is named as selected or current" '(Albums[ ,.]*(selected|
 
 press End; press Home   # let Orca settle on the window before the first checked key
 press Down; record "Down on the album list"
-something_spoken "Down on the album list says something" BUG=~#99
-spoken "Down speaks the selected album" 'Stones' BUG=~#99
-cursor_on "the cursor is on the selected album (Down)" 'Stones' BUG=~#99
+something_spoken "Down on the album list says something"
+spoken "Down speaks the selected album" 'Stones'
+cursor_on "the cursor is on the selected album (Down)" 'Stones'
 press Up; record "Up on the album list"
-spoken "Up speaks the selected album" 'Morning Field'  BUG=~#99
-cursor_on "the cursor is on the selected album (Up)" 'Morning Field' BUG=~#99
+spoken "Up speaks the selected album" 'Morning Field'
+cursor_on "the cursor is on the selected album (Up)" 'Morning Field'
 press j; record "j (vi key) on the album list"
 spoken "j speaks the selected album (vi keymap)" 'Stones' BUG=~#99
 cursor_on "the cursor is on the selected album (j)" 'Stones'

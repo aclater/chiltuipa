@@ -20,6 +20,12 @@ const BESIDE_FROM: u16 = 64;
 /// The cover next to what plays, in cells.
 const THUMB: (u16, u16) = (8, 4);
 
+/// Puts the terminal cursor at the start of a row. A screen reader follows the cursor, so it must sit
+/// on the selected row of a list (#99). The one place that does this.
+fn focus(frame: &mut Frame, row: Rect) {
+    frame.set_cursor_position((row.x + 2, row.y));
+}
+
 struct Look {
     accent: Style,
     dim: Style,
@@ -244,6 +250,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         let rest = room.saturating_sub(name);
         let under = if rest > 6 && !under.is_empty() { format!("  {}", fit(&under, rest - 2)) } else { " ".repeat(rest) };
         let (style, dim) = if at == cursor { (look.chosen, look.chosen) } else { (style, look.dim) };
+        if at == cursor { focus(frame, row); }
         frame.render_widget(Line::from(vec![
             Span::styled(format!("{mark} "), if at == cursor { style } else { look.accent }),
             Span::styled(fit(&left, name), style),
