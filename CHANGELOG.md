@@ -8,7 +8,7 @@ All notable changes are documented here. The format follows
 
 ### Changed
 
-- The release check refuses a roadmap line that says "in review" or "next build", ticked or not, and a ticked line that names an open issue unless it is written "(part of [#N](link))".
+- The release check refuses a roadmap line that says "in review" or "next build", ticked or not, and a ticked line that names an open issue unless it is written `(part of [#N](link))`.
 
 ### Added
 
