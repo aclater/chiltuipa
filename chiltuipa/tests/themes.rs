@@ -71,7 +71,9 @@ fn no_color_turns_every_theme_off() {
 fn the_theme_command_sets_says_and_refuses() {
     let _turn = turn();
     let mut app = app(true, false);
-    press(&mut app, ":theme high-contrast\n");
+    press(&mut app, ":theme \u{7}pink\n");
+    assert!(app.command.as_ref().is_some_and(|l| l.error.contains("Unknown theme pink") && !l.error.chars().any(char::is_control)), "{:?}", app.command.as_ref().map(|l| &l.error));
+    press(&mut app, "\u{1b}:theme high-contrast\n");
     assert_eq!(app.config.theme, Theme::HighContrast);
     assert!(settle(&mut app, 80, 24).contains("Theme: high-contrast"));
     press(&mut app, ":theme pink\n");

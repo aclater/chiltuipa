@@ -9,7 +9,8 @@ impl App {
         if !name.is_empty() {
             let Some(theme) = Theme::parse(name) else {
                 let names: Vec<&str> = ALL.iter().map(|t| t.name()).collect();
-                return Err(self.api.tf("Unknown theme {}; the themes are {}", "Unknown theme {}; the themes are {}", 1, &[name, &names.join(", ")]));
+                let name: String = name.chars().filter(|c| !c.is_control()).collect();
+                return Err(self.api.tf("Unknown theme {}; the themes are {}", "Unknown theme {}; the themes are {}", 1, &[&name, &names.join(", ")]));
             };
             self.config.theme = theme;
             self.config.save();
