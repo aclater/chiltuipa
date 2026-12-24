@@ -29,7 +29,7 @@ index 780f58024..6276f2e2f 100644
 +[profile.release.package.crossterm]
 +overflow-checks = false
 diff --git a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
-index 40380abb7..b9d92dc45 100644
+index 40380abb7..96429e518 100644
 --- a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -42,17 +42,20 @@ index 40380abb7..b9d92dc45 100644
  msgid "1 hour"
  msgstr "1 Stunde"
  
-@@ -675,6 +678,9 @@ msgstr "Alphabetisch"
+@@ -675,6 +678,12 @@ msgstr "Alphabetisch"
  msgid "Already in"
  msgstr "Bereits in"
  
++msgid "Already the last song"
++msgstr ""
++
 +msgid "Already the next song"
 +msgstr ""
 +
  msgid "Already used by {}"
  msgstr "Bereits belegt von {}"
  
-@@ -687,6 +693,9 @@ msgstr "Auch nicht mehr ausgewählte Musikdateien entfernen"
+@@ -687,6 +696,9 @@ msgstr "Auch nicht mehr ausgewählte Musikdateien entfernen"
  msgid "Also write the other tag layers"
  msgstr "Auch die anderen Tag-Ebenen schreiben"
  
@@ -62,7 +65,7 @@ index 40380abb7..b9d92dc45 100644
  msgid "Always go to the previous track"
  msgstr "Immer zum vorherigen Titel springen"
  
-@@ -1859,6 +1868,9 @@ msgstr ""
+@@ -1859,6 +1871,9 @@ msgstr ""
  msgid "Choose the Python executable for beets"
  msgstr ""
  
@@ -72,7 +75,7 @@ index 40380abb7..b9d92dc45 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Wähle zuerst den verbundenen Player und seinen Speicher."
  
-@@ -5888,6 +5900,9 @@ msgstr "Im Moment gibt es nichts vorzuschlagen."
+@@ -5888,6 +5903,9 @@ msgstr "Im Moment gibt es nichts vorzuschlagen."
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "Hier musst du nichts eingeben. Du brauchst einen Browser, in dem du dich bei deinem Plex-Konto anmelden kannst."
  
@@ -82,7 +85,17 @@ index 40380abb7..b9d92dc45 100644
  msgid "Nothing was created."
  msgstr "Es wurde nichts erstellt."
  
-@@ -6983,6 +6998,9 @@ msgstr "Bewertungen"
+@@ -6470,6 +6488,9 @@ msgstr "Abspielen"
+ msgid "Play / Pause"
+ msgstr "Wiedergabe / Pause"
+ 
++msgid "Play a song to edit what comes next"
++msgstr ""
++
+ msgid "Play all"
+ msgstr "Alle abspielen"
+ 
+@@ -6983,6 +7004,9 @@ msgstr "Bewertungen"
  msgid "Ratings are not synced with it."
  msgstr "Bewertungen werden mit diesem Server nicht synchronisiert."
  
@@ -92,7 +105,7 @@ index 40380abb7..b9d92dc45 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7968,6 +7986,12 @@ msgstr "Bild auswählen..."
+@@ -7968,6 +7992,12 @@ msgstr "Bild auswählen..."
  msgid "Select a folder to see its contents."
  msgstr "Wähle einen Ordner aus, um seinen Inhalt anzuzeigen."
  
@@ -105,7 +118,7 @@ index 40380abb7..b9d92dc45 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8115,6 +8139,9 @@ msgstr "Einstellung ändern"
+@@ -8115,6 +8145,9 @@ msgstr "Einstellung ändern"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "Legt die generelle helle oder dunkle Polarität fest. Betrifft abgeleitete Schattierungen, Ränder und Overlays."
  
@@ -115,7 +128,7 @@ index 40380abb7..b9d92dc45 100644
  msgid "Set up Mood"
  msgstr "Mood einrichten"
  
-@@ -9005,6 +9032,9 @@ msgstr ""
+@@ -9005,6 +9038,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -125,7 +138,17 @@ index 40380abb7..b9d92dc45 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9322,9 +9352,21 @@ msgstr ""
+@@ -9254,6 +9290,9 @@ msgstr "Der Player antwortet nicht. Verbinde ihn neu und versuche es erneut."
+ msgid "The player is still held by another program. Close it and refresh."
+ msgstr "Ein anderes Programm belegt den Player noch. Schließe es und aktualisiere die Liste."
+ 
++msgid "The playing song and history stay where they are"
++msgstr ""
++
+ msgid "The playlist changed on {}; it now shows what the server has. Try again."
+ msgstr "Die Playlist hat sich auf {} geändert; sie zeigt jetzt, was der Server hat. Versuche es noch einmal."
+ 
+@@ -9322,9 +9361,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -147,7 +170,7 @@ index 40380abb7..b9d92dc45 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "Der Empfänger meldet das Format seines physischen DACs nicht."
  
-@@ -10287,6 +10329,11 @@ msgstr "Quelle unbekannt"
+@@ -10287,6 +10338,11 @@ msgstr "Quelle unbekannt"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Unbekanntes Ziel; vervollständige die Quelle mit Tab."
  
@@ -160,7 +183,7 @@ index 40380abb7..b9d92dc45 100644
  msgstr "Unbekannter Titel"
  
 diff --git a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
-index 1089b64b7..844dc31be 100644
+index 1089b64b7..add84d9f8 100644
 --- a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr ""
@@ -173,17 +196,20 @@ index 1089b64b7..844dc31be 100644
  msgid "1 hour"
  msgstr "1 hour"
  
-@@ -675,6 +678,9 @@ msgstr "Alphabetical"
+@@ -675,6 +678,12 @@ msgstr "Alphabetical"
  msgid "Already in"
  msgstr ""
  
++msgid "Already the last song"
++msgstr ""
++
 +msgid "Already the next song"
 +msgstr ""
 +
  msgid "Already used by {}"
  msgstr ""
  
-@@ -687,6 +693,9 @@ msgstr "Also remove music files no longer selected"
+@@ -687,6 +696,9 @@ msgstr "Also remove music files no longer selected"
  msgid "Also write the other tag layers"
  msgstr ""
  
@@ -193,7 +219,7 @@ index 1089b64b7..844dc31be 100644
  msgid "Always go to the previous track"
  msgstr "Always go to the previous track"
  
-@@ -1859,6 +1868,9 @@ msgstr ""
+@@ -1859,6 +1871,9 @@ msgstr ""
  msgid "Choose the Python executable for beets"
  msgstr ""
  
@@ -203,7 +229,7 @@ index 1089b64b7..844dc31be 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Choose the connected player and its storage first."
  
-@@ -5888,6 +5900,9 @@ msgstr ""
+@@ -5888,6 +5903,9 @@ msgstr ""
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr ""
  
@@ -213,7 +239,17 @@ index 1089b64b7..844dc31be 100644
  msgid "Nothing was created."
  msgstr ""
  
-@@ -6983,6 +6998,9 @@ msgstr ""
+@@ -6470,6 +6488,9 @@ msgstr ""
+ msgid "Play / Pause"
+ msgstr ""
+ 
++msgid "Play a song to edit what comes next"
++msgstr ""
++
+ msgid "Play all"
+ msgstr ""
+ 
+@@ -6983,6 +7004,9 @@ msgstr ""
  msgid "Ratings are not synced with it."
  msgstr ""
  
@@ -223,7 +259,7 @@ index 1089b64b7..844dc31be 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7968,6 +7986,12 @@ msgstr ""
+@@ -7968,6 +7992,12 @@ msgstr ""
  msgid "Select a folder to see its contents."
  msgstr ""
  
@@ -236,7 +272,7 @@ index 1089b64b7..844dc31be 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8115,6 +8139,9 @@ msgstr ""
+@@ -8115,6 +8145,9 @@ msgstr ""
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr ""
  
@@ -246,7 +282,7 @@ index 1089b64b7..844dc31be 100644
  msgid "Set up Mood"
  msgstr ""
  
-@@ -9005,6 +9032,9 @@ msgstr ""
+@@ -9005,6 +9038,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -256,7 +292,17 @@ index 1089b64b7..844dc31be 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9322,9 +9352,21 @@ msgstr ""
+@@ -9254,6 +9290,9 @@ msgstr "The player is not responding. Reconnect it and try again."
+ msgid "The player is still held by another program. Close it and refresh."
+ msgstr ""
+ 
++msgid "The playing song and history stay where they are"
++msgstr ""
++
+ msgid "The playlist changed on {}; it now shows what the server has. Try again."
+ msgstr ""
+ 
+@@ -9322,9 +9361,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -278,7 +324,7 @@ index 1089b64b7..844dc31be 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr ""
  
-@@ -10287,6 +10329,11 @@ msgstr ""
+@@ -10287,6 +10338,11 @@ msgstr ""
  msgid "Unknown target; use Tab to complete the source."
  msgstr ""
  
@@ -291,7 +337,7 @@ index 1089b64b7..844dc31be 100644
  msgstr ""
  
 diff --git a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
-index 5d023a8f2..69b750095 100644
+index 5d023a8f2..8ed7cb070 100644
 --- a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -304,17 +350,20 @@ index 5d023a8f2..69b750095 100644
  msgid "1 hour"
  msgstr "1 hora"
  
-@@ -675,6 +678,9 @@ msgstr "Alfabético"
+@@ -675,6 +678,12 @@ msgstr "Alfabético"
  msgid "Already in"
  msgstr "Ya está en"
  
++msgid "Already the last song"
++msgstr ""
++
 +msgid "Already the next song"
 +msgstr ""
 +
  msgid "Already used by {}"
  msgstr "Ya lo usa {}"
  
-@@ -687,6 +693,9 @@ msgstr "Eliminar también los archivos de música ya no seleccionados"
+@@ -687,6 +696,9 @@ msgstr "Eliminar también los archivos de música ya no seleccionados"
  msgid "Also write the other tag layers"
  msgstr "Escribir también en las otras capas de tags"
  
@@ -324,7 +373,7 @@ index 5d023a8f2..69b750095 100644
  msgid "Always go to the previous track"
  msgstr "Ir siempre a la pista anterior"
  
-@@ -1859,6 +1868,9 @@ msgstr "Elige el entorno de Python que contiene beets."
+@@ -1859,6 +1871,9 @@ msgstr "Elige el entorno de Python que contiene beets."
  msgid "Choose the Python executable for beets"
  msgstr "Elige el ejecutable de Python para beets"
  
@@ -334,7 +383,7 @@ index 5d023a8f2..69b750095 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Primero elige el reproductor conectado y su memoria."
  
-@@ -5888,6 +5900,9 @@ msgstr "Nada que sugerir por ahora."
+@@ -5888,6 +5903,9 @@ msgstr "Nada que sugerir por ahora."
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "Aquí no hay nada que escribir. Necesitas un navegador donde puedas iniciar sesión en tu cuenta de Plex."
  
@@ -344,7 +393,17 @@ index 5d023a8f2..69b750095 100644
  msgid "Nothing was created."
  msgstr "No se creó nada."
  
-@@ -6983,6 +6998,9 @@ msgstr "Calificaciones"
+@@ -6470,6 +6488,9 @@ msgstr "Reproducir"
+ msgid "Play / Pause"
+ msgstr "Reproducir / Pausar"
+ 
++msgid "Play a song to edit what comes next"
++msgstr ""
++
+ msgid "Play all"
+ msgstr "Reproducir todo"
+ 
+@@ -6983,6 +7004,9 @@ msgstr "Calificaciones"
  msgid "Ratings are not synced with it."
  msgstr "Las calificaciones no se sincronizan con este servidor."
  
@@ -354,7 +413,7 @@ index 5d023a8f2..69b750095 100644
  msgid "Ratio"
  msgstr "Relación"
  
-@@ -7968,6 +7986,12 @@ msgstr "Seleccionar imagen..."
+@@ -7968,6 +7992,12 @@ msgstr "Seleccionar imagen..."
  msgid "Select a folder to see its contents."
  msgstr "Elige una carpeta para ver su contenido."
  
@@ -367,7 +426,7 @@ index 5d023a8f2..69b750095 100644
  msgid "Select album files"
  msgstr "Seleccionar los archivos del álbum"
  
-@@ -8115,6 +8139,9 @@ msgstr "Cambiar preferencia"
+@@ -8115,6 +8145,9 @@ msgstr "Cambiar preferencia"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "Define la polaridad general, clara u oscura. Afecta los tonos derivados, los bordes y las superposiciones."
  
@@ -377,7 +436,7 @@ index 5d023a8f2..69b750095 100644
  msgid "Set up Mood"
  msgstr "Configurar Mood"
  
-@@ -9005,6 +9032,9 @@ msgstr "La descarga del episodio se interrumpió."
+@@ -9005,6 +9038,9 @@ msgstr "La descarga del episodio se interrumpió."
  msgid "The episode exceeds the download limit."
  msgstr "El episodio supera el límite de descarga."
  
@@ -387,7 +446,17 @@ index 5d023a8f2..69b750095 100644
  msgid "The file changed while its metadata was being read."
  msgstr "El archivo cambió mientras se leía su metadata."
  
-@@ -9322,9 +9352,21 @@ msgstr "El servidor del podcast no devolvió un archivo de audio."
+@@ -9254,6 +9290,9 @@ msgstr "El reproductor no responde. Vuelve a conectarlo e inténtalo de nuevo."
+ msgid "The player is still held by another program. Close it and refresh."
+ msgstr "Otro programa sigue ocupando el reproductor. Cierra ese programa y actualiza la lista."
+ 
++msgid "The playing song and history stay where they are"
++msgstr ""
++
+ msgid "The playlist changed on {}; it now shows what the server has. Try again."
+ msgstr "La playlist cambió en {}; ahora muestra lo que tiene el servidor. Vuelve a intentarlo."
+ 
+@@ -9322,9 +9361,21 @@ msgstr "El servidor del podcast no devolvió un archivo de audio."
  msgid "The publisher did not return the episode audio."
  msgstr "El servidor del podcast no devolvió el audio del episodio."
  
@@ -409,7 +478,7 @@ index 5d023a8f2..69b750095 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "El receptor no informa el formato de su DAC físico."
  
-@@ -10287,6 +10329,11 @@ msgstr "Fuente desconocida"
+@@ -10287,6 +10338,11 @@ msgstr "Fuente desconocida"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Destino desconocido; usa Tab para completar la fuente."
  
@@ -422,7 +491,7 @@ index 5d023a8f2..69b750095 100644
  msgstr "Título desconocido"
  
 diff --git a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
-index ee3c73ae0..ce83eb93e 100644
+index ee3c73ae0..18a76ed8e 100644
 --- a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -435,17 +504,20 @@ index ee3c73ae0..ce83eb93e 100644
  msgid "1 hour"
  msgstr "1 heure"
  
-@@ -675,6 +678,9 @@ msgstr "Alphabétique"
+@@ -675,6 +678,12 @@ msgstr "Alphabétique"
  msgid "Already in"
  msgstr "Déjà dans"
  
++msgid "Already the last song"
++msgstr ""
++
 +msgid "Already the next song"
 +msgstr ""
 +
  msgid "Already used by {}"
  msgstr "Déjà utilisé par {}"
  
-@@ -687,6 +693,9 @@ msgstr "Supprimer aussi les fichiers musicaux désélectionnés"
+@@ -687,6 +696,9 @@ msgstr "Supprimer aussi les fichiers musicaux désélectionnés"
  msgid "Also write the other tag layers"
  msgstr "Écrire aussi les autres couches d'étiquettes"
  
@@ -455,7 +527,7 @@ index ee3c73ae0..ce83eb93e 100644
  msgid "Always go to the previous track"
  msgstr "Toujours revenir au titre précédent"
  
-@@ -1859,6 +1868,9 @@ msgstr ""
+@@ -1859,6 +1871,9 @@ msgstr ""
  msgid "Choose the Python executable for beets"
  msgstr ""
  
@@ -465,7 +537,7 @@ index ee3c73ae0..ce83eb93e 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Choisissez d’abord le lecteur connecté et son stockage."
  
-@@ -5888,6 +5900,9 @@ msgstr "Rien à suggérer pour le moment."
+@@ -5888,6 +5903,9 @@ msgstr "Rien à suggérer pour le moment."
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "Rien à saisir ici. Il vous faut un navigateur où vous pouvez vous connecter à votre compte Plex."
  
@@ -475,7 +547,17 @@ index ee3c73ae0..ce83eb93e 100644
  msgid "Nothing was created."
  msgstr "Rien n'a été créé."
  
-@@ -6983,6 +6998,9 @@ msgstr "Notes"
+@@ -6470,6 +6488,9 @@ msgstr "Lire"
+ msgid "Play / Pause"
+ msgstr "Lecture / Pause"
+ 
++msgid "Play a song to edit what comes next"
++msgstr ""
++
+ msgid "Play all"
+ msgstr "Tout lire"
+ 
+@@ -6983,6 +7004,9 @@ msgstr "Notes"
  msgid "Ratings are not synced with it."
  msgstr "Les notes ne sont pas synchronisées avec ce serveur."
  
@@ -485,7 +567,7 @@ index ee3c73ae0..ce83eb93e 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7968,6 +7986,12 @@ msgstr "Sélectionner une image..."
+@@ -7968,6 +7992,12 @@ msgstr "Sélectionner une image..."
  msgid "Select a folder to see its contents."
  msgstr "Sélectionnez un dossier pour afficher son contenu."
  
@@ -498,7 +580,7 @@ index ee3c73ae0..ce83eb93e 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8115,6 +8139,9 @@ msgstr "Changer la préférence"
+@@ -8115,6 +8145,9 @@ msgstr "Changer la préférence"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "Définit la polarité globale claire ou sombre. Affecte les nuances dérivées, les bordures et les superpositions."
  
@@ -508,7 +590,7 @@ index ee3c73ae0..ce83eb93e 100644
  msgid "Set up Mood"
  msgstr "Configurer Mood"
  
-@@ -9005,6 +9032,9 @@ msgstr ""
+@@ -9005,6 +9038,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -518,7 +600,17 @@ index ee3c73ae0..ce83eb93e 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9322,9 +9352,21 @@ msgstr ""
+@@ -9254,6 +9290,9 @@ msgstr "Le lecteur ne répond pas. Reconnectez-le et réessayez."
+ msgid "The player is still held by another program. Close it and refresh."
+ msgstr "Le lecteur est toujours occupé par un autre programme. Fermez ce programme et actualisez la liste."
+ 
++msgid "The playing song and history stay where they are"
++msgstr ""
++
+ msgid "The playlist changed on {}; it now shows what the server has. Try again."
+ msgstr "La playlist a changé sur {} ; elle affiche maintenant ce que contient le serveur. Réessayez."
+ 
+@@ -9322,9 +9361,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -540,7 +632,7 @@ index ee3c73ae0..ce83eb93e 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "Le récepteur ne signale pas le format de son DAC physique."
  
-@@ -10287,6 +10329,11 @@ msgstr "Source inconnue"
+@@ -10287,6 +10338,11 @@ msgstr "Source inconnue"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Cible inconnue ; utilisez Tab pour compléter la source."
  
@@ -553,7 +645,7 @@ index ee3c73ae0..ce83eb93e 100644
  msgstr "Titre inconnu"
  
 diff --git a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
-index 210252a39..02b8c4f39 100644
+index 210252a39..189be6dd7 100644
 --- a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -566,17 +658,20 @@ index 210252a39..02b8c4f39 100644
  msgid "1 hour"
  msgstr "1時間"
  
-@@ -674,6 +677,9 @@ msgstr "アルファベット順"
+@@ -674,6 +677,12 @@ msgstr "アルファベット順"
  msgid "Already in"
  msgstr "追加済み"
  
++msgid "Already the last song"
++msgstr ""
++
 +msgid "Already the next song"
 +msgstr ""
 +
  msgid "Already used by {}"
  msgstr "{}で使用済み"
  
-@@ -686,6 +692,9 @@ msgstr "選択を解除した音楽ファイルも削除"
+@@ -686,6 +695,9 @@ msgstr "選択を解除した音楽ファイルも削除"
  msgid "Also write the other tag layers"
  msgstr "ほかのタグレイヤーにも書き込む"
  
@@ -586,7 +681,7 @@ index 210252a39..02b8c4f39 100644
  msgid "Always go to the previous track"
  msgstr "常に前のトラックへ戻る"
  
-@@ -1857,6 +1866,9 @@ msgstr ""
+@@ -1857,6 +1869,9 @@ msgstr ""
  msgid "Choose the Python executable for beets"
  msgstr ""
  
@@ -596,7 +691,7 @@ index 210252a39..02b8c4f39 100644
  msgid "Choose the connected player and its storage first."
  msgstr "先に、接続されているプレーヤーとそのストレージを選択してください。"
  
-@@ -5880,6 +5892,9 @@ msgstr "今のところ提案はありません。"
+@@ -5880,6 +5895,9 @@ msgstr "今のところ提案はありません。"
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "ここで入力するものはありません。Plex アカウントにサインインできるブラウザが必要です。"
  
@@ -606,7 +701,17 @@ index 210252a39..02b8c4f39 100644
  msgid "Nothing was created."
  msgstr "何も作成されていません。"
  
-@@ -6975,6 +6990,9 @@ msgstr "評価"
+@@ -6462,6 +6480,9 @@ msgstr "再生"
+ msgid "Play / Pause"
+ msgstr "再生 / 一時停止"
+ 
++msgid "Play a song to edit what comes next"
++msgstr ""
++
+ msgid "Play all"
+ msgstr "すべて再生"
+ 
+@@ -6975,6 +6996,9 @@ msgstr "評価"
  msgid "Ratings are not synced with it."
  msgstr "評価はこのサーバーと同期されません。"
  
@@ -616,7 +721,7 @@ index 210252a39..02b8c4f39 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7958,6 +7976,12 @@ msgstr "画像を選択..."
+@@ -7958,6 +7982,12 @@ msgstr "画像を選択..."
  msgid "Select a folder to see its contents."
  msgstr "フォルダーを選択して内容を表示します。"
  
@@ -629,7 +734,7 @@ index 210252a39..02b8c4f39 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8105,6 +8129,9 @@ msgstr "設定を変更"
+@@ -8105,6 +8135,9 @@ msgstr "設定を変更"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "全体の明暗の極性を設定します。派生する陰影、境界線、オーバーレイに影響します。"
  
@@ -639,7 +744,7 @@ index 210252a39..02b8c4f39 100644
  msgid "Set up Mood"
  msgstr "Mood を設定"
  
-@@ -8991,6 +9018,9 @@ msgstr ""
+@@ -8991,6 +9024,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -649,7 +754,17 @@ index 210252a39..02b8c4f39 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9307,9 +9337,21 @@ msgstr ""
+@@ -9240,6 +9276,9 @@ msgstr "プレーヤーが応答しません。再接続してから、もう一
+ msgid "The player is still held by another program. Close it and refresh."
+ msgstr "プレーヤーはまだ別のプログラムに占有されています。そのプログラムを閉じてから一覧を更新してください。"
+ 
++msgid "The playing song and history stay where they are"
++msgstr ""
++
+ msgid "The playlist changed on {}; it now shows what the server has. Try again."
+ msgstr "{}でプレイリストが変更されました。サーバー上の内容を表示しています。もう一度お試しください。"
+ 
+@@ -9307,9 +9346,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -671,7 +786,7 @@ index 210252a39..02b8c4f39 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "受信機は物理DACのフォーマットを報告していません。"
  
-@@ -10271,6 +10313,10 @@ msgstr "ソース不明"
+@@ -10271,6 +10322,10 @@ msgstr "ソース不明"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "不明な宛先です。Tabキーでソースを補完してください。"
  
@@ -683,7 +798,7 @@ index 210252a39..02b8c4f39 100644
  msgstr "不明なタイトル"
  
 diff --git a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
-index a1996740f..08bd00fe8 100644
+index a1996740f..0b1a28b09 100644
 --- a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -696,17 +811,20 @@ index a1996740f..08bd00fe8 100644
  msgid "1 hour"
  msgstr "1 uur"
  
-@@ -675,6 +678,9 @@ msgstr "Alfabetisch"
+@@ -675,6 +678,12 @@ msgstr "Alfabetisch"
  msgid "Already in"
  msgstr "Al in"
  
++msgid "Already the last song"
++msgstr ""
++
 +msgid "Already the next song"
 +msgstr ""
 +
  msgid "Already used by {}"
  msgstr "Al in gebruik door {}"
  
-@@ -687,6 +693,9 @@ msgstr "Ook niet meer geselecteerde muziekbestanden verwijderen"
+@@ -687,6 +696,9 @@ msgstr "Ook niet meer geselecteerde muziekbestanden verwijderen"
  msgid "Also write the other tag layers"
  msgstr "Schrijf ook de andere taglagen"
  
@@ -716,7 +834,7 @@ index a1996740f..08bd00fe8 100644
  msgid "Always go to the previous track"
  msgstr "Altijd naar het vorige nummer gaan"
  
-@@ -1859,6 +1868,9 @@ msgstr ""
+@@ -1859,6 +1871,9 @@ msgstr ""
  msgid "Choose the Python executable for beets"
  msgstr ""
  
@@ -726,7 +844,7 @@ index a1996740f..08bd00fe8 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Kies eerst de aangesloten speler en de bijbehorende opslag."
  
-@@ -5888,6 +5900,9 @@ msgstr "Op dit moment niets om voor te stellen."
+@@ -5888,6 +5903,9 @@ msgstr "Op dit moment niets om voor te stellen."
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "Hier hoef je niets te typen. Je hebt een browser nodig waarin je bij je Plex-account kunt aanmelden."
  
@@ -736,7 +854,17 @@ index a1996740f..08bd00fe8 100644
  msgid "Nothing was created."
  msgstr "Er is niets gemaakt."
  
-@@ -6983,6 +6998,9 @@ msgstr "Waarderingen"
+@@ -6470,6 +6488,9 @@ msgstr "Afspelen"
+ msgid "Play / Pause"
+ msgstr "Afspelen / Pauzeren"
+ 
++msgid "Play a song to edit what comes next"
++msgstr ""
++
+ msgid "Play all"
+ msgstr "Alles afspelen"
+ 
+@@ -6983,6 +7004,9 @@ msgstr "Waarderingen"
  msgid "Ratings are not synced with it."
  msgstr "Waarderingen worden niet met deze server gesynchroniseerd."
  
@@ -746,7 +874,7 @@ index a1996740f..08bd00fe8 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7968,6 +7986,12 @@ msgstr "Afbeelding selecteren..."
+@@ -7968,6 +7992,12 @@ msgstr "Afbeelding selecteren..."
  msgid "Select a folder to see its contents."
  msgstr "Selecteer een map om de inhoud te bekijken."
  
@@ -759,7 +887,7 @@ index a1996740f..08bd00fe8 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8115,6 +8139,9 @@ msgstr "Voorkeur instellen"
+@@ -8115,6 +8145,9 @@ msgstr "Voorkeur instellen"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "Stel de algehele lichte of donkere polariteit in. Beïnvloedt afgeleide tinten, randen en overlays."
  
@@ -769,7 +897,7 @@ index a1996740f..08bd00fe8 100644
  msgid "Set up Mood"
  msgstr "Mood instellen"
  
-@@ -9005,6 +9032,9 @@ msgstr ""
+@@ -9005,6 +9038,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -779,7 +907,17 @@ index a1996740f..08bd00fe8 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9322,9 +9352,21 @@ msgstr ""
+@@ -9254,6 +9290,9 @@ msgstr "De speler reageert niet. Sluit hem opnieuw aan en probeer het opnieuw."
+ msgid "The player is still held by another program. Close it and refresh."
+ msgstr "Een ander programma houdt de speler nog bezet. Sluit dat programma en vernieuw de lijst."
+ 
++msgid "The playing song and history stay where they are"
++msgstr ""
++
+ msgid "The playlist changed on {}; it now shows what the server has. Try again."
+ msgstr "De afspeellijst is gewijzigd op {}; hij toont nu wat de server heeft. Probeer het opnieuw."
+ 
+@@ -9322,9 +9361,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -801,7 +939,7 @@ index a1996740f..08bd00fe8 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "De ontvanger meldt het formaat van de fysieke DAC niet."
  
-@@ -10287,6 +10329,11 @@ msgstr "Bron onbekend"
+@@ -10287,6 +10338,11 @@ msgstr "Bron onbekend"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Onbekend doel; gebruik Tab om de bron aan te vullen."
  
@@ -814,7 +952,7 @@ index a1996740f..08bd00fe8 100644
  msgstr "Onbekende titel"
  
 diff --git a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
-index 7c912ba25..b00452743 100644
+index 7c912ba25..782ff4672 100644
 --- a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -827,17 +965,20 @@ index 7c912ba25..b00452743 100644
  msgid "1 hour"
  msgstr "1 hora"
  
-@@ -675,6 +678,9 @@ msgstr "Alfabético"
+@@ -675,6 +678,12 @@ msgstr "Alfabético"
  msgid "Already in"
  msgstr "Já está em"
  
++msgid "Already the last song"
++msgstr ""
++
 +msgid "Already the next song"
 +msgstr ""
 +
  msgid "Already used by {}"
  msgstr "Já usado por {}"
  
-@@ -687,6 +693,9 @@ msgstr "Remover também os arquivos de música não selecionados"
+@@ -687,6 +696,9 @@ msgstr "Remover também os arquivos de música não selecionados"
  msgid "Also write the other tag layers"
  msgstr "Gravar também as outras camadas de tags"
  
@@ -847,7 +988,7 @@ index 7c912ba25..b00452743 100644
  msgid "Always go to the previous track"
  msgstr "Ir sempre para a faixa anterior"
  
-@@ -1859,6 +1868,9 @@ msgstr ""
+@@ -1859,6 +1871,9 @@ msgstr ""
  msgid "Choose the Python executable for beets"
  msgstr ""
  
@@ -857,7 +998,7 @@ index 7c912ba25..b00452743 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Escolha primeiro o player conectado e seu armazenamento."
  
-@@ -5888,6 +5900,9 @@ msgstr "Nada a sugerir por enquanto."
+@@ -5888,6 +5903,9 @@ msgstr "Nada a sugerir por enquanto."
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "Não há nada para digitar aqui. Você precisa de um navegador em que possa entrar na sua conta Plex."
  
@@ -867,7 +1008,17 @@ index 7c912ba25..b00452743 100644
  msgid "Nothing was created."
  msgstr "Nada foi criado."
  
-@@ -6983,6 +6998,9 @@ msgstr "Avaliações"
+@@ -6470,6 +6488,9 @@ msgstr "Reproduzir"
+ msgid "Play / Pause"
+ msgstr "Reproduzir / Pausar"
+ 
++msgid "Play a song to edit what comes next"
++msgstr ""
++
+ msgid "Play all"
+ msgstr "Reproduzir tudo"
+ 
+@@ -6983,6 +7004,9 @@ msgstr "Avaliações"
  msgid "Ratings are not synced with it."
  msgstr "As avaliações não são sincronizadas com este servidor."
  
@@ -877,7 +1028,7 @@ index 7c912ba25..b00452743 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7968,6 +7986,12 @@ msgstr "Selecionar imagem..."
+@@ -7968,6 +7992,12 @@ msgstr "Selecionar imagem..."
  msgid "Select a folder to see its contents."
  msgstr "Selecione uma pasta para ver o conteúdo dela."
  
@@ -890,7 +1041,7 @@ index 7c912ba25..b00452743 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8115,6 +8139,9 @@ msgstr "Definir preferência"
+@@ -8115,6 +8145,9 @@ msgstr "Definir preferência"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "Define a polaridade geral, clara ou escura. Afeta os tons derivados, as bordas e as sobreposições."
  
@@ -900,7 +1051,7 @@ index 7c912ba25..b00452743 100644
  msgid "Set up Mood"
  msgstr "Configurar o Mood"
  
-@@ -9005,6 +9032,9 @@ msgstr ""
+@@ -9005,6 +9038,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -910,7 +1061,17 @@ index 7c912ba25..b00452743 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9322,9 +9352,21 @@ msgstr ""
+@@ -9254,6 +9290,9 @@ msgstr "O player não está respondendo. Reconecte-o e tente novamente."
+ msgid "The player is still held by another program. Close it and refresh."
+ msgstr "Outro programa ainda está ocupando o player. Feche esse programa e atualize a lista."
+ 
++msgid "The playing song and history stay where they are"
++msgstr ""
++
+ msgid "The playlist changed on {}; it now shows what the server has. Try again."
+ msgstr "A playlist mudou em {}; agora mostra o que o servidor tem. Tente de novo."
+ 
+@@ -9322,9 +9361,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -932,7 +1093,7 @@ index 7c912ba25..b00452743 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "O receptor não informa o formato de seu DAC físico."
  
-@@ -10287,6 +10329,11 @@ msgstr "Fonte desconhecida"
+@@ -10287,6 +10338,11 @@ msgstr "Fonte desconhecida"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Destino desconhecido; use Tab para completar a fonte."
  
@@ -945,7 +1106,7 @@ index 7c912ba25..b00452743 100644
  msgstr "Título desconhecido"
  
 diff --git a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
-index abdbe1d35..9aebebbdd 100644
+index abdbe1d35..16606092c 100644
 --- a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 @@ -58,6 +58,9 @@ msgstr "-18 LUFS · ReplayGain"
@@ -958,17 +1119,20 @@ index abdbe1d35..9aebebbdd 100644
  msgid "1 hour"
  msgstr "1 час"
  
-@@ -676,6 +679,9 @@ msgstr "По алфавиту"
+@@ -676,6 +679,12 @@ msgstr "По алфавиту"
  msgid "Already in"
  msgstr "Уже в плейлистах"
  
++msgid "Already the last song"
++msgstr ""
++
 +msgid "Already the next song"
 +msgstr ""
 +
  msgid "Already used by {}"
  msgstr "Уже используется: {}"
  
-@@ -688,6 +694,9 @@ msgstr "Также удалять музыкальные файлы, сняты
+@@ -688,6 +697,9 @@ msgstr "Также удалять музыкальные файлы, сняты
  msgid "Also write the other tag layers"
  msgstr "Записывать также в другие слои тегов"
  
@@ -978,7 +1142,7 @@ index abdbe1d35..9aebebbdd 100644
  msgid "Always go to the previous track"
  msgstr "Всегда переходить к предыдущему треку"
  
-@@ -1861,6 +1870,9 @@ msgstr ""
+@@ -1861,6 +1873,9 @@ msgstr ""
  msgid "Choose the Python executable for beets"
  msgstr ""
  
@@ -988,7 +1152,7 @@ index abdbe1d35..9aebebbdd 100644
  msgid "Choose the connected player and its storage first."
  msgstr "Сначала выберите подключённый плеер и его накопитель."
  
-@@ -5896,6 +5908,9 @@ msgstr "Сейчас нечего предложить."
+@@ -5896,6 +5911,9 @@ msgstr "Сейчас нечего предложить."
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "Здесь ничего вводить не нужно. Понадобится браузер, в котором можно войти в аккаунт Plex."
  
@@ -998,7 +1162,17 @@ index abdbe1d35..9aebebbdd 100644
  msgid "Nothing was created."
  msgstr "Ничего не создано."
  
-@@ -6991,6 +7006,9 @@ msgstr "Оценки"
+@@ -6478,6 +6496,9 @@ msgstr "Воспроизвести"
+ msgid "Play / Pause"
+ msgstr "Воспроизведение / Пауза"
+ 
++msgid "Play a song to edit what comes next"
++msgstr ""
++
+ msgid "Play all"
+ msgstr "Воспроизвести все"
+ 
+@@ -6991,6 +7012,9 @@ msgstr "Оценки"
  msgid "Ratings are not synced with it."
  msgstr "Оценки не синхронизируются с этим сервером."
  
@@ -1008,7 +1182,7 @@ index abdbe1d35..9aebebbdd 100644
  msgid "Ratio"
  msgstr ""
  
-@@ -7978,6 +7996,12 @@ msgstr "Выбрать изображение..."
+@@ -7978,6 +8002,12 @@ msgstr "Выбрать изображение..."
  msgid "Select a folder to see its contents."
  msgstr "Выберите папку, чтобы увидеть её содержимое."
  
@@ -1021,7 +1195,7 @@ index abdbe1d35..9aebebbdd 100644
  msgid "Select album files"
  msgstr ""
  
-@@ -8125,6 +8149,9 @@ msgstr "Задать параметр"
+@@ -8125,6 +8155,9 @@ msgstr "Задать параметр"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "Задаёт общую светлую или тёмную полярность. Влияет на производные оттенки, границы и наложения."
  
@@ -1031,7 +1205,7 @@ index abdbe1d35..9aebebbdd 100644
  msgid "Set up Mood"
  msgstr "Настроить Mood"
  
-@@ -9019,6 +9046,9 @@ msgstr ""
+@@ -9019,6 +9052,9 @@ msgstr ""
  msgid "The episode exceeds the download limit."
  msgstr ""
  
@@ -1041,7 +1215,17 @@ index abdbe1d35..9aebebbdd 100644
  msgid "The file changed while its metadata was being read."
  msgstr ""
  
-@@ -9337,9 +9367,21 @@ msgstr ""
+@@ -9268,6 +9304,9 @@ msgstr "Плеер не отвечает. Переподключите его и
+ msgid "The player is still held by another program. Close it and refresh."
+ msgstr "Плеер всё ещё занят другой программой. Закройте её и обновите список."
+ 
++msgid "The playing song and history stay where they are"
++msgstr ""
++
+ msgid "The playlist changed on {}; it now shows what the server has. Try again."
+ msgstr "Плейлист изменился на {}; теперь он показывает то, что есть на сервере. Попробуйте ещё раз."
+ 
+@@ -9337,9 +9376,21 @@ msgstr ""
  msgid "The publisher did not return the episode audio."
  msgstr ""
  
@@ -1063,7 +1247,7 @@ index abdbe1d35..9aebebbdd 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "Приёмник не сообщает формат своего физического ЦАП."
  
-@@ -10303,6 +10345,12 @@ msgstr "Источник неизвестен"
+@@ -10303,6 +10354,12 @@ msgstr "Источник неизвестен"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "Неизвестная цель; нажмите Tab, чтобы дополнить источник."
  
@@ -1077,7 +1261,7 @@ index abdbe1d35..9aebebbdd 100644
  msgstr "Неизвестное название"
  
 diff --git a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
-index 3ea042877..527f2fba7 100644
+index 3ea042877..9f8f33fdf 100644
 --- a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 @@ -66,6 +66,9 @@ msgstr "-18 響度（LUFS） · 回放增益"
@@ -1090,17 +1274,20 @@ index 3ea042877..527f2fba7 100644
  msgid "1 hour"
  msgstr "1 小時"
  
-@@ -682,6 +685,9 @@ msgstr "字母順序"
+@@ -682,6 +685,12 @@ msgstr "字母順序"
  msgid "Already in"
  msgstr "已在其中"
  
++msgid "Already the last song"
++msgstr ""
++
 +msgid "Already the next song"
 +msgstr ""
 +
  msgid "Already used by {}"
  msgstr "已被 {} 使用"
  
-@@ -694,6 +700,9 @@ msgstr "同時移除不再選取的音樂檔案"
+@@ -694,6 +703,9 @@ msgstr "同時移除不再選取的音樂檔案"
  msgid "Also write the other tag layers"
  msgstr "同時寫入其他標籤層"
  
@@ -1110,7 +1297,7 @@ index 3ea042877..527f2fba7 100644
  msgid "Always go to the previous track"
  msgstr "一律跳至上一首"
  
-@@ -1865,6 +1874,9 @@ msgstr "選擇包含 beets 的 Python 環境。"
+@@ -1865,6 +1877,9 @@ msgstr "選擇包含 beets 的 Python 環境。"
  msgid "Choose the Python executable for beets"
  msgstr "選擇 beets 使用的 Python 執行檔"
  
@@ -1120,7 +1307,7 @@ index 3ea042877..527f2fba7 100644
  msgid "Choose the connected player and its storage first."
  msgstr "請先選擇已連線的播放器與其儲存空間。"
  
-@@ -5888,6 +5900,9 @@ msgstr "目前沒有可建議的項目。"
+@@ -5888,6 +5903,9 @@ msgstr "目前沒有可建議的項目。"
  msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
  msgstr "此處無需輸入任何內容。你需要使用一款支援登入 Plex 帳戶的瀏覽器。"
  
@@ -1130,7 +1317,17 @@ index 3ea042877..527f2fba7 100644
  msgid "Nothing was created."
  msgstr "沒有建立任何內容。"
  
-@@ -6983,6 +6998,9 @@ msgstr "評分"
+@@ -6470,6 +6488,9 @@ msgstr "播放"
+ msgid "Play / Pause"
+ msgstr "播放 / 暫停"
+ 
++msgid "Play a song to edit what comes next"
++msgstr ""
++
+ msgid "Play all"
+ msgstr "全部播放"
+ 
+@@ -6983,6 +7004,9 @@ msgstr "評分"
  msgid "Ratings are not synced with it."
  msgstr "評分未與其同步。"
  
@@ -1140,7 +1337,7 @@ index 3ea042877..527f2fba7 100644
  msgid "Ratio"
  msgstr "比率"
  
-@@ -7966,6 +7984,12 @@ msgstr "選取圖片..."
+@@ -7966,6 +7990,12 @@ msgstr "選取圖片..."
  msgid "Select a folder to see its contents."
  msgstr "選取資料夾以檢視其內容。"
  
@@ -1153,7 +1350,7 @@ index 3ea042877..527f2fba7 100644
  msgid "Select album files"
  msgstr "選取專輯檔案"
  
-@@ -8113,6 +8137,9 @@ msgstr "設定偏好設定"
+@@ -8113,6 +8143,9 @@ msgstr "設定偏好設定"
  msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
  msgstr "設定整體淺色或深色基調。會影響衍生陰影、邊框與覆蓋層。"
  
@@ -1163,7 +1360,7 @@ index 3ea042877..527f2fba7 100644
  msgid "Set up Mood"
  msgstr "設定 Mood"
  
-@@ -8999,6 +9026,9 @@ msgstr "單集下載已中斷。"
+@@ -8999,6 +9032,9 @@ msgstr "單集下載已中斷。"
  msgid "The episode exceeds the download limit."
  msgstr "單集超過下載限制。"
  
@@ -1173,7 +1370,17 @@ index 3ea042877..527f2fba7 100644
  msgid "The file changed while its metadata was being read."
  msgstr "讀取中繼資料期間，檔案內容已發生變更。"
  
-@@ -9315,9 +9345,21 @@ msgstr "發佈者未回傳音訊檔案。"
+@@ -9248,6 +9284,9 @@ msgstr "播放器沒有回應。請重新連線後再試一次。"
+ msgid "The player is still held by another program. Close it and refresh."
+ msgstr "播放器仍被其他程式佔用。請關閉該程式後重新整理清單。"
+ 
++msgid "The playing song and history stay where they are"
++msgstr ""
++
+ msgid "The playlist changed on {}; it now shows what the server has. Try again."
+ msgstr "播放清單已於 {} 發生變更；現在顯示的是伺服器上的內容。請重試。"
+ 
+@@ -9315,9 +9354,21 @@ msgstr "發佈者未回傳音訊檔案。"
  msgid "The publisher did not return the episode audio."
  msgstr "發佈者未回傳單集音訊。"
  
@@ -1195,7 +1402,7 @@ index 3ea042877..527f2fba7 100644
  msgid "The receiver does not report its physical DAC format."
  msgstr "接收端未回報其實體 DAC 格式。"
  
-@@ -10279,6 +10321,10 @@ msgstr "未知來源"
+@@ -10279,6 +10330,10 @@ msgstr "未知來源"
  msgid "Unknown target; use Tab to complete the source."
  msgstr "未知目標；使用 Tab 鍵可自動補全來源。"
  

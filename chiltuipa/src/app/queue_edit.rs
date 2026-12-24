@@ -141,7 +141,7 @@ impl App {
         } else if !self.is_up_next(at) {
             let up = self.api.t("Up next");
             let any = self.queue_items().iter().any(|i| matches!(i, Item::Heading(text) if *text == up));
-            self.notice = self.api.t(if any { "The playing song and history stay where they are" } else { "Play a song to edit what comes next" });
+            self.notice = if any { self.api.t("The playing song and history stay where they are") } else { self.api.t("Play a song to edit what comes next") };
             return None;
         }
         row
@@ -182,7 +182,7 @@ impl App {
         let to = if up { at.checked_sub(1) } else { Some(at + 1) };
         let target = to.filter(|&to| self.is_up_next(to) && self.queue_items().len() > to);
         let Some(Item::Track { key: target, .. }) = target.and_then(|to| self.queue_items().get(to)).cloned() else {
-            self.notice = self.api.t(if up { "Already the next song" } else { "Already the last song" });
+            self.notice = if up { self.api.t("Already the next song") } else { self.api.t("Already the last song") };
             return;
         };
         let (prev, next) = around(self.queue_items(), at);
