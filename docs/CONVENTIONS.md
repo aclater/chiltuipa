@@ -39,6 +39,10 @@ Where today's code does not yet follow a rule, [conventions-deviations.md](conve
 - The PR body follows this repository's template (`.github/PULL_REQUEST_TEMPLATE.md`: Summary, User scenario, Tests, AI use). When a change is prepared for Chilpa, its body follows Chilpa's [template](https://github.com/vicrodh/chilpa/blob/13cd9b4be0fd343bddad79946e54d919532e84f4/.github/pull_request_template.md) instead: Change, Validation (the checks run and what they showed), Resource cost (limits and release of anything new, or why none). In both, each model is named on its own line with its role, as Chilpa's [contribution rules](https://github.com/vicrodh/chilpa/blob/13cd9b4be0fd343bddad79946e54d919532e84f4/CONTRIBUTING.md#ai--llm-assisted-contributions) ask, and `None` is written if no model was used. [MODELS.md](../MODELS.md) is the standing record.
 - Keep a PR focused; no large refactor mixed with a feature.
 
+## Changelog
+
+Chilpa keeps its own changelog; this repository's is assembled from fragments so parallel changes do not conflict. A change that a user can notice adds `changelog/<number>-<slug>.md` (first line `type: Added|Changed|Fixed|Removed|Security`, then the entry) and never edits `CHANGELOG.md`; a change with nothing to notice says "no changelog" in its title or body. The release step assembles and deletes the fragments ([releasing](releasing.md#changelog-fragments)).
+
 ## What runs
 
 This repository's `ci.yml` already runs clippy, rustdoc, the tests on x86-64, the minimum Rust version, `cargo deny`, the workflow linters and the `pin agrees` check. The drop-in job below exists and is advisory; nothing is gated by it.
