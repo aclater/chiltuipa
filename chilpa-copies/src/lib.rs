@@ -49,7 +49,8 @@ pub struct Track {
 /// One record: every copy of it the rows hold. `title`, `artist` and the
 /// `id` and `places` of its copies are tag text and paths as the files wrote
 /// them: whoever draws them must strip control characters and cut them to
-/// the width first (chiltuipa's `ui::fit`); this crate does not. `key` is
+/// the width first (chiltuipa's `ui::fit`); this crate does not. So are
+/// `Copy::quality` and `Copy::discs` `format` (a tag-derived name). `key` is
 /// among them: for tracks with no album tag it holds the folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Album {

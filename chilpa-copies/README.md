@@ -22,7 +22,7 @@ The copies of an album as one entry, and the best copy of it. Plain rows in, pla
 
 ## Text in the answer
 
-`Album.key` (the folder, for tracks with no album tag), `Album.title`, `Album.artist`, `Copy.id` and `Copy.places` are tag text and paths as the files wrote them, not cleaned. The caller must strip control characters and cut them to the column width before drawing, as chiltuipa does with `ui::fit` for tags (architecture invariant 1). No call site exists yet; the terminal part must do it and test it.
+`Album.key` (the folder, for tracks with no album tag), the `format` of `Copy.quality` and `Copy.discs`, `Album.title`, `Album.artist`, `Copy.id` and `Copy.places` are tag text and paths as the files wrote them, not cleaned. The caller must strip control characters and cut them to the column width before drawing, as chiltuipa does with `ui::fit` for tags (architecture invariant 1). No call site exists yet; the terminal part must do it and test it.
 
 ## Cost
 

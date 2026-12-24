@@ -69,13 +69,13 @@ pub fn pick<'a>(album: &'a Album, remembered: Option<&str>) -> &'a Copy {
     remembered.and_then(|id| album.copies.iter().find(|c| c.id == id)).unwrap_or_else(|| album.copies.first().expect("an album always has a copy"))
 }
 
+/// How many folders up an extracted file may be from its image.
+const MAX_DEPTH: usize = 64;
+
 /// Extracted DSD files in or under the folder of an SACD image are the
 /// image's copy: they take its place. The nearest folder of an image above
 /// (or at) a file's folder is found by walking up its path, once for each
 /// folder.
-/// How many folders up an extracted file may be from its image.
-const MAX_DEPTH: usize = 64;
-
 fn join_images(rows: &mut [Row]) {
     let images: HashSet<String> = rows.iter().filter(|r| r.track.image).map(|r| r.place.clone()).collect();
     if images.is_empty() {
