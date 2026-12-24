@@ -342,3 +342,20 @@ fn after_a_play_the_engine_is_watched_closely_although_it_still_says_stopped() {
         }
     }
 }
+
+#[test]
+fn shuffle_and_repeat_reach_every_window_and_a_late_one() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |c| c.poll_idle = Duration::from_millis(50));
+    let mut a = rig.window();
+    let mut b = rig.window();
+    assert!(ok(a.call(Cmd::Shuffle { on: true })));
+    assert!(ok(a.call(Cmd::Repeat { mode: RepeatMode::All })));
+    let handle = rig.handle();
+    for w in [&mut a, &mut b] {
+        w.settle(&handle);
+        let m = w.mirror.model().unwrap();
+        assert_eq!((m.shuffle, m.repeat), (true, chilpa_remote::state::Repeat::All));
+    }
+    let late = rig.window();
+    assert_eq!(late.mirror.model().map(|m| (m.shuffle, m.repeat)), Some((true, chilpa_remote::state::Repeat::All)));
+}

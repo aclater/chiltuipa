@@ -34,6 +34,24 @@ pub fn volume_from_wire(v: u16) -> Result<u8, Invalid> {
     u8::try_from((u32::from(v) + 5) / 10).map_err(|_| Invalid("volume"))
 }
 
+pub fn repeat_to_wire(r: m::Repeat) -> w::RepeatMode {
+    match r {
+        m::Repeat::Off => w::RepeatMode::Off,
+        m::Repeat::All => w::RepeatMode::All,
+        m::Repeat::One => w::RepeatMode::One,
+    }
+}
+
+/// `None` for a mode of a newer version.
+pub fn repeat_from_wire(r: w::RepeatMode) -> Option<m::Repeat> {
+    match r {
+        w::RepeatMode::Off => Some(m::Repeat::Off),
+        w::RepeatMode::All => Some(m::Repeat::All),
+        w::RepeatMode::One => Some(m::Repeat::One),
+        w::RepeatMode::Unknown => None,
+    }
+}
+
 pub fn volume_to_wire(v: u8) -> u16 {
     u16::from(v.min(100)) * 10
 }
@@ -102,6 +120,8 @@ pub fn change_to_wire(c: &m::Change, model: &Model) -> Result<w::Change, Invalid
         m::Change::NowPlaying(np) => w::Change::NowPlaying { item: np.as_ref().map(|n| now_playing_to_wire(n, model)).transpose()? },
         m::Change::Transport(t) => w::Change::Transport(transport_to_wire(t)),
         m::Change::Volume(v) => w::Change::Volume { volume: volume_to_wire(*v) },
+        m::Change::Shuffle(on) => w::Change::Shuffle { on: *on },
+        m::Change::Repeat(r) => w::Change::Repeat { mode: repeat_to_wire(*r) },
         m::Change::QueueInsert { after, items } => {
             w::Change::QueueInsert { after: after.as_ref().map(id), items: items.iter().map(item_to_wire).collect() }
         }
@@ -120,6 +140,12 @@ pub fn change_from_wire(c: &w::Change) -> Result<Option<m::Change>, Invalid> {
         w::Change::NowPlaying { item } => m::Change::NowPlaying(item.as_ref().map(now_playing_from_wire).transpose()?),
         w::Change::Transport(t) => m::Change::Transport(transport_from_wire(t)?),
         w::Change::Volume { volume } => m::Change::Volume(volume_from_wire(*volume)?),
+        w::Change::Shuffle { on } => m::Change::Shuffle(*on),
+        // A mode this build does not know is skipped like a change it does not know.
+        w::Change::Repeat { mode } => match repeat_from_wire(*mode) {
+            Some(r) => m::Change::Repeat(r),
+            None => return Ok(None),
+        },
         w::Change::QueueInsert { after, items } => m::Change::QueueInsert {
             after: after.as_ref().map(id),
             items: items.iter().map(item_from_wire).collect::<Result<_, _>>()?,
@@ -165,6 +191,8 @@ impl Iterator for SnapshotMessages {
                 now_playing: model.now_playing.as_ref().and_then(|n| now_playing_to_wire(n, model).ok()),
                 transport: transport_to_wire(&model.transport),
                 volume: volume_to_wire(model.volume),
+                shuffle: model.shuffle,
+                repeat: repeat_to_wire(model.repeat),
                 outputs: Vec::new(),
                 library_rev: model.library_rev,
                 queue_len: model.queue.len() as u64,
@@ -185,7 +213,7 @@ impl Iterator for SnapshotMessages {
 /// from `Welcome`. Other messages (and a change this build does not know) give `None`.
 pub fn update_from_wire(msg: &w::Message, run: u64) -> Result<Option<Update>, Invalid> {
     Ok(Some(match msg {
-        w::Message::SnapshotBegin { seq, now_playing, transport, volume, library_rev, queue_len, current, .. } => {
+        w::Message::SnapshotBegin { seq, now_playing, transport, volume, library_rev, queue_len, current, shuffle, repeat, .. } => {
             let now = now_playing.as_ref().map(now_playing_from_wire).transpose()?;
             // A player without the field: the entry that plays is the current one.
             let current = current.or(now_playing.as_ref().map(|n| n.id)).map(ItemId);
@@ -195,6 +223,9 @@ pub fn update_from_wire(msg: &w::Message, run: u64) -> Result<Option<Update>, In
                 now_playing: now,
                 transport: transport_from_wire(transport)?,
                 volume: volume_from_wire(*volume)?,
+                shuffle: *shuffle,
+                // A mode this build does not know is shown as off.
+                repeat: repeat_from_wire(*repeat).unwrap_or_default(),
                 library_rev: *library_rev,
                 current,
                 queue_len: usize::try_from(*queue_len).map_err(|_| Invalid("queue length"))?,
@@ -373,5 +404,23 @@ mod tests {
         assert_eq!(result_to_wire(m::CmdResult::Err(m::ErrCode::TooLong)), w::CmdResult::Err { code: w::Code::BadRequest, args: vec![] });
         assert_eq!(at_from_wire(&w::At::Unknown), None);
         assert_eq!(at_from_wire(&w::At::After { id: 3 }), Some(m::At::After(ItemId(3))));
+    }
+}
+
+#[cfg(test)]
+mod shuffle_repeat_tests {
+    use super::*;
+
+    #[test]
+    fn an_older_snapshot_without_the_fields_is_off_and_an_unknown_mode_is_skipped() {
+        let old = r#"{"type":"snapshot_begin","seq":1,"now_playing":null,"transport":{"playing":false,"paused":false,"position_ms":0,"rate_milli":1000},
+            "volume":500,"outputs":[],"library_rev":0,"queue_len":0}"#;
+        let msg = crate::decode_message(old.as_bytes()).unwrap();
+        let Some(Update::Begin(b)) = update_from_wire(&msg, 1).unwrap() else { panic!("not a begin") };
+        assert!(!b.shuffle);
+        assert_eq!(b.repeat, m::Repeat::Off);
+        let newer = r#"{"type":"change","seq":2,"change":{"kind":"repeat","mode":"a_new_mode"}}"#;
+        let msg = crate::decode_message(newer.as_bytes()).unwrap();
+        assert_eq!(update_from_wire(&msg, 1).unwrap(), None);
     }
 }

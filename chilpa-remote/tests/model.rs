@@ -534,6 +534,8 @@ fn head() -> SnapshotBegin {
             rate_milli: 1000,
         },
         volume: 100,
+        shuffle: false,
+        repeat: Repeat::Off,
         library_rev: 0,
         current: None,
         queue_len: 0,

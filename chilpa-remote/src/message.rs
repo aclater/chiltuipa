@@ -96,6 +96,8 @@ pub enum Change {
     NowPlaying { item: Option<QueueItem> },
     Transport(Transport),
     Volume { volume: u16 },
+    Shuffle { on: bool },
+    Repeat { mode: RepeatMode },
     QueueInsert { after: Option<u64>, items: Vec<QueueItem> },
     QueueRemove { ids: Vec<u64> },
     QueueMove { id: u64, after: Option<u64> },
@@ -107,9 +109,10 @@ pub enum Change {
     Unknown,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RepeatMode {
+    #[default]
     Off,
     All,
     One,
@@ -247,6 +250,11 @@ pub enum Message {
         /// `now_playing` is not enough; a 1.x addition, older readers ignore it and a missing one is `None`.
         #[serde(default)]
         current: Option<u64>,
+        /// 1.x additions: a missing one is off.
+        #[serde(default)]
+        shuffle: bool,
+        #[serde(default)]
+        repeat: RepeatMode,
     },
     QueueChunk { items: Vec<QueueItem> },
     SnapshotEnd,

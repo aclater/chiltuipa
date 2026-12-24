@@ -15,7 +15,7 @@ use std::collections::HashSet;
 
 use crate::state::{
     notice_ok, now_playing_ok, transport_ok, Change, Event, ItemId, Model, NowPlaying, QueueItem,
-    Transport, MAX_CHUNK, MAX_ENQUEUE, MAX_QUEUE,
+    Repeat, Transport, MAX_CHUNK, MAX_ENQUEUE, MAX_QUEUE,
 };
 
 /// The head of a snapshot: everything but the queue entries, which come in chunks.
@@ -27,6 +27,8 @@ pub struct SnapshotBegin {
     pub now_playing: Option<NowPlaying>,
     pub transport: Transport,
     pub volume: u8,
+    pub shuffle: bool,
+    pub repeat: Repeat,
     pub library_rev: u64,
     pub current: Option<ItemId>,
     /// How many entries the chunks add up to.
@@ -214,6 +216,8 @@ impl Mirror {
                     now_playing: h.now_playing,
                     transport: h.transport,
                     volume: h.volume,
+                    shuffle: h.shuffle,
+                    repeat: h.repeat,
                     library_rev: h.library_rev,
                     queue: l.items,
                     current: h.current,
@@ -273,6 +277,8 @@ pub(crate) fn apply_change(m: &mut Model, change: &Change) -> Result<(), ChangeF
             }
             m.volume = *v;
         }
+        Change::Shuffle(on) => m.shuffle = *on,
+        Change::Repeat(r) => m.repeat = *r,
         Change::LibraryChanged { rev } => m.library_rev = *rev,
         Change::Notice { code, args } => {
             if !notice_ok(code, args) {

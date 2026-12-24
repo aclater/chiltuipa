@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use crate::mirror::{Mirror, SnapshotBegin, Update};
 use crate::state::{
-    At, Change, CmdResult, Event, ItemId, Mode, Model, NowPlaying, Op, QueueItem, State, Transport,
+    At, Change, CmdResult, Event, ItemId, Mode, Model, NowPlaying, Op, QueueItem, Repeat, State, Transport,
 };
 
 struct Bytes<'a> {
@@ -249,6 +249,8 @@ pub fn run_updates(data: &[u8]) -> Result<(), String> {
                     rate_milli: u32::from(by.u8()) * 10,
                 },
                 volume: by.u8() % 120,
+                shuffle: by.u8() % 2 == 0,
+                repeat: [Repeat::Off, Repeat::All, Repeat::One][usize::from(by.u8() % 3)],
                 library_rev: 0,
                 current: opt_id(&mut by),
                 queue_len: usize::from(by.u8() % 6),
@@ -279,7 +281,11 @@ pub fn run_updates(data: &[u8]) -> Result<(), String> {
                     7 => Change::QueueCurrent {
                         id: opt_id(&mut by),
                     },
-                    8 => Change::Volume(by.u8() % 130),
+                    8 => match by.u8() % 3 {
+                        0 => Change::Shuffle(by.u8() % 2 == 0),
+                        1 => Change::Repeat([Repeat::Off, Repeat::All, Repeat::One][usize::from(by.u8() % 3)]),
+                        _ => Change::Volume(by.u8() % 130),
+                    },
                     9 => Change::Transport(Transport {
                         mode: Mode::Playing,
                         position_ms: 0,

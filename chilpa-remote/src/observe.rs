@@ -28,7 +28,7 @@ use std::time::Instant;
 
 use crate::mirror::apply_change;
 use crate::state::{
-    Change, Event, ItemId, Mode, NowPlaying, QueueItem, State, Transport, MAX_ENQUEUE, MAX_POSITION_MS, MAX_QUEUE,
+    Change, Event, ItemId, Mode, NowPlaying, QueueItem, Repeat, State, Transport, MAX_ENQUEUE, MAX_POSITION_MS, MAX_QUEUE,
     MAX_RATE_MILLI, MAX_TEXT,
 };
 
@@ -64,6 +64,8 @@ pub struct Observed {
     pub rate_milli: u32,
     /// Percent, 0 to 100.
     pub volume: u8,
+    pub shuffle: bool,
+    pub repeat: Repeat,
     pub now_playing: Option<ObservedText>,
 }
 
@@ -163,6 +165,14 @@ impl State {
         let volume = o.volume.min(100);
         if self.model.volume != volume {
             self.push(Change::Volume(volume), &mut out);
+        }
+
+        // 7. Shuffle and repeat.
+        if self.model.shuffle != o.shuffle {
+            self.push(Change::Shuffle(o.shuffle), &mut out);
+        }
+        if self.model.repeat != o.repeat {
+            self.push(Change::Repeat(o.repeat), &mut out);
         }
         out
     }
@@ -353,6 +363,8 @@ mod tests {
             position_ms: 0,
             rate_milli: 1000,
             volume: 50,
+            shuffle: false,
+            repeat: Repeat::Off,
             now_playing: None,
         };
         s.observe(&o, t0 + Duration::from_secs(5));

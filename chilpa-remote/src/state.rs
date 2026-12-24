@@ -117,6 +117,15 @@ impl Default for Transport {
     }
 }
 
+/// Whether and how the queue repeats.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Repeat {
+    #[default]
+    Off,
+    All,
+    One,
+}
+
 /// All the state a window mirrors. The player's [`State`] and a [`Mirror`](crate::mirror::Mirror) hold
 /// one each and the tests compare them.
 ///
@@ -130,6 +139,9 @@ pub struct Model {
     pub transport: Transport,
     /// Volume in percent, 0 to 100.
     pub volume: u8,
+    /// The engine plays the queue in an order of its own (the queue shown stays in place).
+    pub shuffle: bool,
+    pub repeat: Repeat,
     pub library_rev: u64,
     pub queue: Vec<QueueItem>,
     pub current: Option<ItemId>,
@@ -143,6 +155,8 @@ impl Model {
             now_playing: None,
             transport: Transport::default(),
             volume: 100,
+            shuffle: false,
+            repeat: Repeat::Off,
             library_rev: 0,
             queue: Vec::new(),
             current: None,
@@ -221,6 +235,8 @@ pub enum Change {
     NowPlaying(Option<NowPlaying>),
     Transport(Transport),
     Volume(u8),
+    Shuffle(bool),
+    Repeat(Repeat),
     /// `items` go in, in this order, right after `after` (`None`: at the front).
     QueueInsert {
         after: Option<ItemId>,
@@ -462,6 +478,8 @@ impl Snapshot {
             now_playing: m.now_playing.clone(),
             transport: m.transport,
             volume: m.volume,
+            shuffle: m.shuffle,
+            repeat: m.repeat,
             library_rev: m.library_rev,
             current: m.current,
             queue_len: m.queue.len(),

@@ -17,7 +17,9 @@
     }
   ],
   "queue_len": 2,
+  "repeat": "all",
   "seq": 7,
+  "shuffle": true,
   "transport": {
     "paused": false,
     "playing": true,

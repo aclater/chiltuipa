@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use chilpa_remote::convert::{update_from_wire, SnapshotMessages};
 use chilpa_remote::mirror::{Mirror, Update};
 use chilpa_remote::observe::{Observed, ObservedItem, ObservedText};
-use chilpa_remote::state::{Change, Mode, State};
+use chilpa_remote::state::{Change, Mode, Repeat, State};
 use proptest::prelude::*;
 
 fn observed(queue: &[ObservedItem], current: Option<usize>, mode: Mode, position_ms: u64) -> Observed {
@@ -20,6 +20,8 @@ fn observed(queue: &[ObservedItem], current: Option<usize>, mode: Mode, position
         position_ms,
         rate_milli: 1000,
         volume: 80,
+        shuffle: false,
+        repeat: chilpa_remote::state::Repeat::Off,
         now_playing: current.map(|i| ObservedText { title: format!("t{}", queue[i].track), artist: "a".into(), album: "b".into(), duration_ms: 1000 }),
     }
 }
@@ -144,6 +146,7 @@ enum Step {
     Pause,
     Stop,
     Volume(u8),
+    Flags(bool, u8),
     Tick(u16),
 }
 
@@ -159,6 +162,7 @@ fn step() -> impl Strategy<Value = Step> {
         Just(Step::Pause),
         Just(Step::Stop),
         any::<u8>().prop_map(Step::Volume),
+        (any::<bool>(), 0..3u8).prop_map(|(a, b)| Step::Flags(a, b)),
         (0..2000u16).prop_map(Step::Tick),
     ]
 }
@@ -177,6 +181,8 @@ proptest! {
         let mut mode = Mode::Stopped;
         let mut pos = 0u64;
         let mut vol = 50u8;
+        let mut shuf = false;
+        let mut rep = Repeat::Off;
         let t0 = Instant::now();
         let mut now = t0;
         let mut s = State::new(1);
@@ -216,10 +222,13 @@ proptest! {
                 Step::Pause => mode = Mode::Paused,
                 Step::Stop => { mode = Mode::Stopped; pos = 0; }
                 Step::Volume(v) => vol = v % 101,
+                Step::Flags(a, b) => { shuf = a; rep = [Repeat::Off, Repeat::All, Repeat::One][usize::from(b)]; }
                 Step::Tick(ms) => { now += Duration::from_millis(u64::from(ms)); if mode == Mode::Playing { pos += u64::from(ms); } }
             }
             let mut o = observed(&q, cur, mode, pos);
             o.volume = vol;
+            o.shuffle = shuf;
+            o.repeat = rep;
             let ev = s.observe(&o, now);
             // seq has no gap.
             let before = s.model().seq - ev.len() as u64;
@@ -233,6 +242,7 @@ proptest! {
             prop_assert_eq!(m.current.map(|c| m.index_of(c).unwrap()), cur);
             prop_assert_eq!(m.transport.mode, mode);
             prop_assert_eq!(m.volume, vol);
+            prop_assert_eq!((m.shuffle, m.repeat), (shuf, rep));
             prop_assert_eq!(m.now_playing.as_ref().map(|n| n.title.clone()), cur.map(|i| format!("t{}", q[i].track)));
             let expected = m.transport.position_ms + if mode == Mode::Playing { now.duration_since(anchor_at).as_millis() as u64 } else { 0 };
             prop_assert!(expected.abs_diff(pos) <= 1000, "anchor {} expected {} observed {}", m.transport.position_ms, expected, pos);
@@ -339,4 +349,25 @@ fn a_key_that_now_stands_for_another_track_is_a_new_entry() {
     assert_eq!(s.model().queue.iter().map(|x| x.track).collect::<Vec<_>>(), vec![9, 8]);
     assert_ne!(ids(&s)[0], before[0]);
     assert_eq!(ids(&s)[1], before[1]);
+}
+
+#[test]
+fn shuffle_and_repeat_are_one_change_each_and_only_when_they_differ() {
+    let mut s = State::new(1);
+    let t = Instant::now();
+    let mut m = start(&s);
+    let q = [item(1, 1)];
+    let mut o = observed(&q, None, Mode::Stopped, 0);
+    let ev = s.observe(&o, t);
+    feed(&mut m, ev);
+    o.shuffle = true;
+    o.repeat = Repeat::One;
+    let ev = s.observe(&o, t);
+    assert_eq!(ev.iter().map(|e| e.change.clone()).collect::<Vec<_>>(), vec![Change::Shuffle(true), Change::Repeat(Repeat::One)]);
+    feed(&mut m, ev);
+    assert!(s.observe(&o, t).is_empty());
+    assert_eq!((m.model().unwrap().shuffle, m.model().unwrap().repeat), (true, Repeat::One));
+    // A window that joins now gets them in the snapshot, through the wire.
+    let late = start(&s);
+    assert_eq!((late.model().unwrap().shuffle, late.model().unwrap().repeat), (true, Repeat::One));
 }

@@ -24,6 +24,8 @@ pub struct Fake {
     pub mode: Mode,
     pub pos: u64,
     pub vol: u8,
+    pub shuffle: bool,
+    pub repeat: chilpa_remote::state::Repeat,
     pub next_key: u64,
     pub nexts: u32,
     pub saved: u32,
@@ -46,6 +48,8 @@ impl FakeEngine {
             mode,
             pos: 0,
             vol: 70,
+            shuffle: false,
+            repeat: chilpa_remote::state::Repeat::Off,
             next_key: tracks + 1,
             nexts: 0,
             saved: 0,
@@ -92,6 +96,8 @@ impl Engine for FakeEngine {
             position_ms: f.pos,
             rate_milli: 1000,
             volume: f.vol,
+            shuffle: f.shuffle,
+            repeat: f.repeat,
             now_playing: f.cur.map(|i| ObservedText { title: format!("track {}", f.queue[i].0), artist: "a".into(), album: "b".into(), duration_ms: 1000 }),
         }
     }
@@ -117,7 +123,10 @@ impl Engine for FakeEngine {
             PlayerCmd::Seek { to_ms } => f.pos = to_ms,
             PlayerCmd::SeekBy { by_ms } => f.pos = f.pos.saturating_add_signed(by_ms),
             PlayerCmd::SetVolume(v) => f.vol = v,
-            PlayerCmd::Shuffle(_) | PlayerCmd::Repeat(_) => {}
+            PlayerCmd::Shuffle(on) => f.shuffle = on,
+            PlayerCmd::Repeat(RepeatMode::All) => f.repeat = chilpa_remote::state::Repeat::All,
+            PlayerCmd::Repeat(RepeatMode::One) => f.repeat = chilpa_remote::state::Repeat::One,
+            PlayerCmd::Repeat(_) => f.repeat = chilpa_remote::state::Repeat::Off,
         }
         Ok(())
     }
