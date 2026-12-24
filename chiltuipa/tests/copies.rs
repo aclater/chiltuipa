@@ -25,6 +25,7 @@ fn a_record_in_several_copies_is_one_entry_and_two_discs_are_not_two_copies() {
     assert_eq!(screen.lines().filter(|l| l.contains("songs")).count(), 3, "{screen}");
     // Opening the download plays its 41 songs and nothing of the others.
     key(&mut app, KeyCode::Enter);
-    let screen = settle(&mut app, 110, 30);
-    assert!(screen.contains("Song 14") && !screen.contains("17 songs"), "{screen}");
+    let screen = settle(&mut app, 110, 60);
+    // "Song 27" is a song of the download only; the others stop at 17.
+    assert!(screen.contains("Song 27") && !screen.contains("17 songs"), "{screen}");
 }

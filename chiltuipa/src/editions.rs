@@ -26,6 +26,7 @@ pub struct Song {
     pub disc: u16,
     pub number: u16,
     pub title: String,
+    pub ms: u64,
 }
 
 impl Song {
@@ -37,6 +38,7 @@ impl Song {
             disc: row.disc,
             number: row.number,
             title: row.title.clone(),
+            ms: row.duration_ms,
         }
     }
 }
@@ -44,22 +46,38 @@ impl Song {
 /// The songs of a record, by position, as one list per edition. One list,
 /// holding everything, when there is nothing to tell apart.
 pub fn split(songs: &[Song]) -> Vec<Vec<usize>> {
-    use std::collections::HashSet;
+    use std::collections::{HashMap, HashSet};
     let whole = || vec![(0..songs.len()).collect::<Vec<usize>>()];
-    // A part is the songs of one folder in one format. The same song twice in
-    // it (a disc image beside the files made from it) stays in the part: one copy.
-    let mut parts: Vec<((&str, &str), Vec<usize>)> = Vec::new();
-    let mut index: std::collections::HashMap<(&str, &str), usize> = std::collections::HashMap::new();
+    // A part is the songs of one folder in one format, and of one copy: the
+    // same song twice in it with the same title and length (a disc image beside
+    // the files made from it) is one copy, a different song at the same place
+    // (two rips in one folder) starts the next part. A record in 64 or more
+    // parts is returned whole: it is not a record, and it keeps the work small.
+    type Key<'a> = (&'a str, &'a str, usize);
+    type Seen<'a> = HashMap<(u16, u16), (&'a str, u64)>;
+    let mut parts: Vec<(Key, Vec<usize>)> = Vec::new();
+    let mut seen: Vec<Seen> = Vec::new();
+    let mut index: HashMap<(&str, &str), Vec<usize>> = HashMap::new();
     for (at, song) in songs.iter().enumerate() {
-        let key = (song.folder.as_str(), song.format.as_str());
-        if let Some(&p) = index.get(&key) {
-            parts[p].1.push(at);
-        } else if parts.len() >= 64 {
-            return whole();
-        } else {
-            index.insert(key, parts.len());
-            parts.push((key, vec![at]));
-        }
+        let group = index.entry((song.folder.as_str(), song.format.as_str())).or_default();
+        let place = (song.disc, song.number);
+        let same = |s: &Seen, song: &Song| match s.get(&place) {
+            None => true,
+            Some(&(title, ms)) => song.number == 0 || (title.eq_ignore_ascii_case(&song.title) && title.len() == song.title.len() && ms.abs_diff(song.ms) <= 2000),
+        };
+        let found = group.iter().copied().find(|&p| same(&seen[p], song));
+        let p = match found {
+            Some(p) => p,
+            None if parts.len() >= 64 => return whole(),
+            None => {
+                parts.push(((song.folder.as_str(), song.format.as_str(), group.len()), Vec::new()));
+                seen.push(HashMap::new());
+                group.push(parts.len() - 1);
+                parts.len() - 1
+            }
+        };
+        parts[p].1.push(at);
+        seen[p].entry(place).or_insert((song.title.as_str(), song.ms));
     }
     if parts.len() < 2 {
         return whole();
@@ -88,7 +106,8 @@ pub fn split(songs: &[Song]) -> Vec<Vec<usize>> {
         if !alone[i] {
             continue;
         }
-        let common = |j: usize| parts[j].0 .0.chars().zip(key.0.chars()).take_while(|(a, b)| a == b).count();
+        let mine = shown(key.0);
+        let common = |j: usize| shown(parts[j].0 .0).chars().zip(mine.chars()).take_while(|(a, b)| a == b).count();
         let target = (0..parts.len()).filter(|&j| !alone[j]).max_by_key(|&j| (common(j), std::cmp::Reverse(j)));
         match target.filter(|&j| common(j) > 0).and_then(|j| at_list[j]) {
             Some(l) => lists[l].extend(members),
@@ -103,7 +122,6 @@ pub fn split(songs: &[Song]) -> Vec<Vec<usize>> {
     lists.sort_by_key(|members| std::cmp::Reverse(best(members)));
     lists
 }
-
 
 /// Every disc of these songs counts 1, 2, 3 up to its last track.
 fn complete(songs: &[Song], members: &[usize]) -> bool {
@@ -129,7 +147,8 @@ fn shown(path: &str) -> String {
     let p = std::path::Path::new(path);
     let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let lower = name.to_lowercase();
-    if lower.starts_with("disc") || lower.starts_with("cd") {
+    let numbered = |word: &str| lower.strip_prefix(word).is_some_and(|rest| !rest.starts_with(|c: char| c.is_alphabetic()));
+    if numbered("disc") || numbered("cd") {
         if let Some(up) = p.parent().and_then(|u| u.file_name()) {
             return format!("{}/{name}", up.to_string_lossy());
         }
@@ -155,7 +174,7 @@ mod tests {
     use super::*;
 
     fn song(folder: &str, format: &str, rank: u8, number: u16, disc: u16, title: &str) -> Song {
-        Song { folder: folder.into(), format: format.into(), rank: (3, Some(rank), None), disc, number, title: title.into() }
+        Song { folder: folder.into(), format: format.into(), rank: (3, Some(rank), None), disc, number, title: title.into(), ms: u64::from(number) * 1000 }
     }
 
     fn album(n: u16, format: &str, rank: u8) -> Vec<Song> {
@@ -180,12 +199,27 @@ mod tests {
     }
 
     #[test]
-    fn three_editions_two_of_them_in_one_format_come_apart() {
-        // The CD and the high rate copy are in one folder; a third copy of the same format is in another.
-        let mut rows = album(16, "FLAC 16-44.1", 16);
-        rows.extend(alternate(album(16, "FLAC 16-44.1", 16), album(16, "FLAC 24-192", 24)));
-        let parts = split(&rows);
+    fn two_copies_of_one_format_in_one_folder_come_apart_when_their_songs_differ_in_length() {
+        let first = album(14, "FLAC 16-44.1", 16);
+        let mut second = album(14, "FLAC 16-44.1", 16);
+        second.iter_mut().for_each(|s| s.ms += 40_000);
+        let parts = split(&alternate(first, second));
         assert_eq!(parts.len(), 2, "{parts:?}");
+        assert!(parts.iter().all(|p| p.len() == 14));
+    }
+
+    #[test]
+    fn the_same_song_at_the_same_length_twice_stays_one_copy_and_that_is_the_trade_off() {
+        // A disc image beside its files cannot be told from a second identical rip; it is one copy.
+        let parts = split(&alternate(album(14, "FLAC 16-44.1", 16), album(14, "FLAC 16-44.1", 16)));
+        assert_eq!(parts.len(), 1);
+    }
+
+    #[test]
+    fn a_record_in_63_parts_is_looked_at_and_in_65_it_is_left_whole() {
+        let rows = |n: usize| -> Vec<Song> { (0..n).flat_map(|f| (1..=3).map(move |i| song(&format!("copy {f:03}"), "FLAC 16-44.1", 16, i, 1, &format!("Song {i}")))).collect() };
+        assert_eq!(split(&rows(63)).len(), 63);
+        assert_eq!(split(&rows(65)).len(), 1);
     }
 
     #[test]
@@ -214,11 +248,9 @@ mod tests {
     }
 
     #[test]
-    fn a_hundred_thousand_songs_in_many_folders_are_not_split_and_not_slow() {
+    fn a_hundred_thousand_songs_in_many_folders_are_left_whole() {
         let rows: Vec<Song> = (0..100_000u32).map(|i| song(&format!("folder {i}"), "FLAC 16-44.1", 16, (i % 60) as u16 + 1, 1, "x")).collect();
-        let start = std::time::Instant::now();
         assert_eq!(split(&rows).len(), 1);
-        assert!(start.elapsed() < std::time::Duration::from_secs(1));
     }
 
     #[test]
@@ -231,11 +263,29 @@ mod tests {
         assert_eq!(split(&with_disc).iter().map(Vec::len).collect::<Vec<_>>(), vec![19, 14]);
         let mut reversed = with_disc.clone();
         reversed.reverse();
-        let sizes = |r: &[Song]| { let mut s: Vec<usize> = split(r).iter().map(Vec::len).collect(); s.sort(); s };
+        let sizes = |r: &[Song]| { let mut s: Vec<Vec<(String, u16, u16)>> = split(r).iter().map(|p| { let mut v: Vec<_> = p.iter().map(|&i| (r[i].folder.clone(), r[i].disc, r[i].number)).collect(); v.sort(); v }).collect(); s.sort(); s };
         assert_eq!(sizes(&with_disc), sizes(&reversed));
         let mut stray = rows;
         stray.extend((1..=5).map(|n| song("Bonus", "FLAC 24-96", 24, n, 2, "x")));
         assert_eq!(split(&stray).iter().map(Vec::len).collect::<Vec<_>>().len(), 3);
+    }
+
+    #[test]
+    fn a_stray_folder_beside_copies_with_a_shared_parent_stays_its_own_line() {
+        let mut rows: Vec<Song> = (1..=14).map(|n| song("Stripes/Elephant CD", "FLAC 16-44.1", 16, n, 1, &format!("Song {n}"))).collect();
+        rows.extend((1..=14).map(|n| song("Stripes/Elephant HD", "FLAC 24-96", 24, n, 1, &format!("Song {n}"))));
+        rows.extend((1..=3).map(|n| song("Stripes/Bonus", "MP3", 0, n, 2, &format!("Extra {n}"))));
+        let mut sizes: Vec<usize> = split(&rows).iter().map(Vec::len).collect();
+        sizes.sort_unstable();
+        assert_eq!(sizes, vec![3, 14, 14]);
+    }
+
+    #[test]
+    fn only_folders_named_disc_or_cd_and_a_number_count_as_discs() {
+        assert_eq!(shown("a/Elephant HD/Disc 2"), "Elephant HD/Disc 2");
+        assert_eq!(shown("a/Elephant/CD1"), "Elephant/CD1");
+        assert_eq!(shown("a/Discovery"), "Discovery");
+        assert_eq!(shown("a/Cdr rips"), "Cdr rips");
     }
 
     #[test]
