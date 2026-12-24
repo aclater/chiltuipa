@@ -13,7 +13,6 @@
 //! pressed `y` to a question that names it; no terminal code here.
 
 use chilpa_api::{settings_schema, Chilpa, RowNotes};
-use chilpa_i18n::{t, t_args};
 use std::fmt;
 
 /// What the page cannot do, in words the person reads.
@@ -28,7 +27,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::NotHere(title) => f.write_str(&t_args("\"{}\" cannot be changed in the terminal; use the desktop window.", &[title])),
+            Error::NotHere(title) => f.write_str(&chilpa_i18n::t_args("\"{}\" cannot be changed in the terminal; use the desktop window.", &[title])),
         }
     }
 }
@@ -96,11 +95,11 @@ impl Entry {
     /// The value as a person reads it.
     pub fn shown(&self) -> String {
         match self.kind {
-            Kind::Toggle => if self.value == "true" { t("On") } else { t("Off") },
+            Kind::Toggle => if self.value == "true" { chilpa_i18n::t("On") } else { chilpa_i18n::t("Off") },
             Kind::Slider => format!("{}%", self.value),
             Kind::Button => String::new(),
-            Kind::Fixed if secret(&self.key, self.kind) => if self.value.is_empty() { t("not set") } else { t("set") },
-            Kind::Fixed if matches!(self.value.as_str(), "true" | "false") => if self.value == "true" { t("On") } else { t("Off") },
+            Kind::Fixed if secret(&self.key, self.kind) => if self.value.is_empty() { chilpa_i18n::t("not set") } else { chilpa_i18n::t("set") },
+            Kind::Fixed if matches!(self.value.as_str(), "true" | "false") => if self.value == "true" { chilpa_i18n::t("On") } else { chilpa_i18n::t("Off") },
             _ => self.values.iter().position(|v| *v == self.value).and_then(|at| self.options.get(at).cloned()).unwrap_or_else(|| self.value.clone()),
         }
     }
@@ -109,21 +108,21 @@ impl Entry {
     pub fn warning(&self) -> Option<String> {
         match self.caution {
             Caution::None => None,
-            Caution::Playback => Some(t("This changes how playback or the output works and can change what you hear.")),
-            Caution::Restart => Some(t("This takes effect the next time the program starts.")),
-            Caution::Wide => Some(t("This changes what the whole program shows or reaches.")),
+            Caution::Playback => Some(chilpa_i18n::t("This changes how playback or the output works and can change what you hear.")),
+            Caution::Restart => Some(chilpa_i18n::t("This takes effect the next time the program starts.")),
+            Caution::Wide => Some(chilpa_i18n::t("This changes what the whole program shows or reaches.")),
         }
     }
 
     /// The keys that act on this row, as a sentence.
     fn how(&self) -> String {
         match self.kind {
-            Kind::Toggle => t("Enter or Right switches it on or off. Left does nothing."),
-            Kind::Choice => t("Enter or Right: next choice. Left: previous choice."),
+            Kind::Toggle => chilpa_i18n::t("Enter or Right switches it on or off. Left does nothing."),
+            Kind::Choice => chilpa_i18n::t("Enter or Right: next choice. Left: previous choice."),
             // The only slider at the pin is a percentage (wallpaper blur), 0 to 100.
-            Kind::Slider => t("Left and Right change it by 5."),
-            Kind::Button => t("Enter asks first, then runs it."),
-            Kind::Fixed => t("This one is shown here and cannot be changed on this page."),
+            Kind::Slider => chilpa_i18n::t("Left and Right change it by 5."),
+            Kind::Button => chilpa_i18n::t("Enter asks first, then runs it."),
+            Kind::Fixed => chilpa_i18n::t("This one is shown here and cannot be changed on this page."),
         }
     }
 
@@ -161,7 +160,7 @@ pub fn read_section(api: &mut Chilpa, id: &str) -> Vec<Entry> {
                 let value = if secret(&row.key, kind) && !row.value.is_empty() { "set".into() } else { row.value.clone() };
                 entries.push(Entry {
                     section: section.id.into(),
-                    place: format!("{} › {}", t(section.label), group),
+                    place: format!("{} › {}", chilpa_i18n::t(section.label), group),
                     group: group.clone(),
                     caution: caution(section.id, &row.key, &row.description),
                     key: row.key,
@@ -298,7 +297,7 @@ impl Model {
         match (input, self.question.take()) {
             (Input::Char('y' | 'Y'), Some((_, request))) => request,
             _ => {
-                self.notice = t("Cancelled. Nothing was changed.");
+                self.notice = chilpa_i18n::t("Cancelled. Nothing was changed.");
                 Request::Nothing
             }
         }
@@ -356,13 +355,13 @@ impl Model {
             Kind::Button if step < 0 => return Request::Nothing,
             Kind::Toggle if step < 0 => return Request::Nothing,
             Kind::Button => {
-                let verb = Some(entry.action.clone()).filter(|a| !a.is_empty()).unwrap_or_else(|| t("Run"));
-                let text = t_args("{} \"{}\"? Press y to run it, any other key to cancel. {}", &[&verb, &title, &entry.description]);
+                let verb = Some(entry.action.clone()).filter(|a| !a.is_empty()).unwrap_or_else(|| chilpa_i18n::t("Run"));
+                let text = chilpa_i18n::t_args("{} \"{}\"? Press y to run it, any other key to cancel. {}", &[&verb, &title, &entry.description]);
                 return self.ask(text, Request::Maintain { key });
             }
             Kind::Toggle => {
                 let value = if entry.value == "true" { "false" } else { "true" };
-                (value.to_string(), if value == "true" { t("On") } else { t("Off") })
+                (value.to_string(), if value == "true" { chilpa_i18n::t("On") } else { chilpa_i18n::t("Off") })
             }
             Kind::Slider => {
                 let at = entry.value.trim().parse::<i32>().unwrap_or(0);
@@ -380,7 +379,7 @@ impl Model {
         match entry.warning() {
             None => request,
             Some(warning) => {
-                let text = t_args("Change \"{}\" to \"{}\"? Press y to change it, any other key to leave it. {}", &[&title, &said, &warning]);
+                let text = chilpa_i18n::t_args("Change \"{}\" to \"{}\"? Press y to change it, any other key to leave it. {}", &[&title, &said, &warning]);
                 self.ask(text, request)
             }
         }
@@ -407,10 +406,10 @@ impl Model {
                 cursor_line = Some(all.len());
             }
             let marks = match (e.caution, e.kind) {
-                (_, Kind::Fixed) => t("fixed"),
-                (Caution::Playback, _) => t("playback"),
-                (Caution::Restart, _) => t("restart"),
-                (_, Kind::Button) => t("button"),
+                (_, Kind::Fixed) => chilpa_i18n::t("fixed"),
+                (Caution::Playback, _) => chilpa_i18n::t("playback"),
+                (Caution::Restart, _) => chilpa_i18n::t("restart"),
+                (_, Kind::Button) => chilpa_i18n::t("button"),
                 _ => String::new(),
             };
             all.push(Line::Row { selected: at == self.cursor, title: e.title.clone(), value: e.shown(), marks });
@@ -436,25 +435,25 @@ mod tests;
 
 /// The page's name in the header.
 pub fn title() -> String {
-    t("Settings")
+    chilpa_i18n::t("Settings")
 }
 
 /// What the list says when a search finds nothing.
 pub fn nothing_found() -> String {
-    t("No setting matches.")
+    chilpa_i18n::t("No setting matches.")
 }
 
 /// What the header says when no search is typed.
 pub fn hint() -> String {
-    t("/ searches, Enter changes, Esc closes")
+    chilpa_i18n::t("/ searches, Enter changes, Esc closes")
 }
 
 /// The line under the list after a change was carried out: `now` is the setting read back (its value and as shown), `refused` that the facade would not take it.
 pub fn saved_notice(title: &str, asked: &str, refused: bool, now: Option<(&str, &str)>) -> String {
     match now {
         _ if refused => Error::NotHere(title.to_string()).to_string(),
-        Some((read, _)) if read == asked => t_args("Changed \"{}\".", &[title]),
-        Some((_, shown)) => t_args("Not saved: \"{}\" is still \"{}\".", &[title, shown]),
-        None => t_args("Not saved: \"{}\".", &[title]),
+        Some((read, _)) if read == asked => chilpa_i18n::t_args("Changed \"{}\".", &[title]),
+        Some((_, shown)) => chilpa_i18n::t_args("Not saved: \"{}\" is still \"{}\".", &[title, shown]),
+        None => chilpa_i18n::t_args("Not saved: \"{}\".", &[title]),
     }
 }

@@ -14,7 +14,6 @@
 //! every text read from the document is stripped of control and format
 //! characters and cut to a size, so it cannot hide or flood the question.
 
-use chilpa_i18n::{t, t_args};
 use serde_json::Value;
 use std::time::{Duration, Instant};
 use unicode_width::UnicodeWidthChar;
@@ -91,7 +90,7 @@ fn words(v: &Value) -> (Vec<String>, bool) {
         })
         .collect();
     if all.len() > MAX_PERMISSIONS {
-        out.push(t_args("(+{} more not shown)", &[&(all.len() - MAX_PERMISSIONS).to_string()]));
+        out.push(chilpa_i18n::t_args("(+{} more not shown)", &[&(all.len() - MAX_PERMISSIONS).to_string()]));
     }
     (out, whole)
 }
@@ -121,6 +120,11 @@ pub fn read(json: &str) -> Result<Snapshot, Error> {
         (clean(id, 120), permissions, text(&a["revision"], 128), whole)
     });
     Ok(Snapshot { items, approval, error: text(&doc["error"], MAX_TEXT) })
+}
+
+/// Whether the plugin centre's document about updates says that they are made automatically; anything unreadable is a no.
+pub fn automatic(json: &str) -> bool {
+    serde_json::from_str::<Value>(json).is_ok_and(|doc| doc["automatic"] == true)
 }
 
 /// A key of the page, independent of the terminal.
@@ -196,6 +200,8 @@ pub struct Model {
     expect: Option<Expect>,
     /// What the last step or the facade said; shown under the list.
     pub notice: String,
+    /// Whether the plugin centre updates plugins by itself, which it then also does in this program; said beside the count.
+    pub automatic: bool,
     seen_error: String,
     room: usize,
     /// First line of the question's body on screen, whether its last line was seen, and since when it is drawn.
@@ -217,6 +223,7 @@ impl Model {
             step: Step::List,
             expect: None,
             notice: String::new(),
+            automatic: false,
             seen_error: String::new(),
             room: 10,
             offset: 0,
@@ -289,14 +296,14 @@ impl Model {
             if done {
                 let name = self.name_of(id);
                 self.notice = match expect {
-                    Expect::On(_) => t_args("{} is on.", &[&name]),
-                    Expect::Off(_) => t_args("{} is off.", &[&name]),
-                    Expect::Gone(_) => t("The plugin was removed."),
+                    Expect::On(_) => chilpa_i18n::t_args("{} is on.", &[&name]),
+                    Expect::Off(_) => chilpa_i18n::t_args("{} is off.", &[&name]),
+                    Expect::Gone(_) => chilpa_i18n::t("The plugin was removed."),
                 };
                 self.expect = None;
             }
         } else if keep.is_some() && at.is_none() {
-            self.notice = t("The plugin you were on is gone.");
+            self.notice = chilpa_i18n::t("The plugin you were on is gone.");
         }
         if keep.is_some() && at.is_none() {
             self.step = Step::List;
@@ -323,7 +330,7 @@ impl Model {
         if let Step::Reviewing(_, since) = &self.step {
             if since.elapsed() > REVIEW_WAIT {
                 self.step = Step::List;
-                self.notice = t("Chilpa did not answer. The plugin stays off.");
+                self.notice = chilpa_i18n::t("Chilpa did not answer. The plugin stays off.");
                 return true;
             }
         }
@@ -357,17 +364,17 @@ impl Model {
         match self.step.clone() {
             Step::Allow { id, revision, complete, .. } => {
                 match input {
-                    Input::Yes if !complete => self.notice = t("Chilpa lists more than can be shown. The plugin stays off."),
+                    Input::Yes if !complete => self.notice = chilpa_i18n::t("Chilpa lists more than can be shown. The plugin stays off."),
                     Input::Yes if self.armed() => {
                         self.step = Step::List;
                         self.expect = Some(Expect::On(id.clone()));
-                        self.notice = t("Waiting for Chilpa to turn the plugin on.");
+                        self.notice = chilpa_i18n::t("Waiting for Chilpa to turn the plugin on.");
                         return Request::Enable { id, revision };
                     }
-                    Input::Yes => self.notice = t("Read all of what it asks first: Down scrolls."),
+                    Input::Yes => self.notice = chilpa_i18n::t("Read all of what it asks first: Down scrolls."),
                     Input::No | Input::Esc => {
                         self.step = Step::List;
-                        self.notice = t("The plugin stays off.");
+                        self.notice = chilpa_i18n::t("The plugin stays off.");
                     }
                     other => self.scroll(other),
                 }
@@ -378,13 +385,13 @@ impl Model {
                     Input::Yes if self.armed() => {
                         self.step = Step::List;
                         self.expect = Some(Expect::Gone(id.clone()));
-                        self.notice = t("Waiting for Chilpa to remove the plugin.");
+                        self.notice = chilpa_i18n::t("Waiting for Chilpa to remove the plugin.");
                         return Request::Uninstall(id);
                     }
-                    Input::Yes => self.notice = t("Read the question first."),
+                    Input::Yes => self.notice = chilpa_i18n::t("Read the question first."),
                     Input::No | Input::Esc => {
                         self.step = Step::List;
-                        self.notice = t("The plugin stays.");
+                        self.notice = chilpa_i18n::t("The plugin stays.");
                     }
                     _ => {}
                 }
@@ -393,7 +400,7 @@ impl Model {
             Step::Reviewing(..) => {
                 if matches!(input, Input::Esc | Input::No) {
                     self.step = Step::List;
-                    self.notice = t("The plugin stays off.");
+                    self.notice = chilpa_i18n::t("The plugin stays off.");
                 }
                 return Request::Nothing;
             }
@@ -416,10 +423,10 @@ impl Model {
                 let Some(item) = self.current().cloned() else { return Request::Nothing };
                 if item.enabled {
                     self.expect = Some(Expect::Off(item.id.clone()));
-                    self.notice = t("Waiting for Chilpa to turn the plugin off.");
+                    self.notice = chilpa_i18n::t("Waiting for Chilpa to turn the plugin off.");
                     return Request::Disable(item.id);
                 }
-                self.notice = t("Asking Chilpa what the plugin may do.");
+                self.notice = chilpa_i18n::t("Asking Chilpa what the plugin may do.");
                 self.step = Step::Reviewing(item.id.clone(), Instant::now());
                 return Request::Review(item.id);
             }
@@ -437,18 +444,19 @@ impl Model {
     /// The first line of the page: how many plugins and how many are on.
     pub fn summary(&self) -> String {
         let on = self.items.iter().filter(|i| i.enabled).count().to_string();
-        t_args("{} installed, {} on", &[&self.count().to_string(), &on])
+        let count = chilpa_i18n::t_args("{} installed, {} on", &[&self.count().to_string(), &on]);
+        if self.automatic { format!("{count} · {}", chilpa_i18n::t("Automatic updates are on, here too")) } else { count }
     }
 
     /// The question in `width` columns and `height` rows, when one is open and its permissions are known. Calling it is drawing it: it records how far the listener has read and since when.
     pub fn question(&mut self, width: usize, height: usize) -> Option<Question> {
         let (head, body, foot) = match &self.step {
             Step::Allow { id, name, permissions, .. } => (
-                t_args("Turn on \"{}\" ({})? It asks to be allowed to:", &[name, id]),
-                if permissions.is_empty() { vec![t("nothing")] } else { permissions.clone() },
+                chilpa_i18n::t_args("Turn on \"{}\" ({})? It asks to be allowed to:", &[name, id]),
+                if permissions.is_empty() { vec![chilpa_i18n::t("nothing")] } else { permissions.clone() },
                 true,
             ),
-            Step::ConfirmRemove { id, name } => (t_args("Remove \"{}\" ({})?", &[name, id]), vec![], false),
+            Step::ConfirmRemove { id, name } => (chilpa_i18n::t_args("Remove \"{}\" ({})?", &[name, id]), vec![], false),
             _ => return None,
         };
         let width = width.max(8);
@@ -463,7 +471,7 @@ impl Model {
             // No room for the head, one line of what it asks and the keys: nothing can be read, so nothing can be allowed.
             self.seen_last = false;
             self.drawn_since = None;
-            return Some(Question { head, body: vec![], foot: t("The window is too small to ask. Make it larger.") });
+            return Some(Question { head, body: vec![], foot: chilpa_i18n::t("The window is too small to ask. Make it larger.") });
         }
         let room = height - head.len() - 1;
         self.room = room;
@@ -472,11 +480,11 @@ impl Model {
         self.seen_last = start + room >= body.len();
         self.drawn_since.get_or_insert_with(Instant::now);
         let foot = if !self.seen_last {
-            t("More below: Down scrolls. y and n wait until you have read it all.")
+            chilpa_i18n::t("More below: Down scrolls. y and n wait until you have read it all.")
         } else if foot {
-            t("Allow this and turn it on? y yes, n no")
+            chilpa_i18n::t("Allow this and turn it on? y yes, n no")
         } else {
-            t("y yes, n no")
+            chilpa_i18n::t("y yes, n no")
         };
         Some(Question { head, body: body[start..(start + room).min(body.len())].to_vec(), foot })
     }
@@ -487,14 +495,14 @@ impl Model {
         let mut all = Vec::new();
         let mut at = None;
         if self.items.is_empty() {
-            all.push(Line::Note(t("No plugin is installed.")));
+            all.push(Line::Note(chilpa_i18n::t("No plugin is installed.")));
         }
         for (n, item) in self.items.iter().enumerate() {
             let selected = self.cursor == Some(n);
             if selected {
                 at = Some(all.len());
             }
-            let marks = if item.enabled { t("on") } else { t("off") };
+            let marks = if item.enabled { chilpa_i18n::t("on") } else { chilpa_i18n::t("off") };
             let mut row = format!("{} {}", item.name, item.version);
             if !item.problem.is_empty() {
                 row = format!("{row} · {}", item.problem);
@@ -504,9 +512,9 @@ impl Model {
                 if !item.description.is_empty() {
                     all.push(Line::Note(item.description.clone()));
                 }
-                all.push(Line::Heading(t("It asks to be allowed to:")));
+                all.push(Line::Heading(chilpa_i18n::t("It asks to be allowed to:")));
                 if item.permissions.is_empty() {
-                    all.push(Line::Note(t("nothing")));
+                    all.push(Line::Note(chilpa_i18n::t("nothing")));
                 }
                 all.extend(item.permissions.iter().map(|p| Line::Note(p.clone())));
             }

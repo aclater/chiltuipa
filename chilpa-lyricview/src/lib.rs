@@ -141,7 +141,6 @@ fn clock(ms: u64) -> String {
 
 /// The page as rows. `current` is the index of the sung line, negative while none is.
 pub fn rows(page: &Page, current: i32) -> Rows {
-    let t = chilpa_i18n::t;
     let mut out = Rows::default();
     let note = |out: &mut Rows, key: String, said: &str| {
         if !said.trim().is_empty() {
@@ -149,22 +148,22 @@ pub fn rows(page: &Page, current: i32) -> Rows {
         }
     };
     match page.status {
-        Status::Idle => out.rows.push((t("Lyrics"), t("Nothing is playing"))),
-        Status::Searching => out.rows.push((t("Lyrics"), t("Searching"))),
-        Status::Failed => out.rows.push((t("Lyrics"), t("The search failed"))),
-        Status::None => out.rows.push((t("Lyrics"), t("No lyrics"))),
+        Status::Idle => out.rows.push((chilpa_i18n::t("Lyrics"), chilpa_i18n::t("Nothing is playing"))),
+        Status::Searching => out.rows.push((chilpa_i18n::t("Lyrics"), chilpa_i18n::t("Searching"))),
+        Status::Failed => out.rows.push((chilpa_i18n::t("Lyrics"), chilpa_i18n::t("The search failed"))),
+        Status::None => out.rows.push((chilpa_i18n::t("Lyrics"), chilpa_i18n::t("No lyrics"))),
         Status::Found => {
-            note(&mut out, t("Source"), &page.source);
-            let kind = if page.synced { t("Follows the music") } else { t("Does not follow the music") };
-            out.rows.push((t("Timing"), kind));
+            note(&mut out, chilpa_i18n::t("Source"), &page.source);
+            let kind = if page.synced { chilpa_i18n::t("Follows the music") } else { chilpa_i18n::t("Does not follow the music") };
+            out.rows.push((chilpa_i18n::t("Timing"), kind));
         }
     }
-    note(&mut out, t("Notice"), &page.notice);
+    note(&mut out, chilpa_i18n::t("Notice"), &page.notice);
     if page.status != Status::Found {
         return out;
     }
     if page.lines.is_empty() {
-        out.rows.push((t("Lyrics"), t("These lyrics have no words")));
+        out.rows.push((chilpa_i18n::t("Lyrics"), chilpa_i18n::t("These lyrics have no words")));
         return out;
     }
     let head = out.rows.len();

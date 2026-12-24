@@ -187,7 +187,7 @@ impl App {
         };
         let (prev, next) = around(self.queue_items(), at);
         if self.api.listen_row_action(&key, "move", &target) {
-            self.notice = self.api.t(if up { "Move up" } else { "Move down" });
+            self.notice = if up { self.api.t("Move up") } else { self.api.t("Move down") };
             self.queue_reread(&key, at);
             self.remember(Edit { key, gone: String::new(), path, prev, next, after: Vec::new() });
         } else {

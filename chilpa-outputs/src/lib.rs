@@ -11,7 +11,6 @@
 //! `None` only when no stack offers an output; moving it never selects.
 
 use chilpa_api::Chilpa;
-use chilpa_i18n::{t, t_args};
 
 /// One output of a stack.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -126,8 +125,8 @@ impl Model {
         self.cursor = at.or(fallback);
         if keep.is_some() && at.is_none() {
             self.notice = match self.current() {
-                Some(item) => t_args("The output you were on is gone; the cursor is now on \"{}\".", &[&item.label]),
-                None => t("The output you were on is gone."),
+                Some(item) => chilpa_i18n::t_args("The output you were on is gone; the cursor is now on \"{}\".", &[&item.label]),
+                None => chilpa_i18n::t("The output you were on is gone."),
             };
         }
     }
@@ -140,7 +139,7 @@ impl Model {
                 return Request::Close;
             }
             if input == Input::Enter {
-                self.notice = t("There is no output to use.");
+                self.notice = chilpa_i18n::t("There is no output to use.");
             }
             return Request::Nothing;
         };
@@ -159,7 +158,7 @@ impl Model {
 
     /// The first line of the page: what is in use, as `output_route` says.
     pub fn summary(&self) -> String {
-        t_args("In use: {} · {}", &[&self.route.0, &self.route.1])
+        chilpa_i18n::t_args("In use: {} · {}", &[&self.route.0, &self.route.1])
     }
 
     /// The lines that fit in `height`, and the index of the cursor row among them.
@@ -169,20 +168,20 @@ impl Model {
         let mut seen = 0;
         let mut at = None;
         for g in &self.groups {
-            let state = if g.present { t_args("{}: {}", &[&t("Chilpa says"), &g.fidelity]) } else { t_args("not here: {}", &[&g.missing]) };
+            let state = if g.present { chilpa_i18n::t_args("{}: {}", &[&chilpa_i18n::t("Chilpa says"), &g.fidelity]) } else { chilpa_i18n::t_args("not here: {}", &[&g.missing]) };
             all.push(Line::Heading(format!("{} ({state})", g.label)));
             if !g.caveat.is_empty() {
                 all.push(Line::Note(g.caveat.clone()));
             }
             if g.present && g.outputs.is_empty() {
-                all.push(Line::Note(t("nothing is plugged into this stack")));
+                all.push(Line::Note(chilpa_i18n::t("nothing is plugged into this stack")));
             }
             for item in &g.outputs {
                 let selected = self.cursor == Some(seen);
                 if selected {
                     at = Some(all.len());
                 }
-                let marks = if item.id == self.chosen { t("in use") } else { String::new() };
+                let marks = if item.id == self.chosen { chilpa_i18n::t("in use") } else { String::new() };
                 let text = if item.detail.is_empty() { item.label.clone() } else { format!("{} · {}", item.label, item.detail) };
                 all.push(Line::Row { selected, text: format!("{text} [{}]", item.fidelity), marks });
                 seen += 1;

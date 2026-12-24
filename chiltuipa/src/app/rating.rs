@@ -190,7 +190,7 @@ impl App {
 
     /// Says a track was marked or unmarked as a favorite.
     pub(super) fn say_favorite(&mut self, title: &str, on: bool) {
-        self.notice = format!("{}: {title}", self.api.t(if on { "Favorite" } else { "Not a favorite" }));
+        self.notice = format!("{}: {title}", if on { self.api.t("Favorite") } else { self.api.t("Not a favorite") });
     }
 
     /// The favorite key for what plays, with the answer said.
