@@ -62,10 +62,13 @@ pub fn split(songs: &[Song]) -> Vec<Vec<usize>> {
     if parts.len() < 2 {
         return whole();
     }
+    // The order the library hands the songs over must not decide anything.
+    parts.sort_by(|a, b| a.0.cmp(&b.0));
     let places: Vec<HashSet<(u16, u16)>> = parts.iter().map(|(_, m)| m.iter().filter(|&&i| songs[i].number > 0).map(|&i| (songs[i].disc, songs[i].number)).collect()).collect();
     // Parts that share no disc and track with any other are the discs of a set
-    // in folders or rates of their own: they join the part whose folder name
-    // they most resemble, among those that lack their discs.
+    // in folders or rates of their own: they join the copy whose folder name
+    // begins most like theirs (the first by folder name on a tie). One that has
+    // no beginning in common with any copy stays a line of its own.
     let alone: Vec<bool> = (0..parts.len()).map(|i| (0..parts.len()).all(|j| i == j || places[i].is_disjoint(&places[j]))).collect();
     let mut lists: Vec<Vec<usize>> = Vec::new();
     let mut at_list: Vec<Option<usize>> = vec![None; parts.len()];
@@ -85,9 +88,9 @@ pub fn split(songs: &[Song]) -> Vec<Vec<usize>> {
         }
         let common = |j: usize| parts[j].0 .0.chars().zip(key.0.chars()).take_while(|(a, b)| a == b).count();
         let target = (0..parts.len()).filter(|&j| !alone[j]).max_by_key(|&j| (common(j), std::cmp::Reverse(j)));
-        match target.and_then(|j| at_list[j]) {
+        match target.filter(|&j| common(j) > 0).and_then(|j| at_list[j]) {
             Some(l) => lists[l].extend(members),
-            None => return whole(),
+            None => lists.push(members.clone()),
         }
     }
     if !lists.iter().all(|members| complete(songs, members)) {
@@ -201,6 +204,23 @@ mod tests {
         let start = std::time::Instant::now();
         assert_eq!(split(&rows).len(), 1);
         assert!(start.elapsed() < std::time::Duration::from_secs(1));
+    }
+
+    #[test]
+    fn a_part_with_nothing_in_common_stays_its_own_line_and_the_order_decides_nothing() {
+        let mut rows: Vec<Song> = (1..=14).map(|n| song("Elephant CD", "FLAC 16-44.1", 16, n, 1, &format!("Song {n}"))).collect();
+        rows.extend((1..=14).map(|n| song("Elephant HD", "FLAC 24-96", 24, n, 1, &format!("Song {n}"))));
+        // A disc 2 whose folder is named like the HD copy joins it; one named otherwise is a line of its own.
+        let mut with_disc = rows.clone();
+        with_disc.extend((1..=5).map(|n| song("Elephant HD disc 2", "FLAC 24-96", 24, n, 2, "x")));
+        assert_eq!(split(&with_disc).iter().map(Vec::len).collect::<Vec<_>>(), vec![19, 14]);
+        let mut reversed = with_disc.clone();
+        reversed.reverse();
+        let sizes = |r: &[Song]| { let mut s: Vec<usize> = split(r).iter().map(Vec::len).collect(); s.sort(); s };
+        assert_eq!(sizes(&with_disc), sizes(&reversed));
+        let mut stray = rows;
+        stray.extend((1..=5).map(|n| song("Bonus", "FLAC 24-96", 24, n, 2, "x")));
+        assert_eq!(split(&stray).iter().map(Vec::len).collect::<Vec<_>>().len(), 3);
     }
 
     #[test]
