@@ -13,7 +13,7 @@ shopt -s nullglob
 # '://' (no URL), no '@', no owner/repo#N and no #N.
 sanitize() {
   tr -cd '\11\12\40-\176' |
-    sed -E 's/`/'"'"'/g; s/</(lt)/g; s/@/(at)/g; s#://#[:]//#g; s/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#[0-9]+/(reference removed)/g; s/#([0-9])/# \1/g'
+    sed -E 's/`/'"'"'/g; s/</(lt)/g; s/@/(at)/g; s#://#[:]//#g; s/www\./www[.]/g; s/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#[0-9]+/(reference removed)/g; s/#([0-9])/# \1/g'
 }
 
 # Value of KEY from a result file, only if it matches the pattern; empty otherwise.

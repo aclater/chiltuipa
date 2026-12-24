@@ -29,6 +29,7 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  # Runs Chilpa's code: no secrets, contents: read only, no cache and no id-token here, ever.
   variant:
     name: ${{ matrix.variant }}
     runs-on: ubuntu-24.04
@@ -82,57 +83,19 @@ jobs:
       contents: read
       issues: write  # open or comment on the issue of a broken variant
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           pattern: result-*
           path: result
           merge-multiple: true
+      # Chilpa's code ran in the jobs above and may have written anything into result/. The
+      # script reads it as data only (nothing is sourced or executed) and checks every value.
       - name: Open or update the issues
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          shopt -s nullglob
-          gh label create chilpa-watch --description "A newer Chilpa breaks the build" --color FBCA04 2>/dev/null || true
-          for envfile in result/*.env; do
-            variant=$(basename "$envfile" .env)
-            # shellcheck disable=SC1090
-            . "$envfile"
-            echo "$variant: $TAG $REV $STATUS"
-            [ "$STATUS" = fail ] || continue
-            # The log goes into a text issue: no @-mentions and no owner/repo#N references.
-            log=$(sed -E 's/@/(at)/g; s/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#[0-9]+/(reference removed)/g' "result/$variant.log" | tail -c 6000)
-            fence='```'
-            title="Chilpa ${TAG} (${REV}) breaks the build"
-            body=$(printf 'chiltuipa does not build or pass its tests against Chilpa %s (%s, revision %s; pinned here: %s).\n\nRun: %s\n\n%s\n%s\n%s\n' "$variant" "$TAG" "$REV" "$PINNED" "$RUN_URL" "$fence" "$log" "$fence")
-            n=$(gh issue list --label chilpa-watch --state open --search "${REV} in:title" --json number --jq '.[0].number // empty')
-            if [ -n "$n" ]; then
-              gh issue comment "$n" --body "$body"
-            else
-              gh issue create --title "$title" --label chilpa-watch --body "$body"
-            fi
-          done
-      - name: Roadmap entries of Chilpa (control API, hive mode)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          [ -s result/roadmap.state ] || { echo "no roadmap state this run"; exit 0; }
-          # No @-mentions and no owner/repo#N references in text we post.
-          state=$(sed -E 's/@/(at)/g; s/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#[0-9]+/(reference removed)/g' result/roadmap.state)
-          hash=$(printf '%s' "$state" | sha256sum | cut -c1-16)
-          title="Chilpa roadmap: control API and hive mode"
-          fence='```'
-          body=$(printf 'State of the two roadmap entries and of the docs pages about them in Chilpa main:\n\n%s\n%s\n%s\n\nRun: %s\n\n<!-- roadmap-state:%s -->\n' "$fence" "$state" "$fence" "$RUN_URL" "$hash")
-          n=$(gh issue list --label chilpa-watch --state all --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
-          if [ -z "$n" ]; then
-            gh issue create --title "$title" --label chilpa-watch --body "$(printf 'First state seen. Later changes are added as comments.\n\n%s' "$body")"
-            exit 0
-          fi
-          last=$(gh issue view "$n" --json body,comments --jq '[.body, (.comments[].body)] | map(capture("roadmap-state:(?<h>[0-9a-f]+)").h? // empty) | last // empty')
-          echo "last seen $last, now $hash"
-          if [ "$last" != "$hash" ]; then
-            gh issue comment "$n" --body "$(printf 'The state changed.\n\n%s' "$body")"
-          fi
+        run: .github/scripts/chilpa-watch-report.sh
