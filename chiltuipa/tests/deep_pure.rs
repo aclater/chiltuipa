@@ -3,9 +3,8 @@
 //! file, the sizes of pictures and the grouping of editions.
 //!
 //! Everything here goes through public functions only, so the modules behind
-//! them can be split without touching this file. It also runs under Miri
-//! (nightly.yml), with fewer and smaller cases (`cfg(miri)`), so it holds no
-//! file, thread or facade; those are in deep_app.rs.
+//! them can be split without touching this file. It holds no file, thread or facade (those are in deep_app.rs), so
+//! it can also run under Miri with the smaller cases of `cfg(miri)`; no Miri job runs it yet.
 //!
 //! The case count is proptest's own: 256 by default, `PROPTEST_CASES` for the
 //! nightly run.
@@ -25,7 +24,6 @@ fn config() -> ProptestConfig {
     ProptestConfig {
         // Miri interprets every operation and reads no file.
         cases: if cfg!(miri) { 4 } else { ProptestConfig::default().cases },
-        failure_persistence: None,
         ..ProptestConfig::default()
     }
 }
@@ -165,12 +163,14 @@ proptest! {
 
     #[test]
     fn a_shortcut_as_shown_never_panics_whatever_it_says(shown in hostile_text()) {
-        let _ = plain_terminal_sends(&shown);
+        let sends = plain_terminal_sends(&shown);
+        prop_assert!(sends || shown.starts_with("Ctrl + "), "{shown:?} is plain unless it is a Ctrl shortcut");
     }
 
     #[test]
     fn a_shortcut_with_a_prefix_never_panics(prefix in proptest::sample::select(vec!["Ctrl + ", "Ctrl + Shift + ", "Ctrl + Alt + ", "Alt + ", ""]), rest in hostile_text()) {
-        let _ = plain_terminal_sends(&format!("{prefix}{rest}"));
+        let sends = plain_terminal_sends(&format!("{prefix}{rest}"));
+        prop_assert!(sends || prefix.starts_with("Ctrl + "), "{prefix:?}{rest:?}");
     }
 
     // --- what the terminal answers ----------------------------------------
@@ -193,13 +193,21 @@ proptest! {
         ]), 0..24),
     ) {
         let said = pieces.concat();
-        let _ = term::read_terminal_answers(said.as_bytes());
+        let (_, _, cell) = term::read_terminal_answers(said.as_bytes());
+        if let Some((width, height)) = cell {
+            prop_assert!(width > 2 && height > 4, "{said:?} gave a cell of {width}x{height}");
+        }
     }
 
     #[test]
     fn a_terminal_name_of_any_kind_gets_shapes_and_an_art_choice_never_a_panic(name in hostile_text()) {
-        let _ = term::shapes(&name);
-        let _ = term::Wanted::named(&name);
+        let shapes = term::shapes(&name);
+        if name.starts_with("ghostty") {
+            prop_assert_eq!(shapes, Shapes::Octants);
+        }
+        let wanted = term::Wanted::named(&name);
+        let known = ["auto", "kitty", "iterm", "sixel", "cells", "off"].contains(&name.as_str());
+        prop_assert_eq!(wanted.is_some(), known, "{:?}", name);
     }
 
     // --- the config file --------------------------------------------------
@@ -347,7 +355,8 @@ proptest! {
 
     #[test]
     fn the_folder_of_any_path_is_found_without_a_panic(path in hostile_text()) {
-        let _ = editions::folder(&path);
+        let folder = editions::folder(&path);
+        prop_assert!(folder.is_empty() || path.contains(&folder), "{folder:?} is not in {path:?}");
     }
 }
 
@@ -370,9 +379,28 @@ fn song() -> impl Strategy<Value = Song> {
         proptest::sample::select(vec!["Elephant", "Elephant (2)", "", "Box"]),
         proptest::sample::select(vec!["FLAC 16-44.1", "FLAC 24-96", "MP3", ""]),
         (any::<i32>(), any::<Option<u8>>(), any::<Option<u32>>()),
+        proptest::sample::select(vec![0u64, 1000, 2500, 240_000]),
         0u16..3,
         prop_oneof![8 => 0u16..8, 1 => any::<u16>()],
         proptest::sample::select(vec!["Song 1", "song 1", "Song 2", "", "Bonus", "SONG 3"]),
     )
-        .prop_map(|(folder, format, rank, disc, number, title)| Song { folder: folder.into(), format: format.into(), rank, disc, number, title: title.into() })
+        .prop_map(|(folder, format, rank, ms, disc, number, title)| Song { folder: folder.into(), format: format.into(), rank, disc, number, title: title.into(), ms })
+}
+
+// The two known faults, pinned with the exact input that shows each, so that
+// they can be replayed without a random run. Ignored until fixed; deep.yml
+// checks that they still fail.
+
+#[test]
+#[ignore = "fault: bidirectional controls are not dropped by ui::fit (PR description, fault 1)"]
+fn pinned_fit_drops_a_right_to_left_override() {
+    let out = ui::fit("a\u{202e}b", 3);
+    assert!(!out.contains('\u{202e}'), "{out:?}");
+}
+
+#[test]
+#[ignore = "fault: ui::fit counts characters, not graphemes (PR description, fault 2)"]
+fn pinned_fit_counts_an_emoji_presentation_sequence_as_two_columns() {
+    let out = ui::fit("\u{2764}\u{fe0f}", 2);
+    assert!(out.width() <= 2, "{out:?} is {} columns", out.width());
 }

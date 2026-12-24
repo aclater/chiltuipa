@@ -9,8 +9,14 @@
 use proptest::prelude::*;
 use std::process::{Command, Stdio};
 
+/// A home of its own for each run, so that tests in parallel do not meet, removed when it is done.
+fn home_of(kind: &str) -> std::path::PathBuf {
+    static NUMBER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    std::env::temp_dir().join(format!("chiltuipa-{kind}-{}-{}", std::process::id(), NUMBER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)))
+}
+
 fn run(args: &[String]) -> (Option<i32>, String, String) {
-    let home = std::env::temp_dir().join(format!("chiltuipa-cli-{}", std::process::id()));
+    let home = home_of("cli");
     std::fs::create_dir_all(&home).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_chiltuipa"))
         .args(args)
@@ -22,6 +28,7 @@ fn run(args: &[String]) -> (Option<i32>, String, String) {
         .stdin(Stdio::null())
         .output()
         .expect("the program starts");
+    let _ = std::fs::remove_dir_all(&home);
     (out.status.code(), String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
@@ -37,7 +44,7 @@ fn word() -> impl Strategy<Value = String> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: cases(24), failure_persistence: None, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: cases(24), ..ProptestConfig::default() })]
 
     #[test]
     fn any_arguments_end_in_an_answer(args in proptest::collection::vec(word(), 0..6)) {
@@ -75,7 +82,7 @@ fn an_option_that_does_not_exist_is_named_and_refused() {
 #[test]
 fn an_argument_that_is_not_utf8_is_refused_and_not_a_panic() {
     use std::os::unix::ffi::OsStrExt;
-    let home = std::env::temp_dir().join(format!("chiltuipa-cli-bytes-{}", std::process::id()));
+    let home = home_of("cli-bytes");
     std::fs::create_dir_all(&home).unwrap();
     for bytes in [&b"\xff\xfe"[..], b"--art\xff", b"--log"] {
         let out = Command::new(env!("CARGO_BIN_EXE_chiltuipa"))
@@ -89,6 +96,7 @@ fn an_argument_that_is_not_utf8_is_refused_and_not_a_panic() {
             .unwrap();
         assert_eq!(out.status.code(), Some(2), "{bytes:?}: {}", String::from_utf8_lossy(&out.stderr));
     }
+    let _ = std::fs::remove_dir_all(&home);
 }
 
 /// A process a case: `default` normally, and a 100th of `PROPTEST_CASES` when that is more.
