@@ -15,6 +15,8 @@ All notable changes are documented here. The format follows
 
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.
+- `chilpa-home`: the data of the home page (sections as Chilpa keeps them, rows as plain cards, view
+  for each page); core crate, no terminal part yet (part of #40).
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
 - Playing from streaming plugins such as Qobuz and Spotify (#33); on the main branch, not yet in a release.
 

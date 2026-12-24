@@ -22,6 +22,14 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | `editions.rs` | Tells apart editions of one record that sit in the same folder (by format and a repeated track number), so a list does not play songs twice. |
 | `config.rs` | The program's own settings, `key = value` a line, in its own folder. |
 
+## Other crates
+
+| Crate | What it does |
+| --- | --- |
+| `chilpa-home` | The data of the home page: sections, their order and size as Chilpa keeps them (`ui.home.sections`), what to ask `chilpa-api` for each, the rows as plain cards, the view for each page and the first page. No terminal code; depends on `serde_json` only; [README](../chilpa-home/README.md). It carries no user-visible text (titles are msgids Chilpa already holds), so no `.po` msgid comes with it. |
+
+A core crate is copied into Chilpa by `setup.sh` and added to the workspace and to `tools/lint/arquitectura` by the patch in `patches/`.
+
 ## Invariants
 
 1. **Tag text does not steer the terminal.** Titles, artists, album names and file names are cut
