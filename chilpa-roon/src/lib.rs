@@ -6,6 +6,7 @@
 //! with plain bytes, and keeps it free of the frontend so Chilpa can take it as it is.
 pub mod error;
 pub mod message;
+pub mod registry;
 
 pub use error::{Error, Result};
 pub use message::{encode, parse, Body, Limits, Message, Verb};
