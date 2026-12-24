@@ -1,6 +1,6 @@
 # chilpa-remote
 
-The control protocol of the player process ([#38](https://github.com/aclater/chiltuipa/issues/38)):
+The control protocol of the player process ([#38](https://github.com/chiltuipa/chiltuipa/issues/38)):
 the messages a window and a player send each other, how they are cut into frames, the limits on
 what a peer may send and the rule for which versions work together. Pure data and bytes: no
 terminal, no Chilpa and no sockets (a Unix socket transport and the state model come in later

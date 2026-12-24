@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "q", "qa", "quit", "tabclose"];
+const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "mouse off", "mouse on", "q", "qa", "quit", "tabclose"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -140,6 +140,7 @@ impl App {
                 (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
+                (":mouse on | off".to_string(), "Read the mouse, or leave it to the terminal (to select text)".to_string()),
             ]);
             self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0 });
             return;
@@ -170,11 +171,11 @@ impl App {
             "keyline" => match rest {
                 "on" | "off" => {
                     self.config.keyline = rest == "on";
-                    self.config.save();
-                    Some(Ok(()))
+                    Some(self.config.save())
                 }
                 _ => Some(Err("keyline on or keyline off".into())),
             },
+            "mouse" => Some(self.mouse_command(rest)),
             _ => None,
         }
     }

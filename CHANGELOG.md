@@ -6,9 +6,9 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
-## 0.1.217, demo 5 (2026-12-24)
+## 0.1.217, test version 5 (2026-12-24)
 
-Built from commit abb8bce6; the packages are on its [release page](https://github.com/aclater/chiltuipa/releases/tag/v0.1.217).
+Built from commit abb8bce6; the packages are on its [release page](https://github.com/chiltuipa/chiltuipa/releases/tag/v0.1.217).
 
 ### Added
 
@@ -24,7 +24,7 @@ Built from commit abb8bce6; the packages are on its [release page](https://githu
   first Enter right after an outage can still be skipped; #10 stays open.
 - The cursor now sits on the selected row in lists, so a screen reader follows Up and Down on the album list (#99); it is also a visible cursor in terminals that show one. `j`, `k` and Down at the end of a list are still not spoken. A test with ratatui's test backend checks where the cursor is.
 
-- The lock screen and the media widget say chiltuipa, not Chilpa ([#109](https://github.com/aclater/chiltuipa/issues/109)). The program starts its own media controls (`chilpa-media`, bus name `chiltuipa`, desktop entry `io.github.aclater.Chiltuipa`) and not Chilpa's. Chilpa's also kept the system awake while playing and could show a panel icon; the program no longer inhibits idle suspend while playing, and starts no tray icon and no portal. The rpm, deb and Flatpak install a desktop file and an icon under that desktop entry id (#125). The one run of `--upgrade-library` upgrades and ends; start chiltuipa again afterwards.
+- The lock screen and the media widget say chiltuipa, not Chilpa ([#109](https://github.com/chiltuipa/chiltuipa/issues/109)). The program starts its own media controls (`chilpa-media`, bus name `chiltuipa`, desktop entry `io.github.aclater.Chiltuipa`) and not Chilpa's. Chilpa's also kept the system awake while playing and could show a panel icon; the program no longer inhibits idle suspend while playing, and starts no tray icon and no portal. The rpm, deb and Flatpak install a desktop file and an icon under that desktop entry id (#125). The one run of `--upgrade-library` upgrades and ends; start chiltuipa again afterwards.
 
 ### Changed
 
@@ -32,11 +32,11 @@ Built from commit abb8bce6; the packages are on its [release page](https://githu
 - chiltuipa no longer asks Chilpa to show its window or to quit: both can run at the same time on
   Chilpa's own data folder, with settings of its own for tabs, keys and scans. An older Chilpa library is
   not upgraded unless `--upgrade-library` is given (it asks; Chilpa's own upgrade keeps a backup). A lock
-  on the profile folder (a file lock, no session bus needed) replaces the check for a running Chilpa ([#56](https://github.com/aclater/chiltuipa/issues/56)).
+  on the profile folder (a file lock, no session bus needed) replaces the check for a running Chilpa ([#56](https://github.com/chiltuipa/chiltuipa/issues/56)).
 
-## 0.1.176, demo 4 (2026-12-24)
+## 0.1.176, test version 4 (2026-12-24)
 
-Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releasing.md)); demo 4 is the build of the commit tagged `v0.1.176`, on its release page. x86_64 only.
+Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releasing.md)); test version 4 is the build of the commit tagged `v0.1.176`, on its release page. x86_64 only.
 
 ### Fixed
 
@@ -51,7 +51,7 @@ Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releas
   temporary folder (#58). A log or folder left open to others by an earlier version is closed
   (0600 and 0700).
 - The Flatpak could not reach a music server, radio or a streaming plugin because it had no
-  network permission. It has the network and the sound card reservation name now ([#45](https://github.com/aclater/chiltuipa/issues/45)).
+  network permission. It has the network and the sound card reservation name now ([#45](https://github.com/chiltuipa/chiltuipa/issues/45)).
 - Two or more `--add` options in one start add every folder, one after the other, not only the
   first (#44).
 
@@ -78,10 +78,11 @@ Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releas
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
 - Playing from streaming plugins such as Qobuz and Spotify (#33).
 
-## 0.1.0 (demo)
+## 0.1.0 (first test versions)
 
 The first prereleases, `v0.1.0-demo.2` and `v0.1.0-demo.3`, built on Chilpa 0.1.5 (commit
 `13cd9b4b`). All packages are x86_64 only.
+<!-- the tag names v0.1.0-demo.2 and v0.1.0-demo.3 are literal and stay -->
 
 ### Added
 
@@ -93,7 +94,7 @@ The first prereleases, `v0.1.0-demo.2` and `v0.1.0-demo.3`, built on Chilpa 0.1.
 - Packages: rpm (Fedora 45), deb (Debian 13, Ubuntu 24.04), Flatpak and a plain archive, with
   `SHA256SUMS` for the rpm, deb and Flatpak, and an install, run and remove check for each.
 - `:add`, `--add` to add a music folder; arrow keys, quit commands, the key line (`:keyline off`)
-  and `?` for all keys (demo 3).
+  and `?` for all keys (test version 3).
 - Records kept in one folder as several editions (a CD rip and a 24-bit copy) are told apart
   and not played twice.
 - Copies of a record are told apart by their folder and by track and length: a set of discs

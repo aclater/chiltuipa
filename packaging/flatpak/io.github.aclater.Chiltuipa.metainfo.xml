@@ -8,7 +8,7 @@
   <description>
     <p>Chilpa in a terminal: library, search, queue and playback. An independent project, not part of Chilpa.</p>
   </description>
-  <url type="homepage">https://github.com/aclater/chiltuipa</url>
+  <url type="homepage">https://github.com/chiltuipa/chiltuipa</url>
   <launchable type="desktop-id">io.github.aclater.Chiltuipa.desktop</launchable>
   <provides><binary>chiltuipa</binary></provides>
   <releases>

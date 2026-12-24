@@ -15,7 +15,7 @@ check:
     chilpa-api = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b", version = "0.1.5" }
 
 A commit, not a branch, so that a build is the same tomorrow and a change in Chilpa does not
-reach this project unseen. The commit is the one the demo packages were built against.
+reach this project unseen. The commit is the one the packages are built against.
 `deny.toml` allows exactly one git source, Chilpa's repository.
 
 ## The five `[patch.crates-io]` lines
@@ -70,8 +70,8 @@ not in the list fails the check; it is not added to the list without a reason wr
 
 The protocol crate of #38 reads and writes JSON messages with `serde` (derive) and `serde_json`, and checks the cover pieces, which travel as base64 text, with `base64` 0.22. All three are in Chilpa's `Cargo.lock` (`base64` at 0.22.1, one of its two versions), so they add nothing to the patch. `libc` is added in the change that brings the Unix socket. The tests use `proptest`, as `chilpa-copies` does, so the patch adds nothing for them either.
 
-## `proptest`, for the tests of `chilpa-copies` and `chilpa-remote`
+## `proptest`, for the tests of `chilpa-copies`, `chilpa-ratings`, `chilpa-mouse` and `chilpa-remote`
 
-`chilpa-copies` has no dependency, but its property tests use `proptest` 1 (a dev-dependency). Chilpa's `Cargo.lock` does not hold it. It enters this repository's `Cargo.lock` with the crates it needs that Chilpa does not lock (see the `Cargo.lock` diff of the pull request), and the patch in `patches/` adds the same packages to Chilpa's lock in the copy-into-Chilpa build. It is kept in the patch because the crate's tests must run there as well (the drop-in job runs `cargo test` for the crate). It is a dev-dependency only: it is not linked into any program. If Chilpa refuses it, the property tests go and the crate stays; the other tests do not need it. The licences are MIT or Apache-2.0, checked by `cargo deny` in CI.
+`chilpa-copies`, `chilpa-ratings` and `chilpa-mouse` have no dependency, but their property tests use `proptest` 1 (a dev-dependency). Chilpa's `Cargo.lock` does not hold it. It enters this repository's `Cargo.lock` with the crates it needs that Chilpa does not lock (see the `Cargo.lock` diff of the pull request), and the patch in `patches/` adds the same packages to Chilpa's lock in the copy-into-Chilpa build. It is kept in the patch because the crate's tests must run there as well (the drop-in job runs `cargo test` for the crate). It is a dev-dependency only: it is not linked into any program. If Chilpa refuses it, the property tests go and the crate stays; the other tests do not need it. The licences are MIT or Apache-2.0, checked by `cargo deny` in CI.
 
 `chilpa-remote` uses `proptest` in the same way (dev-dependency, `tests/model.rs`), already in the lock and the patch through `chilpa-copies`. Its fuzz targets (`chilpa-remote/fuzz/`, a workspace of its own with its own lock file, as cargo-fuzz wants) use `libfuzzer-sys`; that crate is not in the root lock, is not linked into any program and is not part of the copy-into-Chilpa build.
