@@ -17,7 +17,7 @@ const HELP: &str = "Chilpa in a terminal.
   --output ID     play to this output from now on
   --outputs       list the outputs and leave
   --art HOW       auto, kitty, iterm, sixel, cells or off
-  --upgrade-library  upgrade an older Chilpa library (asks, makes a backup)
+  --upgrade-library  upgrade an older Chilpa library (asks first)
   --probe         say what the terminal can show and leave
   --log FILE      where Chilpa's messages go
 
@@ -91,45 +91,49 @@ fn main() {
         eprintln!("chiltuipa: {} cannot be written: {why}", log.display());
         std::process::exit(1);
     }
-    if let Err(why) = chiltuipa::overlay::enter() {
-        println!("chiltuipa: its own profile could not be made: {why}");
-        std::process::exit(1);
-    }
-    // Chilpa's library is never upgraded from here by itself: an upgrade would
-    // lock an older Chilpa out of it. The way is --upgrade-library.
-    if let Some(file) = chiltuipa::overlay::existing_library() {
-        if let Some(have) = chiltuipa::overlay::stored_schema(&file) {
-            if have < chiltuipa::overlay::SCHEMA_WE_NEED {
-                if !options.upgrade_library {
-                    println!("chiltuipa: Chilpa's library is from an older version of Chilpa (library version {have}, this program needs {}).\nUpdate Chilpa, or run `chiltuipa --upgrade-library`: it makes a backup first, and an older Chilpa cannot open the library afterwards.", chiltuipa::overlay::SCHEMA_WE_NEED);
-                    std::process::exit(1);
-                }
-                println!("Chilpa's library is version {have}. chiltuipa will upgrade it to {}; an older Chilpa cannot open it afterwards. A backup is made first. Type yes to go on:", chiltuipa::overlay::SCHEMA_WE_NEED);
-                let mut answer = String::new();
-                let _ = std::io::stdin().read_line(&mut answer);
-                if answer.trim() != "yes" {
-                    println!("Nothing was changed.");
-                    std::process::exit(1);
-                }
-                match chiltuipa::overlay::backup_library(&file) {
-                    Ok(copy) => println!("Backup: {}", copy.display()),
-                    Err(why) => {
-                        println!("chiltuipa: the backup could not be made ({why}); nothing was changed.");
-                        std::process::exit(1);
-                    }
-                }
-            }
-        }
-    }
     // Chilpa itself may be open, in a window or in the tray: it is not asked
-    // for anything. Two of these programs on one profile are one too many.
-    let _only = match chiltuipa::overlay::only_one() {
+    // for anything. Two of these programs on one profile are one too many, so
+    // the profile is locked first.
+    let _only = match chiltuipa::overlay::enter() {
         Ok(lock) => lock,
         Err(why) => {
             println!("{why}");
             std::process::exit(1);
         }
     };
+    // Chilpa's library is looked at before anything opens it, and is never
+    // upgraded from here unless that was asked for.
+    if let Some(file) = chiltuipa::overlay::existing_library() {
+        use chiltuipa::overlay::{Gate, SCHEMA_WE_NEED};
+        match chiltuipa::overlay::gate(&file) {
+            Gate::Go => {}
+            Gate::Unreadable => {
+                println!("chiltuipa: Chilpa's library {} cannot be read (empty, cut short or not a library). Nothing was changed. Start Chilpa once, or restore the library from a backup.", file.display());
+                std::process::exit(1);
+            }
+            Gate::TooNew(have) => {
+                println!("chiltuipa: Chilpa's library is from a newer Chilpa (library version {have}; this chiltuipa understands up to {SCHEMA_WE_NEED}). Nothing was changed. Update chiltuipa.");
+                std::process::exit(1);
+            }
+            Gate::TooOld(have) => {
+                if !options.upgrade_library {
+                    println!("chiltuipa: Chilpa's library is from an older Chilpa (library version {have}; this chiltuipa needs {SCHEMA_WE_NEED}).\nUpdate Chilpa, or run `chiltuipa --upgrade-library`: it asks first, Chilpa's own upgrade keeps a backup beside the library, and an older Chilpa cannot open the library afterwards.");
+                    std::process::exit(1);
+                }
+                if chiltuipa::overlay::chilpa_running() {
+                    println!("chiltuipa: Chilpa is running. Close it before the library is upgraded; nothing was changed.");
+                    std::process::exit(1);
+                }
+                println!("Chilpa's library is version {have}. chiltuipa will upgrade it to {SCHEMA_WE_NEED}; an older Chilpa cannot open it afterwards. A backup is kept beside the library. Type yes to go on:");
+                let mut answer = String::new();
+                let _ = std::io::stdin().read_line(&mut answer);
+                if answer.trim() != "yes" {
+                    println!("Nothing was changed.");
+                    std::process::exit(1);
+                }
+            }
+        }
+    }
     chilpa_api::startup_chain::arm();
     let mut api = Chilpa::new();
     if options.outputs {

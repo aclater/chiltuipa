@@ -12,7 +12,7 @@
 //! interrupted must not start again from this program. So the program works
 //! on a configuration folder of its own, in which every folder of Chilpa's is
 //! a link and the settings file is Chilpa's except for the keys that are the
-//! program's own. Nothing is written into Chilpa's files here.
+//! program's own. This module writes nothing into Chilpa's own folders.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -29,7 +29,6 @@ const NAME: &str = "chilpa";
 const OWN_SETTINGS: &[&str] = &["ui.", "layout", "visualizer", "window.", "library.scanPolicies", "library.scanIntent"];
 
 static REAL_CONFIG: OnceLock<PathBuf> = OnceLock::new();
-static PROFILE: OnceLock<PathBuf> = OnceLock::new();
 
 /// Where the program's own `chiltuipa/config` lives: the configuration base
 /// the user's session has, not the profile made here.
@@ -39,27 +38,21 @@ pub fn real_config_base() -> Option<&'static Path> {
 
 /// Moves the program onto its own configuration for this run. Call it before
 /// anything reads `chilpa_api`'s folders and before any thread starts.
-pub fn enter() -> io::Result<()> {
-    let data = base("XDG_DATA_HOME", ".local/share")?;
-    let config = base("XDG_CONFIG_HOME", ".config")?;
+pub fn enter() -> Result<std::fs::File, String> {
+    let (data, config) = (base("XDG_DATA_HOME", ".local/share").map_err(|e| e.to_string())?, base("XDG_CONFIG_HOME", ".config").map_err(|e| e.to_string())?);
     let root = data.join("chiltuipa").join("profile");
-    sync(&config.join(NAME), &root.join("config").join(NAME))?;
+    // The lock first: a second program on this profile must not touch it.
+    let lock = lock_at(&root)?;
+    sync(&config.join(NAME), &root.join("config").join(NAME)).map_err(|e| format!("chiltuipa: its own settings could not be made: {e}"))?;
     let _ = REAL_CONFIG.set(config);
-    let _ = PROFILE.set(root.clone());
     std::env::set_var("XDG_CONFIG_HOME", root.join("config"));
-    Ok(())
-}
-
-/// Holds the profile for this process: a second one on the same profile is
-/// told so in its terminal. The lock goes with the process, however it ends.
-pub fn only_one() -> Result<std::fs::File, String> {
-    lock_at(PROFILE.get().map_or(Path::new("."), PathBuf::as_path))
+    Ok(lock)
 }
 
 /// The lock on one profile folder: a flock, which needs no session bus and
 /// goes with the process, however it ends.
 pub fn lock_at(root: &Path) -> Result<std::fs::File, String> {
-    std::fs::create_dir_all(root).map_err(|why| format!("chiltuipa: {} cannot be made: {why}", root.display()))?;
+    private_dirs(root).map_err(|why| format!("chiltuipa: {} cannot be made: {why}", root.display()))?;
     let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(root.join("running"))
         .map_err(|why| format!("chiltuipa: its lock cannot be opened: {why}"))?;
     use std::os::fd::AsRawFd;
@@ -68,6 +61,12 @@ pub fn lock_at(root: &Path) -> Result<std::fs::File, String> {
         return Err("chiltuipa is already running in another terminal.".into());
     }
     Ok(file)
+}
+
+/// Folders only the user can read, as the profile holds sign-in settings.
+fn private_dirs(path: &Path) -> io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(path)
 }
 
 fn base(variable: &str, under_home: &str) -> io::Result<PathBuf> {
@@ -80,7 +79,7 @@ fn base(variable: &str, under_home: &str) -> io::Result<PathBuf> {
 
 /// Makes `own` hold a link for each folder of `real` and the settings file.
 pub fn sync(real: &Path, own: &Path) -> io::Result<()> {
-    std::fs::create_dir_all(own)?;
+    private_dirs(own)?;
     if real.is_dir() {
         for entry in std::fs::read_dir(real)? {
             let entry = entry?;
@@ -114,24 +113,39 @@ fn own_setting(key: &str) -> bool {
 /// The program's settings file: Chilpa's, except the settings that are the
 /// program's own, which keep their last value here.
 fn settings(real: &Path, own: &Path) -> io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
     let read = |path: &Path| std::fs::read_to_string(path).unwrap_or_default();
     let (theirs, ours) = (read(real), read(own));
-    let mut lines: BTreeMap<String, String> = BTreeMap::new();
-    for line in theirs.lines().filter(|l| l.contains('=')) {
-        if !own_setting(key_of(line)) {
-            lines.insert(key_of(line).to_string(), line.to_string());
+    let mine: BTreeMap<&str, &str> = ours.lines().filter(|l| l.contains('=') && own_setting(key_of(l))).map(|l| (key_of(l), l)).collect();
+    let mut text = String::new();
+    let mut seen: Vec<&str> = Vec::new();
+    // Chilpa's file line by line, as it is (comments and lines this program does
+    // not know stay), with its own keys taken from this program's copy.
+    for line in theirs.lines() {
+        if line.contains('=') && own_setting(key_of(line)) {
+            if let Some(own_line) = mine.get(key_of(line)) {
+                text.push_str(own_line);
+                text.push('\n');
+                seen.push(key_of(line));
+            }
+            continue;
+        }
+        text.push_str(line);
+        text.push('\n');
+    }
+    for (key, line) in &mine {
+        if !seen.contains(key) {
+            text.push_str(line);
+            text.push('\n');
         }
     }
-    for line in ours.lines().filter(|l| l.contains('=')) {
-        if own_setting(key_of(line)) {
-            lines.insert(key_of(line).to_string(), line.to_string());
-        }
-    }
-    let text: String = lines.values().map(|l| format!("{l}\n")).collect();
     if text != ours {
-        // Written through a new file, as Chilpa writes its own.
+        // Written through a new file, as Chilpa writes its own, for the user alone.
         let new = own.with_extension("conf.new");
-        std::fs::write(&new, text)?;
+        let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
         std::fs::rename(new, own)?;
     }
     Ok(())
@@ -170,6 +184,22 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         sync(&root.join("real/chilpa"), &root.join("own/chilpa")).unwrap();
         assert!(root.join("own/chilpa").is_dir());
+    }
+
+    #[test]
+    fn comments_stay_the_file_is_private_and_the_profile_folders_are_closed_to_others() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("chiltuipa-overlay-{}-private", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (real, own) = (root.join("real/chilpa"), root.join("own/chilpa"));
+        std::fs::create_dir_all(&real).unwrap();
+        std::fs::write(real.join("settings.conf"), "# a note\nlanguage = en\nfuture.key = 1\nui.tabs = [desktop]\n").unwrap();
+        sync(&real, &own).unwrap();
+        let text = std::fs::read_to_string(own.join("settings.conf")).unwrap();
+        assert!(text.contains("# a note") && text.contains("future.key = 1"), "{text}");
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&own.join("settings.conf")), 0o600);
+        assert_eq!(mode(&own), 0o700);
     }
 
     #[test]
@@ -244,17 +274,35 @@ pub fn existing_library() -> Option<PathBuf> {
     file.is_file().then_some(file)
 }
 
-/// A copy of the library file (and its log) to go back to, beside the original.
-pub fn backup_library(library: &Path) -> io::Result<PathBuf> {
-    let library = &std::fs::canonicalize(library)?;
-    let target = library.with_file_name("library.db.before-chiltuipa-upgrade");
-    std::fs::copy(library, &target)?;
-    let mut wal = String::from(library.to_string_lossy());
-    wal.push_str("-wal");
-    if Path::new(&wal).exists() {
-        std::fs::copy(&wal, format!("{}-wal", target.display()))?;
+/// What to do with the library of Chilpa that exists, before anything opens it.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Gate {
+    Go,
+    /// Older than the program needs: it is not upgraded unless asked.
+    TooOld(u32),
+    /// Newer than the program knows: never written.
+    TooNew(u32),
+    /// The file is there but its schema cannot be read: nothing is opened.
+    Unreadable,
+}
+
+pub fn gate(file: &Path) -> Gate {
+    match stored_schema(file) {
+        None => Gate::Unreadable,
+        Some(v) if v > SCHEMA_WE_NEED => Gate::TooNew(v),
+        Some(v) if v < SCHEMA_WE_NEED => Gate::TooOld(v),
+        Some(_) => Gate::Go,
     }
-    Ok(target)
+}
+
+/// Whether a desktop Chilpa of this user is running here (by the name of its
+/// process). One in another sandbox is not seen.
+pub fn chilpa_running() -> bool {
+    let Ok(dir) = std::fs::read_dir("/proc") else { return false };
+    dir.flatten().any(|e| {
+        e.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit())
+            && std::fs::read_to_string(e.path().join("comm")).is_ok_and(|c| matches!(c.trim(), "chilpa-qt" | "chilpa"))
+    })
 }
 
 #[cfg(test)]
@@ -280,6 +328,24 @@ mod schema_tests {
         log.extend(frame);
         log.extend(library_with(version));
         log
+    }
+
+
+    #[test]
+    fn the_gate_stops_older_newer_and_unreadable_libraries_and_lets_the_right_one_through() {
+        let dir = std::env::temp_dir().join(format!("chiltuipa-gate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("library.db");
+        for (version, expected) in [(57, Gate::TooOld(57)), (61, Gate::TooNew(61)), (SCHEMA_WE_NEED, Gate::Go)] {
+            std::fs::write(&file, library_with(version)).unwrap();
+            assert_eq!(gate(&file), expected);
+        }
+        std::fs::write(&file, b"").unwrap();
+        assert_eq!(gate(&file), Gate::Unreadable, "an empty file fails closed");
+        std::fs::write(&file, &library_with(60)[..50]).unwrap();
+        assert_eq!(gate(&file), Gate::Unreadable, "a cut file fails closed");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
