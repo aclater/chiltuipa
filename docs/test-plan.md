@@ -9,6 +9,7 @@ written or not running).
 
 | Risk | Test | Where it runs | State |
 | --- | --- | --- | --- |
+| Two programs on Chilpa's data folder: a write log beside a link, a library of another version, a second chiltuipa | `overlay` unit tests (links, settings, gate for older, newer, empty, cut and version-0 libraries with unchanged bytes, the profile lock with a killed holder) and `tests/overlay.rs`; the two-program bench (kills, integrity, ratings, queue, locks, schema refusal and `--upgrade-library`) is run by hand with the real desktop Chilpa and is not in CI | CI (unit tests); bench by hand | partial |
 | Logic errors in the window state, lists, search, queue, command line | `tests/views.rs` and `tests/editions.rs` drive `app.rs`; it has no unit tests of its own (unit tests are in `ui`, `art`, `term`, `cells`, `keys`, `scale`, `editions`, `config`) | `cargo test --locked` | exists |
 | A page draws wrongly: album page, search, queue, help, small windows, no colours | `tests/views.rs`: renders views to a buffer and checks them | `cargo test --locked` | exists |
 | A key does the wrong thing in one of the three keymaps | `tests/keys.rs` | `cargo test --locked` | exists |
