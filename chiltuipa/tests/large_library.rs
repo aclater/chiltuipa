@@ -142,8 +142,11 @@ fn a_large_library_scans_starts_searches_scrolls_and_stays_small() {
             }
             let from = Instant::now();
             app.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            // The typed line shows the word too; the results are there when the
+            // line is closed and the page has rows.
             let found = loop {
-                if frame(&mut app, &mut screen).contains(word) {
+                let shown = frame(&mut app, &mut screen);
+                if app.command.is_none() && !app.busy() && !app.page().rows.is_empty() && shown.contains(word) {
                     break from.elapsed();
                 }
                 if from.elapsed() > Duration::from_secs(60) {
