@@ -26,9 +26,44 @@ pub(super) struct RatingState {
     playing: Option<(String, Option<i64>)>,
     /// The star key was pressed and a number is awaited.
     waiting: bool,
+    /// When the marks were last read again to follow the desktop.
+    followed: Option<std::time::Instant>,
 }
 
+/// How often the marks are read again, so a rating or heart set by the desktop Chilpa shows while this window is open.
+const FOLLOW: std::time::Duration = std::time::Duration::from_secs(3);
+/// The most rows of a page whose marks are compared to tell that a redraw is due.
+const WATCHED: usize = 300;
+
 impl App {
+    /// Reads the marks again every few seconds, because Chilpa tells no one that another program changed
+    /// them, and says whether a mark of the rows on the page or of the playing track differs, so an idle
+    /// window is drawn again only when something shown changed.
+    pub(super) fn follow_marks(&mut self) -> bool {
+        if self.rating.followed.is_some_and(|at| at.elapsed() < FOLLOW) {
+            return false;
+        }
+        self.rating.followed = Some(std::time::Instant::now());
+        let before = self.watched_marks();
+        self.marks = None;
+        self.marks_now();
+        before != self.watched_marks()
+    }
+
+    /// The marks the window draws now: the switch, each track row's stars and heart, and the playing track's.
+    fn watched_marks(&mut self) -> Vec<(i64, i32, bool)> {
+        self.marks_now();
+        let rows = self.page().rows.len().min(WATCHED);
+        let mut ids: Vec<i64> = (0..rows).filter_map(|at| match self.item(at) { Some(Item::Track { row, .. }) => Some(row.id), _ => None }).collect();
+        ids.extend(self.playing_track().map(|(id, _)| id));
+        let shown = i64::from(self.rating.shown);
+        let mut seen = vec![(-1, shown as i32, false)];
+        for id in ids {
+            seen.push((id, self.stars(id).count().into(), self.favorite(id)));
+        }
+        seen
+    }
+
     /// Reads the marks and the switch again after a change.
     pub(super) fn marks_now(&mut self) {
         if self.marks.is_none() {
