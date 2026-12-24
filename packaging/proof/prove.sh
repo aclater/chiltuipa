@@ -84,7 +84,7 @@ grep -q "first frame after" "$root/log" && ok "log has first frame" || bad "log"
 say "remove"
 case $kind in
   rpm) dnf -y remove chilpa-tui 2>&1 | tail -5; rpm -q chilpa-tui >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
-  deb) apt-get -y purge chilpa-tui 2>&1 | tail -5; dpkg -s chilpa-tui >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
+  deb) apt-get -y purge chilpa-tui 2>&1 | tail -3; apt-get -y autoremove --purge 2>&1 | tail -2; dpkg -s chilpa-tui >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
   flatpak) flatpak uninstall --user -y --noninteractive io.github.aclater.ChilpaTui 2>&1 | tail -5; flatpak list --user --app | grep -q ChilpaTui && bad "still installed" || ok "removed" ;;
 esac
 snapshot /tmp/after.txt
