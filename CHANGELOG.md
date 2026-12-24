@@ -8,6 +8,10 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- `chilpa-resume`, the rules for saying who paused or ended playback and starting again once when the output broke (no terminal code; the status line and the call come in a later change) (#35).
+
+### Added
+
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
