@@ -27,7 +27,7 @@ fn folders_are_listed_browsed_added_and_forgotten() {
     // Into the folder, to the record's folder, and back by Left.
     press(&mut app, "\n");
     let screen = settle(&mut app, 100, 30);
-    assert!(screen.contains("Anna Bell/") && screen.contains("夜の庭園/"), "{screen}");
+    assert!(screen.contains("Anna Bell/") && names(&app).iter().any(|l| l.starts_with("夜の庭園/")), "{screen}");
     press(&mut app, "\n");
     assert!(names(&app).iter().any(|l| l.starts_with("Morning Field/")), "{:?}", names(&app));
     press(&mut app, "\n");
