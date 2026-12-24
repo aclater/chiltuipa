@@ -30,6 +30,8 @@ written or not running).
 | A package does not install, run or remove cleanly | Install, run, remove and upgrade proofs on fresh Fedora, Debian and Ubuntu; the Flatpak; the plain archive | `packaging/proof/prove.sh` and `prove-flatpak.sh`, run by hand before a release | partial: exist as scripts, not yet a CI gate ([releasing](releasing.md)) |
 | A music file is written to | A check that a run over a read-only copy of a library changes nothing | CI | planned |
 | Tag text carries terminal escape sequences | A test that feeds tags with escape sequences and checks the bytes written to the terminal | CI | partial: a unit test of `ui::fit` (`ui.rs`) shows the escape byte is dropped; no test of the bytes written to the terminal, none for the paste filter (`app.rs`), none for bidirectional overrides, which are not removed |
+| The roadmap says a feature is not done when it is, or the other way round | `roadmap-check.sh`, with its own tests on saved examples (`.github/scripts/tests/`) | CI on every pull request (job `roadmap line ticked`) | exists, for a pull request that closes a roadmap issue |
+| A release leaves out a merged feature, ticks a line whose issue is open, or misses the "since" text | `roadmap-release.sh` before publishing | the tag workflow | planned (script written, not yet called) |
 
 ## Not covered
 
