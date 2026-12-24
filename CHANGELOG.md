@@ -8,6 +8,10 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- `chilpa-remote`, the messages and frames of the control protocol of the player process (#38): JSON
+  over length-prefixed frames, limits on frame, string, list and depth, the version rule, property
+  tests and fuzz targets. The envelope is provisional until the player process ships. Nothing uses it
+  yet (the state model, the socket and the player come in later changes).
 - The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % (#113). It measures the calculation, not a DAC or loudspeakers.
 
 ### Fixed
