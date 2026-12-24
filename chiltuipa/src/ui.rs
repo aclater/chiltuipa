@@ -23,7 +23,8 @@ const THUMB: (u16, u16) = (8, 4);
 /// Puts the terminal cursor at the start of a row. A screen reader follows the cursor, so it must sit
 /// on the selected row of a list (#99). The one place that does this.
 fn focus(frame: &mut Frame, row: Rect) {
-    frame.set_cursor_position((row.x + 2, row.y));
+    let x = (row.x + 2).min(row.right().saturating_sub(1));
+    frame.set_cursor_position((x, row.y));
 }
 
 struct Look {

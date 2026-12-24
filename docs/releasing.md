@@ -76,6 +76,10 @@ linked in (`THIRD-PARTY-LICENSES.txt`).
 
 The release notes say what was proved on which system, and say plainly what was not.
 
+## Tested before release
+
+The workflow [`audioproof.yml`](https://github.com/aclater/chiltuipa/actions/workflows/audioproof.yml) measures the sound that is calculated (DSD64 to PCM, and the volume below 100 %) with [audioproof](https://github.com/dsd-toolbox/audioproof) against the [stored limits](../tools/sound/limits); the full set runs on the release tag and nightly. The figures of that run go into the release notes under "Tested before release": the dynamic range, noise, THD+N, level and worst alias image of DSD64 to PCM, and for each volume tested the gain error, noise and harmonics. Say which audioproof version measured them (the pin is in `tools/sound/pin.env`), say that this is the calculation and not a DAC or loudspeakers, and name what the run did not cover (today: equaliser, sample-rate changes, ReplayGain and surround).
+
 ## After the release
 
 - Update the install links in the README to the new tag.

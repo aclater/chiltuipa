@@ -30,12 +30,12 @@ A marker written `BUG=~#N` means "observed only": the result is written to the r
 
 For the Albums list, an album page, search, the queue, help, the command line, errors, the settings page, tabs and playing: the page title is spoken; the selected row is spoken after each key; the terminal cursor is on that row; errors are spoken and are whole sentences; no drawing characters or the words a reader says for them ("characters", "box"); nothing is said when nothing is pressed.
 
-## Result of 24 December (Orca 51, speech-dispatcher 0.12, VTE 0.84)
+## Result recorded in an earlier run on 24 December (Orca 51, speech-dispatcher 0.12, VTE 0.84); not rerun since the cursor fix
 
-Works:
+Worked in that run:
 
 - Orca runs stably in the container for runs of several minutes and speaks the whole screen into the log.
-- Down on the album and track lists says the selected row, and the cursor is on it.
+- Down on the album list said the selected row, with the cursor on it (recorded in an earlier run).
 - Page titles are spoken for album, queue, help and settings pages.
 - Errors for an unknown command, a refused setting and a missing folder are spoken, as sentences.
 - Adding to the queue is confirmed in words ("Added to the queue").

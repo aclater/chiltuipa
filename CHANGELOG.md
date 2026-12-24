@@ -6,8 +6,17 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % (#113). It measures the calculation, not a DAC or loudspeakers.
+
 ### Fixed
 
+- Playing a track row, or queueing with the queue key, from a music server first checks that the
+  server accepts a connection (1.5 s limit, off the key loop). A server that does not is named by
+  the label you gave it, with "check it and try again". Source and search-hit rows are not checked.
+  Chilpa still marks a server that came back as available only at its once-a-minute check, so the
+  first Enter right after an outage can still be skipped; #10 stays open.
 - The cursor now sits on the selected row in lists, so a screen reader follows Up and Down on the album list (#99); it is also a visible cursor in terminals that show one. `j`, `k` and Down at the end of a list are still not spoken. A test with ratatui's test backend checks where the cursor is.
 
 ### Changed
@@ -46,6 +55,9 @@ Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releas
 
 ### Added
 
+- `chilpa-media`, a media control server (MPRIS) with a name, identity and desktop entry of its own,
+  for the lock screen and media widget to show the program and not "Chilpa" (the crate and its test;
+  using it in the program, the desktop file and the icon come next).
 - `chilpa-resume`, the rules for saying who paused or ended playback and for starting again when
   the output broke (the rules only: showing the line in the window and starting the track again
   come in a later change) (#35).
