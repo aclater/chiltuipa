@@ -9,7 +9,7 @@
 # file, quits, removes the package and looks for what is left.
 set -u
 kind=$1
-root=/tmp/proofroot
+root=/tmp/proofroot; [ "$1" = flatpak ] && root=/mnt/proofroot
 fail=0
 say() { printf '\n== %s\n' "$*"; }
 ok() { printf 'PASS: %s\n' "$*"; }
@@ -39,7 +39,7 @@ case $kind in
        flatpak install --user -y --noninteractive --bundle /pkg/io.github.aclater.ChilpaTui-0.1.0.x86_64.flatpak 2>&1 | tail -15
        flatpak info --user io.github.aclater.ChilpaTui | head -12 && ok "flatpak installed" || bad "install"
        flatpak info --user --show-permissions io.github.aclater.ChilpaTui
-       run="flatpak run --filesystem=/tmp/proofroot --filesystem=/library:ro --env=CHILPA_DEV=1 --env=CHILPA_CAPTURE_REALTIME=1 --env=TMPDIR=$root io.github.aclater.ChilpaTui" ;;
+       run="flatpak run --filesystem=$root --env=DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null --env=CHILPA_DEV=1 --env=CHILPA_CAPTURE_REALTIME=1 --env=TMPDIR=$root io.github.aclater.ChilpaTui" ;;
 esac
 export TERM=xterm-256color
 
