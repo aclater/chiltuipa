@@ -27,3 +27,10 @@ ureq-proto = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
 # only, not to the copy-into-Chilpa build.
 [profile.dev]
 debug = "line-tables-only"
+
+# crossterm 0.29 reads a mouse report with `column - 1` on a u16: a report whose column or row is 0
+# (`ESC [ < 0 ; 0 ; 0 M`, which any program can print) panics in a build with overflow checks and
+# wraps to 65535 in a release build, where the window ignores it. The same behaviour in both, so the
+# tests of a bad report mean what the release does.
+[profile.dev.package.crossterm]
+overflow-checks = false

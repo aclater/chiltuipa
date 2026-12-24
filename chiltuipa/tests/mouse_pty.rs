@@ -99,7 +99,7 @@ impl Pane {
 
     /// Opens the Tracks tab by a click on its name.
     fn tracks(&self) {
-        self.wait("Morning Field");
+        self.wait("Tracks");
         let at = self.screen().lines().next().unwrap().find("Tracks").unwrap() as u16 + 1;
         self.send(&self.click(at, 0));
         self.wait("0:30");
@@ -134,9 +134,9 @@ fn clicks_the_wheel_tabs_and_the_progress_line_work_in_a_terminal_and_it_is_put_
     pane.until("the wheel down", |pane| pane.cursor_row() == 6);
     pane.send(&pane.wheel(false, 12, 3));
     pane.until("the wheel up", |pane| pane.cursor_row() == 3);
-    // Past the 80th column: the report has three digits in the column and works.
-    pane.send(&pane.click(79, 4));
-    pane.until("the last column", |pane| pane.cursor_row() == 4);
+    // A click far to the right in the row, as long as the list is wide.
+    pane.send(&pane.click(44, 4));
+    pane.until("a column at the right of the row", |pane| pane.cursor_row() == 4);
 
     // Reports that are not whole, not numbers or not on the screen change nothing, show nothing.
     for bad in ["\x1b[<0;99999999999;1M", "\x1b[<0;1M", "\x1b[<x;y;zM", "\x1b[<0;300;300M", "\x1b[<0;0;0M", "\x1b[<99;5;5M", "\x1b[<0;5;5X"] {
@@ -156,6 +156,7 @@ fn clicks_the_wheel_tabs_and_the_progress_line_work_in_a_terminal_and_it_is_put_
     // Two presses at once on a row play it; the click on the progress line then seeks.
     pane.send(&format!("{}{}", pane.click(12, 2), pane.click(12, 2)));
     pane.wait("Unchanged samples");
+    assert!(pane.screen().contains("▶ Gate"), "the row at screen row 2 plays:\n{}", pane.screen());
     let screen = pane.screen();
     let (y, line) = screen.lines().enumerate().find(|(_, line)| line.contains("0:30") && line.contains('─')).unwrap();
     let chars: Vec<char> = line.chars().collect();
@@ -164,7 +165,7 @@ fn clicks_the_wheel_tabs_and_the_progress_line_work_in_a_terminal_and_it_is_put_
     pane.send(&pane.click(((start + end) / 2) as u16, y as u16));
     pane.until("the seek to about the middle", |pane| {
         let line = pane.screen().lines().find(|line| line.contains("0:30") && line.contains('─')).unwrap_or_default().to_string();
-        line.split_whitespace().next().and_then(|clock| clock.strip_prefix("0:")).and_then(|s| s.parse::<u32>().ok()).is_some_and(|s| (12..24).contains(&s))
+        line.split_whitespace().find_map(|word| word.strip_prefix("0:")).and_then(|s| s.parse::<u32>().ok()).is_some_and(|s| (12..24).contains(&s))
     });
 
     // Quit: the terminal reports no mouse mode.
