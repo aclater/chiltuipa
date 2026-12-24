@@ -37,4 +37,7 @@ jobs:
           # targets (fuzz/Cargo.lock), never in a program we release. Only this one package is excepted.
           allow-dependencies-licenses: >-
             pkg:githubactions/Swatinem/rust-cache, pkg:cargo/libfuzzer-sys
+          # zip 8.6.0 is pinned by chilpa-api (deny.toml ignores the same advisories); fuzz/Cargo.lock repeats it, so
+          # the review sees it as new.
+          allow-ghsas: GHSA-m665-v7pm-7grj, GHSA-q7v9-x93c-xqv3, GHSA-hjqx-j4rw-g7xv, GHSA-9hj8-73fh-9963, GHSA-8hxf-qr8p-62x4
           comment-summary-in-pr: never
