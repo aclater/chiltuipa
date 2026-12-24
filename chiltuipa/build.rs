@@ -1,7 +1,10 @@
-// The commit that `chiltuipa --version` shows: CHILTUIPA_COMMIT when the
-// package build sets it, else "unknown".
+// What `chiltuipa --version` shows: the version and the commit the package build sets
+// (CHILTUIPA_VERSION, CHILTUIPA_COMMIT), else the crate's version and "unknown".
 fn main() {
-    println!("cargo:rerun-if-env-changed=CHILTUIPA_COMMIT");
-    let commit = std::env::var("CHILTUIPA_COMMIT").ok().map(|c| c.trim().to_owned()).filter(|c| !c.is_empty()).unwrap_or_else(|| "unknown".into());
-    println!("cargo:rustc-env=CHILTUIPA_COMMIT={commit}");
+    for name in ["CHILTUIPA_VERSION", "CHILTUIPA_COMMIT"] {
+        println!("cargo:rerun-if-env-changed={name}");
+    }
+    let set = |name: &str, fallback: &str| std::env::var(name).ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty()).unwrap_or_else(|| fallback.into());
+    println!("cargo:rustc-env=CHILTUIPA_COMMIT={}", set("CHILTUIPA_COMMIT", "unknown"));
+    println!("cargo:rustc-env=CHILTUIPA_VERSION={}", set("CHILTUIPA_VERSION", &std::env::var("CARGO_PKG_VERSION").unwrap_or_default()));
 }
