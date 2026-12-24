@@ -60,9 +60,16 @@ fn install() {
 /// The window with the tracks as the page under everything, the cursor on its second row.
 fn window() -> App {
     let mut app = app(true, true);
-    typed(&mut app, "gtgtgt");
+    // Not the home page: its rows arrive by themselves and may move its cursor.
+    for _ in 0..4 {
+        if app.tabs.current().screen != chilpa_api::navigation::Screen::Tracks {
+            typed(&mut app, "gt");
+        }
+    }
+    assert_eq!(app.tabs.current().screen, chilpa_api::navigation::Screen::Tracks);
     settle(&mut app, 100, 30);
     press(&mut app, KeyCode::Down);
+    assert_eq!(app.page().cursor, 1);
     app
 }
 
