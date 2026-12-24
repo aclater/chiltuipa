@@ -158,26 +158,38 @@ fn ask() -> Answers {
     if out.write_all(b"\x1b[>0q\x1b]11;?\x1b\\\x1b[14t\x1b[18t\x1b[c").and_then(|()| out.flush()).is_err() {
         return Answers::default();
     }
-    let deadline = Instant::now() + Duration::from_secs(1);
+    settle(&collect(0, Instant::now() + Duration::from_secs(1)))
+}
+
+/// Reads the descriptor until the reply to the last question is whole (and no
+/// paste is open), the deadline passes or the descriptor ends.
+#[cfg(unix)]
+fn collect(fd: i32, deadline: Instant) -> Vec<u8> {
     let mut said = Vec::new();
     while !answered(&said) {
         let left = deadline.saturating_duration_since(Instant::now()).as_millis() as i32;
-        let mut wait = libc::pollfd { fd: 0, events: libc::POLLIN, revents: 0 };
+        let mut wait = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
         // SAFETY: one pollfd, alive for the call.
         if left == 0 || unsafe { libc::poll(&mut wait, 1, left) } <= 0 {
             break;
         }
         let mut bytes = [0u8; 256];
         // SAFETY: the buffer is as long as it is said to be.
-        let read = unsafe { libc::read(0, bytes.as_mut_ptr().cast(), bytes.len()) };
+        let read = unsafe { libc::read(fd, bytes.as_mut_ptr().cast(), bytes.len()) };
         if read <= 0 {
             break;
         }
         said.extend_from_slice(&bytes[..read as usize]);
     }
-    // Keys typed meanwhile were read with the answers: they go on to the event loop.
-    let (answers, typed) = crate::typed::split_answers(&said);
-    crate::typed::keep(&typed);
+    said
+}
+
+/// Keys typed meanwhile were read with the answers: they are kept for the
+/// event loop (`typed::replay`), and the answers are read.
+#[cfg(unix)]
+fn settle(said: &[u8]) -> Answers {
+    let (answers, rest) = crate::typed::split_answers(said);
+    crate::typed::keep(crate::typed::events_from_bytes(&rest));
     read_answers(&String::from_utf8_lossy(&answers))
 }
 
@@ -186,10 +198,11 @@ fn ask() -> Answers {
     Answers::default()
 }
 
-/// Whether the reply to the last question, Device Attributes, is whole.
+/// Whether the reply to the last question, Device Attributes, is whole, and
+/// no bracketed paste is still open.
 fn answered(said: &[u8]) -> bool {
-    let text = String::from_utf8_lossy(said);
-    text.rfind("\x1b[?").is_some_and(|at| text[at..].contains('c'))
+    let text = String::from_utf8_lossy(&crate::typed::split_answers(said).0).into_owned();
+    !crate::typed::in_paste(said) && text.rfind("\x1b[?").is_some_and(|at| text[at..].contains('c'))
 }
 
 fn read_answers(said: &str) -> Answers {
@@ -228,6 +241,97 @@ mod tests {
         assert!(answered(said.as_bytes()) && !answered(&said.as_bytes()[..said.len() - 4]));
         assert_eq!(read_answers(said), Answers { name: "VTE(8401)".into(), background: Some([0x1e, 0x1e, 0x20]), cell: Some((10, 22)) });
         assert_eq!(read_answers("\x1b[?1;2c"), Answers::default());
+    }
+
+
+    /// The read loop over a pipe, as `ask` reads the terminal: what is typed
+    /// while the answer comes ends in `typed::take`, in order, and no answer
+    /// text with it. One test, because the kept keys are shared by the process.
+    #[cfg(unix)]
+    #[test]
+    fn keys_typed_while_the_answer_comes_are_kept_by_the_read_loop() {
+        use crate::typed::{take, Typed};
+        use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        let key = |c: char| Typed::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+        let pipe = || {
+            let mut fds = [0i32; 2];
+            // SAFETY: two descriptors are written to the array.
+            assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
+            (fds[0], fds[1])
+        };
+        let write = |fd: i32, bytes: &[u8]| {
+            // SAFETY: the slice is as long as it is said to be; a pipe takes this much at once.
+            assert_eq!(unsafe { libc::write(fd, bytes.as_ptr().cast(), bytes.len()) }, bytes.len() as isize);
+        };
+        let close = |(read, write): (i32, i32)| {
+            // SAFETY: both were opened above and are closed once.
+            unsafe { libc::close(read); libc::close(write) };
+        };
+        let far = || Instant::now() + Duration::from_secs(30);
+        let _ = take();
+
+        // Keys before and after, the reply split over two writes by a second thread.
+        let fds = pipe();
+        write(fds.1, b"ab\x1bP>|VTE(8401)\x1b\\\x1b[4;748;1100t\x1b[8;34;110t");
+        let late = std::thread::spawn(move || write(fds.1, b"c\x1b[A\x1b[?61;1c"));
+        let said = collect(fds.0, far());
+        late.join().unwrap();
+        let answers = settle(&said);
+        assert_eq!((answers.name.as_str(), answers.cell), ("VTE(8401)", Some((10, 22))));
+        let kept = take();
+        assert_eq!(kept[..3], [key('a'), key('b'), key('c')]);
+        assert_eq!((kept.len(), kept[3].clone()), (4, Typed::Key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE))));
+        assert!(take().is_empty(), "given once");
+        close(fds);
+
+        // A lone Escape just before the reply.
+        let fds = pipe();
+        write(fds.1, b"\x1b\x1b[?61c");
+        let answers = settle(&collect(fds.0, far()));
+        assert_eq!(answers, Answers::default());
+        assert_eq!(take(), [Typed::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE))]);
+        close(fds);
+
+        // A reply that stops half way at the deadline: keys kept, no answer text kept.
+        let fds = pipe();
+        write(fds.1, b"q\x1bP>|VT");
+        let said = collect(fds.0, Instant::now() + Duration::from_millis(100));
+        assert_eq!(settle(&said).cell, None);
+        assert_eq!(take(), [key('q')]);
+        close(fds);
+
+        // A paste during the question is one piece, whatever it holds, and the
+        // loop waits for its end before it takes the reply as whole.
+        let fds = pipe();
+        write(fds.1, b"\x1b[200~x\x1b[8;1000;1000t\r:y\x1b[?1c");
+        let late = std::thread::spawn(move || write(fds.1, b"\x1b[201~z\x1b[?61c"));
+        let said = collect(fds.0, far());
+        late.join().unwrap();
+        assert_eq!(settle(&said), Answers::default());
+        assert_eq!(take(), [Typed::Paste("x\x1b[8;1000;1000t\r:y\x1b[?1c".into()), key('z')]);
+        close(fds);
+
+        // The reply is whole but a paste is still open: the loop reads on, to the paste's end.
+        // The second write comes after a pause, so a loop that stops at the reply misses it.
+        let fds = pipe();
+        write(fds.1, b"\x1b[?61c\x1b[200~ab");
+        let late = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            write(fds.1, b"cd\x1b[201~z");
+        });
+        let said = collect(fds.0, far());
+        late.join().unwrap();
+        assert_eq!(settle(&said), Answers::default());
+        assert_eq!(take(), [Typed::Paste("abcd".into()), key('z')]);
+        close(fds);
+
+        // The same with no end before the deadline: what came is a paste.
+        let fds = pipe();
+        write(fds.1, b"\x1b[?61c\x1b[200~ab");
+        let said = collect(fds.0, Instant::now() + Duration::from_millis(100));
+        assert_eq!(settle(&said), Answers::default());
+        assert_eq!(take(), [Typed::Paste("ab".into())]);
+        close(fds);
     }
 
     #[test]
