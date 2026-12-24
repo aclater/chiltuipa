@@ -25,7 +25,7 @@ impl App {
             return format!("↑↓ choose · Enter do it · Esc close · {quit}");
         }
         if self.picker.is_some() {
-            return format!("type to narrow · ↑↓ choose · Enter add · Esc cancel");
+            return "type to narrow · ↑↓ choose · Enter add · Esc cancel".into();
         }
         if self.confirm.is_some() {
             return "y delete · n keep · Esc keep".into();
