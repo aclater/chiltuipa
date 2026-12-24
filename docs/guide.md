@@ -1,0 +1,333 @@
+# chiltuipa user guide
+
+chiltuipa is an independent project, not part of Chilpa. This guide says what works today, how to do it, and where something has to be done in desktop Chilpa for now.
+
+How it was checked: every command below was run in a fresh Fedora 45 container with the rpm (a build of version 0.1.0, demo 3), and the Flatpak was installed and started in a container. There was no sound device and no real account. Things I could not try say **not tried**, and things only a user has told us say **reported**. Where chiltuipa cannot do something yet, the open issue is linked.
+
+## Contents
+
+1. [Do I need Chilpa installed?](#do-i-need-chilpa-installed)
+2. [Where is everything stored?](#where-is-everything-stored)
+3. [Add music](#add-music)
+4. [Scan again, remove a folder, network shares](#scan-again-remove-a-folder-network-shares)
+5. [Change a setting](#change-a-setting)
+6. [Useful settings](#useful-settings)
+7. [Choose the sound output](#choose-the-sound-output)
+8. [What the line at the bottom means](#what-the-line-at-the-bottom-means)
+9. [Plugins](#plugins)
+10. [Music servers](#music-servers)
+11. [Keys](#keys)
+12. [The command line](#the-command-line)
+13. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
+14. [Problems](#problems)
+15. [Back up](#back-up)
+16. [Remove everything](#remove-everything)
+
+## Do I need Chilpa installed?
+
+No. The player engine is inside chiltuipa. Install the package and run `chiltuipa`.
+
+If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or archive, both use the same setup: library, queue, settings, plugins, music servers and stored passwords. What you set up in one is there in the other. Only one of the two can run at a time (see [only one program at a time](#only-one-program-at-a-time)); [#9](https://github.com/aclater/chiltuipa/issues/9) is about running both.
+
+The Flatpak is different: it has its own profile and shares nothing with desktop Chilpa.
+
+Some things cannot be done from chiltuipa yet and need desktop Chilpa once: approving a plugin, adding a music server, removing a library folder. They are marked below. Desktop Chilpa is at <https://github.com/vicrodh/chilpa> and its install page is <https://github.com/vicrodh/chilpa/blob/main/INSTALL.md>.
+
+## Where is everything stored?
+
+rpm, deb and the plain archive (the folders of the XDG standard; if you set `XDG_CONFIG_HOME`, `XDG_DATA_HOME` or `XDG_STATE_HOME`, those are used):
+
+| What | Where |
+| --- | --- |
+| Settings (shared with desktop Chilpa) | `~/.config/chilpa/settings.conf` |
+| Library (shared) | `~/.local/share/chilpa/library.db` |
+| Plugins (shared) | `~/.local/share/chilpa/plugins/` |
+| Music servers (shared) | `~/.local/share/chilpa/servers/` |
+| Cache | `~/.cache/chilpa/` |
+| chiltuipa's own setting (key line) | `~/.config/chiltuipa/config` |
+| Log | `~/.local/state/chiltuipa/chiltuipa.log` |
+
+Flatpak (`~` is your home folder, the profile is inside `~/.var/app/io.github.aclater.Chiltuipa`):
+
+| What | Where |
+| --- | --- |
+| Settings | `~/.var/app/io.github.aclater.Chiltuipa/config/chilpa/settings.conf` |
+| Library, plugins, servers | `~/.var/app/io.github.aclater.Chiltuipa/data/chilpa/` |
+| Cache | `~/.var/app/io.github.aclater.Chiltuipa/cache/chilpa/` |
+| Log | `~/.var/app/io.github.aclater.Chiltuipa/.local/state/chiltuipa/chiltuipa.log` |
+
+Passwords are not in these folders; see [music servers](#music-servers).
+
+## Add music
+
+Once, for each folder:
+
+    chiltuipa --add ~/Music
+
+or inside the program, type `:` and then:
+
+    :add ~/Music
+
+The folder is remembered and read. Albums appear as they are found. Flatpak: `flatpak run io.github.aclater.Chiltuipa --add ~/Music`; the Flatpak may read only your Music folder, other folders need `flatpak override --user --filesystem=/path/to/folder:ro io.github.aclater.Chiltuipa` (from the packaging notes, **not tried**).
+
+**Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/aclater/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works.
+
+A folder that does not exist, or a file instead of a folder, gives an error at the bottom and nothing is added.
+
+## Scan again, remove a folder, network shares
+
+**Scan again:** run `:add` with the same folder. New files appear; files you deleted from the disk disappear from the library. chiltuipa does not look for changes by itself when it starts: a new album is not there until you add the folder again.
+
+**Remove a folder from the library:** not from chiltuipa yet ([#13](https://github.com/aclater/chiltuipa/issues/13)). In desktop Chilpa it is Settings, Library, Library folders. Chilpa's code says this forgets the folder and keeps your files and your listening history; **not tried**.
+
+**Network shares (NFS, SMB, a NAS):** mount the share first, with your system's own tools, and add the mounted folder. If the share is away when you start, the albums stay listed and nothing is deleted (tried: a folder was moved away, the albums were still there). Adding a path that is not there gives "No such file or directory". Playing a track whose share is away: **not tried**. Flatpak: the share's mount point needs the folder override above.
+
+## Change a setting
+
+Inside the program:
+
+    :set playback.gapless false
+
+The key is completed with Tab. A value that is not allowed is refused with "Invalid preference value". Only `true` and `false` count for on/off settings.
+
+**See the present value:** chiltuipa cannot show it yet ([#11](https://github.com/aclater/chiltuipa/issues/11)). `~/.config/chilpa/settings.conf` has one `key = value` per line, and a setting you never changed is not in it; then Chilpa's default applies. In my run the file had the line `playback.gapless = false` after the command above.
+
+**Edit the file by hand:** it is plain text and can be edited while chiltuipa (and desktop Chilpa) is closed. I changed `ui.keys.own` this way and the change was there, and kept, at the next start. Edit with the program closed, because the running program writes the file back.
+
+Settings that only chiltuipa knows (the key line) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`.
+
+Theme and colours cannot be changed from chiltuipa ([#25](https://github.com/aclater/chiltuipa/issues/25)); `:set appearance.theme dark` is refused.
+
+## Useful settings
+
+Tried in the container, accepted and written to the settings file, except where noted. Defaults are from Chilpa's code.
+
+| Key | Values | Default | What it does |
+| --- | --- | --- | --- |
+| `audio.backend` | a sound stack, for example `alsa` | the system's | Where the samples go; switches to the first output of that stack. Only stacks your system has are accepted. |
+| `audio.device` | an id from `chiltuipa --outputs` | the system's | The output. It must be an output of the stack in use; change `audio.backend` first or start with `--output`. |
+| `audio.exclusive` | `true`, `false` | `false` | Only chiltuipa plays on the output; other programs wait. A card used directly through ALSA is always alone. |
+| `audio.dsdMode` | `native`, `dop`, `pcm` | depends on the output | How DSD is played. Which values are allowed depends on the output: `dop` was accepted on a card used directly through ALSA. Real DAC: [#18](https://github.com/aclater/chiltuipa/issues/18), **not tried**. |
+| `audio.alsaPlugin` | `hw`, `plughw`, `pcm` | | For ALSA cards: `hw` plays the samples untouched or refuses them, `plughw` converts what the card refuses, `pcm` is shared. Changing it changed the output to the `alsaplug:` id. |
+| `playback.gapless` | `true`, `false` | `true` | One track straight into the next. |
+| `playback.normalize` | `true`, `false` | `false` | Level the loudness across tracks. Chilpa says this breaks strict bit-perfect. |
+| `playback.keepQueue` | `true`, `false` | `true` | Reopen the queue where you left it. **Not tried.** |
+| `keymap` | `vi`, `letters`, `default` | `vi` in chiltuipa | The keymap; see [Keys](#keys). |
+
+In the program, Tab after `:set ` is meant to list every key Chilpa knows (**not tried**). Many are about the desktop window and do nothing here; chiltuipa says "cannot be changed from the console version" for those it cannot apply (from the code, **not tried**).
+
+## Choose the sound output
+
+List the outputs and leave:
+
+    chiltuipa --outputs
+
+One line each: the id, the name, what it supports, and `bit-perfect` when Chilpa can hand the samples over untouched. Example lines (a list from a machine with these cards):
+
+    system:default	Wherever the system is sending sound	
+    alsa:hw:1,0	HD-Audio Generic	internal · up to 24 bits / 192 kHz	bit-perfect
+    alsaplug:plughw:1,0	HD-Audio Generic	internal · up to 24 bits / 192 kHz
+
+`system:default` follows your sound server's choice. `alsa:hw:` is the card used directly. `alsaplug:` is the same card with conversion. `alsapcm:` is the card as ALSA sets it up, shared.
+
+Choose one, from now on:
+
+    chiltuipa --output alsa:hw:1,0
+
+The choice is saved in `settings.conf` (`output = ...`) and is the same in desktop Chilpa. Flatpak: `flatpak run io.github.aclater.Chiltuipa --outputs`.
+
+**A DAC and exclusive use:** an external converter shows up as its own `alsa:hw:` line, marked `bit-perfect`. Play to that line, and `:set audio.exclusive true` if your sound server shares the card. How a real USB DAC behaves with 24/192 and DSD is not tested yet; reports are welcome in [#18](https://github.com/aclater/chiltuipa/issues/18). A friendlier output page is [#17](https://github.com/aclater/chiltuipa/issues/17).
+
+## What the line at the bottom means
+
+While a track plays, the lines above the keys look like this (a FLAC file played to a file output in my test):
+
+    ▶ Song 2  Ada Quartet · First Light
+    0:00 ───────────────────────────────── 0:04
+    ● Unchanged samples  FLAC · 16-bit / 44.1 kHz → 44100 Hz · 16 bits · stereo
+    volume 100% · 2/3  Write to a file · File · direct
+
+- Third line: what Chilpa reports about the samples. `Unchanged samples` (bit-perfect) means the engine sends exactly what is in the file. With the volume under 100% it says `Processing active: Volume`, because the volume changes the samples (tried).
+- `Path unverified` is Chilpa's wording for: Chilpa changes nothing, but it cannot prove what happens after it hands the samples over, for example through a sound server. **Not tried** (no sound server in my container).
+- Fourth line: volume, position in the queue, then the output name, the sound stack and `direct` or `shared`. `direct` means the output is not shared with other programs, `shared` means other programs can use it too. A direct ALSA card shows `volume fixed`: the volume is the card's, Chilpa does not scale the samples.
+
+## Plugins
+
+A plugin adds a source (radio, podcasts, a streaming service) or a feature (an equaliser). Plugins are Chilpa's: chiltuipa uses the ones installed in desktop Chilpa. Chilpa's own page about them is <https://github.com/vicrodh/chilpa/blob/main/docs/plugins.md>.
+
+**Where they come from:** the official catalog (<https://github.com/vicrodh/chilpa-plugins>) is built into desktop Chilpa; plugins by other authors are listed in Chilpa's [third-party list](https://github.com/vicrodh/chilpa/blob/main/docs/third-party-plugins.md). A plugin is a ZIP package.
+
+**What chiltuipa can do with plugins today:** use the ones that are installed and approved. An approved plugin's results show in a search, under "Sources". Nothing else: no list of plugins, no pages, no settings ([#20](https://github.com/aclater/chiltuipa/issues/20)).
+
+| Step | From chiltuipa | How |
+| --- | --- | --- |
+| Install | no | Desktop Chilpa: Settings, Plugins, Install; or Install from ZIP. See below for unpacking by hand |
+| Approve | no | Desktop Chilpa: switch the plugin on and approve the permissions it lists |
+| Sign in | no | Desktop Chilpa, in the plugin's own page |
+| Configure | no | Desktop Chilpa |
+| Update | no | Desktop Chilpa (Settings, Plugins) |
+| Remove | no | Desktop Chilpa |
+| Use | yes | Search with `/`; results are under "Sources" |
+
+The steps in desktop Chilpa are from Chilpa's documentation and **not tried**; I had no desktop Chilpa in the container.
+
+**Unpacking a package yourself:** I unpacked the official Radio package (its checksum matched the catalog) into `~/.local/share/chilpa/plugins/app.chilpa.radio/` and started chiltuipa. The plugin did nothing: a search showed "Nothing here", no message, and no approval was recorded. A plugin that sits in the folder is not approved and does not run. That is on purpose. From Chilpa's code: it writes what you approved into `plugins/approvals.json` when you approve in desktop Chilpa, and you can read that file. So unpacking saves nothing: you still approve once in desktop Chilpa, after which the plugin works in chiltuipa. Do not copy an `approvals.json` between computers or edit it; approve the permissions yourself, where Chilpa shows them.
+
+**Which kinds play today:**
+
+| Kind | Plays in chiltuipa |
+| --- | --- |
+| Local library | yes (tried) |
+| Radio plugin | yes (reported by a user) |
+| Music server tracks | yes (reported by a user), see [music servers](#music-servers) |
+| Streaming plugins such as Qobuz and Spotify | no: they show in the search, Enter gives an error about `chilpa_resolver` ([#33](https://github.com/aclater/chiltuipa/issues/33)). Desktop Chilpa plays them |
+| Podcasts, playlist importer, DSP, Mood, Nest | not tried |
+
+Plugins that run as separate programs need `bubblewrap` and user namespaces, as in desktop Chilpa; chiltuipa does not install them. The Flatpak has no network permission, so online plugins and servers cannot work in it ([#45](https://github.com/aclater/chiltuipa/issues/45)); use the rpm, deb or archive for them.
+
+## Music servers
+
+Navidrome, Jellyfin, Plex and Subsonic servers (and DLNA) are Chilpa sources. Their albums show in chiltuipa's library next to your files and play like them (reported by a user, with desktop and chiltuipa on one rpm setup).
+
+**Add one:** not from chiltuipa yet ([#19](https://github.com/aclater/chiltuipa/issues/19)). In desktop Chilpa: Settings, Servers (**not tried**). Close desktop Chilpa afterwards and start chiltuipa; the server is in the shared setup.
+
+**Where the password goes:** into the system's key store (libsecret on Linux), not into a file. Where no key store is running (as in my container, where the log said so), Chilpa derives the key from the machine instead, so stored passwords cannot be copied to another computer. After you restore a backup on another machine, you sign in to each server again.
+
+**Sync:** Chilpa copies a server's catalogue into the library. A sync that was cut short removes nothing (from Chilpa's code, **not tried**). Whether chiltuipa starts a sync by itself: **not tried**; start it in desktop Chilpa.
+
+**Server away:** **not tried** with chiltuipa; this is part of [#10](https://github.com/aclater/chiltuipa/issues/10).
+
+## Keys
+
+chiltuipa uses vi keys unless you chose another keymap; the table is in the README. Press `?` for all keys of the keymap in use, with their command names.
+
+**Another keymap:**
+
+    :set keymap vi
+    :set keymap letters
+    :set keymap default
+
+This is Chilpa's own setting, so it changes desktop Chilpa too.
+
+**Change a single key:** not from chiltuipa yet ([#46](https://github.com/aclater/chiltuipa/issues/46)). Two ways that work:
+
+1. Desktop Chilpa's keyboard settings (**not tried**).
+2. With chiltuipa and Chilpa closed, edit the line `ui.keys.own` in `~/.config/chilpa/settings.conf`. I set it to the following and `?` then showed `P` for Play / Pause (tried):
+
+        ui.keys.own = {"playback.toggle":"p"}
+
+   Other ids, from Chilpa's code (only the one above was tried): `playback.next`, `playback.prev`, `playback.mute`, `playback.shuffle`, `playback.repeat`, `playback.favorite`, `nav.search`, `ui.queue`, `ui.showShortcuts`, `nav.quit`. Keys are written like `p`, `Space`, `Shift+S`, `Ctrl+q`, `Ctrl+ArrowRight`, `Escape`.
+
+## The command line
+
+Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one. These ran without an error in my test:
+
+| Command | What it does |
+| --- | --- |
+| `:play`, `:pause`, `:next`, `:prev` | playback |
+| `:seek +10`, `:seek 1:30` | jump |
+| `:vol 50`, `:vol +5` | volume |
+| `:mute` | mute or unmute |
+| `:sleep 30`, `:sleep off` | sleep timer in minutes |
+| `:search night` | search; `/` does the same |
+| `:filter bo` | filter the library; `:filter` alone clears it |
+| `:queue save Mine`, `:queue clear` | save or clear the queue |
+| `:go album`, `:go artist` | go to the playing track's album or artist |
+| `:like` | like the track |
+| `:loop a`, `:loop b`, `:loop off` | repeat part of a track |
+| `:add FOLDER` | add a folder and read it |
+| `:set KEY VALUE` | change a setting |
+| `:keyline off` | hide the line with the keys |
+| `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
+
+## Covers in your terminal, tmux and ssh
+
+chiltuipa asks your terminal what it can show and picks the best way. `chiltuipa --probe` prints what it found. `--art kitty`, `--art iterm`, `--art sixel`, `--art cells` or `--art off` forces one way.
+
+| Terminal | What is drawn | Seen working |
+| --- | --- | --- |
+| kitty | kitty protocol, full resolution | yes, also inside tmux (reported by the project's own checks) |
+| xterm (sixel) | sixel, full resolution | yes (reported) |
+| GNOME Terminal, Ptyxis, other VTE 0.84 | block characters in 24-bit colour | yes (reported) |
+| iTerm2, WezTerm | iTerm2 protocol | not tried |
+| others | sixel or kitty if they answer, else block characters | not tried |
+
+**tmux:** pictures work in kitty inside tmux; chiltuipa turns tmux's `allow-passthrough` on for its pane. Other terminals inside tmux get the block characters. **ssh:** the answer from your terminal travels with the session, so the same picture is chosen. Over ssh chiltuipa packs the picture data (from the code, it looks for `SSH_CONNECTION`). **Not tried** over a real ssh connection.
+
+`NO_COLOR=1 chiltuipa` shows no colour.
+
+## Problems
+
+### Only one program at a time
+
+If desktop Chilpa (or another chiltuipa) is open, chiltuipa says "Chilpa is already open; its window was asked to come to the front." and ends. Close the other one first. The same applies the other way ([#9](https://github.com/aclater/chiltuipa/issues/9)). Needs a session; without a session bus the check cannot run and chiltuipa starts anyway.
+
+### "chiltuipa needs a terminal"
+
+Run it in a terminal window, not from a script or a pipe. `chiltuipa --outputs` and `--version` work without one.
+
+### No sound
+
+1. `chiltuipa --outputs`: is your device there? If only `system:default` is listed, nothing else was found.
+2. Does another program play? If not, the sound server is the problem.
+3. Choose the output: `chiltuipa --output system:default` goes back to the system's choice.
+4. `:set audio.exclusive false`: with exclusive on, another program may hold the card.
+5. The sound may stop when you move it to a Bluetooth headset while playing; press Space to go on ([#35](https://github.com/aclater/chiltuipa/issues/35), reported).
+6. Look in the [log](#the-log).
+
+### No covers, or wrong colours
+
+Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art off`, or `NO_COLOR` is set, or `TERM` is `dumb` or a `vt` terminal. Otherwise try `--art cells`. A track without a cover in its file shows "no cover" (tried). If the colours are wrong, `NO_COLOR=1` takes them away; setting `COLORTERM=truecolor` helps terminals that do not say they have 24-bit colour. Themes are [#25](https://github.com/aclater/chiltuipa/issues/25).
+
+### Plugin results do not play
+
+- The plugin is a streaming plugin: [#33](https://github.com/aclater/chiltuipa/issues/33).
+- The plugin shows nothing at all: it is probably not approved. See [Plugins](#plugins).
+- Online plugins in the Flatpak: no network ([#45](https://github.com/aclater/chiltuipa/issues/45)).
+
+### The log
+
+Chilpa's messages go to the log file named in [Where is everything stored?](#where-is-everything-stored). **The file is replaced every time chiltuipa starts**, so copy it before you start again. `chiltuipa --log some.log` writes it elsewhere.
+
+### What to put into a report
+
+Open an issue at <https://github.com/aclater/chiltuipa/issues> with:
+
+- the output of `chiltuipa --version`, and `chiltuipa --probe` run in the same terminal;
+- how you installed it (rpm, deb, Flatpak, archive) and your system and sound server;
+- the keys you pressed, and what you expected;
+- the log, copied before you restarted. Look through it first; it can contain the names of your folders and servers.
+
+## Back up
+
+Close chiltuipa and desktop Chilpa, then:
+
+    tar czf chilpa-backup.tar.gz -C ~ .config/chilpa .local/share/chilpa .config/chiltuipa
+
+If you use only the Flatpak:
+
+    tar czf chilpa-backup.tar.gz -C ~ .var/app/io.github.aclater.Chiltuipa
+
+Stored passwords are not in the archive (they are in the system's key store). The library can be made again by adding your folders; what you cannot make again is the listening history, ratings, queue and approvals, which are in the archive.
+
+Restore (backup, removal and restore were tried with the rpm): unpack in the same place with `tar xzf chilpa-backup.tar.gz -C ~` while the programs are closed.
+
+## Remove everything
+
+Remove the program:
+
+    sudo dnf remove chiltuipa
+    sudo apt remove chiltuipa
+    flatpak uninstall --user io.github.aclater.Chiltuipa
+
+(each for its own system). Removing the package leaves your setup in place; I checked this with the rpm. To remove the setup too, close everything and run:
+
+    rm -r ~/.config/chilpa ~/.config/chiltuipa ~/.local/share/chilpa ~/.cache/chilpa ~/.local/state/chiltuipa
+
+**This also removes the setup of desktop Chilpa**, if you use it with the same profile: library, settings, plugins, servers. Make a [backup](#back-up) first if in doubt. Passwords of music servers stay in the system's key store; delete them there with your key manager (for example "Passwords and Keys" in GNOME), **not tried**.
+
+Flatpak, program and profile together:
+
+    flatpak uninstall --user --delete-data io.github.aclater.Chiltuipa
+
+(**not tried**; without `--delete-data` the profile folder stays).
