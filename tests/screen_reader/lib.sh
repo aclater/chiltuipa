@@ -134,17 +134,20 @@ cursor_on() { # cursor_on NAME TEXT [BUG=]: the terminal caret is on the line ho
 # A row, as a list of words, is the line the cursor is on. The words of two letters or more, without quotes.
 row_words() { caret_line_text | tr -cs 'A-Za-z0-9' ' ' | cut -c1-40 | sed 's/^ *//; s/ *$//'; }
 # rows_speak PAGE: down and up with the arrows and with j and k, each time the row under the cursor is what is
-# spoken; at an end of the list that is said instead. MOVES is how many of the six keys must have moved.
+# spoken; at an end of the list that is said instead. MOVES is how many of the seven keys must have moved, that is, brought the cursor to another row.
 rows_speak() { # rows_speak PAGE MOVES
-  local key words moves=0
-  press Home
+  local key words last moves=0
+  press Home; last=$(row_words)
   for key in Down j Down j k Up k; do
     press "$key"; record "$key on the page: $1"
     words=$(row_words | awk '{print $1, $2}' | sed 's/ *$//')
     if grep -qiE 'End of list|Start of list' <<<"$SAID_FLAT"; then _result "$key at an end of the page $1 says so" 0
-    else moves=$((moves + 1)); [ -n "$words" ] && grep -qiE -- "${words/ /.*}" <<<"$SAID_FLAT"; _result "$key speaks the row under the cursor ($1: $words)" $? "" "spoken: $(cut -c1-200 <<<"$SAID_FLAT")"; fi
+    else
+      [ "$(row_words)" = "$last" ] || moves=$((moves + 1)); last=$(row_words)
+      [ -n "$words" ] && grep -qiE -- "${words/ /.*}" <<<"$SAID_FLAT"; _result "$key speaks the row under the cursor ($1: $words)" $? "" "spoken: $(cut -c1-200 <<<"$SAID_FLAT")"
+    fi
   done
-  [ "$moves" -ge "$2" ]; _result "the keys moved through the page: $1" $? "" "only $moves of 6 keys moved"
+  [ "$moves" -ge "$2" ]; _result "the keys moved through the page: $1" $? "" "only $moves of 7 keys moved"
 }
 finish() {
   printf '\n%s\n' "passed=$PASS failed=$FAIL known-bugs=$XFAIL fixed-known-bugs=$XPASS" | tee -a "$RESULTS/report.md"
