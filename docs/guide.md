@@ -247,6 +247,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:like` | like the track |
 | `:loop a`, `:loop b`, `:loop off` | repeat part of a track |
 | `:add FOLDER` | add a folder and read it |
+| `:info` | a page about the track under the cursor (or the one that plays) and its album; opening it may ask MusicBrainz and other text sources over the network, in the background |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |

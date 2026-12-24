@@ -59,6 +59,20 @@ pub struct Part {
     pub failed: bool,
 }
 
+/// The longest description kept, in bytes, and the most lines of it shown. A server's text is not
+/// ours to hold whole.
+const MAX_BYTES: usize = 64 * 1024;
+const MAX_LINES: usize = 200;
+
+/// `said` cut to `MAX_BYTES` at a character boundary.
+fn capped(said: &str) -> String {
+    let mut end = said.len().min(MAX_BYTES);
+    while !said.is_char_boundary(end) {
+        end -= 1;
+    }
+    said[..end].to_string()
+}
+
 fn text(v: &Value) -> String {
     v.as_str().unwrap_or_default().trim().to_string()
 }
@@ -89,7 +103,7 @@ pub fn parse(answer: &str) -> Result<Part> {
     let file = v["file"].as_object().map(|_| {
         let note = text(&v["file"]["note"]);
         let value = text(&v["file"]["value"]);
-        (text(&v["file"]["title"]), if note.is_empty() { value } else { format!("{value} ({note})") })
+        (text(&v["file"]["title"]), if note.is_empty() { value } else { format!("{note}: {value}") })
     }).filter(|(k, v)| !k.is_empty() && !v.is_empty());
     Ok(Part {
         title: text(&v["heading"]["title"]),
@@ -100,7 +114,7 @@ pub fn parse(answer: &str) -> Result<Part> {
         credits,
         origin: text(&v["origin"]),
         link: text(&v["link"]),
-        description: text(&v["description"]),
+        description: capped(&text(&v["description"])),
         file,
         loading: v["loading"] == true,
         failed: v["failed"] == true,
@@ -132,48 +146,53 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
     lines
 }
 
-fn heading(rows: &mut Vec<Row>, what: &str) {
-    rows.push((String::new(), chilpa_i18n::t(what)));
+fn heading(rows: &mut Vec<Row>, what: String) {
+    rows.push((String::new(), what));
 }
 
-fn section(rows: &mut Vec<Row>, what: &str, body: Vec<Row>) {
+fn section(rows: &mut Vec<Row>, what: String, body: Vec<Row>) {
     if !body.is_empty() {
         heading(rows, what);
         rows.extend(body);
     }
 }
 
-/// The rows of the page: the track, its album, the signal path. `width` is the room for a text.
-pub fn rows(track: &Part, album: &Part, path: &Path, width: usize) -> Vec<Row> {
+/// The rows of the page: the track, its album, the signal path. A long text is one row a line of
+/// the text, with the key " " (a continuation); `wrap_rows` cuts them for a width, once.
+pub fn rows(track: &Part, album: &Part, path: &Path) -> Vec<Row> {
     let mut rows = Vec::new();
     let mut about: Vec<Row> = Vec::new();
-    for (what, said) in [("Title", &track.title), ("Artist", &track.artist), ("Album", &album.album)] {
-        let said = if what == "Album" && said.is_empty() { &track.album } else { said };
+    let said_album = if album.album.is_empty() { &track.album } else { &album.album };
+    for (what, said) in [(chilpa_i18n::t("Title"), &track.title), (chilpa_i18n::t("Artist"), &track.artist), (chilpa_i18n::t("Album"), said_album)] {
         if !said.is_empty() {
-            about.push((chilpa_i18n::t(what), said.clone()));
+            about.push((what, said.clone()));
         }
     }
     about.extend(track.facts.iter().cloned());
     about.extend(track.file.iter().cloned());
-    section(&mut rows, "Track", about);
-    section(&mut rows, "Credits", track.credits.clone());
-    section(&mut rows, "Quality", track.quality.clone());
+    section(&mut rows, chilpa_i18n::t("Track"), about);
+    section(&mut rows, chilpa_i18n::t("Credits"), track.credits.clone());
+    section(&mut rows, chilpa_i18n::t("Quality"), track.quality.clone());
     let mut sig = Vec::new();
-    for (what, said) in [("Source", &path.source), ("Output", &path.output), ("Verdict", &path.status), ("Summary", &path.summary), ("Processing", &path.processing)] {
+    for (what, said) in [
+        (chilpa_i18n::t("Source"), &path.source),
+        (chilpa_i18n::t("Output"), &path.output),
+        (chilpa_i18n::t("Verdict"), &path.status),
+        (chilpa_i18n::t("Summary"), &path.summary),
+        (chilpa_i18n::t("Processing"), &path.processing),
+    ] {
         if !said.is_empty() {
-            sig.push((chilpa_i18n::t(what), said.clone()));
+            sig.push((what, said.clone()));
         }
     }
-    section(&mut rows, "Signal path", sig);
+    section(&mut rows, chilpa_i18n::t("Signal path"), sig);
     let mut record = album.facts.clone();
-    if !album.quality.is_empty() {
-        record.extend(album.quality.iter().cloned());
-    }
-    section(&mut rows, "Album", record);
-    section(&mut rows, "Album credits", album.credits.clone());
+    record.extend(album.quality.iter().cloned());
+    section(&mut rows, chilpa_i18n::t("Album"), record);
+    section(&mut rows, chilpa_i18n::t("Album credits"), album.credits.clone());
     if !album.description.is_empty() {
-        heading(&mut rows, "About the album");
-        rows.extend(wrap(&album.description, width).into_iter().map(|l| (" ".to_string(), l)));
+        heading(&mut rows, chilpa_i18n::t("About the album"));
+        rows.extend(album.description.lines().take(MAX_LINES).map(|l| (" ".to_string(), l.to_string())));
     }
     let mut origin: Vec<Row> = Vec::new();
     for part in [track, album] {
@@ -184,9 +203,9 @@ pub fn rows(track: &Part, album: &Part, path: &Path, width: usize) -> Vec<Row> {
             origin.push((chilpa_i18n::t("Link"), part.link.clone()));
         }
     }
-    section(&mut rows, "Where it comes from", origin);
+    section(&mut rows, chilpa_i18n::t("Where it comes from"), origin);
     if track.loading || album.loading {
-        rows.push((" ".into(), chilpa_i18n::t("Fetching more about it…")));
+        rows.push((" ".into(), chilpa_i18n::t("Fetching more about it from the internet…")));
     } else if track.failed || album.failed {
         rows.push((" ".into(), chilpa_i18n::t("More about it could not be fetched; this is what is on disk")));
     }
@@ -194,6 +213,23 @@ pub fn rows(track: &Part, album: &Part, path: &Path, width: usize) -> Vec<Row> {
         rows.push((" ".into(), chilpa_i18n::t("Nothing is known about it")));
     }
     rows
+}
+
+/// The continuation rows (key " ") cut to `width` columns at spaces, once; the others as they are.
+pub fn wrap_rows(rows: &[Row], width: usize) -> Vec<Row> {
+    let mut out = Vec::with_capacity(rows.len());
+    for (key, said) in rows {
+        if key == " " {
+            let lines = wrap(said, width);
+            if lines.is_empty() {
+                out.push((key.clone(), String::new()));
+            }
+            out.extend(lines.into_iter().map(|l| (key.clone(), l)));
+        } else {
+            out.push((key.clone(), said.clone()));
+        }
+    }
+    out
 }
 
 #[cfg(test)]

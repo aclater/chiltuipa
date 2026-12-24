@@ -8,7 +8,7 @@
 
 use super::{App, Item, Sheet};
 use crate::ui::fit;
-use chilpa_info::{parse, rows, Part, Path, Row};
+use chilpa_info::{parse, rows, wrap_rows, Part, Path, Row};
 use unicode_width::UnicodeWidthStr;
 
 /// The track the page is about and what it was last drawn from.
@@ -74,17 +74,47 @@ impl App {
         };
         let columns = usize::from(crossterm::terminal::size().map_or(80, |(w, _)| w));
         let key = |rows: &[Row]| rows.iter().map(|(k, _)| k.width()).max().unwrap_or(0).min(columns / 2);
-        let wide = key(&rows(&track, &album, &signal, 60));
-        let room = columns.saturating_sub(wide + 8).max(12);
-        let rows = rows(&track, &album, &signal, room);
+        let raw = rows(&track, &album, &signal);
+        let room = columns.saturating_sub(key(&raw) + 8).max(12);
+        // The long text is cut once for this width, not once to find the keys and again to draw.
+        let rows = wrap_rows(&raw, room);
         let (Some(info), Some(sheet)) = (&mut self.info, &mut self.sheet) else { return false };
         info.loading = track.loading || album.loading;
         if info.shown == rows {
             return false;
         }
-        sheet.lines = rows.iter().map(|(k, v)| (k.clone(), fit(v, room).trim_end().to_string())).collect();
+        sheet.lines = sheet_lines(&rows, room);
         sheet.top = sheet.top.min(sheet.lines.len().saturating_sub(1));
         info.shown = rows;
         true
+    }
+}
+
+/// What the sheet shows: every key and text of a server without controls (an
+/// ESC cannot reach the terminal) and cuts to the room.
+fn sheet_lines(rows: &[Row], room: usize) -> Vec<Row> {
+    let clean = |k: &str| -> String {
+        let said: String = k.chars().filter(|c| !c.is_control()).collect();
+        // A key that was only controls stays a key (an empty key is a heading).
+        if said.is_empty() && !k.is_empty() { " ".to_string() } else { said }
+    };
+    rows.iter().map(|(k, v)| (clean(k), fit(v, room).trim_end().to_string())).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_escape_in_a_label_or_a_value_never_reaches_the_sheet() {
+        let rows = vec![("Gen\u{1b}[31mre".to_string(), "Ro\u{1b}]0;x\u{7}ck\u{9b}".to_string()), (String::new(), "Hea\u{1b}ding".to_string())];
+        let lines = sheet_lines(&rows, 40);
+        assert_eq!(lines, vec![("Gen[31mre".to_string(), "Ro]0;xck".to_string()), (String::new(), "Heading".to_string())]);
+        assert!(lines.iter().all(|(k, v)| !k.chars().chain(v.chars()).any(char::is_control)));
+    }
+
+    #[test]
+    fn a_continuation_key_and_a_key_of_controls_stay_keys() {
+        assert_eq!(sheet_lines(&[(" ".to_string(), "more".to_string()), ("\u{1b}".to_string(), "x".to_string())], 10), vec![(" ".to_string(), "more".to_string()), (" ".to_string(), "x".to_string())]);
     }
 }
