@@ -5,7 +5,7 @@
 #
 #   packaging/build.sh
 #
-# Results: build/out/*.rpm, *.deb, *.flatpak and SHA256SUMS.
+# Steps: rpm, deb, flatpak (default: all). Results: build/out/*.rpm, *.deb, *.flatpak and SHA256SUMS.
 # WORK=/some/folder moves the build folder; JOBS=n sets the compiler jobs.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -38,22 +38,29 @@ run() { # image script target-folder [extra podman arguments]
         "$image" sh "/packaging/inside/$script"
 }
 
-run chilpa-tui-builder licenses.sh "$work/target-rpm"
-run chilpa-tui-builder rpm.sh "$work/target-rpm"
-run chilpa-tui-deb deb.sh "$work/target-deb"
+steps=${*:-all}
+wants() { case " $steps " in *" all "*|*" $1 "*) return 0;; esac; return 1; }
 
-# The Flatpak build gets the licence texts and the metadata inside the source folder.
-rm -rf "$work/chilpa/_pkg"; mkdir "$work/chilpa/_pkg"
-cp "$work"/out/licenses/{LICENSE,LICENSE.chilpa,THIRD-PARTY-LICENSES.txt} "$repo/README.md" \
-   "$packaging/flatpak/io.github.aclater.ChilpaTui.metainfo.xml" "$work/chilpa/_pkg/"
-# flatpak-builder needs to make user namespaces inside the container.
-podman run --rm --memory=8g --cpus=8 --security-opt label=disable --security-opt seccomp=unconfined \
-    --cap-add=SYS_ADMIN --device /dev/fuse \
-    -v "$work/flatpak:/work" -v "$work/out:/out" -v "$repo:/repo:ro" -v "$packaging:/packaging:ro" \
-    -v "$work/chilpa:/work/chilpa-src:ro" -e JOBS="$jobs" \
-    chilpa-tui-flatpak sh /packaging/inside/flatpak.sh
+if wants rpm; then
+    run chilpa-tui-builder licenses.sh "$work/target-rpm"
+    run chilpa-tui-builder library.sh "$work/target-rpm"
+    run chilpa-tui-builder rpm.sh "$work/target-rpm"
+fi
+if wants deb; then run chilpa-tui-deb deb.sh "$work/target-deb"; fi
+if wants flatpak; then
+    # The Flatpak build gets the licence texts and the metadata inside the source folder.
+    rm -rf "$work/chilpa/_pkg"; mkdir "$work/chilpa/_pkg"
+    cp "$work"/out/licenses/{LICENSE,LICENSE.chilpa,THIRD-PARTY-LICENSES.txt} "$repo/README.md" \
+       "$packaging/flatpak/io.github.aclater.ChilpaTui.metainfo.xml" "$work/chilpa/_pkg/"
+    # flatpak-builder needs to make user namespaces inside the container.
+    podman run --rm --memory=8g --cpus=8 --security-opt label=disable --security-opt seccomp=unconfined \
+        --cap-add=SYS_ADMIN --device /dev/fuse \
+        -v "$work/flatpak:/work" -v "$work/out:/out" -v "$repo:/repo:ro" -v "$packaging:/packaging:ro" \
+        -v "$work/chilpa:/work/chilpa-src:ro" -e JOBS="$jobs" \
+        chilpa-tui-flatpak sh /packaging/inside/flatpak.sh
+fi
 
 cd "$work/out"
 rm -f SHA256SUMS
-sha256sum chilpa-tui-0.1.0-1.x86_64.rpm chilpa-tui_0.1.0-1_amd64.deb io.github.aclater.ChilpaTui-0.1.0.x86_64.flatpak > SHA256SUMS
+sha256sum $(ls *.rpm *.deb *.flatpak 2>/dev/null) > SHA256SUMS
 cat SHA256SUMS

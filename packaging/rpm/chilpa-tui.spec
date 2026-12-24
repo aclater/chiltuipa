@@ -25,11 +25,14 @@ with the Chilpa packages.
 %install
 install -Dm755 %{SOURCE0} %{buildroot}%{_bindir}/chilpa-tui
 install -Dm644 %{SOURCE4} %{buildroot}%{_docdir}/%{name}/README.md
+for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 %{_sourcedir}/$f %{buildroot}%{_licensedir}/%{name}/$f; done
 
 %files
 %{_bindir}/chilpa-tui
 %doc %{_docdir}/%{name}/README.md
-%license %{SOURCE1} %{SOURCE2} %{SOURCE3}
+%license %{_licensedir}/%{name}/LICENSE
+%license %{_licensedir}/%{name}/LICENSE.chilpa
+%license %{_licensedir}/%{name}/THIRD-PARTY-LICENSES.txt
 
 %changelog
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-1
