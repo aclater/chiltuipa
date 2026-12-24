@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- chiltuipa no longer asks Chilpa to show its window or to quit: both can run at the same time. It
+  works on a profile of its own that links to Chilpa's library, plugins and sign-ins and keeps its own
+  queue, resume places and interface settings ([#56](https://github.com/aclater/chiltuipa/issues/56)).
+
 ### Added
 
 - Contributing guide, security policy, architecture, test plan, release and dependency

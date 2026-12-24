@@ -88,12 +88,19 @@ fn main() {
         eprintln!("chiltuipa: {} cannot be written: {why}", log.display());
         std::process::exit(1);
     }
-    // One library, one queue, one card: the desktop's Chilpa and this one
-    // are the same application.
-    if !Chilpa::only_instance() {
-        println!("Chilpa is already open; its window was asked to come to the front.");
+    if let Err(why) = chiltuipa::overlay::enter() {
+        println!("chiltuipa: its own profile could not be made: {why}");
         std::process::exit(1);
     }
+    // Chilpa itself may be open, in a window or in the tray: it is not asked
+    // for anything. Two of these programs on one profile are one too many.
+    let _only = match chiltuipa::overlay::only_one() {
+        Ok(lock) => lock,
+        Err(why) => {
+            println!("{why}");
+            std::process::exit(1);
+        }
+    };
     chilpa_api::startup_chain::arm();
     let mut api = Chilpa::new();
     if options.outputs {

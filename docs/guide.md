@@ -258,9 +258,9 @@ chiltuipa asks your terminal what it can show and picks the best way. `chiltuipa
 
 ## Problems
 
-### Only one program at a time
+### Running next to desktop Chilpa
 
-If desktop Chilpa (or another chiltuipa) is open, chiltuipa says "Chilpa is already open; its window was asked to come to the front." and ends. Close the other one first. The same applies the other way ([#9](https://github.com/aclater/chiltuipa/issues/9)). Needs a session; without a session bus the check cannot run and chiltuipa starts anyway.
+chiltuipa and desktop Chilpa can run at the same time, open or in the tray. chiltuipa does not ask Chilpa to quit and never shows its window. It works on a profile of its own, under `~/.local/share/chiltuipa/profile` (Flatpak: inside `~/.var/app/io.github.aclater.Chiltuipa`), in which the library, plugins, sign-ins, servers and covers are links to Chilpa's, so both see the same music. What belongs to one program is its own: the queue and where you were in it, the tabs and keys settings, and scrobbling (which stays with Chilpa). A scan that Chilpa scheduled or left unfinished is not started from here. If both programs renew the same sign-in in the same second, a service may ask you to sign in again. A second chiltuipa on the same profile says "chiltuipa is already running in another terminal." and ends. This was checked with the library tests and a link-sharing test; the two-program run is **not tried** yet.
 
 ### "chiltuipa needs a terminal"
 
