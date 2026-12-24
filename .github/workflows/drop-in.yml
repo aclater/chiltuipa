@@ -1,0 +1,100 @@
+# The proof that what we add drops into Chilpa: our crates are copied into a clean
+# checkout of Chilpa at the pinned commit (with setup.sh, the way a user does it),
+# added to its workspace, built and tested there, and Chilpa's own lints and
+# cargo deny rules run on the result. Then each crate runs on its own, so one can
+# be taken without the others. The other direction (our repo against newer
+# Chilpa versions) is chilpa-watch.yml.
+name: drop-in
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  # On main every commit has its own group, so a newer push never replaces a queued run.
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_STABLE: 1.100.0
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  crates:
+    name: list the crates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      crates: ${{ steps.list.outputs.crates }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # The list of known faults may only get shorter.
+      - name: known faults do not grow
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          set -eu
+          git fetch --quiet --depth=1 origin "$BASE"
+          count() { grep -cvE '^(#|$)' || true; }
+          now=$(count < .github/drop-in-known.txt)
+          before=$(git show "FETCH_HEAD:.github/drop-in-known.txt" 2>/dev/null | count || echo 0)
+          echo "known faults: $before on $BASE, $now here"
+          test "$now" -le "$before"
+      # crates/* and the old root names (chiltuipa, chilpa-*), so this works before and after the move.
+      - id: list
+        run: |
+          set -eu
+          # "all" is every crate together, as setup.sh puts them; then each one on its own.
+          echo "crates=$(.github/scripts/drop-in.sh --list | jq -R . | jq -sc '["all"] + .')" >> "$GITHUB_OUTPUT"
+
+  # The one check to name as required: it is green only when every variant is.
+  drop-in:
+    name: drop-in
+    needs: crate
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULT: ${{ needs.crate.result }}
+        run: test "$RESULT" = success
+
+  crate:
+    name: drop-in (${{ matrix.crate }})
+    needs: crates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: ${{ fromJSON(needs.crates.outputs.crates) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: drop-in
+          workspaces: ${{ runner.temp }}/drop-in/chilpa
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        with:
+          tool: cargo-deny@0.19.9
+      - name: Chilpa's tree with our crates in it
+        env:
+          CRATE: ${{ matrix.crate }}
+          WORK: ${{ runner.temp }}/drop-in
+        run: |
+          mkdir -p "$WORK"
+          if [ "$CRATE" = all ]; then .github/scripts/drop-in.sh; else .github/scripts/drop-in.sh "$CRATE"; fi
