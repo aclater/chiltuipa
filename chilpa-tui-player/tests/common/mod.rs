@@ -74,7 +74,7 @@ impl Engine for FakeEngine {
         let mut f = self.0.lock().unwrap();
         f.observes += 1;
         if let Some(n) = f.advance_every {
-            if f.mode == Mode::Playing && f.observes % n == 0 {
+            if f.mode == Mode::Playing && f.observes.is_multiple_of(n) {
                 f.advance();
             }
         }
