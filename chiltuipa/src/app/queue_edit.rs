@@ -1,0 +1,235 @@
+//! Edits of the queue page: move a row up or down, take it out, play it
+//! next, undo the last edit. All of it goes through the facade's keyed row
+//! actions (`move`, `remove`) and its own undo, so what the facade keeps
+//! (stop-after, history, a second window on the same queue) stays its own.
+//!
+//! Invariants: only rows after the playing one move (the playing row and
+//! history stay put); the keys of surviving rows do not change when another
+//! row moves or goes, so an edit is remembered by keys; after an edit the
+//! cursor stands on the row that was edited, or on the row that took its
+//! place, so a screen reader reads where the user is. The facade remembers no
+//! undo for a single row, so a short stack is kept here; when it is empty,
+//! undo falls back to the facade's own (clear, replace, close).
+
+use super::{App, Item, Rows};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+/// How many edits can be taken back.
+const DEPTH: usize = 50;
+
+/// One edit to take back: where the row stood, as the keys of its neighbours.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Edit {
+    /// The row's key; empty once the row was removed.
+    key: String,
+    /// The file, to put a removed row back.
+    path: String,
+    prev: Option<String>,
+    next: Option<String>,
+}
+
+/// What the keys of the queue page ask for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Ask {
+    Up,
+    Down,
+    Remove,
+    Next,
+    Undo,
+}
+
+/// The key of the queue page: Alt+Up and Alt+Down (or K and J) move, `d`
+/// or Delete removes, `n` plays next, `u` undoes.
+pub(super) fn asked(event: &KeyEvent) -> Option<Ask> {
+    let alt = event.modifiers == KeyModifiers::ALT;
+    let plain = event.modifiers.is_empty() || event.modifiers == KeyModifiers::SHIFT;
+    match event.code {
+        KeyCode::Up if alt => Some(Ask::Up),
+        KeyCode::Down if alt => Some(Ask::Down),
+        KeyCode::Char('K') if plain => Some(Ask::Up),
+        KeyCode::Char('J') if plain => Some(Ask::Down),
+        KeyCode::Delete if event.modifiers.is_empty() => Some(Ask::Remove),
+        KeyCode::Char('d') if event.modifiers.is_empty() => Some(Ask::Remove),
+        KeyCode::Char('n') if event.modifiers.is_empty() => Some(Ask::Next),
+        KeyCode::Char('u') if event.modifiers.is_empty() => Some(Ask::Undo),
+        _ => None,
+    }
+}
+
+/// The place of `key` among the track rows, and the keys around it that are
+/// in the same section (no heading between).
+fn around(items: &[Item], at: usize) -> (Option<String>, Option<String>) {
+    let key = |i: usize| match items.get(i) {
+        Some(Item::Track { key, .. }) if !key.is_empty() => Some(key.clone()),
+        _ => None,
+    };
+    (at.checked_sub(1).and_then(key), key(at + 1))
+}
+
+impl App {
+    /// Handles a key of the queue page; true when it was one of these.
+    pub(super) fn queue_edit_key(&mut self, event: &KeyEvent) -> bool {
+        if self.queue.is_none() || self.menu.is_some() || self.sheet.is_some() {
+            return false;
+        }
+        let Some(ask) = asked(event) else { return false };
+        self.notice.clear();
+        match ask {
+            Ask::Up => self.queue_step(true),
+            Ask::Down => self.queue_step(false),
+            Ask::Remove => self.queue_remove(),
+            Ask::Next => self.queue_play_next(),
+            Ask::Undo => self.queue_undo(),
+        }
+        true
+    }
+
+    fn queue_items(&self) -> &[Item] {
+        match self.queue.as_ref().map(|page| &page.rows) {
+            Some(Rows::Mixed(items)) => items,
+            _ => &[],
+        }
+    }
+
+    /// The row under the cursor: its position, key and file.
+    fn queue_row(&self) -> Option<(usize, String, String)> {
+        let at = self.queue.as_ref()?.cursor;
+        match self.queue_items().get(at) {
+            Some(Item::Track { row, key }) if !key.is_empty() => Some((at, key.clone(), row.path.clone())),
+            _ => None,
+        }
+    }
+
+    /// Whether the row at `at` is in the section of what comes up next: the
+    /// last heading above it is the facade's "Up next".
+    fn is_up_next(&self, at: usize) -> bool {
+        let up = self.api.t("Up next");
+        let items = self.queue_items();
+        items[..=at.min(items.len().saturating_sub(1))].iter().rev().find_map(|item| match item {
+            Item::Heading(text) => Some(*text == up),
+            _ => None,
+        }).unwrap_or(false)
+    }
+
+    /// Reads the queue again and puts the cursor on `key`, or at `fallback`.
+    fn queue_reread(&mut self, key: &str, fallback: usize) {
+        self.read_queue();
+        let at = self.queue_items().iter().position(|item| matches!(item, Item::Track { key: k, .. } if k == key));
+        if let Some(page) = self.queue.as_mut() {
+            page.cursor = at.unwrap_or(fallback.min(page.rows.len().saturating_sub(1)));
+            page.settle(1);
+        }
+    }
+
+    fn remember(&mut self, edit: Edit) {
+        self.queue_edits.push(edit);
+        if self.queue_edits.len() > DEPTH {
+            self.queue_edits.remove(0);
+        }
+    }
+
+    fn queue_step(&mut self, up: bool) {
+        let Some((at, key, path)) = self.queue_row() else { return };
+        let to = if up { at.checked_sub(1) } else { Some(at + 1) };
+        let target = to.filter(|&to| self.is_up_next(at) && self.is_up_next(to) && self.queue_items().len() > to);
+        let Some(Item::Track { key: target, .. }) = target.and_then(|to| self.queue_items().get(to)).cloned() else {
+            self.notice = self.api.t(if up { "Move up" } else { "Move down" }) + ": " + &self.api.t("Queue cursor track");
+            return;
+        };
+        let (prev, next) = around(self.queue_items(), at);
+        if self.api.listen_row_action(&key, "move", &target) {
+            self.remember(Edit { key: key.clone(), path, prev, next });
+            self.notice = self.api.t(if up { "Move up" } else { "Move down" });
+        }
+        self.queue_reread(&key, at);
+    }
+
+    fn queue_remove(&mut self) {
+        let Some((at, key, path)) = self.queue_row() else { return };
+        let (prev, next) = around(self.queue_items(), at);
+        if self.api.listen_row_action(&key, "remove", "") {
+            self.remember(Edit { key: String::new(), path, prev, next });
+            self.notice = self.api.t("Remove from queue");
+        }
+        self.queue_reread("", at);
+    }
+
+    /// The row goes to the place right after the playing one.
+    fn queue_play_next(&mut self) {
+        let Some((at, key, path)) = self.queue_row() else { return };
+        let items = self.queue_items();
+        let first = (0..items.len()).find(|&i| self.is_up_next(i) && matches!(&items[i], Item::Track { .. }));
+        let Some(first) = first.filter(|&first| first < at) else { return };
+        let Some(Item::Track { key: target, .. }) = items.get(first).cloned() else { return };
+        let (prev, next) = around(items, at);
+        if self.api.listen_row_action(&key, "move", &target) {
+            self.remember(Edit { key: key.clone(), path, prev, next });
+            self.notice = self.api.t("Play next");
+        }
+        self.queue_reread(&key, first);
+    }
+
+    fn queue_undo(&mut self) {
+        let Some(edit) = self.queue_edits.pop() else {
+            self.api.listen_command("undo", "", "");
+            self.notice = self.api.t("Undo queue edit");
+            self.read_queue();
+            return;
+        };
+        let key = self.undo_one(&edit);
+        self.notice = self.api.t("Undo queue edit");
+        self.queue_reread(&key, 0);
+    }
+
+    /// Puts the row back between the keys it stood between; gives its key.
+    fn undo_one(&mut self, edit: &Edit) -> String {
+        let key = if edit.key.is_empty() {
+            let before: Vec<String> = self.queue_items().iter().filter_map(|i| match i { Item::Track { key, .. } => Some(key.clone()), _ => None }).collect();
+            let id = self.api.listen_selected();
+            self.api.listen_add(id, std::slice::from_ref(&edit.path));
+            self.read_queue();
+            let added = self.queue_items().iter().find_map(|i| match i { Item::Track { key, .. } if !before.contains(key) => Some(key.clone()), _ => None });
+            let Some(added) = added else { return String::new() };
+            added
+        } else {
+            edit.key.clone()
+        };
+        let place = |app: &App, k: &str| app.queue_items().iter().position(|i| matches!(i, Item::Track { key, .. } if key == k));
+        let (me, prev) = (place(self, &key), edit.prev.as_deref().and_then(|k| place(self, k)));
+        // Before its old neighbour above: take that one's place, and land
+        // after it; otherwise land before the one that followed.
+        let target = match (me, prev) {
+            (Some(me), Some(prev)) if me < prev => edit.prev.clone(),
+            _ => edit.next.clone(),
+        };
+        if let Some(target) = target.filter(|t| *t != key) {
+            self.api.listen_row_action(&key, "move", &target);
+        }
+        key
+    }
+}
+
+impl App {
+    /// How many songs the open queue holds and how long they last, as the
+    /// facade words it ("12 songs 1 hr 3 min"); empty until it has read the
+    /// rows once.
+    pub fn queue_total(&self) -> String {
+        let footer: serde_json::Value = serde_json::from_str(&self.api.listen_footer()).unwrap_or_default();
+        footer["summary"].as_str().unwrap_or_default().to_string()
+    }
+}
+
+impl App {
+    /// The title of the track at `at` of the queue page; empty for a heading.
+    pub fn item_of_queue(&self, at: usize) -> Option<String> {
+        match self.queue_items().get(at) {
+            Some(Item::Track { row, .. }) => Some(row.title.clone()),
+            _ => None,
+        }
+    }
+
+    /// The title under the cursor of the queue page.
+    pub fn queue_cursor_title(&self) -> String {
+        self.queue.as_ref().and_then(|page| self.item_of_queue(page.cursor)).unwrap_or_default()
+    }
+}

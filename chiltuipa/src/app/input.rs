@@ -18,6 +18,9 @@ impl App {
         if self.command.is_some() {
             return self.type_command(event);
         }
+        if self.queue_edit_key(&event) {
+            return;
+        }
         let pending_z = std::mem::take(&mut self.pending_z);
         let plain = event.modifiers.is_empty();
         // Escape goes back when nothing else is open; the facade's own
