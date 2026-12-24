@@ -17,6 +17,7 @@ written or not running).
 | One record in several folders is one list entry; records of one name stay apart on its page | `tests/samename.rs`, `tests/wholedisc.rs`, `copies::tests` | `cargo test --locked` | exists |
 | One album shown as several, a copy chosen wrongly, an album merged with another, a track lost or shown twice | `chilpa-copies`: unit tests of the spelling and ranking rules, fixtures of tag mess, property tests (input order, each track once, no merge, no split), and a 100,000-track test in three shapes with a time bound | `cargo test -p chilpa-copies --locked` | exists |
 | Several copies of a record (also in one folder) play songs twice | `tests/editions.rs`, `tests/copies.rs` | `cargo test --locked` | exists |
+| A real Navidrome is read or played wrongly, or chiltuipa does not recover when the server goes away and comes back | `tests/navidrome_live.rs`: the public image pinned by digest, generated songs, account made on the spot; albums, songs, a torn compilation, play in order, search, the server's playlists, server stopped (nothing played, notice) and started again (plays) | `navidrome-live.yml`: pull requests touching the reach, page or test code, nightly, by hand | exists |
 | The whole program fails in a real terminal, or plays the wrong thing | `tests/end_to_end.rs`: the program in a `tmux` pane, keys in, screen out, plays to Chilpa's file output; the played samples are compared with the file | `cargo test --locked` (needs `tmux`) | exists |
 | A pause from a headset or a broken output ends playback and nobody sees why, or the program restarts in a loop | `chilpa-resume` unit tests and the generated-sequence test `tests/sequences.rs` (no two automatic starts under 10 s apart, none after a pause or stop); the real-session harness (MPRIS pause on a private bus, a sink removed during play) comes with the terminal change | `cargo test --locked` | exists (rules); harness planned |
 | Lint, documentation, minimum Rust version, dependency advisories, licences and sources | clippy, rustdoc, `cargo deny`, workflow linters | CI on every pull request | runs in `ci.yml`; also daily |
@@ -50,8 +51,9 @@ written or not running).
 - Most sound cards. The program has played on one laptop through PipeWire. Exclusive output,
   external converters (DACs) and native DSD are untested; the tests play to a file.
 - Anything but x86-64: CI, the tests and the packages are x86-64 only; ARM is a later wish (#29).
-- Music servers and plugins (the streaming services Chilpa can use). The tests use a synthetic
-  local library; no server is contacted.
+- Music servers other than Navidrome (Jellyfin, Plex, DLNA) and plugins (the streaming services
+  Chilpa can use). The other tests use a synthetic local library; no server is contacted. Navidrome
+  is read through the Subsonic API only; playlists of the server are checked in the facade, not on a page (chiltuipa has no playlist page yet).
 - Libraries of 100,000 tracks and more, until the large-library row above exists.
 - The mouse (not implemented, [#1](https://github.com/aclater/chiltuipa/issues/1)).
 - Braille displays, and screen readers other than Orca (see the screen reader rows above).
