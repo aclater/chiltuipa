@@ -8,6 +8,7 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Playlists ([#12](https://github.com/aclater/chiltuipa/issues/12)): the list of playlists (`:playlists`), one open, played from any track, `P` or the track menu adds the track or record under the cursor to a playlist (type to narrow the list, or type a new name to make one), `:playlist new NAME` or `c` makes one, `D` then `y` deletes one. The decisions are in the new crate `chilpa-playlists`; playlists are read and written through `chilpa-api` in Chilpa's own storage, with no format change and no write into music files. Not yet: rename, reorder, remove a track, import and export, and the playlists of music servers and plugins.
 - A check that the roadmap is ticked with the code: `roadmap-check.sh` on every pull request (job `roadmap line ticked`, not a required check yet) and `roadmap-release.sh` for a release, with tests on saved examples.
 - The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % (#113). It measures the calculation, not a DAC or loudspeakers.
 

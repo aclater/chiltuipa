@@ -245,6 +245,10 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:like` | like the track |
 | `:loop a`, `:loop b`, `:loop off` | repeat part of a track |
 | `:add FOLDER` | add a folder and read it |
+| `:playlists` | open the list of playlists (Enter opens one, Enter on a track plays the list from there) |
+| `:playlist new NAME` | make an empty playlist (`c` on the list of playlists) |
+| `:playlist add` | choose a playlist for the track or record under the cursor (`P`, or "Add to playlist" in the track menu); type to narrow the list, or type a new name to make one |
+| `:playlist play`, `:playlist delete` | play the open or selected playlist; delete it after one question (`D`, then `y`) |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
