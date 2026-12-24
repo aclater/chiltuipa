@@ -18,7 +18,6 @@ use chilpa_ratings::Stars;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// What this file remembers between keys.
-#[derive(Default)]
 pub(super) struct RatingState {
     /// Whether Chilpa shows ratings at all, read when the marks are.
     shown: bool,
@@ -28,38 +27,53 @@ pub(super) struct RatingState {
     waiting: bool,
     /// When the marks were last read again to follow the desktop.
     followed: Option<std::time::Instant>,
+    /// How often they are.
+    every: std::time::Duration,
 }
 
 /// How often the marks are read again, so a rating or heart set by the desktop Chilpa shows while this window is open.
 const FOLLOW: std::time::Duration = std::time::Duration::from_secs(3);
-/// The most rows of a page whose marks are compared to tell that a redraw is due.
-const WATCHED: usize = 300;
+/// How many rows either side of the cursor are compared to tell that a redraw is due (more than a screen holds).
+const WATCHED: usize = 60;
 
 impl App {
     /// Reads the marks again every few seconds, because Chilpa tells no one that another program changed
-    /// them, and says whether a mark of the rows on the page or of the playing track differs, so an idle
-    /// window is drawn again only when something shown changed.
+    /// them, and says whether a mark of the rows drawn or of the playing track differs, so an idle
+    /// window is drawn again only when something shown changed. A read that fails keeps the old marks.
     pub(super) fn follow_marks(&mut self) -> bool {
-        if self.rating.followed.is_some_and(|at| at.elapsed() < FOLLOW) {
+        if self.rating.followed.is_some_and(|at| at.elapsed() < self.rating.every) {
             return false;
         }
         self.rating.followed = Some(std::time::Instant::now());
-        let before = self.watched_marks();
-        self.marks = None;
         self.marks_now();
-        before != self.watched_marks()
+        let ids = self.drawn_tracks();
+        let before = self.signature(&ids);
+        let Some(fresh) = self.api.marks() else { return false };
+        self.rating.shown = self.api.ratings_shown();
+        self.marks = Some(fresh);
+        before != self.signature(&ids)
     }
 
-    /// The marks the window draws now: the switch, each track row's stars and heart, and the playing track's.
-    fn watched_marks(&mut self) -> Vec<(i64, i32, bool)> {
-        self.marks_now();
-        let rows = self.page().rows.len().min(WATCHED);
-        let mut ids: Vec<i64> = (0..rows).filter_map(|at| match self.item(at) { Some(Item::Track { row, .. }) => Some(row.id), _ => None }).collect();
+    /// Sets how often the marks are followed (the tests shorten it).
+    pub fn follow_marks_every(&mut self, every: std::time::Duration) {
+        self.rating.every = every;
+    }
+
+    /// The track rows near the cursor, which is as far as a screen reaches, and the playing track.
+    fn drawn_tracks(&mut self) -> Vec<i64> {
+        let page = self.page();
+        let (len, cursor) = (page.rows.len(), page.cursor);
+        let (from, to) = (cursor.saturating_sub(WATCHED), (cursor + WATCHED).min(len));
+        let mut ids: Vec<i64> = (from..to).filter_map(|at| match self.item(at) { Some(Item::Track { row, .. }) => Some(row.id), _ => None }).collect();
         ids.extend(self.playing_track().map(|(id, _)| id));
-        let shown = i64::from(self.rating.shown);
-        let mut seen = vec![(-1, shown as i32, false)];
+        ids
+    }
+
+    /// The switch and each track's stars and heart, as the marks held now say.
+    fn signature(&mut self, ids: &[i64]) -> Vec<(i64, i32, bool)> {
+        let mut seen = vec![(-1, i32::from(self.rating.shown), false)];
         for id in ids {
-            seen.push((id, self.stars(id).count().into(), self.favorite(id)));
+            seen.push((*id, self.stars(*id).count().into(), self.favorite(*id)));
         }
         seen
     }
@@ -209,5 +223,11 @@ impl App {
             lines.push((String::new(), self.api.t("Ratings")));
             lines.push(("* 0-5".into(), self.api.t("Set the rating; the same number again clears it")));
         }
+    }
+}
+
+impl Default for RatingState {
+    fn default() -> Self {
+        RatingState { shown: false, playing: None, waiting: false, followed: None, every: FOLLOW }
     }
 }
