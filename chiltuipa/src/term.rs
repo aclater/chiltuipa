@@ -310,6 +310,28 @@ mod tests {
         assert_eq!(settle(&said), Answers::default());
         assert_eq!(take(), [Typed::Paste("x\x1b[8;1000;1000t\r:y\x1b[?1c".into()), key('z')]);
         close(fds);
+
+        // The reply is whole but a paste is still open: the loop reads on, to the paste's end.
+        // The second write comes after a pause, so a loop that stops at the reply misses it.
+        let fds = pipe();
+        write(fds.1, b"\x1b[?61c\x1b[200~ab");
+        let late = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            write(fds.1, b"cd\x1b[201~z");
+        });
+        let said = collect(fds.0, far());
+        late.join().unwrap();
+        assert_eq!(settle(&said), Answers::default());
+        assert_eq!(take(), [Typed::Paste("abcd".into()), key('z')]);
+        close(fds);
+
+        // The same with no end before the deadline: what came is a paste.
+        let fds = pipe();
+        write(fds.1, b"\x1b[?61c\x1b[200~ab");
+        let said = collect(fds.0, Instant::now() + Duration::from_millis(100));
+        assert_eq!(settle(&said), Answers::default());
+        assert_eq!(take(), [Typed::Paste("ab".into())]);
+        close(fds);
     }
 
     #[test]
