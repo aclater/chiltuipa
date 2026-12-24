@@ -11,12 +11,13 @@
 //! asks once and only `y` answers yes; the list of playlists shows the
 //! library's own playlists (a source's own, which Chilpa keeps by name and
 //! opens through its plugin, are not listed yet); while the picker or the
-//! question is open every key goes to it.
+//! question is open every key but the ones that quit goes to it; a yes counts
+//! only after the question was drawn (`may_answer`).
 
 use super::{App, Item, Rows};
 use chilpa_api::navigation::{Route, Screen};
-use chilpa_playlists::{parse, Choice, Command, Confirm, Picker, Target};
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use chilpa_playlists::{parse, Choice, Command, CommandError, Confirm, NameError, PickError, Picker, Target};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 impl App {
     /// The playlist words of the command line. `None` when the line is not about playlists.
@@ -24,7 +25,7 @@ impl App {
         let command = match parse(typed) {
             Ok(Some(command)) => command,
             Ok(None) => return None,
-            Err(why) => return Some(Err(self.api.t(&why.to_string()))),
+            Err(why) => return Some(Err(self.command_wrong(&why))),
         };
         Some(match command {
             Command::List => {
@@ -36,6 +37,32 @@ impl App {
             Command::Play => self.play_playlist(),
             Command::Delete => self.ask_delete(),
         })
+    }
+
+    // --- what went wrong, each text in its own call so that Chilpa's extractor finds it ---
+
+    fn name_wrong(&self, why: &NameError) -> String {
+        match why {
+            NameError::Empty => self.api.t("A playlist needs a name"),
+            NameError::TooLong => self.api.t("That playlist name is too long"),
+            NameError::Control => self.api.t("A playlist name cannot hold control characters"),
+        }
+    }
+
+    fn command_wrong(&self, why: &CommandError) -> String {
+        match why {
+            CommandError::Name(why) => self.name_wrong(why),
+            CommandError::Unknown => self.api.t("playlist: new NAME, add, play, delete, or playlists to list them"),
+            CommandError::NoArgument => self.api.t("That playlist word takes no argument"),
+        }
+    }
+
+    fn pick_wrong(&self, why: &PickError) -> String {
+        match why {
+            PickError::NoRow => self.api.t("No playlist matches; type a name to make one"),
+            PickError::NotAccepted(_) => self.api.t("That playlist cannot take these tracks"),
+            PickError::Name(why) => self.name_wrong(why),
+        }
     }
 
     // --- reading ------------------------------------------------------------
@@ -156,6 +183,9 @@ impl App {
 
     pub(super) fn confirm_key(&mut self, event: KeyEvent) {
         let Some(ask) = self.confirm.clone() else { return };
+        if !self.may_answer(&event) {
+            return;
+        }
         let answer = match event.code {
             KeyCode::Esc => chilpa_playlists::confirm::Answer::No,
             KeyCode::Char(c) if !event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) => ask.answer(c),
@@ -237,6 +267,8 @@ impl App {
     pub(super) fn picker_key(&mut self, event: KeyEvent) {
         let Some((picker, _)) = &mut self.picker else { return };
         match event.code {
+            // A held Enter, which may be the one that opened the choice, chooses nothing.
+            KeyCode::Enter if event.kind != KeyEventKind::Press => {}
             KeyCode::Esc => self.picker = None,
             KeyCode::Up => picker.up(),
             KeyCode::Down => picker.down(),
@@ -257,7 +289,7 @@ impl App {
         let Some((picker, ids)) = &self.picker else { return };
         let ids = ids.clone();
         match picker.choice() {
-            Err(why) => self.notice = self.api.t(&why.to_string()),
+            Err(why) => self.notice = self.pick_wrong(&why),
             Ok(choice) => {
                 self.picker = None;
                 let target = match choice {
@@ -278,10 +310,15 @@ impl App {
     }
 
     fn add_to(&mut self, id: i64, ids: &[i64]) {
-        let name = self.api.playlist(id).map(|p| p.name).unwrap_or_default();
+        let (name, source) = self.api.playlist(id).map(|p| (p.name, p.source)).unwrap_or_default();
         let result = self.api.add_track_ids_to_playlist(id, ids);
         self.notice = if result.rejected {
             self.api.tf("{} cannot take these tracks", "{} cannot take these tracks", 1, &[&name])
+        } else if !source.is_empty() {
+            // The other side answers later: nothing is there yet, so nothing is claimed.
+            self.api.tf("Asked to add {} track to {}", "Asked to add {} tracks to {}", ids.len() as i64, &strs(&counted(ids.len(), &[&name])))
+        } else if result.added == 0 && result.exact == 0 {
+            self.api.tf("Nothing was added to {}: it has tracks like these", "Nothing was added to {}: it has tracks like these", 1, &[&name])
         } else if result.added == 0 {
             self.api.tf("{} track is already in {}", "{} tracks are already in {}", ids.len() as i64, &strs(&counted(ids.len(), &[&name])))
         } else {

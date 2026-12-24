@@ -324,7 +324,7 @@ fn the_keys_sheet_and_the_completion_name_what_the_pages_have() {
     let mut app = window();
     app.run("ui.showShortcuts", &serde_json::Value::Null);
     let keys: Vec<String> = app.sheet.as_ref().unwrap().lines.iter().map(|(key, _)| key.clone()).collect();
-    for key in ["Alt+Up", "Alt+Down", "d, Delete", "t", "u", "Enter, e", "u, Delete", "y", "n, Esc"] {
+    for key in ["Alt+Up", "Alt+Down", "d, Delete", "t", "u", "P", "c", "D", "Enter, e", "u, Delete", "y", "n, Esc"] {
         assert!(keys.iter().any(|k| k == key), "{key} is not on the sheet: {keys:?}");
     }
     press(&mut app, KeyCode::Esc);

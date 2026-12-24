@@ -240,7 +240,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | --- | --- |
 | `:play`, `:pause`, `:next`, `:prev` | playback |
 | `:seek +10`, `:seek 1:30` | jump |
-| `:vol 50`, `:vol +5` | volume |
+| `:vol 50`, `:vol +5` | volume; a new profile starts at 100 %, which leaves the samples unchanged, and the volume you set is kept |
 | `:mute` | mute or unmute |
 | `:sleep 30`, `:sleep off` | sleep timer in minutes |
 | `:search night` | search; `/` does the same |

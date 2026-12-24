@@ -80,6 +80,8 @@ pub struct App {
     pub picker: Option<(chilpa_playlists::Picker, Vec<i64>)>,
     /// The question before a playlist is deleted.
     pub confirm: Option<chilpa_playlists::Confirm>,
+    /// Whether the open question was drawn since the last key: only then a key may say yes to it (`may_answer`).
+    pub question_seen: bool,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -188,6 +190,7 @@ impl App {
             lyricpage: None,
             picker: None,
             confirm: None,
+            question_seen: false,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),

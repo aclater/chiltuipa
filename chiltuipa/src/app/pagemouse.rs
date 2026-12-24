@@ -11,7 +11,7 @@
 
 use super::App;
 use chilpa_api::{Pressed, Scope};
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 impl App {
     /// Closes every page that lies over the tab, and what else is open over it (the cover view too), before another page opens.
@@ -30,6 +30,7 @@ impl App {
 
     /// Closes the open page, and the sheet above it, because what lies under it is about to change and must be seen.
     pub(super) fn leave_page(&mut self) {
+        self.question_seen = false;
         if self.settings.is_none() && self.outputs.is_none() && self.plugins.is_none() {
             return;
         }
@@ -71,6 +72,28 @@ impl App {
         self.settings.as_ref().is_some_and(|p| p.mode() == chilpa_settings::Mode::Ask) || self.plugins.as_ref().is_some_and(|p| p.asking())
     }
 
+    /// Whether any yes/no question is open: a setting, a plugin, or the delete of a playlist.
+    pub fn asks(&self) -> bool {
+        self.page_asks() || self.confirm.is_some()
+    }
+
+    /// Whether a key may go to the open question. No (`n`, Escape) always may. Everything else, and so every yes,
+    /// only as a fresh press after a frame that showed the question: a key typed ahead, one that came in the same
+    /// batch, or a held one answers nothing.
+    pub(super) fn may_answer(&mut self, event: &KeyEvent) -> bool {
+        let seen = std::mem::take(&mut self.question_seen);
+        matches!(event.code, KeyCode::Esc | KeyCode::Char('n' | 'N')) || (seen && event.kind == KeyEventKind::Press)
+    }
+
+    /// Whether a key ends the program: the quit chords and Ctrl+C. No page, choice or question takes them.
+    pub(super) fn quits(&mut self, event: &KeyEvent) -> bool {
+        if event.code == KeyCode::Char('c') && event.modifiers == KeyModifiers::CONTROL {
+            return true;
+        }
+        event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+            && self.pressed(if self.immersive { Scope::Immersive } else { Scope::Window }, event) == Pressed::Run("nav.quit")
+    }
+
     /// The same key as from the keyboard, for the mouse.
     fn page_key(&mut self, code: KeyCode) {
         self.page_press(KeyEvent::from(code));
@@ -78,6 +101,9 @@ impl App {
 
     /// The key as the open page takes it.
     pub(super) fn page_press(&mut self, event: KeyEvent) {
+        if self.page_asks() && !self.may_answer(&event) {
+            return;
+        }
         if self.settings.is_some() {
             self.settings_key(event);
         } else if self.outputs.is_some() {
