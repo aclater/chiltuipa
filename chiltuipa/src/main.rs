@@ -236,7 +236,10 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
         }
         draw = false;
         let mut size_changed = false;
-        let wait = if app.busy() { SOON } else { TICK };
+        // Keys typed while the terminal was asked something were read by `term`.
+        let replayed = chiltuipa::typed::replay(&mut app);
+        draw |= replayed;
+        let wait = if replayed { Duration::ZERO } else if app.busy() { SOON } else { TICK };
         // Every key that is waiting is taken before anything is drawn.
         // Waited for here and not in crossterm, which reads a terminal that
         // went away for ever.
