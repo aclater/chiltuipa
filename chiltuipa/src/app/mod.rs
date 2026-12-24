@@ -17,6 +17,7 @@ mod help;
 mod input;
 mod lists;
 mod pages;
+mod plugins;
 mod rating;
 mod screens;
 mod state;
@@ -95,6 +96,10 @@ pub struct App {
     lyrics_seen: u64,
     volume_seen: u64,
     outputs_seen: u64,
+    /// The plugins page while it is open; it takes every key it uses.
+    pub plugins: Option<chilpa_plugins::Model>,
+    /// The revision of the plugin centre's document the page last read.
+    plugins_seen: Option<u64>,
     scan_seen: u64,
     /// The folder `:add` is reading, until the scan ends and the bar says so.
     reading: Option<std::path::PathBuf>,
@@ -164,6 +169,8 @@ impl App {
             lyrics_seen: 0,
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,
+            plugins: None,
+            plugins_seen: None,
             scan_seen: u64::MAX,
             reading: None,
         };

@@ -102,7 +102,11 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         return immersive(frame, app, &look, area);
     }
     tabs(frame, app, &look, top);
-    if app.sheet.is_some() {
+    if let Some(plugins) = &mut app.plugins {
+        let looks = chilpa_tui_plugins::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
+        chilpa_tui_plugins::draw(frame, body, plugins, &looks, fit);
+        app.room = usize::from(body.height.saturating_sub(2));
+    } else if app.sheet.is_some() {
         sheet(frame, app, &look, body);
     } else {
         page(frame, app, &look, body);

@@ -1,0 +1,95 @@
+//! The plugins page lists what the plugin centre lists, shows what a plugin
+//! asks before it is turned on, strips control characters from plugin text,
+//! and removes a plugin only after a second yes. Nothing here plays a sound.
+
+mod common;
+
+use common::{app, settle, turn, wait};
+use chiltuipa::app::App;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+fn press(app: &mut App, code: KeyCode) {
+    app.key(KeyEvent::new(code, KeyModifiers::NONE));
+}
+
+/// Two process plugins on disk; the first one's name carries an escape sequence.
+fn install() {
+    let root = chilpa_api::Chilpa::plugins_dir();
+    for (id, name, extra) in [
+        ("app.example.first", "First\u{1b}[31m", r#",{"type":"network","domains":["example.org"]}"#),
+        ("app.example.second", "Second", ""),
+    ] {
+        std::fs::create_dir_all(root.join(id)).unwrap();
+        let manifest = format!(
+            r#"{{"id":"{id}","name":"{name}","version":"1.0.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{{"type":"register_source"}}{extra}]}}"#
+        );
+        std::fs::write(root.join(id).join("manifest.json"), manifest.replace('\u{1b}', "\\u001b")).unwrap();
+    }
+}
+
+fn open(app: &mut App) {
+    app.run("commands.open", &serde_json::Value::Null);
+    ":plugins".chars().skip(1).for_each(|c| press(app, KeyCode::Char(c)));
+    press(app, KeyCode::Enter);
+    assert!(app.plugins.is_some(), "the plugins page did not open");
+    wait(app, "both plugins listed", |a| a.plugins.as_ref().is_some_and(|p| p.count() == 2));
+}
+
+#[test]
+fn the_page_lists_the_plugins_and_strips_control_characters() {
+    let _turn = turn();
+    install();
+    let mut app = app(true, false);
+    open(&mut app);
+    let screen = settle(&mut app, 100, 30);
+    assert!(screen.contains("Plugins") && screen.contains("2 installed"), "{screen}");
+    assert!(screen.contains("First") && screen.contains("Second"), "{screen}");
+    assert!(!screen.contains('\u{1b}'), "an escape byte reached the screen");
+    assert!(screen.contains("[off]"), "{screen}");
+}
+
+#[test]
+fn turning_on_shows_what_the_plugin_asks_and_no_leaves_it_off() {
+    let _turn = turn();
+    install();
+    let mut app = app(true, false);
+    open(&mut app);
+    press(&mut app, KeyCode::Enter);
+    wait(&mut app, "the review", |a| a.plugins.as_ref().is_some_and(|p| p.allowing()));
+    let screen = settle(&mut app, 100, 30);
+    assert!(screen.contains("Allow this and turn it on?"), "{screen}");
+    assert!(screen.contains("example.org"), "{screen}");
+    press(&mut app, KeyCode::Char('n'));
+    let screen = settle(&mut app, 100, 30);
+    assert!(screen.contains("The plugin stays off.") && screen.contains("[off]"), "{screen}");
+    assert!(!app.plugins.as_ref().unwrap().asking());
+}
+
+#[test]
+fn removing_needs_a_second_yes_and_a_key_the_page_does_not_use_leaves_it_open() {
+    let _turn = turn();
+    install();
+    let mut app = app(true, false);
+    open(&mut app);
+    press(&mut app, KeyCode::Char('x'));
+    assert!(app.plugins.is_some());
+    press(&mut app, KeyCode::Char('u'));
+    press(&mut app, KeyCode::Char('n'));
+    assert_eq!(app.plugins.as_ref().unwrap().count(), 2);
+    press(&mut app, KeyCode::Char('u'));
+    press(&mut app, KeyCode::Char('y'));
+    wait(&mut app, "one plugin removed", |a| a.plugins.as_ref().is_some_and(|p| p.count() == 1));
+    press(&mut app, KeyCode::Esc);
+    assert!(app.plugins.is_none());
+}
+
+#[test]
+fn the_quit_chord_is_not_swallowed_and_the_hint_names_the_keys() {
+    let _turn = turn();
+    install();
+    let mut app = app(true, false);
+    open(&mut app);
+    assert!(app.plugins_passes(&KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)));
+    let hints = app.hints();
+    assert!(hints.contains("turn on or off") && hints.contains("quit "), "{hints}");
+}
