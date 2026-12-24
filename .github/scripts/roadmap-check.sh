@@ -10,7 +10,7 @@
 #       For a release: a closed issue on a roadmap line needs the line ticked; a ticked line
 #       needs all its issues closed; an issue named in a "feat(...)" subject since the last release
 #       needs a roadmap line; with --old (the roadmap of the last release) and --version, a line
-#       ticked since then must say "since V".
+#       ticked since then must say "since V". No line may say "in review" or "next build".
 #   roadmap-check.sh notes   --roadmap FILE --old FILE
 #       Prints the lines ticked since the old roadmap, without the tick and the "since" text.
 #
@@ -85,6 +85,12 @@ release)
         done
         # A line with several issues is ticked when the last one is closed, not before.
         if ! ticked "$line" && [ $nclosed -gt 0 ] && [ $nopen -eq 0 ]; then bad "every issue on the line is closed, so the line must be ticked: $line"; fi
+    done <<< "$(lines "$roadmap")"
+    # A release leaves no line that says it is still waiting: "in review" or "next build" is a
+    # state between a merge and a release, and the release ends it.
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        if grep -qiE 'in review|next build' <<< "$line"; then bad "waits for a release that is made: $line"; fi
     done <<< "$(lines "$roadmap")"
     # A feature merged since the last release needs a line. Only numbers that are issues count:
     # a squash merge names its pull request in the subject.

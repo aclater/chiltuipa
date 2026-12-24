@@ -24,6 +24,8 @@ pr2() { "$check" pr --roadmap "$f/$1" --text "$f/$2" --issues "$f/$3"; }
 expect "release: all in step" 0 "roadmap: ok" rel roadmap-good.md subjects-ok.txt
 expect "release: closed issue on an unticked line" 1 "every issue on the line is closed, so the line must be ticked" rel roadmap-unticked.md subjects-ok.txt
 expect "release: ticked line with an open issue" 1 "ticked, but #1 is open" rel roadmap-ticked-open.md subjects-ok.txt
+expect "release: a line that says in review is refused" 1 "waits for a release that is made" rel roadmap-waiting.md subjects-ok.txt
+expect "release: the same line without the waiting words passes" 0 "roadmap: ok" rel roadmap-waiting-fixed.md subjects-ok.txt
 expect "release: ticked line without since" 1 'no "(since <version>)"' rel roadmap-no-since.md subjects-ok.txt
 expect "release: merged feature without a line" 1 "merged feature of #50 has no roadmap line" rel roadmap-good.md subjects-missing.txt
 expect "release: a pull request number in a subject is not an issue" 0 "roadmap: ok" rel roadmap-good.md subjects-ok.txt
