@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "q", "qa", "quit", "tabclose"];
+const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "q", "qa", "quit", "start albums", "start home", "tabclose"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -140,6 +140,7 @@ impl App {
                 (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
+                (":start home | albums".to_string(), "Choose the page the program opens on".to_string()),
             ]);
             self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0 });
             return;
@@ -174,6 +175,15 @@ impl App {
                     Some(Ok(()))
                 }
                 _ => Some(Err("keyline on or keyline off".into())),
+            },
+            "start" => match chilpa_home::Start::parse(rest).filter(|s| matches!(s, chilpa_home::Start::Home | chilpa_home::Start::Albums)) {
+                Some(start) => {
+                    self.config.start = start;
+                    self.config.save();
+                    self.notice = format!("The program opens on the {} page next time", start.name());
+                    Some(Ok(()))
+                }
+                None => Some(Err("start home or start albums".into())),
             },
             _ => None,
         }

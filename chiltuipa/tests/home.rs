@@ -142,3 +142,24 @@ fn the_home_page_is_not_the_first_page_when_the_albums_were_chosen() {
     assert_eq!(app.tabs.current().screen, Screen::Home, "the home page is still a tab");
     shows(&settle(&mut app, 80, 24), &["Recently added albums"]);
 }
+
+#[test]
+fn the_first_page_can_be_chosen_with_a_command_and_is_kept_in_the_own_config() {
+    let _turn = turn();
+    let mut app = app(false, false);
+    let own = chiltuipa::config::Config::path().expect("a config folder");
+    for (typed, kept) in [("start home", "start = home"), ("start albums", "start = albums")] {
+        for step in [":", typed, "\n"] {
+            press(&mut app, step);
+        }
+        settle(&mut app, 80, 24);
+        let text = std::fs::read_to_string(&own).unwrap();
+        assert!(text.lines().any(|l| l == kept), "{typed}: {text}");
+    }
+    for step in [":", "start left", "\n"] {
+        press(&mut app, step);
+    }
+    let screen = settle(&mut app, 80, 24);
+    assert!(screen.contains("start home or start albums"), "{screen}");
+    assert!(std::fs::read_to_string(&own).unwrap().lines().any(|l| l == "start = albums"), "a wrong word changed the choice");
+}
