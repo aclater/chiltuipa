@@ -1,6 +1,6 @@
 # The checks every pull request has to pass. Fast ones first: lint and the unit,
 # view and end-to-end tests give a first verdict in a few minutes (the caches
-# are filled by runs of main). Deep tests are in nightly.yml.
+# are filled by runs of main). Deep tests have their own workflows.
 name: ci
 
 on:
@@ -8,6 +8,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Every day, so that a newly published advisory or a moved tool shows up here
+  # and not in the next unrelated pull request.
+  schedule:
+    - cron: "17 4 * * *"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -92,8 +96,13 @@ jobs:
           persist-credentials: false
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
         with:
-          tool: cargo-deny
-      - run: cargo deny check advisories bans licenses sources
+          tool: cargo-deny@0.19.9
+      - name: cargo deny, and no stale ignores
+        run: |
+          set -o pipefail
+          cargo deny --locked check advisories bans licenses sources 2>&1 | tee deny.log
+          # An ignore that no longer matches anything is a stale line: remove it.
+          ! grep -q "advisory-not-detected" deny.log
 
   workflows:
     name: workflow lint
@@ -105,7 +114,7 @@ jobs:
           persist-credentials: false
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
         with:
-          tool: zizmor
+          tool: zizmor@1.32.0
       - name: actionlint 1.7.12
         run: |
           curl -sSfL -o "$RUNNER_TEMP/actionlint.tgz" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
@@ -113,3 +122,34 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint"
       - run: zizmor --pedantic --no-progress .github/workflows
+
+  pin:
+    name: pin agrees
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # The same Chilpa commit is named in Cargo.toml (dependency and the five
+      # patched crates), setup.sh and README.md, and the lock names it (at least its first eight characters here).
+      - name: one commit everywhere
+        run: |
+          set -eu
+          rev=$(sed -n 's/^chilpa-api = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
+          test -n "$rev"
+          test "$(grep -c "rev = \"$rev\"" Cargo.toml)" = 6
+          grep -q "git checkout --quiet $rev" setup.sh
+          grep -q "Chilpa commit \`$rev\`" README.md
+          grep -q "chilpa?rev=$rev#$rev" Cargo.lock
+          # The patch for the copy-into-Chilpa build still applies to that commit.
+          git clone --quiet https://github.com/vicrodh/chilpa.git "$RUNNER_TEMP/chilpa"
+          git -C "$RUNNER_TEMP/chilpa" checkout --quiet "$rev"
+          git -C "$RUNNER_TEMP/chilpa" apply --check "$PWD"/patches/*.patch
+          # Every crate Chilpa patches (except the Qt-only one) is patched here too.
+          names=$(sed -n '/^\[patch.crates-io\]/,/^\[/p' "$RUNNER_TEMP/chilpa/Cargo.toml" | sed -n 's/^\([a-z0-9_-]*\) = {.*/\1/p')
+          test -n "$names"
+          echo "$names" | while read -r name; do
+            [ "$name" = qt-build-utils ] && continue
+            grep -q "^$name = " Cargo.toml || { echo "missing patch: $name"; exit 1; }
+          done
