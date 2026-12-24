@@ -24,7 +24,7 @@ It builds chiltuipa in the builder image from `container/Containerfile`, or uses
 
 A check marked `BUG=#N` in `scenarios.sh` is a known bug that is expected to fail. If it starts to pass the run fails, so the marker is removed with the fix. Any other failure fails the run.
 
-A marker written `BUG=~#N` means "observed only": the result is written to the report but never fails the run. It is used for what Orca says after list keys, because the program never places the terminal cursor on the selected row (`ui.rs` sets the cursor only in the command line). The cursor ends wherever the last redrawn cell was, so what Orca speaks after Down or a search depends on which rows were redrawn, and it changes from run to run. Those checks become hard checks when #99 and #102 are fixed.
+A marker written `BUG=~#N` means "observed only": the result is written to the report but never fails the run. It is used for what Orca says where the result is not yet stable: after `j` and `k` (Orca does not speak a caret move that follows a letter key), at the end of a list, and on the album, search and queue pages, where the cursor is not yet checked (#102). Up and Down on the album list are hard checks since the cursor is placed on the selected row (#99).
 
 ## What it checks
 
@@ -45,10 +45,10 @@ Does not work (issues):
 
 | Problem | Issue |
 | --- | --- |
-| Up, `j`, `k` and Down at the end of a list say nothing, and the cursor stays on the old row | [#99](https://github.com/aclater/chiltuipa/issues/99) |
+| `j`, `k` and Down at the end of a list say nothing (Up and Down on the album list are spoken; the cursor sits on the selected row) | [#99](https://github.com/aclater/chiltuipa/issues/99) |
 | Rules, progress bars and mosaics are spoken as "100 ─ characters", "14 ━ characters╸73 ─ characters" | [#100](https://github.com/aclater/chiltuipa/issues/100) |
 | The active tab is not named; a tab change does not say the tab | [#101](https://github.com/aclater/chiltuipa/issues/101) |
-| The cursor is not on the selected row on the queue, album and search pages | [#102](https://github.com/aclater/chiltuipa/issues/102) |
+| Whether the cursor is on the selected row on the queue, album and search pages is not yet checked | [#102](https://github.com/aclater/chiltuipa/issues/102) |
 | Error text with an operating system code, words split in pieces, the status line repeated on every key, play and pause not said in words | [#103](https://github.com/aclater/chiltuipa/issues/103) |
 
 ## What it proves, and what it does not
