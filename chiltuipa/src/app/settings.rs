@@ -41,12 +41,7 @@ impl App {
                 let fresh = chilpa_settings::read_section(&mut self.api, &title.1);
                 // Say "Changed" only when the setting reads back as asked.
                 let now = fresh.iter().find(|e| e.key == key).map(|e| (e.value.clone(), e.shown()));
-                page.notice = match now {
-                    _ if !refused.is_empty() => Error::NotHere(title.0).to_string(),
-                    Some((read, _)) if read == value => chilpa_i18n::t_args("Changed \"{}\".", &[&title.0]),
-                    Some((_, shown)) => chilpa_i18n::t_args("Not saved: \"{}\" is still \"{}\".", &[&title.0, &shown]),
-                    None => chilpa_i18n::t_args("Not saved: \"{}\".", &[&title.0]),
-                };
+                page.notice = chilpa_settings::saved_notice(&title.0, &value, !refused.is_empty(), now.as_ref().map(|(r, s)| (r.as_str(), s.as_str())));
                 page.replace(&title.1, fresh);
             }
             Request::Maintain { key } => {

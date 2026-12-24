@@ -120,6 +120,22 @@ fn an_unmapped_key_keeps_the_page_and_ctrl_c_twice_still_quits() {
 }
 
 #[test]
+fn left_on_a_toggle_leaves_it_and_an_empty_search_says_so() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    open(&mut app);
+    search(&mut app, "gapless");
+    assert_eq!(key(&app), "playback.gapless");
+    press(&mut app, KeyCode::Left);
+    let page = app.settings.as_ref().unwrap();
+    assert_eq!(page.mode(), Mode::List);
+    search(&mut app, "zzqqxx");
+    assert_eq!(app.settings.as_ref().unwrap().count(), 0);
+    let screen = settle(&mut app, 100, 30);
+    assert!(screen.contains("No setting matches."), "{screen}");
+}
+
+#[test]
 fn space_and_backspace_change_nothing() {
     let _turn = turn();
     let mut app = app(true, false);

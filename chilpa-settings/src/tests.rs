@@ -193,11 +193,44 @@ fn the_search_text_has_a_limit() {
 
 #[test]
 fn a_key_that_is_shown_only_is_never_drawn() {
-    let mut e = entry("integrations", "GNU FM", "integrations.gnufm.key", Kind::Fixed, "set", &[]);
+    let secret = "ghp_x7Kq9TzR2mVb4LpW8sNd3HfY6cJa1EuO5gXi";
+    let mut e = entry("integrations", "GNU FM", "integrations.gnufm.key", Kind::Fixed, secret, &[]);
     assert_eq!(e.shown(), "set");
+    let mut m = Model::new(vec![e.clone()]);
+    let (lines, _) = m.lines(5);
+    let text = format!("{lines:?} {:?} {}", m.current().unwrap().detail(), m.current().unwrap().shown());
+    assert!(!text.contains(secret) && !text.contains("x7Kq9"), "{text}");
     e.value = String::new();
     assert_eq!(e.shown(), "not set");
-    let mut m = Model::new(vec![Entry { value: "set".into(), ..e }]);
-    let (lines, _) = m.lines(5);
-    assert!(lines.iter().all(|l| !format!("{l:?}").contains("hunter2")));
+}
+
+#[test]
+fn left_on_a_toggle_does_nothing_but_right_and_enter_switch_it() {
+    let mut m = model();
+    assert_eq!(m.current().unwrap().key, "library.watch");
+    assert_eq!(m.input(Input::Left), Request::Nothing);
+    assert_eq!(m.mode(), Mode::List);
+    assert_eq!(m.input(Input::Right), set("library.watch", "true"));
+    assert!(m.current().unwrap().detail().iter().any(|l| l.contains("Left does nothing")));
+}
+
+#[test]
+fn a_search_that_finds_nothing_leaves_no_rows_and_says_so() {
+    let mut m = model();
+    m.input(Input::Char('/'));
+    m.input(Input::Char('z'));
+    m.found(&[]);
+    assert_eq!(m.count(), 0);
+    assert!(m.current().is_none());
+    assert_eq!(m.input(Input::Enter), Request::Nothing);
+    assert_eq!(nothing_found(), "No setting matches.");
+    assert_eq!(m.input(Input::Right), Request::Nothing);
+}
+
+#[test]
+fn the_line_after_a_change_says_changed_only_when_it_reads_back_as_asked() {
+    assert_eq!(saved_notice("Gapless", "true", false, Some(("true", "On"))), "Changed \"Gapless\".");
+    assert_eq!(saved_notice("Gapless", "true", false, Some(("false", "Off"))), "Not saved: \"Gapless\" is still \"Off\".");
+    assert_eq!(saved_notice("Gapless", "true", false, None), "Not saved: \"Gapless\".");
+    assert!(saved_notice("Gapless", "true", true, Some(("true", "On"))).contains("cannot be changed in the terminal"));
 }

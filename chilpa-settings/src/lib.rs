@@ -118,7 +118,7 @@ impl Entry {
     /// The keys that act on this row, as a sentence.
     fn how(&self) -> String {
         match self.kind {
-            Kind::Toggle => t("Enter switches it on or off."),
+            Kind::Toggle => t("Enter or Right switches it on or off. Left does nothing."),
             Kind::Choice => t("Enter or Right: next choice. Left: previous choice."),
             // The only slider at the pin is a percentage (wallpaper blur), 0 to 100.
             Kind::Slider => t("Left and Right change it by 5."),
@@ -354,6 +354,7 @@ impl Model {
                 return Request::Nothing;
             }
             Kind::Button if step < 0 => return Request::Nothing,
+            Kind::Toggle if step < 0 => return Request::Nothing,
             Kind::Button => {
                 let verb = Some(entry.action.clone()).filter(|a| !a.is_empty()).unwrap_or_else(|| t("Run"));
                 let text = t_args("{} \"{}\"? Press y to run it, any other key to cancel. {}", &[&verb, &title, &entry.description]);
@@ -446,4 +447,14 @@ pub fn nothing_found() -> String {
 /// What the header says when no search is typed.
 pub fn hint() -> String {
     t("/ searches, Enter changes, Esc closes")
+}
+
+/// The line under the list after a change was carried out: `now` is the setting read back (its value and as shown), `refused` that the facade would not take it.
+pub fn saved_notice(title: &str, asked: &str, refused: bool, now: Option<(&str, &str)>) -> String {
+    match now {
+        _ if refused => Error::NotHere(title.to_string()).to_string(),
+        Some((read, _)) if read == asked => t_args("Changed \"{}\".", &[title]),
+        Some((_, shown)) => t_args("Not saved: \"{}\" is still \"{}\".", &[title, shown]),
+        None => t_args("Not saved: \"{}\".", &[title]),
+    }
 }
