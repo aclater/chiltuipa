@@ -2,7 +2,7 @@
 //! in one place, as the table in the README describes it.
 //!
 //! The wire carries what a window draws, the model what is needed to keep two states equal.
-//! Going out ([`snapshot_messages`], [`event_to_wire`]) is total except for a model that holds an
+//! Going out ([`SnapshotMessages`], [`event_to_wire`]) is total except for a model that holds an
 //! item twice or a now-playing entry that is not in the queue, which the state never produces.
 //! Coming in ([`update_from_wire`], [`result_from_wire`]) refuses what the model cannot hold, with
 //! an [`Invalid`] that names the field by a fixed word and no value.
