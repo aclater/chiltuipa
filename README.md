@@ -89,9 +89,9 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `:tabclose` or `Ctrl+W` | close the tab |
 | `:add ~/Music` | add a folder of music and read it |
 | `:keyline off` | hide the line with the keys at the bottom |
+| `:mouse off` | leave the mouse to the terminal (`:mouse on` reads it again) |
 
-<!-- RELEASE 0.2.0: mouse (#1). When it is in: describe click, double click and wheel here, and remove the line below. -->
-The mouse does not work yet ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)).
+**The mouse** ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)): a click on a row puts the cursor there, a second click on it within 0.4 s opens it or plays it (like Enter), the wheel moves the list three rows a notch, a click on a tab opens it, a click on the progress line jumps there. Right click, the cover grid, the lyrics and the buttons of the player are not done yet. Nothing is reachable by mouse only. While the mouse is on, the terminal does not select text as usual; hold Shift (most terminals) or turn the mouse off: `:mouse off` (kept for the next start), `--no-mouse` for one run, or `mouse = off` in `~/.config/chiltuipa/config`. `double_click = 250` in the same file sets the double-click time in milliseconds (100 to 1500). The mouse is switched on only while the window is open and is switched off again when it ends, on Ctrl+C, on SIGTERM, SIGHUP, a stop (SIGTSTP) and a panic.
 
 ### First steps
 

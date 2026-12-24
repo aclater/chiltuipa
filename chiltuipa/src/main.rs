@@ -18,6 +18,7 @@ const HELP: &str = "Chilpa in a terminal.
   --outputs       list the outputs and leave
   --art HOW       auto, kitty, iterm, sixel, cells or off
   --upgrade-library  upgrade an older Chilpa library (asks first), then end: start chiltuipa again
+  --no-mouse      leave the mouse to the terminal in this run (also :mouse off)
   --probe         say what the terminal can show and leave
   --log FILE      where Chilpa's messages go
 
@@ -32,6 +33,8 @@ const SOON: Duration = Duration::from_millis(20);
 const SETTLED: Duration = Duration::from_millis(300);
 
 static LEAVE: AtomicBool = AtomicBool::new(false);
+/// A stop (SIGTSTP) came in: the terminal is given back before the process stops.
+static SUSPEND: AtomicBool = AtomicBool::new(false);
 
 #[derive(Default)]
 struct Options {
@@ -40,6 +43,7 @@ struct Options {
     outputs: bool,
     art: term::Wanted,
     probe: bool,
+    no_mouse: bool,
     upgrade_library: bool,
     #[cfg_attr(not(unix), allow(dead_code))]
     log: Option<PathBuf>,
@@ -56,6 +60,7 @@ fn options() -> Result<Options, String> {
             Some("--outputs") => found.outputs = true,
             Some("--art") => found.art = value()?.to_str().and_then(term::Wanted::named).ok_or("--art takes auto, kitty, iterm, sixel, cells or off")?,
             Some("--probe") => found.probe = true,
+            Some("--no-mouse") => found.no_mouse = true,
             Some("--upgrade-library") => found.upgrade_library = true,
             Some("--log") => found.log = Some(value()?.into()),
             Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
@@ -193,6 +198,8 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
     }
     let mut screen = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(stdout()))?;
     let mut app = App::new(api, terminal, every_key);
+    app.pointer.refused = options.no_mouse;
+    app.mouse_start();
     let mut media = chiltuipa::media::start();
     let mut drawn = Vec::new();
     let mut draw = true;
@@ -236,18 +243,26 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
         if !keys_within(wait) {
             break;
         }
-        while event::poll(Duration::ZERO)? {
+        if SUSPEND.swap(false, Ordering::Relaxed) {
+            suspend(every_key);
+            app.mouse_resume();
+            screen.clear()?;
             draw = true;
+        }
+        while event::poll(Duration::ZERO)? {
             match event::read()? {
-                Event::Key(key) if key.kind != KeyEventKind::Release => app.key(key),
-                Event::Paste(text) => app.paste(&text),
-                Event::Resize(..) => size_changed = true,
-                _ => {}
+                Event::Key(key) if key.kind != KeyEventKind::Release => { draw = true; app.key(key) }
+                Event::Paste(text) => { draw = true; app.paste(&text) }
+                Event::Resize(..) => { draw = true; size_changed = true }
+                // Only what the mouse changed is drawn: a report that does nothing wakes nothing.
+                Event::Mouse(report) => draw |= app.mouse(report),
+                _ => draw = true,
             }
             if app.quit {
                 break;
             }
         }
+        draw |= app.wheel();
         if size_changed {
             resized(&mut app, options);
         }
@@ -310,7 +325,7 @@ impl Drop for Restore {
 }
 
 fn put_back() {
-    let _ = execute!(stdout(), PopKeyboardEnhancementFlags, DisableBracketedPaste, LeaveAlternateScreen, crossterm::cursor::Show);
+    let _ = execute!(stdout(), chiltuipa::app::Release, PopKeyboardEnhancementFlags, DisableBracketedPaste, LeaveAlternateScreen, crossterm::cursor::Show);
     let _ = disable_raw_mode();
 }
 
@@ -336,7 +351,29 @@ fn on_signals() {
         // SAFETY: the handler only stores a flag.
         unsafe { libc::signal(signal, leave as *const () as libc::sighandler_t) };
     }
+    extern "C" fn stop(_: libc::c_int) {
+        SUSPEND.store(true, Ordering::Relaxed);
+    }
+    // SAFETY: the handler only stores a flag.
+    unsafe { libc::signal(libc::SIGTSTP, stop as *const () as libc::sighandler_t) };
 }
+
+/// The terminal is given back, the process stops until it is continued, and the terminal is taken
+/// again: a shell that gets the terminal after a stop must not find the mouse still reporting.
+#[cfg(unix)]
+fn suspend(every_key: bool) {
+    put_back();
+    // SAFETY: raising a signal on this process; SIGSTOP cannot be caught.
+    unsafe { libc::raise(libc::SIGSTOP) };
+    let _ = enable_raw_mode();
+    let _ = execute!(stdout(), EnterAlternateScreen, EnableBracketedPaste);
+    if every_key {
+        let _ = execute!(stdout(), PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES));
+    }
+}
+
+#[cfg(not(unix))]
+fn suspend(_: bool) {}
 
 #[cfg(not(unix))]
 fn on_signals() {}

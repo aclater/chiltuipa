@@ -16,6 +16,7 @@ mod focus;
 mod help;
 mod input;
 mod lists;
+mod mouse;
 mod pages;
 mod rating;
 mod screens;
@@ -24,6 +25,7 @@ mod tick;
 
 pub use focus::Focus;
 pub use help::{key_rows, KeyRow, NOT_HERE};
+pub use mouse::{area_of, Capture, Release};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
 
 use std::collections::HashMap;
@@ -75,6 +77,8 @@ pub struct App {
     pub room: usize,
     /// Where pictures were drawn in the last frame, and which.
     pub drawn: Vec<(String, ratatui::layout::Rect)>,
+    /// Where the last frame drew tabs, rows and the progress line, and the mouse's own state.
+    pub pointer: mouse::State,
     filter: Filter,
     worker: Option<QueryWorker>,
     /// For each record shown as one entry: how many rows of the library it stands for.
@@ -151,6 +155,7 @@ impl App {
             every_key,
             room: 20,
             drawn: Vec::new(),
+            pointer: mouse::State::default(),
             filter: Filter::default(),
             worker: None,
             joined: HashMap::new(),
