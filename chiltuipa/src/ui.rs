@@ -214,6 +214,13 @@ fn cover(frame: &mut Frame, app: &mut App, look: &Look, area: Rect, rows: u16) {
     frame.render_widget(Paragraph::new(lines).centered(), text);
 }
 
+/// Whether the songs of an album page have more than one artist.
+fn several_artists(rows: &Rows) -> bool {
+    let Rows::Mixed(items) = rows else { return false };
+    let mut artists = items.iter().filter_map(|i| if let Item::Track { row, .. } = i { Some(row.artist.as_str()) } else { None });
+    artists.next().is_some_and(|first| artists.any(|a| a != first))
+}
+
 fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     app.room = usize::from(area.height);
     let (height, width) = (usize::from(area.height), usize::from(area.width));
@@ -228,6 +235,8 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let favorite_word = app.api.t("Favorite");
     let page = app.page();
     let count = page.rows.len();
+    // A record whose songs have several artists names the artist on each row (#204).
+    let several = numbered && several_artists(&page.rows);
     let said = match &page.rows {
         Rows::Loading => Some("Reading the library…".to_string()),
         Rows::Failed(why) => Some(why.clone()),
@@ -276,7 +285,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 if track.path == playing { mark = "▶"; }
                 if !track.available { style = look.dim; }
                 left = if numbered && track.number > 0 { format!("{:>2}  {}", track.number, track.title) } else { track.title };
-                if !numbered { under = track.artist; }
+                if !numbered || several { under = track.artist; }
                 let heart = if app.favorite(track.id) { if reads { "♥, " } else { "♥ " } } else { "" };
                 let stars = if reads { app.stars_said(track.id) } else { app.stars(track.id).compact() };
                 let stars = if stars.is_empty() { stars } else { format!("{stars} ") };
@@ -304,7 +313,9 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
             }
         }
         let room = width.saturating_sub(3 + right.width() + 1);
-        let name = left.width().min(room);
+        // On such a page the artist keeps a third of the room (at least 10 cells) while the title is longer.
+        let kept = if several && !under.is_empty() && room >= 24 { (under.width() + 2).min((room / 3).max(10)) } else { 0 };
+        let name = left.width().min(room - kept);
         let rest = room.saturating_sub(name);
         let under = if rest > 6 && !under.is_empty() { format!("  {}", fit(&under, rest - 2)) } else { " ".repeat(rest) };
         let (style, dim) = if at == cursor { (look.chosen, look.chosen) } else { (style, look.dim) };

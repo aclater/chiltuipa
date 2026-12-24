@@ -31,6 +31,7 @@ mod state;
 mod tabsay;
 mod theme;
 mod tick;
+mod volume_start;
 
 pub use focus::Focus;
 pub use help::{key_rows, KeyRow, NOT_HERE};
@@ -154,6 +155,7 @@ impl App {
             api.keys_command("keymap", "vi");
             api.remember_preference(KEYMAP, "");
         }
+        let volume_notice = volume_start::check(&mut api);
         let config = Config::load();
         // Home first, unless the albums were chosen; the same tabs follow either way.
         let mut tabs = Tabs::at(Route::of(Screen::Home));
@@ -225,6 +227,9 @@ impl App {
             scan_seen: u64::MAX,
             reading: None,
         };
+        if let Some(said) = volume_notice {
+            app.notice = said;
+        }
         app.load();
         app.tick();
         app
