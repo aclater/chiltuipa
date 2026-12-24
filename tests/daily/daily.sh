@@ -61,7 +61,7 @@ part_a() {
     # --- an album with several artists ---
     key Down Down Enter
     seen "A3 compilation opens as one album page with its three songs" "3  Candle" 10
-    wait_for "Carl One" 1; known "A3 the album page shows each song's own artist" "#204" $? "page rows show titles only, no artist"
+    wait_for "Carl One" 1; check "A3 the album page shows each song's own artist" $? "page rows show titles only, no artist"
     key Enter
     seen "A3 song 1 plays with its own artist, not the album artist" "▶ Frost  Carl One" 20
     key C-Right
@@ -155,7 +155,7 @@ part_a() {
     p=$(prog); [ -n "$p" ] && [ "$p" -ge $((pos_before - 2)) ] && [ "$p" -le $((pos_before + 3)) ]; check "A12 at the same place (was ${pos_before}s)" $? "clock '$p'"
     seen "A12 the stars are still there" "4 stars" 5
     mp_wait_status Paused 5; check "A12 MPRIS says Paused at the same song" $? "status '$(mp_status)'"
-    screen | grep -q "volume 40%"; known "A12 the volume is the one the user left (40%) after the restart" "#208" $? "the line says: $(screen | grep -oE 'volume [0-9]+%' | head -1)"
+    screen | grep -q "volume 40%"; check "A12 the volume is the one the user left (40%) after the restart" $? "the line says: $(screen | grep -oE 'volume [0-9]+%' | head -1)"
     key Space
     seen "A12 it plays on from there" "▶ Lantern" 5
     clock_moves "A12 the clock moves on"

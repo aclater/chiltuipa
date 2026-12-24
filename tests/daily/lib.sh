@@ -81,6 +81,7 @@ mp_wait_status() {
 start_app() { # PROFILE-DIR [ARGS...]
     local p=$1; shift
     mkdir -p "$p/tmp"
+    mkdir -p "$p/config/chiltuipa"; [ -e "$p/config/chiltuipa/config" ] || echo "start = albums" > "$p/config/chiltuipa/config"
     T kill-server 2>/dev/null; sleep 0.5
     T -f /dev/null new-session -d -s chilpa -x "${COLS:-100}" -y "${ROWS:-30}" \
         "echo \$\$ > $p/pid; env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=$BUS CHILPA_DEV=1 CHILPA_CAPTURE_REALTIME=1 XDG_CONFIG_HOME=$p/config XDG_DATA_HOME=$p/data XDG_CACHE_HOME=$p/cache XDG_STATE_HOME=$p/state TMPDIR=$p/tmp XDG_RUNTIME_DIR=$p/run $BIN --output file:capture --log $p/log $*; echo left with \$?; sleep 3600"
