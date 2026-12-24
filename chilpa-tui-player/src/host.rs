@@ -189,6 +189,7 @@ impl Host {
             rx,
             tx: tx.clone(),
             last_sync: Instant::now(),
+            fast_until: None,
         };
         let thread = std::thread::Builder::new()
             .name("player-loop".into())
@@ -240,6 +241,9 @@ impl AcceptSource for SocketSource {
         Arc::new(move || pipe.wake())
     }
 }
+
+/// How long after a command that starts playing the engine is asked every `poll_playing`.
+const START_WATCH: Duration = Duration::from_secs(3);
 
 /// First pause after an accept error, and the longest.
 const ACCEPT_BACKOFF_MIN: Duration = Duration::from_millis(100);
@@ -294,6 +298,9 @@ struct Core<E> {
     rx: Receiver<Event>,
     tx: SyncSender<Event>,
     last_sync: Instant,
+    /// After a command that starts playing the engine is asked every `poll_playing` until this
+    /// time, also while it still says stopped (a track takes a moment to start).
+    fast_until: Option<Instant>,
 }
 
 impl<E: Engine> Core<E> {
@@ -351,7 +358,8 @@ impl<E: Engine> Core<E> {
     }
 
     fn next_poll(&self) -> Instant {
-        self.last_sync + if self.playing() { self.cfg.poll_playing } else { self.cfg.poll_idle }
+        let fast = self.playing() || self.fast_until.is_some_and(|t| self.last_sync < t);
+        self.last_sync + if fast { self.cfg.poll_playing } else { self.cfg.poll_idle }
     }
 
     /// Looks at the engine and tells everybody what changed.
@@ -368,10 +376,20 @@ impl<E: Engine> Core<E> {
         // The copy a snapshot is cut from is updated first, so a snapshot built after a dropped
         // queue holds what the dropped frames said.
         *lock(&self.published) = Arc::new(self.state.snapshot());
-        let msgs: Vec<Message> = events.iter().filter_map(|e| convert::event_to_wire(e, self.state.model()).ok()).collect();
+        // A change that cannot be put on the wire is never skipped (that would leave a gap in
+        // `seq`): every window gets a fresh snapshot, cut from the copy updated above, instead.
+        let msgs = events_to_wire(&events, self.state.model());
         let mut dead = Vec::new();
         for (id, c) in self.clients.iter() {
-            if c.subscribed() && msgs.iter().any(|m| c.send(m.clone()).is_err()) {
+            if !c.subscribed() {
+                continue;
+            }
+            let failed = match (&msgs, &c.phase) {
+                (Some(msgs), _) => msgs.iter().any(|m| c.send(m.clone()).is_err()),
+                (None, Phase::Welcomed { writer, .. }) => writer.request_snapshot().is_err(),
+                (None, Phase::Pending) => false,
+            };
+            if failed {
                 dead.push(*id);
             }
         }
@@ -471,8 +489,12 @@ impl<E: Engine> Core<E> {
         // The engine moves on by itself: look first, so that the ids are checked against how
         // things are now and not a moment ago.
         self.sync();
+        let starts = matches!(cmd, Cmd::Play | Cmd::Toggle | Cmd::Next { .. } | Cmd::Previous { .. } | Cmd::PlayFrom { .. });
         let result = self.run_command(cmd);
         if result == CmdResult::Ok {
+            if starts {
+                self.fast_until = Some(Instant::now() + START_WATCH);
+            }
             self.sync();
         }
         result
@@ -561,3 +583,27 @@ fn answer(r: Result<(), EngineError>) -> CmdResult {
     }
 }
 
+
+/// The messages for these events, or `None` if one cannot be put on the wire.
+fn events_to_wire(events: &[chilpa_remote::state::Event], model: &Model) -> Option<Vec<Message>> {
+    events.iter().map(|e| convert::event_to_wire(e, model).ok()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chilpa_remote::state::{Change, Event, NowPlaying};
+
+    #[test]
+    fn a_change_that_cannot_go_on_the_wire_is_reported_not_skipped() {
+        let model = State::new(1).model().clone();
+        let good = Event { seq: 1, change: Change::Volume(5) };
+        // Now playing an entry that is not in the queue.
+        let bad = Event {
+            seq: 2,
+            change: Change::NowPlaying(Some(NowPlaying { item: ItemId(9), title: "t".into(), artist: "a".into(), album: "b".into(), duration_ms: 1 })),
+        };
+        assert!(events_to_wire(&[good.clone()], &model).is_some());
+        assert!(events_to_wire(&[good, bad], &model).is_none());
+    }
+}

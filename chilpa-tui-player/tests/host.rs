@@ -324,3 +324,21 @@ fn accept_errors_never_stop_the_music_or_the_host() {
     assert_eq!(host.wait().reason, EndReason::Requested);
     assert_eq!(engine.with(|f| f.saved), 1);
 }
+
+#[test]
+fn after_a_play_the_engine_is_watched_closely_although_it_still_says_stopped() {
+    let engine = FakeEngine::new(3, Mode::Paused);
+    engine.with(|f| f.play_lag = 4);
+    let rig = Rig::start(engine, |c| c.poll_playing = Duration::from_millis(30));
+    let mut w = rig.window();
+    assert!(ok(w.call(Cmd::Play)));
+    // The engine says stopped for four looks. Asked once a second (the idle rate) that is four
+    // seconds; watched at the playing rate the now line is there in a fraction of that.
+    let t = Instant::now();
+    while w.mirror.model().unwrap().transport.mode != Mode::Playing {
+        assert!(t.elapsed() < Duration::from_millis(900), "the now line came late");
+        if let Some(m) = recv(&mut w.stream, Duration::from_millis(50)) {
+            w.apply(&m);
+        }
+    }
+}

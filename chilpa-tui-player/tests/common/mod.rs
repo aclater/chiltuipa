@@ -29,6 +29,9 @@ pub struct Fake {
     pub saved: u32,
     pub observes: u32,
     pub advance_every: Option<u32>,
+    /// After `Play`, `observe` says stopped this many times before it says playing.
+    pub play_lag: u32,
+    pub lag: u32,
 }
 
 #[derive(Clone)]
@@ -48,6 +51,8 @@ impl FakeEngine {
             saved: 0,
             observes: 0,
             advance_every: None,
+            play_lag: 0,
+            lag: 0,
         })))
     }
 
@@ -73,6 +78,8 @@ impl Engine for FakeEngine {
     fn observe(&mut self) -> Observed {
         let mut f = self.0.lock().unwrap();
         f.observes += 1;
+        let lagging = f.lag > 0;
+        f.lag = f.lag.saturating_sub(1);
         if let Some(n) = f.advance_every {
             if f.mode == Mode::Playing && f.observes.is_multiple_of(n) {
                 f.advance();
@@ -81,7 +88,7 @@ impl Engine for FakeEngine {
         Observed {
             queue: f.queue.iter().map(|(track, key)| ObservedItem { track: *track, key: Some(*key) }).collect(),
             current: f.cur,
-            mode: f.mode,
+            mode: if lagging { Mode::Stopped } else { f.mode },
             position_ms: f.pos,
             rate_milli: 1000,
             volume: f.vol,
@@ -92,7 +99,10 @@ impl Engine for FakeEngine {
     fn player(&mut self, cmd: PlayerCmd) -> Result<(), EngineError> {
         let mut f = self.0.lock().unwrap();
         match cmd {
-            PlayerCmd::Play => f.mode = Mode::Playing,
+            PlayerCmd::Play => {
+                f.mode = Mode::Playing;
+                f.lag = f.play_lag;
+            }
             PlayerCmd::Pause => f.mode = Mode::Paused,
             PlayerCmd::Toggle => f.mode = if f.mode == Mode::Playing { Mode::Paused } else { Mode::Playing },
             PlayerCmd::Stop => {
