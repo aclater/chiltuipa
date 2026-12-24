@@ -25,7 +25,7 @@ Download the file of your system from the [prerelease](https://github.com/aclate
 | Flatpak (any distribution) | `flatpak install --user ./io.github.aclater.Chiltuipa-0.1.0.x86_64.flatpak` |
 | Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.1.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
 
-The package is called `chiltuipa` and the program `chiltuipa`. It owns no file of the Chilpa packages and does not conflict with them. The rpm and deb replace the earlier `chilpa-tui` package of the first prerelease.
+The package is called `chiltuipa` and the program `chiltuipa`. It owns no file of the Chilpa packages and does not conflict with them.
 
 The Flatpak is started with `flatpak run io.github.aclater.Chiltuipa`. It has its own profile (`~/.var/app/io.github.aclater.Chiltuipa`), separate from an installed desktop Chilpa, so it does not share the library, queue or settings with it. The rpm and deb use Chilpa's own profile (below).
 
