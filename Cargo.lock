@@ -962,7 +962,9 @@ dependencies = [
  "libc",
  "ratatui",
  "ratatui-image",
+ "rusqlite",
  "serde_json",
+ "sha2",
  "unicode-width",
 ]
 

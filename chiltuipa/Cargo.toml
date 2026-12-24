@@ -20,3 +20,8 @@ unicode-width = "0.2"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[dev-dependencies]
+# Library safety tests: the files' checksums and the database's own check.
+sha2 = "0.10"
+rusqlite = "0.40"
