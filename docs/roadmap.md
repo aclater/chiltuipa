@@ -35,7 +35,7 @@ written as "in the next build" is on the main branch but not yet in a release.
 - [ ] Settings, plugins and music servers from inside the program ([#11](https://github.com/aclater/chiltuipa/issues/11), [#19](https://github.com/aclater/chiltuipa/issues/19), [#20](https://github.com/aclater/chiltuipa/issues/20))
 - [ ] Lyrics that follow the song, and everything about a track or album ([#21](https://github.com/aclater/chiltuipa/issues/21), [#22](https://github.com/aclater/chiltuipa/issues/22))
 - [ ] Choose the output, with proof of what reaches it; external DACs and native DSD ([#17](https://github.com/aclater/chiltuipa/issues/17), [#18](https://github.com/aclater/chiltuipa/issues/18))
-- [ ] Other languages, and usable for everybody, screen readers included ([#26](https://github.com/aclater/chiltuipa/issues/26), [#27](https://github.com/aclater/chiltuipa/issues/27))
+- [ ] Other languages ([#27](https://github.com/aclater/chiltuipa/issues/27))
 
 ## Around the house
 
@@ -47,6 +47,7 @@ written as "in the next build" is on the main branch but not yet in a release.
 ## All the time
 
 - [ ] Every feature drops into Chilpa as it is, in crates of its own. If one does not, that is a [bug](https://github.com/aclater/chiltuipa/labels/drop-in).
+- [ ] Accessible: WCAG 2.1 AA (which also covers Section 508) and screen readers, tested with a real one ([#26](https://github.com/aclater/chiltuipa/issues/26))
 - [ ] New Chilpa versions supported within a day ([#31](https://github.com/aclater/chiltuipa/issues/31))
 - [ ] More tests with every feature: sound bit for bit, the library never damaged, libraries of 100,000 tracks ([#28](https://github.com/aclater/chiltuipa/issues/28), [#30](https://github.com/aclater/chiltuipa/issues/30))
 
