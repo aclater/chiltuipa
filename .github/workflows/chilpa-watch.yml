@@ -1,0 +1,100 @@
+# Early warning against Chilpa's moves: every day, builds and tests chiltuipa against
+# Chilpa's newest release tag and against its main branch (in a scratch copy of the
+# repository whose chilpa-api revision and five [patch.crates-io] lines are moved; nothing
+# is committed). When a variant breaks, ONE issue in this repository, labelled
+# chilpa-watch, per Chilpa revision (a later run adds a comment). Nothing is ever opened,
+# commented or mentioned in Chilpa's repositories, and nothing is closed automatically.
+name: chilpa-watch
+
+on:
+  schedule:
+    - cron: "17 5 * * *"  # daily
+  workflow_dispatch:
+    inputs:
+      force_fail:
+        description: "Test of this workflow: report both variants as broken without building"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_STABLE: 1.100.0
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  variant:
+    name: ${{ matrix.variant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [release, main]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - name: Build and test against the variant
+        env:
+          VARIANT: ${{ matrix.variant }}
+          FORCE_FAIL: ${{ inputs.force_fail || 'false' }}
+        run: .github/scripts/chilpa-watch.sh "$VARIANT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: result-${{ matrix.variant }}
+          path: |
+            result/*.env
+            result/*.log
+          retention-days: 7
+
+  report:
+    name: report
+    needs: variant
+    if: always() && needs.variant.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write  # open or comment on the issue of a broken variant
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: result-*
+          path: result
+          merge-multiple: true
+      - name: Open or update the issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          shopt -s nullglob
+          gh label create chilpa-watch --description "A newer Chilpa breaks the build" --color FBCA04 2>/dev/null || true
+          for envfile in result/*.env; do
+            variant=$(basename "$envfile" .env)
+            # shellcheck disable=SC1090
+            . "$envfile"
+            echo "$variant: $TAG $REV $STATUS"
+            [ "$STATUS" = fail ] || continue
+            # The log goes into a text issue: no @-mentions and no owner/repo#N references.
+            log=$(sed -E 's/@/(at)/g; s/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#[0-9]+/(reference removed)/g' "result/$variant.log" | tail -c 6000)
+            fence='```'
+            title="Chilpa ${TAG} (${REV}) breaks the build"
+            body=$(printf 'chiltuipa does not build or pass its tests against Chilpa %s (%s, revision %s; pinned here: %s).\n\nRun: %s\n\n%s\n%s\n%s\n' "$variant" "$TAG" "$REV" "$PINNED" "$RUN_URL" "$fence" "$log" "$fence")
+            n=$(gh issue list --label chilpa-watch --state open --search "${REV} in:title" --json number --jq '.[0].number // empty')
+            if [ -n "$n" ]; then
+              gh issue comment "$n" --body "$body"
+            else
+              gh issue create --title "$title" --label chilpa-watch --body "$body"
+            fi
+          done

@@ -1,0 +1,32 @@
+# Dependency review: looks only at what a pull request adds or changes in Cargo.lock,
+# Cargo.toml and the workflows (new dependencies, new versions), never at what is already
+# there. So the advisories deny.toml ignores for Chilpa's own dependencies do not turn it
+# red; a new or upgraded dependency with a moderate or worse advisory, or with a licence
+# outside deny.toml's allow list, does.
+name: dependency-review
+
+on:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: dependency review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec  # v5.0.1
+        with:
+          fail-on-severity: moderate
+          license-check: true
+          # The same list as [licenses] allow in deny.toml.
+          allow-licenses: >-
+            MIT, Apache-2.0, Apache-2.0 WITH LLVM-exception, MPL-2.0, Unicode-3.0, Zlib,
+            BSD-2-Clause, BSD-3-Clause, ISC, CDLA-Permissive-2.0, Unlicense
+          comment-summary-in-pr: never
