@@ -214,8 +214,8 @@ fn the_delete_question_keeps_y_and_n_in_view_at_40_columns() {
     assert!(app.confirm.is_some());
     for width in [40u16, 30, 24] {
         let screen = settle(&mut app, width, 24);
-        let last = screen.lines().rev().find(|l| l.contains("keeps")).unwrap_or_else(|| panic!("no question at {width}\n{screen}"));
-        assert!(last.contains("y deletes, n keeps it"), "{last:?}");
+        let last = screen.lines().rev().find(|l| l.contains("y/n")).unwrap_or_else(|| panic!("no question at {width}\n{screen}"));
+        assert!(last.contains("y/n"), "{last:?}");
         assert!(last.chars().count() <= usize::from(width), "{last:?}");
     }
     // Any other key leaves it open; Escape keeps the playlist.

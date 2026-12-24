@@ -28,7 +28,7 @@ impl App {
             return format!("type to narrow · ↑↓ choose · Enter add · Esc cancel");
         }
         if self.confirm.is_some() {
-            return format!("y delete · n keep · Esc keep");
+            return "y delete · n keep · Esc keep".into();
         }
         if self.queue.is_some() {
             return format!("↑↓ move · Enter play · Esc back to the list · ? keys · {quit}");
