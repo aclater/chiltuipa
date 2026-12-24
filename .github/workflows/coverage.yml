@@ -1,5 +1,5 @@
 # Line coverage of the whole test suite under cargo-llvm-cov, with a floor that only
-# rises: .github/coverage-floor holds the integer percent the suite must reach. The job
+# rises: .github/coverage-floor holds the percent (one decimal) the suite must reach. The job
 # fails below it; on main it prints the floor to commit when coverage has grown. The
 # report is a job artifact (no outside service, no token).
 name: coverage
@@ -39,7 +39,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
         with:
-          tool: cargo-llvm-cov
+          tool: cargo-llvm-cov@0.9.4
       - name: Tests under coverage
         run: cargo llvm-cov --locked --no-report
       - name: Reports
@@ -57,13 +57,29 @@ jobs:
             summary.txt
             coverage-html
           retention-days: 30
+      - name: The floor only rises
+        if: github.event_name == 'pull_request'
+        run: |
+          # Compared with the floor on main, so that a change cannot lower it to pass.
+          git fetch --quiet --no-tags origin main
+          if main_floor=$(git show origin/main:.github/coverage-floor 2>/dev/null | tr -d '[:space:]'); then
+            floor=$(tr -d '[:space:]' < .github/coverage-floor)
+            echo "floor on main ${main_floor}, in this change ${floor}"
+            if awk -v n="$floor" -v m="$main_floor" 'BEGIN { exit !(n + 0 < m + 0) }'; then
+              echo "::error::.github/coverage-floor goes down (${main_floor} on main, ${floor} here); it may only rise"
+              exit 1
+            fi
+          else
+            echo "no floor file on main yet"
+          fi
       - name: Floor
         env:
           REF_NAME: ${{ github.ref }}
         run: |
           floor=$(tr -d '[:space:]' < .github/coverage-floor)
           cov=$(jq -r '.data[0].totals.lines.percent' summary.json)
-          whole=${cov%.*}
+          # Rounded down to one decimal: the floor is a fraction too, so no slack builds up.
+          tenth=$(awk -v c="$cov" 'BEGIN { printf "%.1f", int(c * 10) / 10 }')
           {
             echo "## Coverage"
             echo
@@ -78,7 +94,7 @@ jobs:
             echo "::error::line coverage ${cov} % is below the floor of ${floor} % (.github/coverage-floor)"
             exit 1
           fi
-          if [ "$REF_NAME" = refs/heads/main ] && [ "$whole" -gt "$floor" ]; then
-            echo "::notice::coverage has grown: commit ${whole} to .github/coverage-floor (now ${floor})"
-            echo "Suggested new floor: **${whole}** (write it to .github/coverage-floor)." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$REF_NAME" = refs/heads/main ] && awk -v t="$tenth" -v f="$floor" 'BEGIN { exit !(t + 0 > f + 0) }'; then
+            echo "::notice::coverage has grown: commit ${tenth} to .github/coverage-floor (now ${floor})"
+            echo "Suggested new floor: **${tenth}** (write it to .github/coverage-floor)." >> "$GITHUB_STEP_SUMMARY"
           fi

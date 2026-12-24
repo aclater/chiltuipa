@@ -16,6 +16,9 @@ permissions:
   contents: read
 
 jobs:
+  # Cautions: the GitHub Actions ecosystem is reviewed too, and action packages often carry
+  # no licence data, which fails allow-licenses on an unrelated action bump; and there is no
+  # ignore list as in deny.toml (allow-ghsas is the way out for one advisory).
   dependency-review:
     name: dependency review
     runs-on: ubuntu-24.04
