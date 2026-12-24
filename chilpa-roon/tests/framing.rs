@@ -57,27 +57,6 @@ fn round_trip_of_generated_messages() {
 }
 
 #[test]
-fn arbitrary_bytes_never_panic() {
-    let mut r = Rng(1);
-    for _ in 0..20000 { let n = r.below(200); let _ = parse(&r.bytes(n)); }
-}
-
-#[test]
-fn mutated_valid_frames_never_panic_and_never_read_wrongly() {
-    let mut r = Rng(2);
-    let m = Message::request("com.roonlabs.registry:1", "register", 3, Body::Json(json!({"extension_id": "x", "token": "secret"})));
-    let good = encode(&m).unwrap();
-    for _ in 0..20000 {
-        let mut f = good.clone();
-        for _ in 0..1 + r.below(4) {
-            match r.below(3) { 0 => { let i = r.below(f.len()); f[i] = r.next() as u8; } 1 => { let i = r.below(f.len()); f.remove(i); } _ => { let i = r.below(f.len()); f.insert(i, r.next() as u8); } }
-        }
-        // Whatever parses must say what its own length says: a body that is not the stated size never gets through.
-        if let Ok(p) = parse(&f) { if let Body::Bytes { data, .. } = &p.body { assert!(data.len() <= f.len()); } }
-    }
-}
-
-#[test]
 fn every_prefix_of_a_valid_frame_is_refused_or_complete() {
     let m = Message::response(Verb::Complete, "Success", 4, Body::Json(json!({"a": [1, 2, 3]})));
     let f = encode(&m).unwrap();
@@ -170,4 +149,107 @@ fn debug_and_errors_do_not_show_a_token() {
     f.push(b'x');
     let e = parse(&f).unwrap_err();
     assert!(!format!("{e} {e:?}").contains("TOPSECRET"));
+}
+
+/// What `parse` accepts must survive writing and reading again unchanged.
+fn assert_stable(f: &[u8]) -> bool {
+    match parse(f) {
+        Ok(m) => { assert_eq!(parse(&encode(&m).expect("a read message can be written")).unwrap(), m); true }
+        Err(_) => false,
+    }
+}
+
+fn valid(r: &mut Rng) -> (Message, Vec<u8>) {
+    let body = match r.below(3) {
+        0 => Body::None,
+        1 => Body::Json(json!({"zone": word(r, 12), "n": r.below(100), "list": [1, 2, 3]})),
+        _ => Body::Bytes { content_type: "image/jpeg".into(), data: { let n = 1 + r.below(100); r.bytes(n) } },
+    };
+    let m = Message::request("com.roonlabs.transport:2", &word(r, 12), r.below(1000) as u64, body);
+    let f = encode(&m).unwrap();
+    (m, f)
+}
+
+fn head_end(f: &[u8]) -> usize { f.windows(2).position(|w| w == b"\n\n").unwrap() + 2 }
+
+#[test]
+fn a_wrong_content_length_is_always_a_length_error() {
+    let mut r = Rng(11);
+    let mut seen = 0;
+    while seen < 500 {
+        let (m, f) = valid(&mut r);
+        if m.body == Body::None { continue }
+        seen += 1;
+        let text = String::from_utf8_lossy(&f[..head_end(&f)]).into_owned();
+        let n = f.len() - head_end(&f);
+        let wrong = if r.below(2) == 0 { n + 1 + r.below(50) } else { n - 1 - r.below(n) };
+        let edited = text.replace(&format!("Content-Length: {n}\n"), &format!("Content-Length: {wrong}\n"));
+        let mut g = edited.into_bytes();
+        g.extend_from_slice(&f[head_end(&f)..]);
+        assert_eq!(parse(&g).unwrap_err(), Error::BodyLength, "{n} claimed as {wrong}");
+    }
+}
+
+#[test]
+fn cutting_the_body_short_or_the_blank_line_off_is_refused_with_the_right_reason() {
+    let mut r = Rng(12);
+    for _ in 0..500 {
+        let (m, f) = valid(&mut r);
+        let h = head_end(&f);
+        if m.body != Body::None {
+            let cut = h + r.below(f.len() - h);
+            assert_eq!(parse(&f[..cut]).unwrap_err(), Error::BodyLength);
+        }
+        // Without the blank line a frame has no end of headers; a JSON body has no blank line inside it.
+        if !matches!(m.body, Body::Bytes { .. }) {
+            let mut g = f[..h - 1].to_vec();
+            g.extend_from_slice(&f[h..]);
+            assert_eq!(parse(&g).unwrap_err(), Error::Unterminated);
+        }
+    }
+}
+
+#[test]
+fn a_changed_header_is_refused_or_reads_back_the_same_way() {
+    let mut r = Rng(13);
+    let (mut ok, mut bad) = (0, 0);
+    for _ in 0..20000 {
+        let (_, mut f) = valid(&mut r);
+        let h = head_end(&f);
+        let i = r.below(h);
+        match r.below(3) { 0 => f[i] = r.next() as u8, 1 => { f.remove(i); } _ => f.insert(i, r.next() as u8) }
+        if assert_stable(&f) { ok += 1 } else { bad += 1 }
+    }
+    // Most changes damage the frame; some (a letter in a name, a digit in an id) give another valid frame.
+    assert!(bad > 5000 && ok > 100, "{ok} read, {bad} refused");
+}
+
+#[test]
+fn bytes_after_a_valid_first_line_hit_the_header_and_body_paths() {
+    let mut r = Rng(14);
+    let (mut ok, mut bad) = (0, 0);
+    for _ in 0..20000 {
+        let mut f = b"MOO/1 COMPLETE Success\nRequest-Id: 3\n".to_vec();
+        let n = r.below(80);
+        // Half of them draw from the characters headers are made of, so more reach the later checks.
+        const HEADERISH: &[u8] = b"Content-LengthTypeRequest-Id:0123456789 \n/json";
+        for _ in 0..n { f.push(if r.below(2) == 0 { HEADERISH[r.below(HEADERISH.len())] } else { r.next() as u8 }); }
+        if assert_stable(&f) { ok += 1 } else { bad += 1 }
+    }
+    assert!(bad > 10000, "{ok} read, {bad} refused");
+}
+
+#[test]
+fn a_binary_body_that_would_read_back_as_something_else_is_not_written() {
+    let bytes = |ct: &str, n: usize| Body::Bytes { content_type: ct.into(), data: vec![b'{'; n] };
+    // Typed as JSON it would come back as JSON or as an error; empty it would come back as no body.
+    assert_eq!(encode(&Message::response(Verb::Complete, "A", 1, bytes("application/json", 2))).unwrap_err(), Error::ContentType);
+    assert_eq!(encode(&Message::response(Verb::Complete, "A", 1, bytes("Application/JSON; charset=utf-8", 2))).unwrap_err(), Error::ContentType);
+    assert_eq!(encode(&Message::response(Verb::Complete, "A", 1, bytes("image/png", 0))).unwrap_err(), Error::BodyLength);
+    assert_eq!(encode(&Message::response(Verb::Complete, "A", 1, bytes(" image/png", 1))).unwrap_err(), Error::ContentType);
+    assert_eq!(encode(&Message::response(Verb::Complete, "A", 1, bytes("", 1))).unwrap_err(), Error::ContentType);
+    let m = Message::response(Verb::Complete, "A", 1, bytes("image/png", 1));
+    assert_eq!(parse(&encode(&m).unwrap()).unwrap(), m);
+    // A zero length with a type on the wire reads as no body, which is what a core sends.
+    assert_eq!(parse(b"MOO/1 COMPLETE A\nRequest-Id: 1\nContent-Length: 0\nContent-Type: image/png\n\n").unwrap().body, Body::None);
 }

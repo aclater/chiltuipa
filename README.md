@@ -13,7 +13,7 @@ Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open 
 The name is Chilpa with a tui inside. A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github.com/vicrodh/chilpa), a music player under the MIT licence. It is built on Chilpa's `chilpa-api` crate and on nothing else of Chilpa's. The Chilpa copyright line and licence text are kept in `LICENSE`.
 
 - `chiltuipa/`: the crate. It belongs in Chilpa's workspace as `crates/chiltuipa`.
-- `patches/`: the whole change to Chilpa: one line in the workspace's member list, and the lock file.
+- `patches/`: the whole change to Chilpa: the members of the workspace and the lock file, the nine translation catalogs for the new texts of `chilpa-roon`, and its line in `tools/lint/arquitectura`.
 - `packaging/`: the recipes for the .deb, .rpm and Flatpak, and the script that builds them.
 
 ## Install

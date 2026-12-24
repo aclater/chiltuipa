@@ -165,6 +165,9 @@ pub fn encode_with(m: &Message, limits: &Limits) -> Result<Vec<u8>> {
     let (ctype, data): (Option<String>, Vec<u8>) = match &m.body {
         Body::None => (None, Vec::new()),
         Body::Json(v) => (Some("application/json".into()), serde_json::to_vec(v).map_err(|_| Error::Json)?),
+        // A binary body is non-empty and not typed as JSON: read back, either would be another body.
+        Body::Bytes { data, .. } if data.is_empty() => return Err(Error::BodyLength),
+        Body::Bytes { content_type, .. } if is_json(content_type) => return Err(Error::ContentType),
         Body::Bytes { content_type, data } => (Some(content_type.clone()), data.clone()),
     };
     let mut out = format!("MOO/1 {} {target}\nRequest-Id: {}\n", m.verb.word(), m.request_id);
@@ -179,10 +182,10 @@ pub fn encode_with(m: &Message, limits: &Limits) -> Result<Vec<u8>> {
     out.push('\n');
     let mut frame = out.into_bytes();
     frame.extend_from_slice(&data);
-    // What is written must be what is read back.
     let back = parse_with(&frame, limits)?;
-    if back.verb != m.verb || back.service != m.service || back.name != m.name || back.request_id != m.request_id || back.headers != m.headers {
-        return Err(Error::Header);
-    }
+    // What is written must be what is read back, body and type included.
+    if back.verb != m.verb || back.service != m.service || back.name != m.name || back.request_id != m.request_id
+        || back.headers != m.headers { return Err(Error::Header); }
+    if back.body != m.body { return Err(Error::ContentType); }
     Ok(frame)
 }
