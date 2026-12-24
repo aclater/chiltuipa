@@ -91,7 +91,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           mode=full
-          [ "$EVENT" = pull_request ] && mode=pr
+          [ "$EVENT" = pull_request ] && mode="pr"
           status=0
           OUT="$RUNNER_TEMP/sound" tools/sound/measure.sh "$mode" > "$RUNNER_TEMP/sound.txt" 2>&1 || status=$?
           { echo "### audioproof, $mode set"; grep -m1 '^SKIPPED' "$RUNNER_TEMP/sound.txt" || true; echo '```'; grep -v -e '^\[playback' -e '^services' "$RUNNER_TEMP/sound.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
