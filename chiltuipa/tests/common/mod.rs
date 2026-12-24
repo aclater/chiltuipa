@@ -183,7 +183,7 @@ pub fn editions(root: &Path) {
 pub fn copies(root: &Path) {
     let base = root.join("The White Stripes");
     let song = |n: usize| format!("Song {n}");
-    let mut make = |folder: &str, count: usize, first: usize, rate: u32, bits: u16, disc: &str, album_artist: bool| {
+    let make = |folder: &str, count: usize, first: usize, rate: u32, bits: u16, disc: &str, album_artist: bool| {
         let place = base.join(folder);
         std::fs::create_dir_all(&place).unwrap();
         for n in 1..=count {
