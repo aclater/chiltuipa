@@ -230,6 +230,10 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 left = label;
                 right = detail;
             }
+            Item::Source { title, detail, playable, .. } => {
+                (left, under) = (title, detail);
+                if !playable { style = look.dim; }
+            }
             Item::Hit { title, detail, playable, .. } => {
                 (left, under) = (title, detail);
                 if !playable { style = look.dim; }

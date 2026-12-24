@@ -9,7 +9,7 @@ rm -rf $stage /tmp/rpmbuild; mkdir -p $stage
 cp /target/release/chiltuipa $stage/
 cp /out/licenses/LICENSE /out/licenses/LICENSE.chilpa /out/licenses/THIRD-PARTY-LICENSES.txt $stage/
 cp /repo/README.md $stage/
-rpmbuild -bb --define "_topdir /tmp/rpmbuild" --define "_sourcedir $stage" --define "dist %{nil}" \
+rpmbuild -bb --with prebuilt --define "_topdir /tmp/rpmbuild" --define "_sourcedir $stage" --define "dist %{nil}" \
   --define "crate_licenses $(cat /out/licenses/expression.txt)" /packaging/rpm/chiltuipa.spec
 cp /tmp/rpmbuild/RPMS/x86_64/chiltuipa-*.rpm /out/
 rpm -qp --requires /out/chiltuipa-0.1.0-2.x86_64.rpm
