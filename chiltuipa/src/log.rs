@@ -18,14 +18,9 @@ pub fn default_from_env() -> Option<PathBuf> {
     default_path(std::env::var_os("XDG_STATE_HOME"), std::env::var_os("HOME"), std::env::var_os("XDG_RUNTIME_DIR"))
 }
 
+/// Only where there are links and owners to check; elsewhere nothing is logged (main.rs).
 #[cfg(unix)]
 pub use unix::open;
-
-/// Without links and owners to check, the file is simply opened.
-#[cfg(not(unix))]
-pub fn open(path: &std::path::Path, _own_folder: bool) -> std::io::Result<std::fs::File> {
-    std::fs::OpenOptions::new().create(true).append(true).open(path)
-}
 
 #[cfg(unix)]
 mod unix {
@@ -60,7 +55,7 @@ mod unix {
                 if meta.uid() != me {
                     return Err(Error::new(ErrorKind::PermissionDenied, "its folder belongs to somebody else"));
                 }
-                if meta.mode() & 0o022 != 0 {
+                if meta.mode() & 0o077 != 0 {
                     folder.set_permissions(std::fs::Permissions::from_mode(0o700))?;
                 }
                 inside(&folder, name.as_bytes())?
@@ -69,26 +64,25 @@ mod unix {
                 if let Some(folder) = folder {
                     std::fs::create_dir_all(folder)?;
                 }
-                OpenOptions::new().create(true).append(true).mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK).open(path)?
+                OpenOptions::new().create(true).append(true).mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY).open(path)?
             }
         };
         check(&file, me)?;
+        // A log made by an earlier version, or by hand, may be open to others: it is not any more.
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
         Ok(file)
     }
 
     /// The file `name` of an open folder, created with 0600 when it is new.
     fn inside(folder: &File, name: &[u8]) -> Result<File> {
         let name = CString::new(name).map_err(|_| Error::new(ErrorKind::InvalidInput, "the name has a NUL"))?;
-        let flags = libc::O_WRONLY | libc::O_APPEND | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC;
+        let flags = libc::O_WRONLY | libc::O_APPEND | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY | libc::O_CLOEXEC;
         for create in [libc::O_CREAT | libc::O_EXCL, 0] {
             // SAFETY: the folder is open and the name ends in NUL.
             let fd = unsafe { libc::openat(folder.as_raw_fd(), name.as_ptr(), flags | create, libc::c_uint::from(0o600u16)) };
             if fd >= 0 {
                 // SAFETY: openat returned this descriptor and nothing else owns it.
                 let file = unsafe { File::from_raw_fd(fd) };
-                if create != 0 {
-                    file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
-                }
                 return Ok(file);
             }
             let why = Error::last_os_error();

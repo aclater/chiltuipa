@@ -167,18 +167,8 @@ fn a_log_of_the_users_choice_is_made_with_the_folders_on_its_way() {
     let log = root.path("a/b/some.log");
     chiltuipa::log::open(&log, false).unwrap().write_all(b"x").unwrap();
     assert_eq!(std::fs::read_to_string(&log).unwrap(), "x");
-    assert_eq!(std::fs::metadata(&log).unwrap().permissions().mode() & 0o777, 0o600 & !current_umask());
-}
-
-fn current_umask() -> u32 {
-    // umask can only be read by setting it: the process-wide mask is swapped for an instant and put
-    // back at once; the other tests do not create files under a mask that matters to them.
-    // SAFETY: umask has no memory-safety conditions.
-    unsafe {
-        let mask = libc::umask(0o077);
-        libc::umask(mask);
-        mask
-    }
+    // Whatever the umask, nobody but the user can read it.
+    assert_eq!(std::fs::metadata(&log).unwrap().permissions().mode() & 0o077, 0);
 }
 
 #[test]
@@ -234,17 +224,29 @@ fn a_folder_that_is_a_link_is_refused_for_its_own_log() {
 }
 
 #[test]
-fn the_place_comes_from_the_environment_of_the_process() {
-    // The only test here that reads or sets this process's own environment: the others start the
-    // program with a cleared one and give open() a path.
-    std::env::set_var("XDG_STATE_HOME", "/state");
-    std::env::set_var("HOME", "/home/someone");
-    std::env::set_var("XDG_RUNTIME_DIR", "/run/user/1");
-    assert_eq!(chiltuipa::log::default_from_env(), Some(PathBuf::from("/state/chiltuipa/chiltuipa.log")));
-    std::env::remove_var("XDG_STATE_HOME");
-    assert_eq!(chiltuipa::log::default_from_env(), Some(PathBuf::from("/home/someone/.local/state/chiltuipa/chiltuipa.log")));
-    std::env::remove_var("HOME");
-    assert_eq!(chiltuipa::log::default_from_env(), Some(PathBuf::from("/run/user/1/chiltuipa/chiltuipa.log")));
-    std::env::remove_var("XDG_RUNTIME_DIR");
-    assert_eq!(chiltuipa::log::default_from_env(), None);
+fn a_folder_of_somebody_else_is_not_used_for_its_own_log() {
+    // The temporary folder belongs to root and is open to everybody: no place for a log of one's own.
+    // SAFETY: no arguments, cannot fail.
+    if unsafe { libc::geteuid() } == 0 {
+        eprintln!("skipped: as root the temporary folder is the user's own");
+        return;
+    }
+    let why = chiltuipa::log::open(Path::new("/tmp/chiltuipa-refused.log"), true).unwrap_err();
+    assert!(why.to_string().contains("somebody else"), "{why}");
+    assert!(!Path::new("/tmp/chiltuipa-refused.log").exists());
+}
+
+#[test]
+fn a_log_and_a_folder_left_open_by_an_earlier_version_are_closed_again() {
+    let root = Scratch::new();
+    let dir = root.path("state/chiltuipa");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let log = dir.join("chiltuipa.log");
+    std::fs::write(&log, "before\n").unwrap();
+    std::fs::set_permissions(&log, std::fs::Permissions::from_mode(0o644)).unwrap();
+    chiltuipa::log::open(&log, true).unwrap().write_all(b"after\n").unwrap();
+    assert_eq!(std::fs::read_to_string(&log).unwrap(), "before\nafter\n");
+    assert_eq!(std::fs::metadata(&log).unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
 }

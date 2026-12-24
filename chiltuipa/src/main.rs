@@ -39,6 +39,7 @@ struct Options {
     outputs: bool,
     art: term::Wanted,
     probe: bool,
+    #[cfg_attr(not(unix), allow(dead_code))]
     log: Option<PathBuf>,
 }
 

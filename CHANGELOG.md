@@ -9,10 +9,16 @@ All notable changes are documented here. The format follows
 ### Fixed
 
 - The log file is opened in a private folder of the user, without following a link planted
-  in its place, and is appended to; with no such folder chiltuipa asks for `--log FILE`
-  instead of using the temporary folder (#58).
+  in its place; with no such folder chiltuipa asks for `--log FILE` instead of using the
+  temporary folder (#58). A log or folder left open to others by an earlier version is closed
+  (0600 and 0700).
 - Two or more `--add` options in one start add every folder, one after the other, not only the
   first (#44).
+
+### Changed
+
+- The log is now added to at each start and no longer replaced; there is no rotation, so delete it
+  when it grows (#58).
 
 ### Added
 
