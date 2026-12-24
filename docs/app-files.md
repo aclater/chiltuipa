@@ -12,6 +12,7 @@
 | `help.rs`, `focus.rs` | hints, keys sheet, terminal cursor and later announcements | lane 2 (accessibility) |
 | `settings.rs` | opens the settings page, hands it the keys, carries out its requests through the facade (Ctrl+C and the quit key pass through) | lane D |
 | `rating.rs` | the stars and the heart of the track the listener is on: number keys, the notice, the marks in lists and beside the transport | lane 2 |
+| `tabsay.rs` | the name of a tab, drawn in the tab row and said in the notice line when the tab changes | lane C |
 | `command.rs` | the command line | lane 2 |
 | `input.rs` | key handling | lane 2 (mouse, key changes) |
 | `mouse.rs` | mouse reporting on and off, what a click and the wheel do to the window (the meaning is in `chilpa-mouse`) | lane 2 |
@@ -25,4 +26,4 @@
 | `playlists.rs` | playlists: the list, one open, play, add to, make, delete (reads and writes through `chilpa-api`; the decisions are in `chilpa-playlists`) | lane 2 (interface), calls into the facade by lane 3 |
 | `tick.rs` | what is collected from the facade on each tick | lane 3 (outputs, devices), lane 1 |
 
-Outside `app/`: `ui.rs` (drawing) lane 2; `main.rs` lane 1.
+Outside `app/`: `reader.rs` (the screen reader mode: what is said after a key, for every page; a page only puts the cursor on its row) lane 2; `ui.rs` (drawing) lane 2; `main.rs` lane 1.

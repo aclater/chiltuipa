@@ -28,6 +28,13 @@ orca --replace --debug-file=/run/bench/orca-debug.txt >/run/bench/orca.log 2>&1 
 sleep 4
 mkdir -p /run/bench/prof/music
 export XDG_CONFIG_HOME=/run/bench/prof/config XDG_DATA_HOME=/run/bench/prof/data XDG_CACHE_HOME=/run/bench/prof/cache CHILPA_DEV=1
+# Three plugins that do nothing, for the plugins page.
+for id in first second third; do
+  mkdir -p "$XDG_DATA_HOME/chilpa/plugins/app.example.$id"
+  printf '{"id":"app.example.%s","name":"Bench %s","version":"1.0.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{"type":"register_source"}]}' "$id" "$id" > "$XDG_DATA_HOME/chilpa/plugins/app.example.$id/manifest.json"
+done
+# The file output takes as long as the music does, so there is time to pause it.
+export CHILPA_CAPTURE_REALTIME=1
 xfce4-terminal --disable-server --geometry=100x30 -e "${BENCH_CMD:-/opt/chiltuipa --art ${BENCH_ART:-off} --add /music --output file:/run/bench/capture --log /run/bench/chiltuipa.log}" >/run/bench/term.log 2>&1 &
 echo "export DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS DISPLAY=:99 HOME=$HOME XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" > /run/bench/env
 echo ready > /run/bench/ready

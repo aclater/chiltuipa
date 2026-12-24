@@ -16,11 +16,14 @@ use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 use unicode_width::UnicodeWidthStr;
 
-/// The three looks the page uses.
+/// How the page looks.
 pub struct Looks {
     pub accent: Style,
     pub dim: Style,
     pub chosen: Style,
+    /// Whether what a setting is and does stands under the list. A screen reader would be told all of it, before
+    /// the setting itself, at every step; there the caller says it.
+    pub details: bool,
 }
 
 /// A terminal key as the page's input; `None` for a key it does not use.
@@ -72,6 +75,7 @@ pub fn draw(frame: &mut Frame, area: Rect, model: &mut Model, looks: &Looks, fit
     let width = usize::from(area.width);
     let mut under = match model.question() {
         Some(question) => wrap(question, width.saturating_sub(2), fit),
+        None if !looks.details => Vec::new(),
         None => model.current().map(|e| e.detail().iter().flat_map(|l| wrap(l, width.saturating_sub(2), fit)).collect()).unwrap_or_default(),
     };
     // The question's instruction comes first and is never cut; a long description is.

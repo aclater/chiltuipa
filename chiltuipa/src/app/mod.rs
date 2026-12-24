@@ -28,6 +28,7 @@ mod rating;
 mod screens;
 mod settings;
 mod state;
+mod tabsay;
 mod theme;
 mod tick;
 
@@ -88,6 +89,8 @@ pub struct App {
     pub lyric_at: i32,
     pub scan: String,
     pub notice: String,
+    /// The screen reader mode: off in an app that was not told otherwise.
+    pub reader: crate::reader::Reader,
     /// The question to a track's server that a play or add waits for.
     pub reach: crate::reach::Reach,
     pub filter_text: String,
@@ -191,6 +194,7 @@ impl App {
             lyric_at: -1,
             scan: String::new(),
             notice: String::new(),
+            reader: Default::default(),
             reach: Default::default(),
             filter_text: String::new(),
             quit: false,

@@ -105,6 +105,12 @@ impl App {
         if stars.is_none() { self.api.t("Unrated") } else { self.api.tf("{} star", "{} stars", n, &[&n.to_string()]) }
     }
 
+    /// The stars of a track in words, nothing when unrated: what the screen reader mode writes in a list.
+    pub fn stars_said(&mut self, id: i64) -> String {
+        let stars = self.stars(id);
+        if stars.is_none() { String::new() } else { self.said(stars) }
+    }
+
     /// The playing track's id and title, when the library has it.
     fn playing_track(&mut self) -> Option<(i64, String)> {
         if self.now.path.is_empty() {

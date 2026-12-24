@@ -16,6 +16,7 @@ pub mod log;
 pub mod media;
 pub mod overlay;
 pub mod reach;
+pub mod reader;
 pub mod scale;
 pub mod term;
 pub mod torn;

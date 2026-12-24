@@ -2,6 +2,8 @@
 # Helpers for the screen reader bench. Runs INSIDE the container.
 # shellcheck disable=SC1091
 . /run/bench/env
+# Character ranges and cutting by characters need it; without it a range is a set of bytes.
+export LC_ALL=C.UTF-8
 LOG=/run/bench/speech.log
 RESULTS=${RESULTS:-/run/bench/results}
 mkdir -p "$RESULTS"
@@ -43,7 +45,7 @@ TERM_OBJ=$(find_terminal) || { echo "no terminal on the AT-SPI bus" >&2; exit 2;
 caret_line_text() {
   local off
   off=$(ab get-property $TERM_OBJ org.a11y.atspi.Text CaretOffset | awk '{print $2}')
-  ab call $TERM_OBJ org.a11y.atspi.Text GetStringAtOffset iu "$off" 3 | sed 's/^(sii) "\(.*\)" [0-9-]* [0-9-]*$/\1/'
+  ab call $TERM_OBJ org.a11y.atspi.Text GetStringAtOffset iu "$off" 3 | sed 's/^(*sii)* "\(.*\)" [0-9-]* [0-9-]*$/\1/; s/\\n$//'
 }
 caret_line_no() {
   local off pre
@@ -52,7 +54,7 @@ caret_line_no() {
   grep -o '\\n' <<<"$pre" | wc -l
 }
 screen_text() { # whole terminal text, newlines kept
-  ab call $TERM_OBJ org.a11y.atspi.Text GetText ii 0 -1 | sed 's/^s "//; s/"$//' | sed 's/\\n/\n/g; s/\\"/"/g'
+  ab call $TERM_OBJ org.a11y.atspi.Text GetText ii 0 100000 | sed 's/^s "//; s/"$//' | sed 's/\\n/\n/g; s/\\"/"/g'
 }
 
 size() { stat -c %s "$LOG"; }
@@ -79,6 +81,8 @@ collect() {
 press() { settle 1; mark; xdotool key --delay 80 "$@"; settle 1.5; collect; }
 # typeit TEXT: type literal text.
 typeit() { settle 1; mark; xdotool type --delay 60 -- "$1"; settle 1.5; collect; }
+# wait_said REGEX SECONDS: until it is in the log, without pressing anything.
+wait_said() { local n=0; until grep -qiE -- "$1" "$LOG"; do sleep 1; n=$((n + 1)); [ "$n" -ge "$2" ] && return 1; done; settle 2 20; }
 # Start of a section: name, for the report.
 section() { echo; echo "== $1"; printf '\n## %s\n\n' "$1" >> "$RESULTS/report.md"; }
 note() { printf -- '- %s\n' "$*" >> "$RESULTS/report.md"; }
@@ -115,16 +119,32 @@ something_spoken() { # no silent state change
   local bug; bug=$(_bug "$@")
   [ -n "$SAID_FLAT" ]; _result "$1" $? "$bug" "nothing was spoken"
 }
-# Box drawing, block elements, braille, private use, controls, and the words a reader says for them.
-GARBAGE='[─-╿▀-▟⠀-⣿]|[-]|\bescape\b|\bbox(es)?\b|characters? ?$|[0-9]+ [^ ]{1,2} characters'
+# Box drawing, block elements, braille, private use, and the words a reader says for them.
+# For grep -P, all by number: private use characters are invisible written out, and were once lost that way.
+GARBAGE='[\x{2500}-\x{25FF}\x{2800}-\x{28FF}\x{E000}-\x{F8FF}\x{1CC00}-\x{1CEBF}\x{1FB00}-\x{1FBFF}]|\bescape\b|\bbox(es)?\b|characters? ?$|[0-9]+ [^ ]{1,2} characters'
 no_garbage() {
   local bug; bug=$(_bug "$@")
-  ! grep -qE -- "$GARBAGE" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "garbage in: $(grep -oE -- ".{0,20}($GARBAGE).{0,20}" <<<"$SAID_FLAT" | head -3 | tr '\n' '|')"
+  ! grep -qP -- "$GARBAGE" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "garbage in: $(grep -oP -- ".{0,20}($GARBAGE).{0,20}" <<<"$SAID_FLAT" | head -3 | tr '\n' '|')"
 }
 cursor_on() { # cursor_on NAME TEXT [BUG=]: the terminal caret is on the line holding TEXT
   local bug line; bug=$(_bug "$@")
   line=$(caret_line_text)
-  grep -qF -- "$2" <<<"$line"; _result "$1" $? "$bug" "caret line is: $(cut -c1-120 <<<"$line") (line $(caret_line_no))"
+  grep -qE -- "$2" <<<"$line"; _result "$1" $? "$bug" "caret line is: $(cut -c1-120 <<<"$line") (line $(caret_line_no))"
+}
+# A row, as a list of words, is the line the cursor is on. The words of two letters or more, without quotes.
+row_words() { caret_line_text | tr -cs 'A-Za-z0-9' ' ' | cut -c1-40 | sed 's/^ *//; s/ *$//'; }
+# rows_speak PAGE: down and up with the arrows and with j and k, each time the row under the cursor is what is
+# spoken; at an end of the list that is said instead. MOVES is how many of the six keys must have moved.
+rows_speak() { # rows_speak PAGE MOVES
+  local key words moves=0
+  press Home
+  for key in Down j Down j k Up k; do
+    press "$key"; record "$key on the page: $1"
+    words=$(row_words | awk '{print $1, $2}' | sed 's/ *$//')
+    if grep -qiE 'End of list|Start of list' <<<"$SAID_FLAT"; then _result "$key at an end of the page $1 says so" 0
+    else moves=$((moves + 1)); [ -n "$words" ] && grep -qiE -- "${words/ /.*}" <<<"$SAID_FLAT"; _result "$key speaks the row under the cursor ($1: $words)" $? "" "spoken: $(cut -c1-200 <<<"$SAID_FLAT")"; fi
+  done
+  [ "$moves" -ge "$2" ]; _result "the keys moved through the page: $1" $? "" "only $moves of 6 keys moved"
 }
 finish() {
   printf '\n%s\n' "passed=$PASS failed=$FAIL known-bugs=$XFAIL fixed-known-bugs=$XPASS" | tee -a "$RESULTS/report.md"

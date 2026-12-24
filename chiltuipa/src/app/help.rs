@@ -100,7 +100,7 @@ impl App {
             if !self.every_key && !keys::plain_terminal_sends(&row.shown) {
                 said.push_str("  (this terminal cannot send the key)");
             }
-            lines.push((keys::typed(&row.shown), said));
+            lines.push((keys::spoken(&row.shown), said));
         }
         self.page_help(&mut lines);
         self.rating_help(&mut lines);

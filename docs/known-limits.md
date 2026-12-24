@@ -20,7 +20,11 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 
 ## Screen readers
 
-- Only Orca has been tried, in a machine test; braille displays and other screen readers were not. Open problems are in [#26](https://github.com/chiltuipa/chiltuipa/issues/26) and the issues linked there ([#100](https://github.com/chiltuipa/chiltuipa/issues/100) to [#103](https://github.com/chiltuipa/chiltuipa/issues/103)); the README says which are fixed.
+- Only Orca 51 in a VTE terminal (GNOME Terminal and Xfce's terminal are of this kind) has been tried, in a machine test; no blind user has tried it yet. Braille displays, other screen readers and other terminals were not tried.
+- Orca older than 49 may not be reported by the desktop: use `--screen-reader on`. The Flatpak was not tried with a screen reader, and its sandbox may hide the reader from chiltuipa: use the option there too.
+- "End of list" can be spoken twice after the arrow keys.
+- While you type a command, the suggestions of the command line are not shown; Tab still completes.
+- When you move into another section of a list, the name of the section is not said; it is read when the page opens.
 
 ## Terminal
 

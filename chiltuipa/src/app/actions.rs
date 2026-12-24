@@ -105,6 +105,7 @@ impl App {
                 self.queue = None;
                 if action == "nav.back" { self.tabs.back() } else { self.tabs.forward() }
                 self.load();
+                self.announce_tab();
             }
             "nav.search" => match argument {
                 Some(text) => {
@@ -118,18 +119,21 @@ impl App {
                 self.leave_page();
                 self.tabs.open(Route::of(Screen::Albums));
                 self.load();
+                self.announce_tab();
             }
             "nav.closeTab" => {
                 self.leave_page();
                 let at = self.tabs.active();
                 self.tabs.close(at);
                 self.load();
+                self.announce_tab();
             }
             "nav.nextTab" | "nav.previousTab" => {
                 self.leave_page();
                 self.queue = None;
                 self.tabs.step(if action == "nav.nextTab" { 1 } else { -1 });
                 self.load();
+                self.announce_tab();
             }
             "queue.next" | "queue.previous" => {
                 self.api.listen_command(if action == "queue.next" { "next" } else { "previous" }, "", "");

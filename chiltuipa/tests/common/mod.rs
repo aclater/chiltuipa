@@ -88,6 +88,16 @@ pub fn library(root: &Path) {
     }
 }
 
+/// `count` albums of one short track each, "Record 01" and on.
+pub fn many(root: &Path, count: u32) {
+    for n in 1..=count {
+        let album = format!("Record {n:02}");
+        let folder = root.join("Zed").join(&album);
+        std::fs::create_dir_all(&folder).unwrap();
+        wav(&folder.join("1 Tone.wav"), 1, &[("TIT2", &format!("Tone {n:02}")), ("TPE1", "Zed"), ("TPE2", "Zed"), ("TALB", &album), ("TYER", "2001"), ("TRCK", "1")]);
+    }
+}
+
 fn wav(path: &Path, seconds: u32, tags: &[(&str, &str)]) {
     wav_as(path, seconds, 44_100, 16, tags);
 }

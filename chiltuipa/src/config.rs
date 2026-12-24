@@ -17,6 +17,8 @@ pub struct Config {
     pub theme: Theme,
     /// The page that opens first: the home page, or the albums.
     pub start: Start,
+    /// The screen reader mode: auto (the desktop says whether one runs), on or off.
+    pub screen_reader: crate::reader::Wanted,
 }
 
 /// What a double click may be set to, in milliseconds.
@@ -24,7 +26,7 @@ pub const DOUBLE_CLICK: std::ops::RangeInclusive<u64> = 100..=1500;
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home }
+        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default() }
     }
 }
 
@@ -52,6 +54,7 @@ impl Config {
                 "mouse" => config.mouse = !is_off(value),
                 "theme" => config.theme = Theme::parse(value).unwrap_or_default(),
                 "start" => config.start = Start::parse(value).unwrap_or_default(),
+                "screen_reader" => config.screen_reader = crate::reader::Wanted::named(value).unwrap_or_default(),
                 // A number out of range or not a number leaves the default.
                 "double_click" => config.double_click = value.trim().parse().ok().filter(|ms| DOUBLE_CLICK.contains(ms)).unwrap_or(config.double_click),
                 _ => {}
@@ -62,7 +65,7 @@ impl Config {
 
     pub fn write(&self) -> String {
         let on = |on: bool| if on { "on" } else { "off" };
-        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name())
+        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name())
     }
 
     /// Written to a file beside the config and renamed over it, so a failed write never leaves half a file.
