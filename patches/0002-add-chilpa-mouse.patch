@@ -1,0 +1,51 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 1087812..9870c27 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -800,6 +800,13 @@ dependencies = [
+  "serde",
+ ]
+ 
++[[package]]
++name = "chilpa-mouse"
++version = "0.1.0"
++dependencies = [
++ "proptest",
++]
++
+ [[package]]
+ name = "chilpa-mpris"
+ version = "0.1.5"
+@@ -1397,6 +1404,7 @@ version = "0.1.0"
+ dependencies = [
+  "chilpa-api",
+  "chilpa-media",
++ "chilpa-mouse",
+  "crossterm",
+  "image",
+  "libc",
+diff --git a/Cargo.toml b/Cargo.toml
+index 25d4d6c..ec1f93d 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -44,6 +44,7 @@ members = [
+     "crates/chilpa-resume",
+     "crates/chilpa-copies",
+     "crates/chilpa-media",
++    "crates/chilpa-mouse",
+     "crates/chilpa-qt-kit",
+     "crates/chilpa-qt-sources",
+     "crates/chilpa-qt-pages",
+diff --git a/tools/lint/arquitectura b/tools/lint/arquitectura
+index f084d82..f3af5db 100755
+--- a/tools/lint/arquitectura
++++ b/tools/lint/arquitectura
+@@ -77,6 +77,8 @@ ALLOWED = {
+     "chilpa-resume": set(),
+     # A media control server (MPRIS) under a name the caller gives.
+     "chilpa-media": set(),
++    # What a mouse click and the wheel mean in a terminal window, from where things were drawn.
++    "chilpa-mouse": set(),
+     # Los catálogos de traducción. No dependen de nada, y viven aparte del
+     # shell a propósito: cambiar de ventana no debe poder romper el idioma.
+     "chilpa-i18n": set(),

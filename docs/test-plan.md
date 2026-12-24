@@ -14,6 +14,7 @@ written or not running).
 | A page draws wrongly: album page, search, queue, help, small windows, no colours | `tests/views.rs`: renders views to a buffer and checks them | `cargo test --locked` | exists |
 | A key does the wrong thing in one of the three keymaps | `tests/keys.rs` | `cargo test --locked` | exists |
 | Cover resizing darkens or distorts | `tests/scaling.rs` | `cargo test --locked` | exists |
+| The mouse does the wrong thing, or is left on in the terminal after the window ends | `chilpa-mouse`: unit and property tests, a fuzz target; `tests/mouse.rs` (on the test backend: click, double click, wheel, tabs, progress line, off); `tests/mouse_pty.rs` (the program in `tmux`: real SGR reports in, the pane's mouse modes read out after quit, SIGTERM, SIGHUP and a stop) | `cargo test --locked` (needs `tmux`) | exists |
 | One record in several folders is one list entry; records of one name stay apart on its page | `tests/samename.rs`, `tests/wholedisc.rs`, `copies::tests` | `cargo test --locked` | exists |
 | One album shown as several, a copy chosen wrongly, an album merged with another, a track lost or shown twice | `chilpa-copies`: unit tests of the spelling and ranking rules, fixtures of tag mess, property tests (input order, each track once, no merge, no split), and a 100,000-track test in three shapes with a time bound | `cargo test -p chilpa-copies --locked` | exists |
 | Several copies of a record (also in one folder) play songs twice | `tests/editions.rs`, `tests/copies.rs` | `cargo test --locked` | exists |
@@ -51,6 +52,7 @@ written or not running).
 - Music servers and plugins (the streaming services Chilpa can use). The tests use a synthetic
   local library; no server is contacted.
 - Libraries of 100,000 tracks and more, until the large-library row above exists.
-- The mouse (not implemented, [#1](https://github.com/aclater/chiltuipa/issues/1)).
+- The mouse beyond rows, double click, wheel, tabs and the progress line: right click, the cover grid, the lyrics, the volume and the buttons of the player ([#1](https://github.com/aclater/chiltuipa/issues/1)). Not tried in kitty, Ptyxis and xterm yet, only in tmux.
+- A panic with the mouse on: the panic hook calls the same function as every other way out, but no test panics the program in a terminal.
 - Braille displays, and screen readers other than Orca (see the screen reader rows above).
 - Chilpa itself. Its faults are Chilpa's; this plan covers the frontend and the packages.

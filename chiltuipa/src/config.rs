@@ -7,12 +7,23 @@ use std::path::PathBuf;
 pub struct Config {
     /// The line with the keys at the bottom.
     pub keyline: bool,
+    /// The mouse: clicks and the wheel are read. Off, the terminal keeps it for its own text selection.
+    pub mouse: bool,
+    /// How soon a second click on one row is a double click, in milliseconds.
+    pub double_click: u64,
 }
+
+/// What a double click may be set to, in milliseconds.
+pub const DOUBLE_CLICK: std::ops::RangeInclusive<u64> = 100..=1500;
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true }
+        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS }
     }
+}
+
+fn is_off(value: &str) -> bool {
+    matches!(value.trim(), "off" | "false" | "no" | "0")
 }
 
 impl Config {
@@ -30,15 +41,20 @@ impl Config {
         let mut config = Config::default();
         for line in text.lines() {
             let Some((key, value)) = line.split_once('=') else { continue };
-            if key.trim() == "keyline" {
-                config.keyline = !matches!(value.trim(), "off" | "false" | "no" | "0");
+            match key.trim() {
+                "keyline" => config.keyline = !is_off(value),
+                "mouse" => config.mouse = !is_off(value),
+                // A number out of range or not a number leaves the default.
+                "double_click" => config.double_click = value.trim().parse().ok().filter(|ms| DOUBLE_CLICK.contains(ms)).unwrap_or(config.double_click),
+                _ => {}
             }
         }
         config
     }
 
     pub fn write(&self) -> String {
-        format!("keyline = {}\n", if self.keyline { "on" } else { "off" })
+        let on = |on: bool| if on { "on" } else { "off" };
+        format!("keyline = {}\nmouse = {}\ndouble_click = {}\n", on(self.keyline), on(self.mouse), self.double_click)
     }
 
     pub fn save(&self) {
@@ -60,6 +76,25 @@ mod tests {
         assert!(Config::parse("keyline = on\n").keyline);
         assert!(!Config::parse("keyline = off\n").keyline);
         assert!(!Config::parse("# a comment\nkeyline=no").keyline);
-        assert_eq!(Config::parse(&Config { keyline: false }.write()), Config { keyline: false });
+        let off = Config { keyline: false, ..Config::default() };
+        assert_eq!(Config::parse(&off.write()), off);
+    }
+
+    #[test]
+    fn the_mouse_is_on_unless_it_was_switched_off() {
+        assert!(Config::parse("").mouse);
+        assert!(!Config::parse("mouse = off\n").mouse);
+        assert!(Config::parse("mouse = on\n").mouse);
+        let off = Config { mouse: false, double_click: 250, ..Config::default() };
+        assert_eq!(Config::parse(&off.write()), off);
+    }
+
+    #[test]
+    fn a_double_click_time_out_of_range_or_no_number_is_the_default() {
+        let default = Config::default().double_click;
+        assert_eq!(Config::parse("double_click = 250").double_click, 250);
+        for bad in ["0", "99", "1501", "-5", "fast", "", "99999999999999999999999"] {
+            assert_eq!(Config::parse(&format!("double_click = {bad}")).double_click, default, "{bad:?}");
+        }
     }
 }

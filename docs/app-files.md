@@ -11,6 +11,7 @@
 | `help.rs`, `focus.rs` | hints, keys sheet, terminal cursor and later announcements | lane 2 (accessibility) |
 | `command.rs` | the command line | lane 2 |
 | `input.rs` | key handling | lane 2 (mouse, key changes) |
+| `mouse.rs` | mouse reporting on and off, what a click and the wheel do to the window (the meaning is in `chilpa-mouse`) | lane 2 |
 | `actions.rs` | what each action does, the calls into `chilpa-api` | lane 3 (outputs) for audio and output actions; lane 1 for playback |
 | `tick.rs` | what is collected from the facade on each tick | lane 3 (outputs, devices), lane 1 |
 

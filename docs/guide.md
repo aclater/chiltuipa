@@ -103,7 +103,7 @@ The key is completed with Tab. A value that is not allowed is refused with "Inva
 
 **Edit the file by hand:** it is plain text and can be edited while chiltuipa (and desktop Chilpa) is closed. I changed `ui.keys.own` this way and the change was there, and kept, at the next start. Edit with the program closed, because the running program writes the file back.
 
-Settings that only chiltuipa knows (the key line) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`.
+Settings that only chiltuipa knows (the key line) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`. The mouse is `:mouse off` and `:mouse on` (or `--no-mouse` for one run; `mouse = off` in the file); `double_click = 400` is the time for a double click in milliseconds.
 
 Theme and colours cannot be changed from chiltuipa ([#25](https://github.com/aclater/chiltuipa/issues/25)); `:set appearance.theme dark` is refused.
 
@@ -247,6 +247,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:add FOLDER` | add a folder and read it |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
+| `:mouse off` | leave the mouse to the terminal, to select text |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
 
 ## Covers in your terminal, tmux and ssh

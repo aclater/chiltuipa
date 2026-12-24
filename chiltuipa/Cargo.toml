@@ -11,6 +11,8 @@ description = "A terminal frontend for Chilpa, on chilpa-api alone."
 chilpa-api.workspace = true
 # The desktop's media controls under this program's name, not Chilpa's.
 chilpa-media = { path = "../chilpa-media", version = "0.1.0" }
+# What a click and the wheel mean, from where things were drawn.
+chilpa-mouse = { path = "../chilpa-mouse", version = "0.1.0" }
 ratatui = { version = "0.30.1", default-features = false, features = ["crossterm"] }
 crossterm = "0.29"
 # Kitty, iTerm2 and sixel pictures. Its chafa feature is LGPL and stays off.

@@ -38,6 +38,7 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | Crate | What it does |
 | --- | --- |
 | `chilpa-copies` | The copies of an album (formats, resolutions, rips, an SACD image with its files) as one entry, and the best copy by a written rule. Plain data, no terminal code, no dependency (only `proptest` for its tests, see [dependencies](dependencies.md)); [README](../chilpa-copies/README.md). The terminal part that shows it comes after the split of `app.rs`. It carries no user-visible text, so no `.po` msgid comes with it. |
+| `chilpa-mouse` | What a mouse does in the window, from where things were drawn: the hit map (tabs, rows, progress line), double clicks and the wheel. Plain data, no terminal code, no dependency (only `proptest` for its tests); [README](../chilpa-mouse/README.md). The terminal part is `chiltuipa/src/app/mouse.rs`. It carries no user-visible text. |
 
 A core crate is copied into Chilpa by `setup.sh` and added to the workspace and to `tools/lint/arquitectura` by the patch in `patches/`.
 
@@ -56,7 +57,7 @@ A core crate is copied into Chilpa by `setup.sh` and added to the workspace and 
    `:add`) goes through `chilpa-api` into Chilpa's profile, which Chilpa writes.
 3. **The terminal is restored on exit**, on a quit command, an error, a panic and the common signals (`Restore`
    and the panic hook in `main.rs`, which restores before the message is printed): raw mode off,
-   alternate screen left, cursor shown, keyboard and paste modes reset.
+   alternate screen left, cursor shown, keyboard and paste modes reset, and every mouse reporting mode off (also while the process is stopped by SIGTSTP, and switched on again when it continues).
 4. **`chilpa-api` is the only Chilpa crate used.** No other part of Chilpa is a dependency, so
    Chilpa can change inside the facade without this crate noticing
    ([dependencies](dependencies.md)).

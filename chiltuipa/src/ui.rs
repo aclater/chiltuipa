@@ -89,6 +89,7 @@ pub fn fit(text: &str, width: usize) -> String {
 pub fn draw(frame: &mut Frame, app: &mut App) {
     let look = Look::of(app);
     app.drawn.clear();
+    app.pointer.map.clear();
     let area = frame.area();
     if area.width < 20 || area.height < 8 {
         frame.render_widget(Paragraph::new("chiltuipa needs 20x8"), area);
@@ -120,14 +121,19 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
 fn tabs(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let mut spans = vec![Span::styled(" Chiltuipa ", look.accent.add_modifier(Modifier::BOLD))];
     let active = app.tabs.active();
+    let mut places = Vec::new();
+    let mut x = area.x + spans[0].content.width() as u16;
     for (at, route) in app.tabs.routes().iter().enumerate() {
         let (name, _) = app.api.tab_label(route);
         // A search is named by what was typed, not by where it looks.
         let name = if route.screen == Screen::Search { format!("/ {}", route.key.split_once(' ').map_or(route.key.as_str(), |(_, text)| text)) } else { name };
         let name = format!(" {} ", fit(&name, name.width().min(24)));
+        places.push((Rect::new(x, area.y, name.width() as u16, 1), at));
+        x = x.saturating_add(name.width() as u16);
         let shown = at == active && app.queue.is_none();
         spans.push(Span::styled(name, if shown { look.chosen } else { look.dim }));
     }
+    app.pointer.map.tabs = places.into_iter().map(|(rect, at)| (crate::app::area_of(rect), at)).collect();
     if app.queue.is_some() {
         spans.push(Span::styled(" Queue ", look.chosen));
     }
@@ -205,6 +211,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let top = page.top.min(page.cursor.saturating_sub(margin)).max((page.cursor + margin + 1).min(count).saturating_sub(height));
     page.top = top;
     let cursor = page.cursor;
+    app.pointer.map.list = Some(chilpa_mouse::List { area: crate::app::area_of(area), first: top, count });
     for line in 0..height.min(count - top) {
         let at = top + line;
         let Some(item) = app.item(at) else { continue };
@@ -274,12 +281,18 @@ fn lyrics(frame: &mut Frame, app: &App, look: &Look, area: Rect) {
     frame.render_widget(Paragraph::new(lines), area);
 }
 
+/// Where the line of the progress starts in the text of the player, and how many cells it has.
+fn bar_columns(app: &App, width: usize) -> (usize, usize) {
+    let (at, end) = (clock((app.now.seconds * 1000.0) as u64), clock((app.now.total * 1000.0) as u64));
+    (at.width() + 1, width.saturating_sub(at.width() + end.width() + 2))
+}
+
 fn progress(app: &App, look: &Look, width: usize) -> Line<'static> {
     if app.now.live {
         return Line::styled("Live", look.accent);
     }
     let (at, end) = (clock((app.now.seconds * 1000.0) as u64), clock((app.now.total * 1000.0) as u64));
-    let room = width.saturating_sub(at.width() + end.width() + 2);
+    let (_, room) = bar_columns(app, width);
     // Half a cell is the finest step both ends of the line can draw.
     let halves = if app.now.total > 0.0 { ((app.now.seconds / app.now.total).clamp(0.0, 1.0) * (room * 2) as f64) as usize } else { 0 };
     let mut done = "━".repeat(halves / 2);
@@ -342,6 +355,10 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
             Span::styled(format!("  {}", fit(&by, rest)), look.dim),
         ]));
         lines.push(progress(app, look, width));
+        if !app.now.live {
+            let (start, room) = bar_columns(app, width);
+            app.pointer.map.progress = Some(crate::app::area_of(Rect::new(text.x + start as u16, text.y + 1, room as u16, 1))).filter(|bar| bar.width > 0);
+        }
     }
     let (device, route) = app.device.clone();
     let mut path = Vec::new();
