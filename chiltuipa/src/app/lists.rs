@@ -108,6 +108,7 @@ impl App {
         }
         match item {
             Item::Heading(_) => {}
+            Item::Silent(_) => self.open_silent(),
             Item::Album(album) => {
                 let key = self.page().entry_key(album.id);
                 self.go(route(Screen::Album, album.id, key));
@@ -137,6 +138,7 @@ impl App {
             }
             Item::Track { .. } => {
                 let in_search = self.tabs.current().screen == Screen::Search;
+                let skip = self.config.skip_silent;
                 let (paths, start) = match &self.page().rows {
                     Rows::Tracks(ids) => {
                         let ids = ids.clone();
@@ -156,7 +158,13 @@ impl App {
                             (0, items.len())
                         };
                         let tracks: Vec<(usize, String)> = items.iter().enumerate().skip(from).take(to - from)
-                            .filter_map(|(at, item)| match item { Item::Track { row, .. } => Some((at, row.path.clone())), _ => None }).collect();
+                            .flat_map(|(at, item)| match item {
+                                Item::Track { row, .. } if skip && at != cursor && crate::silent::is_filler(&row.title, row.duration_ms) => Vec::new(),
+                                Item::Track { row, .. } => vec![(at, row.path.clone())],
+                                // The disc is meant that way: filler plays unless the setting skips it.
+                                Item::Silent(rows) if !skip => rows.iter().map(|row| (at, row.path.clone())).collect(),
+                                _ => Vec::new(),
+                            }).collect();
                         let start = tracks.iter().position(|(at, _)| *at == cursor);
                         (tracks.into_iter().map(|(_, path)| path).collect(), start)
                     }

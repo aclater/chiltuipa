@@ -17,6 +17,7 @@ pub mod media;
 pub mod overlay;
 pub mod reach;
 pub mod scale;
+pub mod silent;
 pub mod term;
 pub mod torn;
 pub mod ui;

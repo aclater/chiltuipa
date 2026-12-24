@@ -7,11 +7,13 @@ use std::path::PathBuf;
 pub struct Config {
     /// The line with the keys at the bottom.
     pub keyline: bool,
+    /// Leave runs of silent filler tracks out of playback; off, as the disc is meant.
+    pub skip_silent: bool,
 }
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true }
+        Config { keyline: true, skip_silent: false }
     }
 }
 
@@ -30,15 +32,19 @@ impl Config {
         let mut config = Config::default();
         for line in text.lines() {
             let Some((key, value)) = line.split_once('=') else { continue };
-            if key.trim() == "keyline" {
-                config.keyline = !matches!(value.trim(), "off" | "false" | "no" | "0");
+            let on = !matches!(value.trim(), "off" | "false" | "no" | "0");
+            match key.trim() {
+                "keyline" => config.keyline = on,
+                "skip_silent" => config.skip_silent = on,
+                _ => {}
             }
         }
         config
     }
 
     pub fn write(&self) -> String {
-        format!("keyline = {}\n", if self.keyline { "on" } else { "off" })
+        let word = |on: bool| if on { "on" } else { "off" };
+        format!("keyline = {}\nskip_silent = {}\n", word(self.keyline), word(self.skip_silent))
     }
 
     pub fn save(&self) {
@@ -60,6 +66,13 @@ mod tests {
         assert!(Config::parse("keyline = on\n").keyline);
         assert!(!Config::parse("keyline = off\n").keyline);
         assert!(!Config::parse("# a comment\nkeyline=no").keyline);
-        assert_eq!(Config::parse(&Config { keyline: false }.write()), Config { keyline: false });
+        assert_eq!(Config::parse(&Config { keyline: false, skip_silent: true }.write()), Config { keyline: false, skip_silent: true });
+    }
+
+    #[test]
+    fn silent_tracks_are_played_unless_asked_to_skip() {
+        assert!(!Config::parse("").skip_silent);
+        assert!(Config::parse("skip_silent = on").skip_silent);
+        assert!(!Config::parse("skip_silent = off\nkeyline = on").skip_silent);
     }
 }

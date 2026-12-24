@@ -235,6 +235,10 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 let stars = if stars.is_empty() { stars } else { format!("{stars} ") };
                 right = format!("{stars}{heart}{}  {:>5}", if width >= 44 { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
             }
+            Item::Silent(rows) => {
+                left = format!("▸ {}", app.silent_label(&rows));
+                right = clock(rows.iter().map(|row| row.duration_ms).sum());
+            }
             Item::Edition { label, detail, .. } => {
                 left = label;
                 right = detail;

@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "q", "qa", "quit", "tabclose"];
+const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "skipsilent off", "skipsilent on", "q", "qa", "quit", "tabclose"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -174,6 +174,14 @@ impl App {
                     Some(Ok(()))
                 }
                 _ => Some(Err("keyline on or keyline off".into())),
+            },
+            "skipsilent" => match rest {
+                "on" | "off" => {
+                    self.config.skip_silent = rest == "on";
+                    self.config.save();
+                    Some(Ok(()))
+                }
+                _ => Some(Err("skipsilent on or skipsilent off".into())),
             },
             _ => None,
         }

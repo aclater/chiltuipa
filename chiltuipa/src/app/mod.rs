@@ -19,6 +19,7 @@ mod lists;
 mod pages;
 mod rating;
 mod screens;
+mod silent;
 mod state;
 mod tick;
 
