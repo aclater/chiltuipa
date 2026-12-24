@@ -7,6 +7,8 @@
 pub mod app;
 pub mod art;
 pub mod cells;
+pub mod config;
+pub mod editions;
 pub mod keys;
 pub mod scale;
 pub mod term;

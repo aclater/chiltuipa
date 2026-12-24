@@ -2,7 +2,7 @@
 # The dependencies are the ones rpm finds in the program itself.
 Name:           chiltuipa
 Version:        0.1.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Unofficial terminal interface for Chilpa (unfinished prototype)
 License:        %{crate_licenses}
 URL:            https://github.com/aclater/chiltuipa
@@ -39,5 +39,7 @@ for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 %{_s
 %license %{_licensedir}/%{name}/THIRD-PARTY-LICENSES.txt
 
 %changelog
+* Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-2
+- Arrow keys, quit commands, key line, editions, empty-library hint.
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-1
 - First demo package.

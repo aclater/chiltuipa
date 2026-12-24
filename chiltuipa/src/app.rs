@@ -5,19 +5,25 @@
 //! `WindowActions.qml`, and this follows it, steps and all.
 
 use crate::art::Gallery;
+use crate::config::Config;
+use crate::editions::{self, Song};
 use crate::keys;
 use crate::term::Terminal;
 use chilpa_api::navigation::{Route, Screen, Tabs};
+use chilpa_api::format::clock;
 use chilpa_api::{Album, Artist, Chilpa, Filter, Marks, Pressed, QueryWorker, Repeat, Scope, TrackEntry, TrackRow, VolumeView};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::time::{Duration, Instant};
 
 /// The keymap a console starts with until the listener chooses one.
 const KEYMAP: &str = "ui.keys.keymap";
 /// Rows read from the library at a time.
 const PAGE: usize = 128;
+/// The command words that are this window's own.
+const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "q", "qa", "quit", "tabclose"];
 
 /// What a page of the window lists. Long lists hold ids and read their rows
 /// as they are shown.
@@ -44,6 +50,8 @@ pub enum Item {
     Track { row: TrackRow, key: String },
     /// A result of a source, by its place among the results.
     Hit { at: usize, title: String, detail: String, playable: bool },
+    /// One edition of a record, when it has several: opens that edition alone.
+    Edition { album_id: i64, part: usize, label: String, detail: String },
 }
 
 impl Rows {
@@ -156,6 +164,9 @@ pub struct App {
     pub notice: String,
     pub filter_text: String,
     pub quit: bool,
+    pub config: Config,
+    ctrl_c: Option<Instant>,
+    pending_z: bool,
     /// The terminal tells every key apart (the kitty keyboard protocol).
     pub every_key: bool,
     /// Rows the list had room for when it was last drawn.
@@ -219,6 +230,9 @@ impl App {
             notice: String::new(),
             filter_text: String::new(),
             quit: false,
+            config: Config::load(),
+            ctrl_c: None,
+            pending_z: false,
             every_key,
             room: 20,
             drawn: Vec::new(),
@@ -279,7 +293,7 @@ impl App {
                 self.fill(visit, Rows::Albums(albums.iter().map(|a| a.id).collect()));
             }
             Screen::Album => {
-                let items = self.api.album_track_entries(at.id).into_iter().map(|entry| item(entry, String::new())).collect();
+                let items = self.album_items(at.id, &at.key);
                 self.fill(visit, Rows::Mixed(items));
             }
             Screen::Search => {
@@ -299,7 +313,25 @@ impl App {
                         };
                         part("Artists", found.artists.into_iter().map(Item::Artist).collect());
                         part("Albums", found.albums.into_iter().map(Item::Album).collect());
-                        part("Tracks", found.tracks.into_iter().map(|row| Item::Track { row, key: String::new() }).collect());
+                        // By record, in the record's order, so that a song which is on
+                        // several records says which one each is.
+                        if !found.tracks.is_empty() {
+                            items.push(Item::Heading("Tracks".to_string()));
+                            let mut records: Vec<(i64, Vec<chilpa_api::TrackRow>)> = Vec::new();
+                            for row in found.tracks {
+                                match records.iter_mut().find(|(id, _)| *id == row.album_id && row.album_id != 0) {
+                                    Some((_, rows)) => rows.push(row),
+                                    None => records.push((row.album_id, vec![row])),
+                                }
+                            }
+                            for (_, mut rows) in records {
+                                rows.sort_by_key(|row| (row.disc, row.number));
+                                let first = &rows[0];
+                                let by = [first.album.clone(), first.artist.clone(), first.quality.brief(), editions::folder(&first.path)];
+                                items.push(Item::Heading(format!("  {}", by.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "))));
+                                items.extend(rows.into_iter().map(|row| Item::Track { row, key: String::new() }));
+                            }
+                        }
                         Rows::Mixed(items)
                     });
                 } else {
@@ -380,6 +412,70 @@ impl App {
                 page.tracks[&slot].get(at - from)?.clone().map(|row| Item::Track { row, key: String::new() })
             }
         }
+    }
+
+    // --- editions ----------------------------------------------------------
+
+    /// Every edition of a record, best first: those Chilpa keeps apart, and
+    /// those that share a folder. Each is (record id, part, rows).
+    fn editions_of(&mut self, album: i64) -> Vec<(i64, usize, Vec<chilpa_api::TrackRow>)> {
+        let mut ids = vec![album];
+        if album > 0 {
+            if let Some(page) = self.api.reader().and_then(|reader| reader.album_page_with_credits(album, false, false)) {
+                let versions: Vec<i64> = page.versions.iter().map(|v| v.id).collect();
+                if !versions.is_empty() {
+                    ids = versions;
+                }
+            }
+        }
+        let mut found = Vec::new();
+        for id in ids {
+            let rows = self.api.album_track_rows(id);
+            if rows.is_empty() {
+                continue;
+            }
+            let songs: Vec<Song> = rows.iter().map(Song::of).collect();
+            for (part, members) in editions::split(&songs).into_iter().enumerate() {
+                found.push((id, part, members.into_iter().map(|at| rows[at].clone()).collect()));
+            }
+        }
+        found
+    }
+
+    /// The rows of a record's page: its tracks when it has one edition, a
+    /// line for each when it has several, and the tracks of one edition
+    /// when the key names it ("ed:record:part").
+    fn album_items(&mut self, album: i64, key: &str) -> Vec<Item> {
+        let wanted = key.strip_prefix("ed:").and_then(|k| k.split_once(':')).and_then(|(id, part)| Some((id.parse::<i64>().ok()?, part.parse::<usize>().ok()?)));
+        let all = self.editions_of(wanted.map_or(album, |(id, _)| id));
+        let all: Vec<_> = all.into_iter().filter(|(id, ..)| wanted.is_none_or(|(want, _)| *id == want)).collect();
+        let shown = match wanted {
+            Some((_, part)) => all.into_iter().find(|(_, p, _)| *p == part).into_iter().collect(),
+            None => all,
+        };
+        if wanted.is_none() && shown.len() > 1 {
+            return shown.iter().map(|(id, part, rows)| {
+                let songs: Vec<Song> = rows.iter().map(Song::of).collect();
+                let all: Vec<usize> = (0..songs.len()).collect();
+                let ms: u64 = rows.iter().map(|row| row.duration_ms).sum();
+                Item::Edition { album_id: *id, part: *part, label: editions::label(&songs, &all), detail: clock(ms) }
+            }).collect();
+        }
+        let Some((id, _, rows)) = shown.into_iter().next() else { return Vec::new() };
+        let keep: std::collections::HashSet<String> = rows.iter().map(|row| row.path.clone()).collect();
+        let mut items = Vec::new();
+        let mut header: Option<Item> = None;
+        for entry in self.api.album_track_entries(id) {
+            match item(entry, String::new()) {
+                Item::Track { row, key } if keep.contains(&row.path) => {
+                    items.extend(header.take());
+                    items.push(Item::Track { row, key });
+                }
+                Item::Track { .. } => {}
+                heading => header = Some(heading),
+            }
+        }
+        items
     }
 
     fn go(&mut self, to: Route) {
@@ -544,6 +640,13 @@ impl App {
         if self.command.is_some() {
             return self.type_command(event);
         }
+        let pending_z = std::mem::take(&mut self.pending_z);
+        let plain = event.modifiers.is_empty();
+        // Escape goes back when nothing else is open; the facade's own
+        // meaning (closing what is open) is run first.
+        if event.code == KeyCode::Esc && plain {
+            return self.back_or_close();
+        }
         let scope = if self.immersive { Scope::Immersive } else { Scope::Window };
         let mut pressed = self.pressed(scope, &event);
         if pressed == Pressed::Pass && !self.every_key {
@@ -560,14 +663,77 @@ impl App {
             }
             Pressed::Taken => {}
             Pressed::Pass if event.code == KeyCode::Char('c') && event.modifiers == KeyModifiers::CONTROL => {
-                // Where vi says how to leave. The key itself is nobody's.
-                self.notice = format!("Quit: {} or :qa", self.api.shortcut_shown("nav.quit"));
+                // The key itself is nobody's: a second one within two
+                // seconds leaves, as in any program that takes it.
+                if self.ctrl_c.is_some_and(|at| at.elapsed() < Duration::from_secs(2)) {
+                    self.quit = true;
+                } else {
+                    self.ctrl_c = Some(Instant::now());
+                    self.notice = format!("Press Ctrl+C again to quit, or {} or :q", self.api.shortcut_shown("nav.quit"));
+                }
             }
-            Pressed::Pass => {}
+            Pressed::Pass => self.extra_key(&event, pending_z),
         }
     }
 
-    fn pressed(&mut self, scope: Scope, event: &KeyEvent) -> Pressed {
+    /// The keys every list answers to whatever the keymap, when the keymap
+    /// has no use of its own for them. Never written into Chilpa's keymap.
+    fn extra_key(&mut self, event: &KeyEvent, pending_z: bool) {
+        let plain = event.modifiers.is_empty();
+        let list = |app: &mut App, step: &str| {
+            app.notice.clear();
+            app.run(&format!("list.{step}"), &Value::Null);
+        };
+        match event.code {
+            KeyCode::Up if plain => list(self, "up"),
+            KeyCode::Down if plain => list(self, "down"),
+            KeyCode::PageUp if plain => list(self, "pageUp"),
+            KeyCode::PageDown if plain => list(self, "pageDown"),
+            KeyCode::Home if plain => list(self, "first"),
+            KeyCode::End if plain => list(self, "last"),
+            KeyCode::Enter if plain => list(self, "play"),
+            KeyCode::Right if plain => list(self, "play"),
+            KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
+            KeyCode::Tab if plain => self.group(1),
+            KeyCode::BackTab => self.group(-1),
+            KeyCode::Char('Z') => {
+                if pending_z {
+                    self.quit = true;
+                } else {
+                    self.pending_z = true;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Closes what is open over the page; with nothing open, goes back one page.
+    fn back_or_close(&mut self) {
+        if self.menu.is_some() || self.sheet.is_some() || self.queue.is_some() || self.immersive {
+            self.run("ui.escape", &Value::Null);
+        } else {
+            self.run("nav.back", &Value::Null);
+        }
+    }
+
+    /// To the first row of the next group (artists, albums, tracks, an
+    /// edition's record), or the previous one.
+    fn group(&mut self, by: isize) {
+        let page = self.page();
+        let Rows::Mixed(items) = &page.rows else { return };
+        let heads: Vec<usize> = items.iter().enumerate().filter(|(_, i)| matches!(i, Item::Heading(_))).map(|(at, _)| at).collect();
+        let target = if by > 0 {
+            heads.iter().copied().find(|&h| h > page.cursor)
+        } else {
+            heads.iter().copied().rev().find(|&h| h + 1 < page.cursor)
+        };
+        if let Some(head) = target {
+            page.move_to(head, 1);
+        }
+    }
+
+    fn pressed
+(&mut self, scope: Scope, event: &KeyEvent) -> Pressed {
         match keys::to_qt(event) {
             Some(key) => self.api.key_pressed_in(scope, key.key, key.modifiers, &key.text, false),
             None => Pressed::Pass,
@@ -787,12 +953,16 @@ impl App {
 
     fn list(&mut self, step: &str) {
         let half = (self.room / 2).max(1);
+        let full = self.room.saturating_sub(1).max(1);
+        let room = self.room;
         if let Some(sheet) = &mut self.sheet {
             sheet.top = match step {
                 "down" => sheet.top + 1,
                 "up" => sheet.top.saturating_sub(1),
                 "halfDown" => sheet.top + half,
                 "halfUp" => sheet.top.saturating_sub(half),
+                "pageDown" => sheet.top + room.saturating_sub(1).max(1),
+                "pageUp" => sheet.top.saturating_sub(room.saturating_sub(1).max(1)),
                 "first" => 0,
                 "last" => sheet.lines.len(),
                 _ => sheet.top,
@@ -810,6 +980,8 @@ impl App {
             "up" => page.move_to(page.cursor.saturating_sub(1), -1),
             "halfDown" => page.move_to((page.cursor + half).min(last), 1),
             "halfUp" => page.move_to(page.cursor.saturating_sub(half), -1),
+            "pageDown" => page.move_to((page.cursor + full).min(last), 1),
+            "pageUp" => page.move_to(page.cursor.saturating_sub(full), -1),
             "first" => page.move_to(0, 1),
             "last" => page.move_to(last, -1),
             "play" => self.open_row(),
@@ -851,6 +1023,7 @@ impl App {
         match item {
             Item::Heading(_) => {}
             Item::Album(album) => self.go(route(Screen::Album, album.id, "")),
+            Item::Edition { album_id, part, .. } => self.go(route(Screen::Album, album_id, &format!("ed:{album_id}:{part}"))),
             Item::Artist(artist) => self.go(route(Screen::Artist, 0, &artist.name)),
             Item::Hit { at, playable, .. } => {
                 if playable {
@@ -862,6 +1035,7 @@ impl App {
                 self.api.listen_row_action(&key, "play", "");
             }
             Item::Track { .. } => {
+                let in_search = self.tabs.current().screen == Screen::Search;
                 let (paths, start) = match &self.page().rows {
                     Rows::Tracks(ids) => {
                         let ids = ids.clone();
@@ -871,7 +1045,16 @@ impl App {
                         }
                     }
                     Rows::Mixed(items) => {
-                        let tracks: Vec<(usize, String)> = items.iter().enumerate()
+                        // In a search the songs of the record the row is
+                        // under; on a record's page the whole edition.
+                        let (from, to) = if in_search {
+                            let from = items[..=cursor.min(items.len() - 1)].iter().rposition(|i| matches!(i, Item::Heading(_))).map_or(0, |h| h + 1);
+                            let to = items[from..].iter().position(|i| matches!(i, Item::Heading(_))).map_or(items.len(), |h| from + h);
+                            (from, to)
+                        } else {
+                            (0, items.len())
+                        };
+                        let tracks: Vec<(usize, String)> = items.iter().enumerate().skip(from).take(to - from)
                             .filter_map(|(at, item)| match item { Item::Track { row, .. } => Some((at, row.path.clone())), _ => None }).collect();
                         let start = tracks.iter().position(|(at, _)| *at == cursor);
                         (tracks.into_iter().map(|(_, path)| path).collect(), start)
@@ -889,13 +1072,23 @@ impl App {
         let cursor = self.page().cursor;
         match self.item(cursor) {
             Some(Item::Track { row, .. }) => vec![row.path],
-            Some(Item::Album(album)) => self.api.album_paths(&[album.id]),
+            Some(Item::Album(album)) => self.best_edition(album.id),
+            Some(Item::Edition { album_id, part, .. }) => {
+                let all = self.editions_of(album_id);
+                all.into_iter().find(|(id, p, _)| *id == album_id && *p == part).map(|(_, _, rows)| rows.into_iter().map(|r| r.path).collect()).unwrap_or_default()
+            }
             Some(Item::Artist(artist)) => {
                 let ids: Vec<i64> = self.api.artist_albums(&artist.name).iter().map(|a| a.id).collect();
-                self.api.album_paths(&ids)
+                ids.into_iter().flat_map(|id| self.best_edition(id)).collect()
             }
             _ => Vec::new(),
         }
+    }
+
+    /// The files of the best edition of a record, which is what a record
+    /// stands for when it is played or queued as a whole.
+    fn best_edition(&mut self, album: i64) -> Vec<String> {
+        self.editions_of(album).into_iter().next().map(|(_, _, rows)| rows.into_iter().map(|r| r.path).collect()).unwrap_or_default()
     }
 
     // --- the track's menu -------------------------------------------------
@@ -933,6 +1126,8 @@ impl App {
             "down" => menu.cursor = (menu.cursor + 1).min(last),
             "up" => menu.cursor = menu.cursor.saturating_sub(1),
             "first" => menu.cursor = 0,
+            "pageUp" => menu.cursor = 0,
+            "pageDown" => menu.cursor = last,
             "last" => menu.cursor = last,
             "play" => {
                 let Some(menu) = self.menu.take() else { return };
@@ -969,7 +1164,16 @@ impl App {
         let Some(line) = &mut self.command else { return };
         line.error.clear();
         line.choice = None;
-        line.choices = serde_json::from_str(&self.api.command_complete_json(&line.text)).unwrap_or_default();
+        let mut choices: Vec<String> = serde_json::from_str(&self.api.command_complete_json(&line.text)).unwrap_or_default();
+        // The window's own words: Chilpa's :q closes a tab and :qa leaves.
+        let typed = line.text.trim_start();
+        choices.retain(|c| !matches!(c.trim(), "q" | "qa"));
+        for own in OWN_COMMANDS {
+            if own.starts_with(typed) && !choices.iter().any(|c| c == own) {
+                choices.push((*own).to_string());
+            }
+        }
+        line.choices = choices;
     }
 
     /// The keys of a text field, as the desktop's command bar has them.
@@ -1044,6 +1248,21 @@ impl App {
 
     fn submit(&mut self) {
         let Some(line) = &mut self.command else { return };
+        let typed = line.text.trim().trim_start_matches(':').trim().to_string();
+        match self.own_command(&typed) {
+            Some(Ok(())) => {
+                self.command = None;
+                return;
+            }
+            Some(Err(why)) => {
+                if let Some(line) = &mut self.command {
+                    line.error = why;
+                }
+                return;
+            }
+            None => {}
+        }
+        let Some(line) = &mut self.command else { return };
         let result: Value = serde_json::from_str(&self.api.command_line_json(&line.text)).unwrap_or_default();
         if let Some(error) = result["error"].as_str() {
             line.error = error.to_string();
@@ -1052,8 +1271,15 @@ impl App {
         self.command = None;
         let action = result["action"].as_str().unwrap_or_default().to_string();
         if action == "commands.help" {
-            let lines = result["lines"].as_array().into_iter().flatten()
-                .map(|l| (l["usage"].as_str().unwrap_or_default().to_string(), l["description"].as_str().unwrap_or_default().to_string())).collect();
+            let mut lines: Vec<(String, String)> = result["lines"].as_array().into_iter().flatten()
+                .map(|l| (l["usage"].as_str().unwrap_or_default().to_string(), l["description"].as_str().unwrap_or_default().to_string()))
+                .filter(|(usage, _)| !matches!(usage.trim_start_matches(':').trim(), "q" | "qa")).collect();
+            lines.extend([
+                (":q :quit :q! :qa :qa! :wq :x, ZZ".to_string(), "Quit".to_string()),
+                (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
+                (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
+                (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
+            ]);
             self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0 });
             return;
         }
@@ -1065,6 +1291,73 @@ impl App {
         }
         self.notice.clear();
         self.run(&action, &args);
+    }
+
+    /// What this window answers to itself, before the line goes to Chilpa.
+    fn own_command(&mut self, typed: &str) -> Option<Result<(), String>> {
+        let (word, rest) = typed.split_once(char::is_whitespace).map_or((typed, ""), |(word, rest)| (word, rest.trim()));
+        match word {
+            "q" | "quit" | "q!" | "qa" | "qa!" | "qall" | "wq" | "wq!" | "wqa" | "x" | "xa" | "exit" if rest.is_empty() => {
+                self.quit = true;
+                Some(Ok(()))
+            }
+            "tabclose" | "tabc" if rest.is_empty() => {
+                self.run("nav.closeTab", &Value::Null);
+                Some(Ok(()))
+            }
+            "add" => Some(self.add_folder(rest)),
+            "keyline" => match rest {
+                "on" | "off" => {
+                    self.config.keyline = rest == "on";
+                    self.config.save();
+                    Some(Ok(()))
+                }
+                _ => Some(Err("keyline on or keyline off".into())),
+            },
+            _ => None,
+        }
+    }
+
+    fn add_folder(&mut self, typed: &str) -> Result<(), String> {
+        if typed.is_empty() {
+            return Err("add needs a folder, for example :add ~/Music".into());
+        }
+        let typed = typed.trim_matches(['"', '\'']);
+        let path = match (typed.strip_prefix("~/"), std::env::var_os("HOME")) {
+            (Some(rest), Some(home)) => std::path::PathBuf::from(home).join(rest),
+            _ => std::path::PathBuf::from(typed),
+        };
+        let path = path.canonicalize().map_err(|why| format!("{typed}: {why}"))?;
+        if !path.is_dir() {
+            return Err(format!("{} is not a folder", path.display()));
+        }
+        if !self.api.start_scan(&path) {
+            return Err(self.api.now_playing().error.clone());
+        }
+        self.notice = format!("Reading {}", path.display());
+        Ok(())
+    }
+
+    /// The keys that matter on this page, for the line at the bottom. The
+    /// way to leave is on every one.
+    pub fn hints(&mut self) -> String {
+        let quit = format!("quit {} or :q", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
+        if self.sheet.is_some() {
+            return format!("↑↓ scroll · Esc close · {quit}");
+        }
+        if self.menu.is_some() {
+            return format!("↑↓ choose · Enter do it · Esc close · {quit}");
+        }
+        if self.queue.is_some() {
+            return format!("↑↓ move · Enter play · Esc back to the list · ? keys · {quit}");
+        }
+        let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
+        match self.tabs.current().screen {
+            Screen::Album => format!("↑↓ move · Enter play · Esc back · {search} search · ? keys · {quit}"),
+            Screen::Search => format!("↑↓ move · Enter open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
+            Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
+            _ => format!("Esc back · ? keys · {quit}"),
+        }
     }
 
     /// The keys as the facade has them now, the listener's own included.

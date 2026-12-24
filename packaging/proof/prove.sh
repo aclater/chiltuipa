@@ -33,9 +33,9 @@ cp -r /library/music "$root/music"
 say "install"
 snapshot /tmp/before.txt
 case $kind in
-  rpm) dnf -y install /pkg/chiltuipa-0.1.0-1.x86_64.rpm 2>&1 | tail -15; rpm -q chiltuipa && ok "rpm installed" || bad "install"
+  rpm) dnf -y install /pkg/chiltuipa-0.1.0-2.x86_64.rpm 2>&1 | tail -15; rpm -q chiltuipa && ok "rpm installed" || bad "install"
        rpm -ql chiltuipa; run="chiltuipa" ;;
-  deb) apt-get -y install /pkg/chiltuipa_0.1.0-1_amd64.deb 2>&1 | tail -15; dpkg -s chiltuipa | grep -E '^(Status|Version|Depends)' && ok "deb installed" || bad "install"
+  deb) apt-get -y install /pkg/chiltuipa_0.1.0-2_amd64.deb 2>&1 | tail -15; dpkg -s chiltuipa | grep -E '^(Status|Version|Depends)' && ok "deb installed" || bad "install"
        dpkg -L chiltuipa; run="chiltuipa" ;;
   tarrpm) tar -xzf /pkg/chiltuipa-0.1.0-x86_64-linux.tar.gz -C /opt; run=/opt/chiltuipa-0.1.0-x86_64-linux/chiltuipa
           echo "-- libraries missing before:"; ldd $run | grep "not found"

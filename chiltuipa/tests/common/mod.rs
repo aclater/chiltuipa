@@ -13,6 +13,12 @@ use std::time::{Duration, Instant};
 
 /// The facade reads its profile from the environment, so one test at a time.
 pub fn turn() -> MutexGuard<'static, PathBuf> {
+    turn_with(|_| {})
+}
+
+/// The same, with more music made before the library is read. Only the first
+/// call of a test program decides what the library holds.
+pub fn turn_with(more: fn(&Path)) -> MutexGuard<'static, PathBuf> {
     static PROFILE: OnceLock<Mutex<PathBuf>> = OnceLock::new();
     PROFILE.get_or_init(|| {
         let root = std::env::temp_dir().join(format!("chiltuipa-test-{}-{}", std::process::id(), env!("CARGO_CRATE_NAME")));
@@ -24,6 +30,7 @@ pub fn turn() -> MutexGuard<'static, PathBuf> {
         std::env::set_var("CHILPA_CAPTURE_REALTIME", "1");
         std::env::set_var("DBUS_SESSION_BUS_ADDRESS", "unix:path=/dev/null");
         library(&root.join("music"));
+        more(&root.join("music"));
         let mut api = Chilpa::new();
         assert!(api.start_scan(&root.join("music")), "{}", api.now_playing().error);
         while api.scan_status().running {
@@ -52,12 +59,17 @@ pub fn library(root: &Path) {
 }
 
 fn wav(path: &Path, seconds: u32, tags: &[(&str, &str)]) {
-    let rate = 44_100u32;
+    wav_as(path, seconds, 44_100, 16, tags);
+}
+
+/// A stereo tone, at a rate and a depth of 16 or 24 bits.
+fn wav_as(path: &Path, seconds: u32, rate: u32, bits: u16, tags: &[(&str, &str)]) {
     let mut sound = Vec::new();
     for i in 0..rate * seconds {
         let v = ((f64::from(i) * 440.0 / f64::from(rate) * std::f64::consts::TAU).sin() * 3000.0) as i16;
-        sound.extend(v.to_le_bytes());
-        sound.extend(v.to_le_bytes());
+        for _ in 0..2 {
+            if bits == 24 { sound.extend(&(i32::from(v) << 8).to_le_bytes()[..3]); } else { sound.extend(v.to_le_bytes()); }
+        }
     }
     let mut frames = Vec::new();
     for (id, text) in tags {
@@ -83,9 +95,9 @@ fn wav(path: &Path, seconds: u32, tags: &[(&str, &str)]) {
     format.extend(1u16.to_le_bytes());
     format.extend(2u16.to_le_bytes());
     format.extend(rate.to_le_bytes());
-    format.extend((rate * 4).to_le_bytes());
-    format.extend(4u16.to_le_bytes());
-    format.extend(16u16.to_le_bytes());
+    format.extend((rate * u32::from(bits) / 4).to_le_bytes());
+    format.extend((bits / 4).to_le_bytes());
+    format.extend(bits.to_le_bytes());
     chunk(b"fmt ", &format);
     chunk(b"data", &sound);
     chunk(b"id3 ", &id3);
@@ -144,4 +156,23 @@ pub fn wait(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
         assert!(Instant::now() < until, "never: {what}; {:?}", app.now);
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// One record in three editions with the same tags, each in a folder of its
+/// own: a CD rip, a 24-bit 96 kHz copy and the whole record in one file.
+pub fn editions(root: &Path) {
+    let titles = ["Seven Nation Army", "Black Math", "There's No Home for You Here"];
+    for (folder, rate, bits, seconds) in [("Elephant [CD 16-44.1]", 44_100, 16, 10), ("Elephant [24-96]", 96_000, 24, 6)] {
+        let place = root.join("The White Stripes").join(folder);
+        std::fs::create_dir_all(&place).unwrap();
+        for (n, title) in titles.iter().enumerate() {
+            let number = (n + 1).to_string();
+            wav_as(&place.join(format!("{number} {title}.wav")), seconds, rate, bits,
+                &[("TIT2", title), ("TPE1", "The White Stripes"), ("TPE2", "The White Stripes"), ("TALB", "Elephant"), ("TYER", "2003"), ("TRCK", &number)]);
+        }
+    }
+    let place = root.join("The White Stripes").join("Elephant [one file]");
+    std::fs::create_dir_all(&place).unwrap();
+    wav_as(&place.join("Elephant.wav"), 12, 44_100, 16,
+        &[("TIT2", "Elephant (the whole record)"), ("TPE1", "The White Stripes"), ("TPE2", "The White Stripes"), ("TALB", "Elephant"), ("TYER", "2003"), ("TRCK", "1")]);
 }

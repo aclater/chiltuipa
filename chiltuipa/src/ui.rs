@@ -84,11 +84,13 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     app.drawn.clear();
     let area = frame.area();
     if area.width < 20 || area.height < 8 {
-        frame.render_widget(Paragraph::new("Chilpa needs 20x8"), area);
+        frame.render_widget(Paragraph::new("chiltuipa needs 20x8"), area);
         return;
     }
     let input = u16::from(app.command.is_some());
-    let [top, body, bar, line] = Layout::vertical([Constraint::Length(1), Constraint::Min(1), Constraint::Length(1 + THUMB.1), Constraint::Length(input)]).areas(area);
+    // The line with the keys needs room to be worth its row.
+    let keyline = u16::from(app.config.keyline && area.height >= 14);
+    let [top, body, bar, hint, line] = Layout::vertical([Constraint::Length(1), Constraint::Min(1), Constraint::Length(1 + THUMB.1), Constraint::Length(keyline), Constraint::Length(input)]).areas(area);
     if app.immersive && app.sheet.is_none() && app.command.is_none() {
         return immersive(frame, app, &look, area);
     }
@@ -99,16 +101,22 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         page(frame, app, &look, body);
     }
     player(frame, app, &look, bar);
+    if keyline > 0 {
+        let text = app.hints();
+        frame.render_widget(Line::styled(fit(&format!(" {text}"), usize::from(hint.width)), look.dim), hint);
+    }
     if app.command.is_some() {
         command(frame, app, &look, line, body);
     }
 }
 
 fn tabs(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
-    let mut spans = vec![Span::styled(" Chilpa ", look.accent.add_modifier(Modifier::BOLD))];
+    let mut spans = vec![Span::styled(" Chiltuipa ", look.accent.add_modifier(Modifier::BOLD))];
     let active = app.tabs.active();
     for (at, route) in app.tabs.routes().iter().enumerate() {
         let (name, _) = app.api.tab_label(route);
+        // A search is named by what was typed, not by where it looks.
+        let name = if route.screen == Screen::Search { format!("/ {}", route.key.split_once(' ').map_or(route.key.as_str(), |(_, text)| text)) } else { name };
         let name = format!(" {} ", fit(&name, name.width().min(24)));
         let shown = at == active && app.queue.is_none();
         spans.push(Span::styled(name, if shown { look.chosen } else { look.dim }));
@@ -168,11 +176,15 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let (height, width) = (usize::from(area.height), usize::from(area.width));
     let numbered = app.queue.is_none() && app.tabs.current().screen == Screen::Album;
     let playing = app.now.path.clone();
+    let (scanning, screen) = (app.scan.clone(), app.tabs.current().screen);
     let page = app.page();
     let count = page.rows.len();
     let said = match &page.rows {
         Rows::Loading => Some("Reading the library…".to_string()),
         Rows::Failed(why) => Some(why.clone()),
+        rows if rows.is_empty() && !scanning.is_empty() => Some(format!("Reading your music: {scanning}")),
+        rows if rows.is_empty() && matches!(screen, Screen::Albums | Screen::Artists | Screen::Tracks | Screen::Library) =>
+            Some("No music yet. Type :add ~/Music (or the folder you keep it in) to add it.".to_string()),
         rows if rows.is_empty() => Some("Nothing here".to_string()),
         _ => None,
     };
@@ -213,6 +225,10 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 if !numbered { under = track.artist; }
                 let heart = if app.favorite(track.id) { "♥ " } else { "" };
                 right = format!("{heart}{}  {:>5}", if width >= 44 { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
+            }
+            Item::Edition { label, detail, .. } => {
+                left = label;
+                right = detail;
             }
             Item::Hit { title, detail, playable, .. } => {
                 (left, under) = (title, detail);

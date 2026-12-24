@@ -166,6 +166,123 @@ fn a_cover_is_drawn_beside_the_list() {
     settle(&mut app, 80, 24);
     let (path, at) = app.drawn.first().cloned().expect("a cover");
     assert!(!path.is_empty());
-    assert_eq!((at.width, at.height), (32, 16), "square, in cells of 10x20");
+    assert_eq!((at.width, at.height), (30, 15), "square, in cells of 10x20, one row less for the key line");
     assert_eq!(at.right(), 79);
+}
+
+fn code(app: &mut App, code: KeyCode) {
+    app.key(KeyEvent::new(code, KeyModifiers::NONE));
+}
+
+fn type_line(app: &mut App, text: &str) {
+    press(app, ":");
+    press(app, text);
+    press(app, "\n");
+}
+
+#[test]
+fn arrow_keys_page_keys_and_home_end_move_in_every_list() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    settle(&mut app, 80, 24);
+    press(&mut app, "gtgt");
+    settle(&mut app, 80, 24);
+    let at = |app: &mut App| app.page().cursor;
+    let first = at(&mut app);
+    code(&mut app, KeyCode::Down);
+    code(&mut app, KeyCode::Down);
+    assert_eq!(at(&mut app), first + 2, "Down");
+    code(&mut app, KeyCode::Up);
+    assert_eq!(at(&mut app), first + 1, "Up");
+    code(&mut app, KeyCode::End);
+    assert_eq!(at(&mut app), 5, "End");
+    code(&mut app, KeyCode::Home);
+    assert_eq!(at(&mut app), 0, "Home");
+    code(&mut app, KeyCode::PageDown);
+    assert_eq!(at(&mut app), 5, "PageDown");
+    code(&mut app, KeyCode::PageUp);
+    assert_eq!(at(&mut app), 0, "PageUp");
+}
+
+#[test]
+fn enter_opens_and_escape_and_backspace_go_back() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    let albums = settle(&mut app, 80, 24);
+    code(&mut app, KeyCode::Enter);
+    let record = settle(&mut app, 80, 24);
+    assert_ne!(albums, record);
+    code(&mut app, KeyCode::Esc);
+    assert_eq!(settle(&mut app, 80, 24), albums);
+    code(&mut app, KeyCode::Enter);
+    settle(&mut app, 80, 24);
+    code(&mut app, KeyCode::Backspace);
+    assert_eq!(settle(&mut app, 80, 24), albums);
+}
+
+#[test]
+fn every_way_of_quitting_quits() {
+    for line in ["q", "quit", "q!", "qa", "qa!", "wq", "x"] {
+        let _turn = turn();
+        let mut app = app(true, false);
+        settle(&mut app, 80, 24);
+        type_line(&mut app, line);
+        assert!(app.quit, ":{line} did not quit");
+    }
+    let _turn = turn();
+    let mut app = app(true, false);
+    settle(&mut app, 80, 24);
+    press(&mut app, "ZZ");
+    assert!(app.quit, "ZZ did not quit");
+}
+
+#[test]
+fn ctrl_c_twice_quits_and_the_first_says_so() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    settle(&mut app, 80, 24);
+    let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+    app.key(ctrl_c);
+    assert!(!app.quit);
+    assert!(settle(&mut app, 80, 24).contains("Ctrl+C again"));
+    app.key(ctrl_c);
+    assert!(app.quit);
+}
+
+#[test]
+fn tabclose_closes_a_tab_and_does_not_quit() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    settle(&mut app, 80, 24);
+    press(&mut app, "gt");
+    type_line(&mut app, "tabclose");
+    assert!(!app.quit);
+}
+
+#[test]
+fn the_key_line_names_the_way_out_on_every_page_and_can_be_switched_off() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    for page in ["", "gt", "gt"] {
+        press(&mut app, page);
+        let screen = settle(&mut app, 80, 24);
+        assert!(screen.contains("↑↓ move") && screen.contains(":q"), "{screen}");
+    }
+    type_line(&mut app, "keyline off");
+    assert!(!settle(&mut app, 80, 24).contains("↑↓ move"));
+    type_line(&mut app, "keyline on");
+    assert!(settle(&mut app, 80, 24).contains("↑↓ move"));
+}
+
+#[test]
+fn the_name_at_the_top_is_chiltuipa_and_a_search_tab_shows_only_the_text() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    let screen = settle(&mut app, 80, 24);
+    assert!(screen.lines().next().unwrap().contains("Chiltuipa"), "{screen}");
+    press(&mut app, "/");
+    press(&mut app, "dew\n");
+    let screen = settle(&mut app, 80, 24);
+    let top = screen.lines().next().unwrap();
+    assert!(top.contains("dew") && !top.contains("all"), "{top}");
 }

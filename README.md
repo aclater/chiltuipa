@@ -15,12 +15,12 @@ The name is Chilpa with a tui inside (it was called chilpa-tui before). A termin
 
 ## Install
 
-Download the file of your system from the [prerelease](https://github.com/aclater/chiltuipa/releases/tag/v0.1.0-demo.2), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only.
+Download the file of your system from the [prerelease](https://github.com/aclater/chiltuipa/releases/tag/v0.1.0-demo.3), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only.
 
 | System | Command |
 | --- | --- |
-| Fedora 45 | `sudo dnf install ./chiltuipa-0.1.0-1.x86_64.rpm` |
-| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.1.0-1_amd64.deb` |
+| Fedora 45 | `sudo dnf install ./chiltuipa-0.1.0-2.x86_64.rpm` |
+| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.1.0-2_amd64.deb` |
 | Flatpak (any distribution) | `flatpak install --user ./io.github.aclater.Chiltuipa-0.1.0.x86_64.flatpak` |
 | Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.1.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
 
@@ -54,11 +54,13 @@ No network, no home directory, no session bus names beyond Flatpak's defaults. C
 
 | Key | What it does |
 | --- | --- |
-| `j` / `k` | down / up in a list |
+| `j` / `k`, `Down` / `Up` | down / up in a list |
+| `PageDown` / `PageUp`, `Home` / `End` | a page down / up, to the top / the bottom |
 | `gg` / `G` | to the top / to the bottom |
 | `Ctrl+D` / `Ctrl+U` | half a page down / up |
-| `Enter` | open the album or artist, play the track |
-| `h` / `l` | back / forward, as in a browser |
+| `Enter`, `Right` | open the album or artist, play the track |
+| `h` / `l`, `Esc`, `Backspace`, `Left` | back / forward, as in a browser |
+| `Tab` / `Shift+Tab` | in a search, to the next / previous group |
 | `gt` / `gT` | next / previous tab |
 | `/` | search; `n` and `N` go to the next and previous result |
 | `Space` | play or pause |
@@ -66,13 +68,22 @@ No network, no home directory, no session bus names beyond Flatpak's defaults. C
 | `q`, `z` | show the queue, full-screen view |
 | `?` | all keys |
 | `:` | command line |
-| `:qa` or `Ctrl+Q` | quit |
+| `:q`, `:quit`, `:q!`, `:qa`, `:wq`, `:x`, `ZZ`, `Ctrl+Q`, `Ctrl+C` twice | quit |
+| `:tabclose` or `Ctrl+W` | close the tab |
+| `:add ~/Music` | add a folder of music and read it |
+| `:keyline off` | hide the line with the keys at the bottom |
 
-Arrow keys and the mouse do not work in lists yet; both are next ([#2](https://github.com/aclater/chiltuipa/issues/2), [#1](https://github.com/aclater/chiltuipa/issues/1)).
+The mouse does not work yet ([#1](https://github.com/aclater/chiltuipa/issues/1)).
+
+### First steps
+
+1. `chiltuipa --add ~/Music` once (Flatpak: `flatpak run io.github.aclater.Chiltuipa --add ~/Music`). Or start it and type `:add ~/Music` and Enter.
+2. `/` and a word to search; `Enter` opens a result; `Enter` on a track plays it.
+3. `Esc` goes back, `Space` pauses, `:q` quits.
 
 ### Options
 
-`chiltuipa --probe` says what the terminal can show, `--art cells` or `--art off` overrides it, and `NO_COLOR` is respected. Chilpa's messages go to `~/.local/state/chilpa/chiltuipa.log`.
+`chiltuipa --probe` says what the terminal can show, `--art cells` or `--art off` overrides it, and `NO_COLOR` is respected. Chilpa's messages go to `~/.local/state/chiltuipa/chiltuipa.log`.
 
 The rpm and deb version uses Chilpa's own profile, so it shares the library, the queue and the settings with an installed desktop Chilpa, and only one of the two should run at a time.
 
