@@ -9,6 +9,7 @@ All notable changes are documented here. The format follows
 ### Added
 
 - `chilpa-sonos`, part 1: finding Sonos speakers (SSDP), reading their descriptions and SOAP replies, with limits and tests against a simulated speaker (#47).
+- `chilpa-sonos`, part 2: rooms, groups and stereo pairs, join and leave, volume and mute of a player and of a group (#47).
 
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.

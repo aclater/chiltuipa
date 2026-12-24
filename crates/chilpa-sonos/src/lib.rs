@@ -7,6 +7,8 @@ pub mod http;
 pub mod soap;
 pub mod ssdp;
 pub mod text;
+pub mod topology;
+pub mod volume;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
