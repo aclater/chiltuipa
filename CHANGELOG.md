@@ -6,6 +6,10 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## 0.1.0-demo.4 (2026-12-24)
+
+The packages are version `0.1.0-3`; x86_64 only.
+
 ### Fixed
 
 - After `:add FOLDER` has been read, the bar says "Finished reading FOLDER: N files read, M unchanged" and is
@@ -39,7 +43,7 @@ All notable changes are documented here. The format follows
 - `chilpa-copies`: the copies of an album as one entry, with the best copy chosen by a written
   rule (core crate, no terminal part yet; part of #5).
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
-- Playing from streaming plugins such as Qobuz and Spotify (#33); on the main branch, not yet in a release.
+- Playing from streaming plugins such as Qobuz and Spotify (#33).
 
 ## 0.1.0 (demo)
 

@@ -8,7 +8,7 @@
 #   packaging/build.sh: "rpmbuild --with prebuilt", the program built beforehand.
 %bcond_with prebuilt
 %{!?pkg_version:%global pkg_version 0.1.0}
-%{!?pkg_release:%global pkg_release 2}
+%{!?pkg_release:%global pkg_release 3}
 %{!?commit:%global commit unknown}
 %global crate_licenses_default Apache-2.0 AND BSD-3-Clause AND CDLA-Permissive-2.0 AND ISC AND MIT AND MPL-2.0 AND Unicode-3.0 AND Unlicense AND Zlib
 Name:           chiltuipa
@@ -90,6 +90,8 @@ strip --strip-unneeded %{buildroot}%{_bindir}/chiltuipa
 %license %{_licensedir}/%{name}/THIRD-PARTY-LICENSES.txt
 
 %changelog
+* Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-3
+- Demo 4: streaming plugins, copies of an album, Flatpak network, log file, resume rules.
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-2
 - Arrow keys, quit commands, key line, editions, empty-library hint.
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-1

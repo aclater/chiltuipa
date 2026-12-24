@@ -32,7 +32,7 @@ echo "Depends: $deps"
 size=$(du -sk --exclude=DEBIAN $root | cut -f1)
 cat > $root/DEBIAN/control <<EOT
 Package: chiltuipa
-Version: 0.1.0-2
+Version: 0.1.0-3
 Architecture: amd64
 Maintainer: aclater <105859+aclater@users.noreply.github.com>
 Section: sound
@@ -49,9 +49,9 @@ Description: terminal interface for the Chilpa music player
  file with the Chilpa packages.
 EOT
 find $root -type d -exec chmod 755 {} +
-dpkg-deb --root-owner-group -Zxz --build $root /out/chiltuipa_0.1.0-2_amd64.deb
-dpkg-deb -I /out/chiltuipa_0.1.0-2_amd64.deb
-lintian /out/chiltuipa_0.1.0-2_amd64.deb || true
+dpkg-deb --root-owner-group -Zxz --build $root /out/chiltuipa_0.1.0-3_amd64.deb
+dpkg-deb -I /out/chiltuipa_0.1.0-3_amd64.deb
+lintian /out/chiltuipa_0.1.0-3_amd64.deb || true
 
 # The plain archive, built on the same old glibc.
 t=chiltuipa-0.1.0-x86_64-linux
