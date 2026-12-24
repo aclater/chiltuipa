@@ -16,6 +16,11 @@ use chilpa_i18n::t_args;
 use chilpa_serverlist::{Model, Request};
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
+/// What the notice says after `s`: the facade was asked, nothing is claimed about the outcome.
+pub fn asked_to_sync(name: &str) -> String {
+    t_args("Asked to sync \"{}\".", &[name])
+}
+
 impl App {
     pub(super) fn open_servers(&mut self) {
         self.sheet = None;
@@ -53,7 +58,7 @@ impl App {
             }
             Request::Sync(id) => {
                 self.api.sync_server(id);
-                Some(t_args("Asked to sync \"{}\".", &[&page.name_of(id)]))
+                Some(asked_to_sync(&page.name_of(id)))
             }
             Request::Enable(id, on) => {
                 let name = page.name_of(id);

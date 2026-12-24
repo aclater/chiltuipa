@@ -84,3 +84,8 @@ fn the_page_opens_over_the_immersive_view_and_a_held_key_answers_nothing() {
     app.key(held);
     assert_eq!(app.servers_page.as_ref().unwrap().keys(), "↑↓ move · a add · s sync · d turn off or on · x remove · Esc close");
 }
+
+#[test]
+fn the_sync_notice_asks_and_claims_no_outcome() {
+    assert_eq!(chiltuipa::app::asked_to_sync("Home"), "Asked to sync \"Home\".");
+}

@@ -24,6 +24,7 @@ mod state;
 mod tick;
 
 pub use focus::Focus;
+pub use servers::asked_to_sync;
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
 
