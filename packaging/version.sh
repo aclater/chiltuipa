@@ -1,6 +1,6 @@
 #!/bin/sh
-# The ONE place that makes the version of a build. Read ("." this file) by .copr/srpm.sh, build.sh,
-# prove.sh, the scripts in inside/ and proof/, and the preview workflow.
+# The ONE place that makes the version of a build. Read ("." this file) by .copr/srpm.sh, build.sh
+# and the proof scripts (the preview and release workflows will read it too).
 #
 # Every build is 0.1.N, where N is the number of commits of the history of the commit that is built
 # (git rev-list --count HEAD): it rises with every change on main, and the same commit has the same

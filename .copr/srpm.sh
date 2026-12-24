@@ -13,7 +13,15 @@ if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
     echo "the clone is still shallow: the commit count would be wrong" >&2
     exit 1
 fi
+# The values come from the history of this clone, never from the environment.
+unset PKG_VERSION PKG_COMMIT RELEASE
 . packaging/version.sh
+printf '%s\n' "$PKG_VERSION" | grep -Eq '^0\.1\.[0-9]+$' || { echo "the version $PKG_VERSION is not 0.1.N" >&2; exit 1; }
+# A release tag v0.1.N must name the commit count of the tagged commit, so that the COPR rpm and
+# the release page have the same version.
+for tag in $(git tag --points-at HEAD | grep -E '^v0\.1\.[0-9]+$' || true); do
+    [ "${tag#v}" = "$PKG_VERSION" ] || { echo "the tag $tag is not v$PKG_VERSION, the commit count of this commit" >&2; exit 1; }
+done
 version=$PKG_VERSION
 commit=$PKG_COMMIT
 top=$(mktemp -d)
