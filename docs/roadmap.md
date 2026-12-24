@@ -9,11 +9,14 @@ feature comes out as soon as it is tested and reviewed.
 
 The list is kept up with the code: every pull request that finishes a feature ticks
 its line in the same change, and a new wish gets a line when it is accepted. A line
-written as "in the next build" is on the main branch but not yet in a release.
+written as "in the next build" is on the main branch but not yet in a release. A ticked line says
+since which version, as "(since 0.1.0-2)"; a script checks this (see [releasing](releasing.md)).
+When a section grows long, finished lines move to the section "Done" at the end of this page,
+by hand, with their "since" text.
 
 ## Now: easy to use
 
-- [x] Arrow keys beside the vi keys, a line with the keys that matter, and every usual way to quit ([#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4))
+- [x] Arrow keys beside the vi keys, a line with the keys that matter, and every usual way to quit ([#2](https://github.com/aclater/chiltuipa/issues/2), [#3](https://github.com/aclater/chiltuipa/issues/3), [#4](https://github.com/aclater/chiltuipa/issues/4)) (since 0.1.0-2)
 - [ ] Play from streaming plugins, such as Qobuz and Spotify; written, in the next build ([#33](https://github.com/aclater/chiltuipa/issues/33))
 - [ ] Network access for the Flatpak, so that servers and streaming work there too ([#45](https://github.com/aclater/chiltuipa/issues/45))
 - [ ] Run beside Chilpa, each with its own window ([#56](https://github.com/aclater/chiltuipa/issues/56))
@@ -54,3 +57,7 @@ written as "in the next build" is on the main branch but not yet in a release.
 Chilpa has [its own roadmap](https://github.com/vicrodh/chilpa/blob/main/docs/roadmap.md).
 Where both plan the same thing, such as a daemon, a control API or controlling
 one machine from another, chiltuipa follows Chilpa's way as soon as there is one.
+
+## Done
+
+Finished lines that were moved here from the sections above, each with the version it came in.
