@@ -22,6 +22,8 @@ finish-args:
   - --own-name=org.freedesktop.ReserveDevice1.*
   # The music folder, read only.
   - --filesystem=xdg-music:ro
+  # Later: the media controls (MPRIS) need --own-name=org.mpris.MediaPlayer2.chiltuipa on the session bus
+  # once the program starts them in the sandbox; it is not granted yet.
 modules:
   - name: chiltuipa
     buildsystem: simple
@@ -44,6 +46,9 @@ modules:
       - install -Dm644 _pkg/THIRD-PARTY-LICENSES.txt /app/share/licenses/io.github.aclater.Chiltuipa/THIRD-PARTY-LICENSES.txt
       - install -Dm644 _pkg/README.md /app/share/doc/io.github.aclater.Chiltuipa/README.md
       - install -Dm644 _pkg/io.github.aclater.Chiltuipa.metainfo.xml /app/share/metainfo/io.github.aclater.Chiltuipa.metainfo.xml
+      - install -Dm644 _pkg/desktop/io.github.aclater.Chiltuipa.desktop /app/share/applications/io.github.aclater.Chiltuipa.desktop
+      - install -Dm644 _pkg/desktop/io.github.aclater.Chiltuipa.svg /app/share/icons/hicolor/scalable/apps/io.github.aclater.Chiltuipa.svg
+      - for s in 16 32 48 64 128 256; do install -Dm644 _pkg/desktop/icons/$s.png /app/share/icons/hicolor/${s}x${s}/apps/io.github.aclater.Chiltuipa.png; done
     sources:
       - type: dir
         path: chilpa-src

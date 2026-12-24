@@ -154,7 +154,8 @@ pub fn whole_disc_file(lengths_ms: &[u64]) -> Option<usize> {
     (longest > second.saturating_mul(2) && longest.abs_diff(sum) <= (sum / 33).max(30_000)).then_some(at)
 }
 
-
+/// No compilation has more parts than this.
+pub const MOST_PARTS: usize = 200;
 
 /// The albums that a server tore from one compilation (one album for each track
 /// artist), as lists of ids; see `chilpa_copies::compilations` for the rule.
@@ -169,7 +170,10 @@ pub fn compilation_parts(albums: &[Album], mut rows: impl FnMut(i64) -> Vec<Trac
         }
     }
     let mut parts: Vec<chilpa_copies::Part> = Vec::new();
-    for group in by_name.into_values().filter(|g| g.len() >= chilpa_copies::LEAST_PARTS) {
+    // Songs are read only for a group of at least three albums by three different artists, and of at
+    // most `MOST_PARTS` albums: a name shared by hundreds is a name, not a compilation.
+    let distinct = |g: &Vec<&Album>| g.iter().map(|a| chilpa_copies::credit_key(&a.artist)).collect::<HashSet<_>>().len();
+    for group in by_name.into_values().filter(|g| g.len() <= MOST_PARTS && distinct(g) >= chilpa_copies::LEAST_PARTS) {
         for album in group {
             let songs = rows(album.id).iter().map(|r| chilpa_copies::Place { disc: r.disc, number: r.number, path: r.path.clone() }).collect();
             parts.push(chilpa_copies::Part { id: album.id, title: album.title.clone(), year: album.year, album_artist: album.artist.clone(), songs });
@@ -180,7 +184,8 @@ pub fn compilation_parts(albums: &[Album], mut rows: impl FnMut(i64) -> Vec<Trac
 
 /// The ids with the parts of each compilation left as its first id, and those
 /// first ids. The artist of such an entry is "Various Artists".
-pub fn join_compilations(ids: &[i64], groups: &[Vec<i64>]) -> (Vec<i64>, HashSet<i64>) {
+pub fn join_compilations(ids: &[i64], groups: &[Vec<i64>], albums: &[Album]) -> (Vec<i64>, HashMap<i64, usize>) {
+    let songs: HashMap<i64, usize> = albums.iter().map(|a| (a.id, a.track_count)).collect();
     let mut leader: HashMap<i64, i64> = HashMap::new();
     for group in groups {
         if let Some(&first) = group.first() {
@@ -189,12 +194,13 @@ pub fn join_compilations(ids: &[i64], groups: &[Vec<i64>]) -> (Vec<i64>, HashSet
     }
     let mut seen: HashSet<i64> = HashSet::new();
     let mut kept = Vec::new();
-    let mut joined = HashSet::new();
+    let mut joined: HashMap<i64, usize> = HashMap::new();
     for &id in ids {
         match leader.get(&id) {
             None => kept.push(id),
             Some(&first) => {
-                joined.insert(first);
+                // How many songs the parts of the entry have together, of those the list read.
+                *joined.entry(first).or_insert(0) += songs.get(&id).copied().unwrap_or(0);
                 // One entry, where the first of its parts met the list, named by the id of the first part.
                 if seen.insert(first) {
                     kept.push(first);
@@ -205,9 +211,37 @@ pub fn join_compilations(ids: &[i64], groups: &[Vec<i64>]) -> (Vec<i64>, HashSet
     (kept, joined)
 }
 
+/// The albums found by a search, with the parts of each compilation shown as one album: the
+/// first part met, named by the first id of its group, by "Various Artists", with the songs of the parts found.
+pub fn join_albums(found: Vec<Album>, groups: &[Vec<i64>]) -> Vec<Album> {
+    let ids: Vec<i64> = found.iter().map(|a| a.id).collect();
+    let (_, songs) = join_compilations(&ids, groups, &found);
+    let leader = |id: i64| groups.iter().find(|g| g.contains(&id)).and_then(|g| g.first().copied());
+    let mut seen: HashSet<i64> = HashSet::new();
+    let mut out = Vec::new();
+    for mut album in found {
+        match leader(album.id) {
+            None => out.push(album),
+            Some(first) if seen.insert(first) => {
+                album.id = first;
+                album.artist = VARIOUS_ARTISTS.to_string();
+                album.track_count = songs.get(&first).copied().unwrap_or(album.track_count);
+                out.push(album);
+            }
+            Some(_) => {}
+        }
+    }
+    out
+}
+
 /// Every part of the compilation that holds `id`, or nothing when it holds none.
 pub fn parts_with(groups: &[Vec<i64>], id: i64) -> Vec<i64> {
     groups.iter().find(|g| g.contains(&id)).cloned().unwrap_or_default()
+}
+
+/// The songs in the order of the record: by disc, then by number, the path as the last tie.
+pub fn in_record_order(rows: &mut [TrackRow]) {
+    rows.sort_by(|a, b| (a.disc.max(1), a.number, &a.path).cmp(&(b.disc.max(1), b.number, &b.path)));
 }
 
 /// What an entry that is a whole compilation says as its artist.
@@ -362,9 +396,9 @@ mod tests {
         let groups = compilation_parts(&albums, |id| vec![row(id * 10, id as u16, "/m/Now/x.flac")]);
         assert_eq!(groups, vec![(1..=14).collect::<Vec<i64>>()]);
         let ids: Vec<i64> = vec![5, 20, 3, 14];
-        let (listed, various) = join_compilations(&ids, &groups);
+        let (listed, various) = join_compilations(&ids, &groups, &albums);
         assert_eq!(listed, vec![1, 20]);
-        assert_eq!(various, HashSet::from([1]));
+        assert_eq!(various, HashMap::from([(1, 0)]));
         assert_eq!(parts_with(&groups, 9).len(), 14);
         assert!(parts_with(&groups, 20).is_empty());
     }
@@ -374,6 +408,12 @@ mod tests {
         let albums: Vec<Album> = (1..=2).map(|n| album(n, &format!("A{n}"), "Greatest Hits")).collect();
         let groups = compilation_parts(&albums, |_| panic!("no songs are read for two albums"));
         assert!(groups.is_empty());
+    }
+
+    #[test]
+    fn five_albums_of_one_artist_and_name_ask_for_no_songs() {
+        let albums: Vec<Album> = (1..=5).map(|n| album(n, "Band", "Greatest Hits")).collect();
+        assert!(compilation_parts(&albums, |_| panic!("no songs are read for one artist")).is_empty());
     }
 
     #[test]

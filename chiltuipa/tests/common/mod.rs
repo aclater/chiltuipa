@@ -247,3 +247,17 @@ pub fn whole_disc(root: &Path) {
     }
     wav_as(&place.join("00 Whole disc.wav"), 21, 44_100, 16, &[("TIT2", "Whole disc"), ("TPE1", "Band"), ("TPE2", "Band"), ("TALB", "Whole"), ("TRCK", "8")]);
 }
+
+/// A compilation a server tore into one album for each track artist (four songs by
+/// four artists, one folder), and two different records of one name next to it.
+pub fn torn_compilation(root: &Path) {
+    let place = root.join("Now Music");
+    std::fs::create_dir_all(&place).unwrap();
+    // Written out of order, so that the order on the page is the record's, not the files'.
+    for n in [3u32, 1, 4, 2] {
+        let (artist, title) = (format!("Artist {n}"), format!("Song {n}"));
+        wav_as(&place.join(format!("{n:02} {title}.wav")), 3, 44_100, 16,
+            &[("TIT2", &title), ("TPE1", &artist), ("TPE2", &artist), ("TALB", "Now Music"), ("TYER", "2003"), ("TRCK", &n.to_string())]);
+    }
+    same_name(root);
+}
