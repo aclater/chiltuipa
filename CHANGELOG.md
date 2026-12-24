@@ -40,8 +40,10 @@ The packages are version `0.1.0-3`; x86_64 only.
   come in a later change) (#35).
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.
-- `chilpa-copies`: the copies of an album as one entry, with the best copy chosen by a written
-  rule (core crate, no terminal part yet; part of #5).
+- One entry for the copies of a record across folders, nothing hidden: the album page shows each
+  copy (#108). The core crate `chilpa-copies` has the written rule for the best copy; choosing a
+  copy in the window is not done yet (part of #5, which stays open).
+- Two discs of one album stay one copy, and a disc image beside its files is one copy (#84).
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
 - Playing from streaming plugins such as Qobuz and Spotify (#33).
 
