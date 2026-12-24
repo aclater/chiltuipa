@@ -10,6 +10,9 @@ terminal's keys into the ones the facade reads.
 - `chiltuipa`: the program and its library, described below.
 - `chilpa-resume` (core crate, no terminal code, no dependency): the rules for who paused or ended
   playback and when to start it again after a broken output ([README](../chilpa-resume/README.md)).
+- `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
+  the caller gives, so that the lock screen and the media widget do not say "Chilpa"
+  ([README](../chilpa-media/README.md)).
 
 ## Modules
 
@@ -28,6 +31,7 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | `copies.rs` | Joins the rows a library keeps for one record in several folders (same artist and title) into one list entry, and finds the file that holds a whole disc. |
 | `editions.rs` | Tells apart editions of one record that sit in the same folder (by folder, format and a track that comes again with another length), so a list does not play songs twice. |
 | `config.rs` | The program's own settings, `key = value` a line, in its own folder. |
+| `media.rs` | The desktop's media controls (the lock screen, the media widget, the media keys) under the name `chiltuipa`, through `chilpa-media`: the desktop's commands run the actions of the keys, and what plays, its status, its position and the volume are told back on each tick. `main` starts it; Chilpa's own media controls are not started (see Media controls below). |
 
 ## Other crates
 
@@ -58,3 +62,7 @@ A core crate is copied into Chilpa by `setup.sh` and added to the workspace and 
    ([dependencies](dependencies.md)).
 
 How each is checked, and what is not yet checked, is in [test-plan.md](test-plan.md).
+
+## Media controls
+
+The facade starts Chilpa's own media controls (MPRIS, the panel icon and the sleep inhibitor) inside `start_services`, under the name Chilpa. So `main` calls `start_plugins`, `start_scrobbling` and `start_servers` itself, after the library gate, and starts `chilpa-media` as `chiltuipa` with the desktop entry `io.github.aclater.Chiltuipa`. Chilpa's code is not changed. What this loses against Chilpa's own: no inhibit of idle suspend while playing, no tray icon, no portal. The facade offers no call that starts everything except the media controls, so the one run that upgrades an old library (`--upgrade-library`) must use `start_services`, because the upgrade starts only there and the facade starts its own media controls at the end of it; that run upgrades and leaves, and the next start is a normal one. The smallest Chilpa-side change would be a flag on `Chilpa` that `start_services` and the end of an upgrade honour. A `.desktop` file and an icon with that name are not in the rpm, deb or flatpak yet, so the shell shows the name with a generic icon.

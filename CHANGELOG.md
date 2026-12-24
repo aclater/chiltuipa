@@ -6,6 +6,33 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % (#113). It measures the calculation, not a DAC or loudspeakers.
+
+### Fixed
+
+- Playing a track row, or queueing with the queue key, from a music server first checks that the
+  server accepts a connection (1.5 s limit, off the key loop). A server that does not is named by
+  the label you gave it, with "check it and try again". Source and search-hit rows are not checked.
+  Chilpa still marks a server that came back as available only at its once-a-minute check, so the
+  first Enter right after an outage can still be skipped; #10 stays open.
+
+### Fixed
+
+- The lock screen and the media widget say chiltuipa, not Chilpa ([#109](https://github.com/aclater/chiltuipa/issues/109)). The program starts its own media controls (`chilpa-media`, bus name `chiltuipa`, desktop entry `io.github.aclater.Chiltuipa`) and not Chilpa's. Chilpa's also kept the system awake while playing and could show a panel icon; the program no longer inhibits idle suspend while playing, and starts no tray icon and no portal. A `.desktop` file and an icon for the new name are not packaged yet, so the shell shows a generic icon. The one run of `--upgrade-library` upgrades and ends; start chiltuipa again afterwards.
+
+### Changed
+
+- chiltuipa no longer asks Chilpa to show its window or to quit: both can run at the same time on
+  Chilpa's own data folder, with settings of its own for tabs, keys and scans. An older Chilpa library is
+  not upgraded unless `--upgrade-library` is given (it asks; Chilpa's own upgrade keeps a backup). A lock
+  on the profile folder (a file lock, no session bus needed) replaces the check for a running Chilpa ([#56](https://github.com/aclater/chiltuipa/issues/56)).
+
+## 0.1.176, demo 4 (2026-12-24)
+
+Every build is now `0.1.N`, N the number of commits (see [releasing](docs/releasing.md)); demo 4 is the build of the commit tagged `v0.1.176`, on its release page. x86_64 only.
+
 ### Fixed
 
 - After `:add FOLDER` has been read, the bar says "Finished reading FOLDER: N files read, M unchanged" and is
@@ -31,15 +58,20 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- `chilpa-media`, a media control server (MPRIS) with a name, identity and desktop entry of its own,
+  for the lock screen and media widget to show the program and not "Chilpa" (the crate and its test;
+  using it in the program, the desktop file and the icon come next).
 - `chilpa-resume`, the rules for saying who paused or ended playback and for starting again when
   the output broke (the rules only: showing the line in the window and starting the track again
   come in a later change) (#35).
 - Contributing guide, security policy, architecture, test plan, release and dependency
   documents, and pull request and issue templates.
-- `chilpa-copies`: the copies of an album as one entry, with the best copy chosen by a written
-  rule (core crate, no terminal part yet; part of #5).
+- One entry for the copies of a record across folders, nothing hidden: the album page shows each
+  copy (#108). The core crate `chilpa-copies` has the written rule for the best copy; choosing a
+  copy in the window is not done yet (part of #5, which stays open).
+- Two discs of one album stay one copy, and a disc image beside its files is one copy (#84).
 - A roadmap (`docs/roadmap.md`), kept up with every feature.
-- Playing from streaming plugins such as Qobuz and Spotify (#33); on the main branch, not yet in a release.
+- Playing from streaming plugins such as Qobuz and Spotify (#33).
 
 ## 0.1.0 (demo)
 
