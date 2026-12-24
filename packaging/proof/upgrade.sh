@@ -1,13 +1,19 @@
 #!/bin/sh
-# Inside a fresh Fedora container: the first prerelease's rpm (chilpa-tui) is
-# installed, then the new rpm; the old package must be replaced cleanly.
-# /old holds chilpa-tui-0.1.0-1.x86_64.rpm, /pkg the new one.
+# Inside a fresh Fedora container: an older chiltuipa rpm is installed, then the new one is put on
+# top with dnf upgrade; the old package must be replaced by the new one, with nothing left of it.
+#   upgrade.sh OLD_RPM NEW_RPM         (files in /pkg and /old, names as arguments)
 set -u
-dnf -y -q install /old/chilpa-tui-0.1.0-1.x86_64.rpm >/dev/null 2>&1; rpm -q chilpa-tui && ls -l /usr/bin/chilpa-tui
-dnf -y install /pkg/chiltuipa-0.1.0-2.x86_64.rpm 2>&1 | grep -E "Upgrading|Installing|Removing|Obsolet|Replac|Complete|Error|Problem" 
-echo "--- after"
-rpm -q chilpa-tui && echo "FAIL: old package still installed" || echo "PASS: old package gone"
-rpm -q chiltuipa && echo "PASS: new package installed" || echo "FAIL: new package missing"
-[ -e /usr/bin/chilpa-tui ] && echo "FAIL: old binary still there" || echo "PASS: old binary gone"
+old=$1; new=$2
+fail=0
+ok() { echo "PASS: $*"; }
+bad() { echo "FAIL: $*"; fail=1; }
+dnf -y -q install "/old/$old" >/dev/null 2>&1 && rpm -q chiltuipa || bad "the old package did not install"
+before=$(rpm -q chiltuipa)
+dnf -y upgrade "/pkg/$new" 2>&1 | grep -E "Upgrading|Installing|Removing|Complete|Error|Problem"
+after=$(rpm -q chiltuipa)
+[ "$before" != "$after" ] && ok "$before became $after" || bad "still $after"
+[ "$(rpm -q chiltuipa | wc -l)" = 1 ] && ok "one chiltuipa installed" || bad "two chiltuipa installed"
 chiltuipa --version
-rpm -q --whatprovides chilpa-tui
+rpm -V chiltuipa && ok "files verify" || bad "rpm -V"
+[ $fail = 0 ] && echo "RESULT: PASS (upgrade from $old)" || echo "RESULT: FAIL (upgrade from $old)"
+exit $fail

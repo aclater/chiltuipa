@@ -4,6 +4,27 @@ What a release is, and how it is made. Where a step has no workflow yet, it says
 packages are built and proved by hand with `packaging/build.sh` and the proof scripts, and
 published as GitHub prereleases. Everything marked planned is not done by anything.
 
+## Version numbers
+
+Every build has the version `0.1.N`, and the rpm and the deb are `0.1.N-1`. N is the number of
+commits in the history of the commit that is built (`git rev-list --count HEAD`), so it rises with
+every change on main, and one commit has one version everywhere: the COPR rpm, the release page and
+the preview. The date and the commit are not in the version; `chiltuipa --version` prints
+`chiltuipa 0.1.N (1a2b3c4d)` with the short commit, and the commit is in the package text.
+
+`packaging/version.sh` is the only place that makes the number; `.copr/srpm.sh`, `build.sh`, the
+proof scripts and the workflows read it. A release is the build of the commit that is tagged
+`v0.1.N` (annotated, on a green commit of main that all packages were built from); the release page is
+called "Chiltuipa 0.1.N" and says which demo or release it is. Later releases are `0.2.0` and so on:
+change `BASE` in `version.sh`, and `0.2.N` sorts above every `0.1.N`.
+
+The order is proved with the package managers themselves (`packaging/prove-versions.sh`): in Fedora
+`0.1.0-2` < `0.1.0^20261224.150.gfa78d967-1` (the first COPR builds) < `0.1.171-1` < `0.1.200-1` < `0.2.0-1`, the same
+without the caret in Debian and Ubuntu, and a real `dnf upgrade` from the demo 3 package and from a
+COPR build to the new one. Because the number is made from the commit that is tagged, files of the
+repository cannot contain it: after a release, the README links, the CHANGELOG heading and the
+roadmap's "since demo N" are changed to the number in a follow-up change.
+
 ## Steps
 
 1. **Version.** The crate version and the package versions (`packaging/`) are set, the README's

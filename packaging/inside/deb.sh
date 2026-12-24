@@ -1,6 +1,7 @@
 #!/bin/sh
 # In the Ubuntu 24.04 container: the program and the deb.
 set -eu
+. /packaging/version.sh
 cd /src
 export RUSTFLAGS="--remap-path-prefix=/src=. --remap-path-prefix=/cargo=/cargo"
 cargo build --release --locked -p chiltuipa -j "$JOBS"
@@ -32,7 +33,7 @@ echo "Depends: $deps"
 size=$(du -sk --exclude=DEBIAN $root | cut -f1)
 cat > $root/DEBIAN/control <<EOT
 Package: chiltuipa
-Version: 0.1.0-2
+Version: $DEB_VERSION
 Architecture: amd64
 Maintainer: aclater <105859+aclater@users.noreply.github.com>
 Section: sound
@@ -49,16 +50,16 @@ Description: terminal interface for the Chilpa music player
  file with the Chilpa packages.
 EOT
 find $root -type d -exec chmod 755 {} +
-dpkg-deb --root-owner-group -Zxz --build $root /out/chiltuipa_0.1.0-2_amd64.deb
-dpkg-deb -I /out/chiltuipa_0.1.0-2_amd64.deb
-lintian /out/chiltuipa_0.1.0-2_amd64.deb || true
+dpkg-deb --root-owner-group -Zxz --build $root "/out/$DEB_FILE"
+dpkg-deb -I "/out/$DEB_FILE"
+lintian "/out/$DEB_FILE" || true
 
 # The plain archive, built on the same old glibc.
-t=chiltuipa-0.1.0-x86_64-linux
+t=${TAR_FILE%.tar.gz}
 rm -rf /tmp/$t; mkdir -p /tmp/$t/licenses
 install -m755 $root/usr/bin/chiltuipa /tmp/$t/chiltuipa
 cp /repo/README.md /tmp/$t/
 cp /out/licenses/LICENSE /out/licenses/LICENSE.chilpa /out/licenses/THIRD-PARTY-LICENSES.txt /tmp/$t/licenses/
-tar -C /tmp --owner=0 --group=0 -czf /out/$t.tar.gz $t
+tar -C /tmp --owner=0 --group=0 -czf "/out/$TAR_FILE" $t
 objdump -T /tmp/$t/chiltuipa | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1 | sed 's/^/oldest glibc that runs it: /'
 readelf -d /tmp/$t/chiltuipa | grep NEEDED
