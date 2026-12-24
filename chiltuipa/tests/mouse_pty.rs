@@ -70,6 +70,14 @@ impl Pane {
         self.ask("#{mouse_any_flag}#{mouse_standard_flag}#{mouse_button_flag}#{mouse_all_flag}#{mouse_sgr_flag}")
     }
 
+    /// With `MOUSE_PROOF=1` and `--nocapture`: the screen as text at this point, for a pull request.
+    fn show(&self, what: &str) {
+        if std::env::var_os("MOUSE_PROOF").is_some() {
+            let screen: Vec<String> = self.screen().lines().take(9).map(|l| l.chars().take(52).collect::<String>().trim_end().to_string()).collect();
+            println!("--- {what} (terminal cursor on screen row {}, mouse modes {})\n{}", self.cursor_row(), self.modes(), screen.join("\n"));
+        }
+    }
+
     fn cursor_row(&self) -> u16 {
         self.ask("#{cursor_y}").parse().unwrap()
     }
@@ -129,11 +137,14 @@ fn clicks_the_wheel_tabs_and_the_progress_line_work_in_a_terminal_and_it_is_put_
     // A click on the third row (screen row 3) selects row 3: the terminal's cursor is there.
     pane.send(&pane.click(12, 3));
     pane.until("the cursor on row 3", |pane| pane.cursor_row() == 3);
+    pane.show("after a click on screen row 3");
     // The wheel moves three rows a notch, both ways.
     pane.send(&pane.wheel(true, 12, 3));
     pane.until("the wheel down", |pane| pane.cursor_row() == 6);
+    pane.show("after one notch of the wheel down");
     pane.send(&pane.wheel(false, 12, 3));
     pane.until("the wheel up", |pane| pane.cursor_row() == 3);
+    pane.show("after one notch of the wheel up");
     // A click far to the right in the row, as long as the list is wide.
     pane.send(&pane.click(44, 4));
     pane.until("a column at the right of the row", |pane| pane.cursor_row() == 4);
@@ -156,6 +167,7 @@ fn clicks_the_wheel_tabs_and_the_progress_line_work_in_a_terminal_and_it_is_put_
     // Two presses at once on a row play it; the click on the progress line then seeks.
     pane.send(&format!("{}{}", pane.click(12, 2), pane.click(12, 2)));
     pane.wait("Unchanged samples");
+    pane.show("after a double click on screen row 2");
     assert!(pane.screen().contains("▶ Gate"), "the row at screen row 2 plays:\n{}", pane.screen());
     let screen = pane.screen();
     let (y, line) = screen.lines().enumerate().find(|(_, line)| line.contains("0:30") && line.contains('─')).unwrap();
