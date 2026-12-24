@@ -120,7 +120,7 @@ fn it_goes_on_after_a_stop_and_a_continue() {
     std::thread::sleep(std::time::Duration::from_millis(300));
     job.pane.keys(&["C-q"]);
     job.pane.wait("left with 0");
-    assert_eq!(job.pane.flags(), "0|1|0|0", "the pane was not put back");
+    assert_eq!(job.pane.flags(), "0|1|0", "the pane was not put back");
 }
 
 /// While it is stopped, the shell that has the terminal back must find it as
@@ -131,5 +131,5 @@ fn it_goes_on_after_a_stop_and_a_continue() {
 fn a_stop_leaves_the_terminal_as_found() {
     let job = Job::start();
     job.stop();
-    assert_eq!(job.pane.flags(), "0|1|0|0", "stopped, with the terminal not as found");
+    assert_eq!(job.pane.flags(), "0|1|0", "stopped, with the terminal not as found");
 }

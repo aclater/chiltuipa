@@ -233,10 +233,10 @@ fn inside_tmux() {
     let probed = std::fs::read_to_string(root.join("probe")).unwrap();
     assert!(probed.contains("tmux=true"), "{probed}");
     let inside = pane.flags();
-    assert!(inside.starts_with("1|") && inside.ends_with("|1"), "alternate screen and bracketed paste are on in the window: {inside}");
+    assert_eq!(inside, "1|0|0", "the alternate screen is on and the cursor hidden in the window");
     assert!(pane.tmux(&["send-keys", "-t", "chilpa", "C-q"]).status.success());
     pane.wait("left with 0");
-    assert_eq!(pane.flags(), "0|1|0|0", "the pane was not put back");
+    assert_eq!(pane.flags(), "0|1|0", "the pane was not put back");
     drop(pane);
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -97,9 +97,9 @@ impl Run {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let (mut master, mut slave) = (0, 0);
-        let mut size = libc::winsize { ws_row: self.rows, ws_col: self.cols, ws_xpixel: 0, ws_ypixel: 0 };
+        let size = libc::winsize { ws_row: self.rows, ws_col: self.cols, ws_xpixel: 0, ws_ypixel: 0 };
         // SAFETY: two integers and a size, all alive for the call.
-        assert_eq!(unsafe { libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), std::ptr::null_mut(), &mut size) }, 0, "openpty");
+        assert_eq!(unsafe { libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), std::ptr::null_mut(), &size) }, 0, "openpty");
         // SAFETY: openpty made both and nobody else owns them.
         let (master, slave) = unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
         // SAFETY: a flag on a descriptor of ours.
@@ -540,9 +540,9 @@ impl Pane {
     }
 
     /// What tmux has of the pane: the alternate screen, the cursor, mouse
-    /// reporting and bracketed paste, as 1 or 0.
+    /// reporting, as 1 or 0 (tmux 3.4 has no format for bracketed paste).
     pub fn flags(&self) -> String {
-        String::from_utf8_lossy(&self.tmux(&["display-message", "-p", "-t", "chilpa", "#{alternate_on}|#{cursor_flag}|#{mouse_any_flag}|#{bracket_paste_flag}"]).stdout).trim().to_string()
+        String::from_utf8_lossy(&self.tmux(&["display-message", "-p", "-t", "chilpa", "#{alternate_on}|#{cursor_flag}|#{mouse_any_flag}"]).stdout).trim().to_string()
     }
 }
 
