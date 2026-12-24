@@ -286,3 +286,22 @@ fn the_name_at_the_top_is_chiltuipa_and_a_search_tab_shows_only_the_text() {
     let top = screen.lines().next().unwrap();
     assert!(top.contains("dew") && !top.contains("all"), "{top}");
 }
+
+/// Each of these leaves a track playing and wants a quiet start, whichever runs first.
+fn starts_quiet_and_leaves_a_track_playing() {
+    let _turn = turn();
+    let mut app = app(true, true);
+    shows(&settle(&mut app, 80, 24), &["Nothing playing"]);
+    press(&mut app, "\n\n");
+    wait(&mut app, "a track plays", |app| app.now.playing);
+}
+
+#[test]
+fn isolation_one_leaves_a_track_playing() {
+    starts_quiet_and_leaves_a_track_playing();
+}
+
+#[test]
+fn isolation_two_leaves_a_track_playing() {
+    starts_quiet_and_leaves_a_track_playing();
+}
