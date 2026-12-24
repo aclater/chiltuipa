@@ -254,7 +254,7 @@ spoken "choosing an output is said in words" 'Asked Chilpa|Now using|no output|c
 press Escape; record "leaving the outputs page"
 something_spoken "leaving the outputs page says where one is"
 albums; press Return; press Return; settle 3 20; collect; record "playing on a device that is not there"
-spoken "an output that fails is an error in words" 'device|output|sound'
+spoken "an output that fails is an error in words" 'the device is gone'
 not_spoken "and not a code" 'os error|ENOENT|errno'
 
 
