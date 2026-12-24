@@ -128,7 +128,7 @@ Against Chilpa commit `13cd9b4b` (0.1.5):
     ./setup.sh /path/to/a/chilpa/clone
     cd /path/to/a/chilpa/clone && cargo build --release -p chiltuipa
 
-Qt is not needed. The tests are `cargo test --release -p chiltuipa`; they need `tmux`, make their own library and play to a file.
+Qt is not needed. The tests are `cargo test --locked` (or `cargo test --release -p chiltuipa` inside a Chilpa clone); they need `tmux`, make their own library and play to a file.
 
 To build all three packages from a clean clone of this repository, with podman and nothing else installed on the host:
 

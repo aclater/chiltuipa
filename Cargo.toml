@@ -21,8 +21,9 @@ symphonia-format-ogg = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9
 rupnp = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
 ureq-proto = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b" }
 
-# The whole of Chilpa's engine is linked into every test program. With full
-# debug information the linker needs more than 8 GB; line tables are enough
-# for backtraces.
+# Linking the test programs with full debug information was killed by the kernel
+# at an 8 GB memory limit, because the engine of Chilpa is linked into each of
+# them; line tables are enough for backtraces. This applies to this workspace
+# only, not to the copy-into-Chilpa build.
 [profile.dev]
 debug = "line-tables-only"

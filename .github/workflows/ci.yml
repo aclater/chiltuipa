@@ -1,6 +1,6 @@
 # The checks every pull request has to pass. Fast ones first: lint and the unit,
 # view and end-to-end tests give a first verdict in a few minutes (the caches
-# are filled by runs of main). Deep tests are in nightly.yml.
+# are filled by runs of main). Deep tests have their own workflows.
 name: ci
 
 on:
@@ -8,6 +8,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Every day, so that a newly published advisory or a moved tool shows up here
+  # and not in the next unrelated pull request.
+  schedule:
+    - cron: "17 4 * * *"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -93,11 +97,10 @@ jobs:
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
         with:
           tool: cargo-deny@0.19.9
-      - run: cargo deny check advisories bans licenses sources
-      # An ignore that no longer matches anything is a stale line: remove it.
-      - name: no stale ignores
+      - name: cargo deny, and no stale ignores
         run: |
-          cargo deny check advisories 2>&1 | tee deny.log
+          cargo deny --locked check advisories bans licenses sources 2>&1 | tee deny.log
+          # An ignore that no longer matches anything is a stale line: remove it.
           ! grep -q "advisory-not-detected" deny.log
 
   workflows:
@@ -143,7 +146,9 @@ jobs:
           git -C "$RUNNER_TEMP/chilpa" checkout --quiet "$rev"
           git -C "$RUNNER_TEMP/chilpa" apply --check "$PWD"/patches/*.patch
           # Every crate Chilpa patches (except the Qt-only one) is patched here too.
-          sed -n '/^\[patch.crates-io\]/,/^\[/p' "$RUNNER_TEMP/chilpa/Cargo.toml" | sed -n 's/^\([a-z0-9_-]*\) = {.*/\1/p' | while read -r name; do
+          names=$(sed -n '/^\[patch.crates-io\]/,/^\[/p' "$RUNNER_TEMP/chilpa/Cargo.toml" | sed -n 's/^\([a-z0-9_-]*\) = {.*/\1/p')
+          test -n "$names"
+          echo "$names" | while read -r name; do
             [ "$name" = qt-build-utils ] && continue
             grep -q "^$name = " Cargo.toml || { echo "missing patch: $name"; exit 1; }
           done
