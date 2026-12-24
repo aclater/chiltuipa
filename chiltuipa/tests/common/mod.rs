@@ -261,3 +261,13 @@ pub fn torn_compilation(root: &Path) {
     }
     same_name(root);
 }
+/// A compilation of 14 songs in one folder, each file naming its own artist as album artist
+/// (what a server that finds no compilation tag makes into 14 albums), and a control record.
+pub fn torn(root: &Path) {
+    let place = root.join("Mix").join("Now Music");
+    std::fs::create_dir_all(&place).unwrap();
+    for n in 1..=14u32 {
+        let (title, artist) = (format!("Hit {n}"), format!("Artist {n}"));
+        wav_as(&place.join(format!("{n:02} {title}.wav")), 2, 44_100, 16, &[("TIT2", &title), ("TPE1", &artist), ("TPE2", &artist), ("TALB", "Now Music"), ("TYER", "1994"), ("TRCK", &n.to_string())]);
+    }
+}
