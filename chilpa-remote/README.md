@@ -32,16 +32,19 @@ terminal and no Chilpa; the Unix socket transport and the per-client writer thre
 - **Transport (`unix`, Unix only):** `$XDG_RUNTIME_DIR/chiltuipa/<profile>/player.sock`. Directories
   0700, socket 0600, the peer's uid checked on every accept (`SO_PEERCRED`, `getpeereid`). A
   directory that is a symlink, not a directory, foreign or open to group or others is refused and
-  left as it is. `Listener::bind` takes proof that the profile lock is held (`HoldsProfileLock`),
-  binds `player.sock.<pid>`, sets the mode and renames it into place, so a client sees no socket, the
-  old dead one or the finished new one; sockets a crash left behind are removed. `connect` and
+  left as it is. `Listener::bind` takes the held profile lock by value (`HoldsProfileLock`) and keeps it:
+  dropping the listener removes its socket first and releases the lock after, so a successor never
+  loses its socket. It binds `player.sock.<pid>`, sets the mode and renames it into place, so a client
+  sees no socket, the old dead one or the finished new one; sockets a crash left behind are removed. `connect` and
   `connect_retry` are the window's side. Without `XDG_RUNTIME_DIR` or with a path past the
   `sockaddr_un` limit there is no transport (`TransportError`, no paths in it).
 - **Writers (`writer`):** one thread per client. The command loop only queues (256 frames, never
   waits); the thread encodes, writes with a timeout, and builds snapshots from a function the caller
-  gives, called on that thread, in chunks of at most 1000 entries. A full queue is replaced by a
-  fresh snapshot, and changes the snapshot already holds are not written again. A window that leaves
-  in the middle of a snapshot ends only its own thread.
+  fresh snapshot, but only the changes and snapshot pieces in it are dropped: answers (`Done`, `Page`,
+  `CoverChunk`), `Refused` and `Shutdown` stay, in order, and if those alone fill the queue the client
+  is failed (`send` returns `Closed`). Changes the snapshot already holds are not written again. A
+  window that leaves in the middle of a snapshot ends only its own thread. `finish_within(total)` ends
+  a writer with one bound over all its writes.
 - **Transport tests:** `tests/unix.rs` (modes, refusals, stale sockets, the peer check, a socket seen
   only whole, 8 windows at once for 100 rounds; `CHILPA_REMOTE_RACE_ROUNDS` changes the rounds) and
   `tests/writer.rs`. Fuzz: `remote_stream` and `remote_socket_path`.
@@ -98,3 +101,23 @@ a shorter queue, never a wrong one. Time math on a position uses saturating arit
   the player's own changes are as often as its commands.
 - `Mirror::current` is never an id outside the queue: `QueueRemove` of the current entry clears it
   at once, and the `QueueCurrent` that follows sets the successor.
+
+## Limits that this crate does not enforce
+
+The transport accepts and writes; the player host (`chilpa-tui-player`, #38 part 4) owns these.
+This crate documents them on `Listener::accept` and does not duplicate them.
+
+- At most 16 windows at once (`MAX_CLIENTS` in `host.rs`); the next gets `Refused` and is closed.
+- A window has 5 s (`HELLO_TIMEOUT` in `clients.rs`) to send `Hello`; an accepted stream has no read
+  timeout otherwise, and `read_frame` allocates up to 1 MiB per connection once a length is read.
+- Accept errors other than `WrongPeer`, `Interrupted` and `ConnectionAborted` (no descriptors, no
+  memory): logged once, then a pause of 100 ms doubling to 5 s, reset on a success; they never end
+  the host.
+- The rate of commands per window (200 a second).
+- `WRITE_TIMEOUT` (10 s) is per write: a peer that takes a byte every few seconds keeps its thread,
+  but not more than the queue's memory, and the host's cap bounds the threads. The thread shuts the
+  connection down when it ends; its descriptors close when the `ClientWriter` is dropped or
+  finished, so a caller polls `is_closed` and drops it.
+- `Listener::bind` does not probe for a live player; the profile lock is what keeps two apart, and
+  `HoldsProfileLock` is a marker that cannot be checked by the compiler. Only the last path
+  component of the runtime directory is checked: the user's own environment is trusted.
