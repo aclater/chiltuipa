@@ -172,7 +172,7 @@ impl App {
     /// A number key. False when the key is not one for ratings here, so the caller can leave it alone.
     pub(super) fn rate_key(&mut self, key: char) -> bool {
         let Some(pressed) = Stars::from_key(key) else { return false };
-        if self.menu.is_some() || self.sheet.is_some() {
+        if self.menu.is_some() || self.sheet.is_some() || self.page_over() {
             return false;
         }
         self.marks_now();

@@ -80,6 +80,19 @@ $c"; fi
     # The other crates' lock entries are gone with them; cargo prunes and, for a crate
     # whose patch hunks name dependencies the lock lacks, adds them. Nothing is upgraded.
     (cd "$chilpa" && cargo metadata --format-version 1 >/dev/null)
+    # The patch carries the texts of all our crates. Those of the crates taken out leave the catalogs the way
+    # Chilpa removes them, with its own tool; a text of the crates kept that the patch lacks is still a fault.
+    texts=$(cd "$chilpa" && tools/i18n/extract)
+    echo "$texts" | head -1
+    if echo "$texts" | grep -qE "[^0-9](0*[1-9][0-9]*) new"; then
+        echo "drop-in: the catalogs in patches/ lack texts of $only:" >&2
+        echo "$texts" >&2
+        exit 1
+    fi
+    if git -C "$chilpa" diff -U0 -- crates/chilpa-i18n/translations | grep -E "^-msgid" >&2; then
+        echo "drop-in: the catalogs lost texts of Chilpa's own" >&2
+        exit 1
+    fi
     echo "drop-in: only $(echo $keep | tr '\n' ' ')"
 fi
 

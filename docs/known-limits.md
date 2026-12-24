@@ -41,5 +41,5 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 ## Systems
 
 - Linux on x86_64 only: Fedora 44 and 45, Debian 13, Ubuntu 24.04, Flatpak and the plain archive. Other distributions, ARM and macOS are not supported yet ([#29](https://github.com/chiltuipa/chiltuipa/issues/29)).
-- The zip library has published security advisories; the affected functions are not reachable in chiltuipa 0.2.0. If automatic plugin updates are on in Chilpa's settings, they also run in chiltuipa once the plugins page has been opened.
+- The zip library Chilpa unpacks plugin packages with has published security advisories; it waits for a newer Chilpa, and chiltuipa itself does not call it. If automatic plugin updates are on in Chilpa's settings, they also run in chiltuipa once the plugins page has been opened.
 - Packages are not signed yet; check them against `SHA256SUMS`.
