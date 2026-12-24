@@ -988,6 +988,7 @@ name = "chiltuipa"
 version = "0.1.0"
 dependencies = [
  "chilpa-api",
+ "chilpa-copies",
  "chilpa-media",
  "crossterm",
  "image",

@@ -6,14 +6,13 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## 0.1.217, demo 5 (2026-12-24)
+
+Built from commit abb8bce6; the packages are on its [release page](https://github.com/aclater/chiltuipa/releases/tag/v0.1.217).
+
 ### Added
 
-- `chilpa-remote`, the messages and frames of the control protocol of the player process (#38): JSON
-  over length-prefixed frames, limits on frame, string, list and depth, the version rule, property
-  tests and fuzz targets. The envelope is provisional until the player process ships. Nothing uses it
-  yet (the state model, the socket and the player come in later changes).
 - A check that the roadmap is ticked with the code: `roadmap-check.sh` on every pull request (job `roadmap line ticked`, not a required check yet) and `roadmap-release.sh` for a release, with tests on saved examples.
-- `chilpa-remote`: the Unix socket transport of the player process (#38), in `$XDG_RUNTIME_DIR/chiltuipa/<profile>`: directories 0700 and socket 0600, a directory that is a symlink, foreign or open to others is refused and never repaired, the socket is bound only while the profile lock is held and renamed into place, a stale socket after a crash is replaced, the peer uid is checked, and each client has its own writer thread with a bounded queue and chunked snapshots. Nothing uses it yet (the player comes in a later change).
 - The sound that is calculated is measured in CI with [audioproof](https://github.com/dsd-toolbox/audioproof), against stored limits: DSD64 to PCM, and the volume below 100 % (#113). It measures the calculation, not a DAC or loudspeakers.
 
 ### Fixed
@@ -25,12 +24,11 @@ All notable changes are documented here. The format follows
   first Enter right after an outage can still be skipped; #10 stays open.
 - The cursor now sits on the selected row in lists, so a screen reader follows Up and Down on the album list (#99); it is also a visible cursor in terminals that show one. `j`, `k` and Down at the end of a list are still not spoken. A test with ratatui's test backend checks where the cursor is.
 
-### Fixed
-
 - The lock screen and the media widget say chiltuipa, not Chilpa ([#109](https://github.com/aclater/chiltuipa/issues/109)). The program starts its own media controls (`chilpa-media`, bus name `chiltuipa`, desktop entry `io.github.aclater.Chiltuipa`) and not Chilpa's. Chilpa's also kept the system awake while playing and could show a panel icon; the program no longer inhibits idle suspend while playing, and starts no tray icon and no portal. The rpm, deb and Flatpak install a desktop file and an icon under that desktop entry id (#125). The one run of `--upgrade-library` upgrades and ends; start chiltuipa again afterwards.
 
 ### Changed
 
+- `app.rs` is now the `app/` module, one file for each part of the window; no change in behaviour.
 - chiltuipa no longer asks Chilpa to show its window or to quit: both can run at the same time on
   Chilpa's own data folder, with settings of its own for tabs, keys and scans. An older Chilpa library is
   not upgraded unless `--upgrade-library` is given (it asks; Chilpa's own upgrade keeps a backup). A lock

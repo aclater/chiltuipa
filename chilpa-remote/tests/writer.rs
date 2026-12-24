@@ -267,3 +267,19 @@ proptest! {
         prop_assert_eq!(got, want);
     }
 }
+
+#[test]
+fn a_snapshot_function_that_panics_closes_that_client_and_nothing_else() {
+    let (a, mut b) = UnixStream::pair().unwrap();
+    let w = ClientWriter::spawn(a, Arc::new(|| -> Box<dyn Iterator<Item = Message> + Send> { panic!("snapshot failed") })).unwrap();
+    w.request_snapshot().unwrap();
+    let t = Instant::now();
+    while !w.is_closed() && t.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(w.is_closed());
+    assert_eq!(w.send(change(1)), Err(Closed));
+    // The window sees the end of the stream, not silence.
+    assert!(read_all(&mut b, Duration::from_secs(2)).is_empty());
+    drop(w);
+}

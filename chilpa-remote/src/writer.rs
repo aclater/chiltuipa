@@ -185,7 +185,8 @@ fn lock(m: &Mutex<State>) -> MutexGuard<'_, State> {
 fn run(sh: &Shared, stream: UnixStream, snapshot: &SnapshotFn) {
     let mut out = BufWriter::with_capacity(64 * 1024, stream);
     let mut floor = 0u64;
-    let _ = (|| -> Result<(), ()> {
+    // A panic of the caller's snapshot function must end this client, not leave it attached and silent.
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<(), ()> {
         loop {
             let item = {
                 let mut q = lock(&sh.queue);
@@ -240,7 +241,7 @@ fn run(sh: &Shared, stream: UnixStream, snapshot: &SnapshotFn) {
                 }
             }
         }
-    })();
+    }));
     sh.closed.store(true, Ordering::Release);
     let _ = out.get_ref().shutdown(Shutdown::Both);
 }

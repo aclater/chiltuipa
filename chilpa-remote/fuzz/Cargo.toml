@@ -30,6 +30,27 @@ doc = false
 bench = false
 
 [[bin]]
+name = "remote_cover"
+path = "fuzz_targets/remote_cover.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "remote_state"
+path = "fuzz_targets/remote_state.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "remote_updates"
+path = "fuzz_targets/remote_updates.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "remote_stream"
 path = "fuzz_targets/remote_stream.rs"
 test = false
@@ -39,13 +60,6 @@ bench = false
 [[bin]]
 name = "remote_socket_path"
 path = "fuzz_targets/remote_socket_path.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "remote_cover"
-path = "fuzz_targets/remote_cover.rs"
 test = false
 doc = false
 bench = false

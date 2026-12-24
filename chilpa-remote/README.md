@@ -3,9 +3,7 @@
 The control protocol of the player process ([#38](https://github.com/aclater/chiltuipa/issues/38)):
 the messages a window and a player send each other, how they are cut into frames, the limits on
 what a peer may send and the rule for which versions work together. Pure data and bytes: no
-terminal and no Chilpa. The state model comes in a later change; the Unix socket transport and the
-per-client writer threads are in this crate.
-
+terminal and no Chilpa; the Unix socket transport and the per-client writer threads are in this crate.
 
 - **Needs:** `serde`, `serde_json`, `base64` and, on Unix, `libc`, all in Chilpa's lock. Nothing from Chilpa.
 - **Wire:** a 4-byte little-endian length and then one UTF-8 JSON object with a `type` field.
@@ -28,8 +26,9 @@ per-client writer threads are in this crate.
   messages, any bytes are a message or an error), `tests/limits.rs` (each limit both ways, unknown
   tags), `tests/golden.rs` with the files in `tests/fixtures/v1`, and `tests/snapshot.rs` (50 000
   queue entries as a snapshot, with the time printed; run it with `--release -- --nocapture`).
-- **Fuzz:** `fuzz/` (own workspace): `remote_frame`, `remote_message`, `remote_cover`, seeded from the
+- **Fuzz:** `fuzz/` (own workspace): `remote_frame`, `remote_message`, `remote_cover` (and the ones named below), seeded from the
   fixtures. `cd chilpa-remote/fuzz && cargo +nightly fuzz run remote_message`.
+
 - **Transport (`unix`, Unix only):** `$XDG_RUNTIME_DIR/chiltuipa/<profile>/player.sock`. Directories
   0700, socket 0600, the peer's uid checked on every accept (`SO_PEERCRED`, `getpeereid`). A
   directory that is a symlink, not a directory, foreign or open to group or others is refused and
@@ -43,7 +42,59 @@ per-client writer threads are in this crate.
   gives, called on that thread, in chunks of at most 1000 entries. A full queue is replaced by a
   fresh snapshot, and changes the snapshot already holds are not written again. A window that leaves
   in the middle of a snapshot ends only its own thread.
-- **Not here:** the state model (a later change), the handshake, the lock itself and the player.
 - **Transport tests:** `tests/unix.rs` (modes, refusals, stale sockets, the peer check, a socket seen
   only whole, 8 windows at once for 100 rounds; `CHILPA_REMOTE_RACE_ROUNDS` changes the rounds) and
   `tests/writer.rs`. Fuzz: `remote_stream` and `remote_socket_path`.
+
+## State model and mirror (`state`, `mirror`, `script`)
+
+The player's side is `state::State`: `apply(Op)` does one operation and returns the answer for the
+sender and the changes with their `seq`. A window's side is `mirror::Mirror`: one snapshot
+(`Begin`, `Chunk`s, `End`), then changes in order. A gap, a repeat or a change that does not fit is an
+error; the mirror then takes nothing but a new snapshot and keeps the last good model for drawing.
+`State::snapshot` is an immutable copy, cut by `Snapshot::updates(n)`, so it can be built on a
+client's own thread. The stale-id rules (a gone id, or `Next { from }` for an entry that is no
+longer current, answers `Stale` and changes nothing) are written at the top of `state.rs`.
+
+**The model types are not the wire types.** They have the same names in places (`Change`,
+`QueueItem`, `Transport`, `At`, `CmdResult`) and live only under `chilpa_remote::state` and
+`chilpa_remote::mirror`; nothing of them is re-exported at the crate root, where the wire types are.
+The model holds what is needed to keep the state equal, the wire carries what a window draws. The
+conversion (later, in the player host and the window's connection) is:
+
+| Wire (`message`) | Model (`state`) |
+| --- | --- |
+| `QueueItem { id, track, title, artist, album, duration_ms }` | `QueueItem { id, track }` in the queue; the text fields go to `NowPlaying` for the current entry and are fetched by the window for the others. `track` is text on the wire and `u64` in the model: a track id that is not a number is refused as bad request |
+| `Transport { playing, paused, position_ms, rate_milli }` | `Transport { mode, position_ms, rate_milli }`: `playing` is `Playing`, `paused` is `Paused`, neither is `Stopped` (both is refused) |
+| `Volume { volume: u16 }` | `u8`, 0 to 100; more is refused |
+| `At::{Next, Later, After { id }}` | the same three; `Unknown` is answered `unsupported` before the model sees it |
+| `Message::SnapshotBegin { seq, now_playing, transport, volume, outputs, library_rev, queue_len }`, `QueueChunk`, `SnapshotEnd`, `Change { seq, change }` | `mirror::Update::{Begin, Chunk, End, Change}`. `SnapshotBegin` in the model also has `run` (from `Welcome.player_run`) and `current`. The wire has no field for either: `run` comes from `Welcome.player_run`, and `current` is the id of the wire `now_playing` item (not enough when something is current but stopped, so the player's change adds an optional `current` to `SnapshotBegin`, a 1.x addition that older readers ignore). `queue_len` is `u64` on the wire and `usize` here: use `usize::try_from`, and refuse what does not fit. The wire `outputs` the mirror does not hold yet |
+| `NowPlaying { item: Option<QueueItem> }` (change and snapshot) | `NowPlaying { item, title, artist, album, duration_ms }` in `Option`: `duration_ms: Option<u64>` on the wire becomes `u64` (unknown is 0) |
+| `Change::Unknown` | skipped by the window, never given to the mirror |
+| `CmdResult::{Ok, Stale}`, `Err { code, args }` | `state::CmdResult`; `ErrCode::{Empty, Invalid, TooMany, TooLong}` become `Code::BadRequest`, `QueueFull` becomes `Code::Busy` |
+
+Tests: `tests/model.rs` (the stale-id cases; generated runs where a mirror started from a snapshot
+at any point plus the changes after it equals the state; a dropped or doubled change is always found;
+any updates never panic). Fuzz: `remote_state` and `remote_updates` over the same checks (`script.rs`),
+seeds in `fuzz/corpus/`.
+
+## Limits on the values of a peer
+
+The mirror (and `State` for what it is given) checks, besides the wire limits of `message`: a
+position or duration up to 2^53 ms (so no float loses it), a rate up to 10 000 thousandths and not
+0 while playing, volume up to 100, texts up to 4 KiB (`MAX_TEXT`), a notice with at most 16 arguments
+(`MAX_ARGS`), at most 5 000 entries in one `QueueInsert` or ids in one `QueueRemove`
+(`MAX_ENQUEUE`), a queue up to 100 000 (`MAX_QUEUE`), a snapshot `seq` below `u64::MAX`. A value past
+a limit is an error, and the mirror then needs a snapshot. Clearing a long queue is therefore
+several `QueueRemove` changes, each of at most 5 000 ids; a window that renders between them sees
+a shorter queue, never a wrong one. Time math on a position uses saturating arithmetic.
+
+## Rules for the sender and the transport
+
+- A snapshot is cut at a `seq`. The sender holds the changes that happen while it is built and,
+  after `End`, sends only those above that `seq`; the mirror refuses one at or below it as a repeat.
+- `QueueInsert` and `QueueRemove` each build a set of the whole queue (up to 100 000 entries):
+  bounded, but the transport must rate-limit a client (the design says 200 commands a second) and
+  the player's own changes are as often as its commands.
+- `Mirror::current` is never an id outside the queue: `QueueRemove` of the current entry clears it
+  at once, and the `QueueCurrent` that follows sets the successor.
