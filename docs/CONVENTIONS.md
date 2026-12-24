@@ -4,6 +4,15 @@ Everything in this repository follows Chilpa's practices, style and format, and 
 
 Where today's code does not yet follow a rule, [conventions-deviations.md](conventions-deviations.md) lists it with a plan step.
 
+## What the rule covers
+
+- **Features** are fully drop-in crates: behaviour in a core crate `chilpa-<thing>`, the terminal part in a `chilpa-tui-<feature>` crate, with their tests and documentation in the same change.
+- **The terminal display** fits into Chilpa's workspace as an extra program.
+- **Changes to Chilpa's own code** only when nothing else works: small, separate from the feature, and in Chilpa's style.
+- **Data formats** of the library, settings, ratings and plugins are never changed.
+- **Outside the rule:** packaging, COPR and CI of this repository, and the other projects of the same author.
+- **Dependencies** Chilpa does not have (for example converters for Sonos) are allowed with a written reason, a fitting licence, and as an optional part that the feature works without.
+
 ## What applies
 
 **Crate layout.** Core crates are `chilpa-<thing>`, they do not depend on Qt, and they hold shared behavior. A frontend feature is its own `chilpa-qt-<feature>` crate; here the terminal's equivalent is `chilpa-tui-<feature>`. A frontend talks to [`chilpa-api`](https://github.com/vicrodh/chilpa/blob/13cd9b4be0fd343bddad79946e54d919532e84f4/crates/chilpa-api/src/lib.rs) and to nothing else of Chilpa's; it does not reach into the library or the audio engine ([CONTRIBUTING, where the code lives](https://github.com/vicrodh/chilpa/blob/13cd9b4be0fd343bddad79946e54d919532e84f4/CONTRIBUTING.md#where-the-code-lives)). A core crate has `src/lib.rs`, integration tests in `tests/` and fixtures in `tests/fixtures/`; see [`chilpa-cast`](https://github.com/vicrodh/chilpa/tree/13cd9b4be0fd343bddad79946e54d919532e84f4/crates/chilpa-cast). Unit tests may sit in the file under `#[cfg(test)]`. A new crate must also fit the dependency graph in [`tools/lint/arquitectura`](https://github.com/vicrodh/chilpa/blob/13cd9b4be0fd343bddad79946e54d919532e84f4/tools/lint/arquitectura), which lists who may depend on whom and caps a file at 1500 lines.
