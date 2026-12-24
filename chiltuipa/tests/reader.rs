@@ -94,7 +94,7 @@ fn the_end_of_a_list_is_said_every_time_and_the_cursor_goes_to_the_sentence() {
 fn no_page_shows_a_drawing_character() {
     let _turn = turn();
     let mut app = reading();
-    for page in ["go library", "go home", "go settings", "outputs", "plugins", "lyrics", "help"] {
+    for page in ["playlists", "go library", "go home", "go settings", "outputs", "plugins", "lyrics", "help"] {
         command(&mut app, page);
         let (screen, _, _) = look(&mut app);
         let drawn: Vec<char> = screen.chars().filter(|c| matches!(c, '\u{2190}'..='\u{21ff}' | '\u{2500}'..='\u{25ff}' | '\u{2800}'..='\u{28ff}' | '♥' | '★')).collect();

@@ -19,7 +19,8 @@ use unicode_width::UnicodeWidthStr;
 pub fn draw(frame: &mut Frame, app: &App, look: &Look, area: Rect) {
     if let Some((picker, ids)) = &app.picker {
         let rows = picker.rows();
-        let width = area.width.min(60);
+        // The screen reader mode has it over the whole width: a row there is only the row, and starts at the edge.
+        let width = if app.reader.on { area.width } else { area.width.min(60) };
         let height = (u16::try_from(rows.len()).unwrap_or(u16::MAX).saturating_add(3)).clamp(4, area.height.max(4)).min(area.height);
         let at = Rect::new(area.x + (area.width - width) / 2, area.y + (area.height.saturating_sub(height)) / 2, width, height);
         frame.render_widget(Clear, at);

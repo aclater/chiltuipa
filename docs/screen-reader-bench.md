@@ -28,7 +28,7 @@ Two runs show that the checks still see something, and both must fail: `BENCH_RE
 
 ## What it checks
 
-The home page, the album list, an album page, search, the queue and its editing, help, the command line, settings, plugins, themes, the mouse switch, ratings, playing, lyrics, a list of 42 albums in a window of 30 lines, and outputs. For each: the name of the page is spoken; the row under the cursor is spoken after `j`, `k`, Down and Up, and the end of a list is said; the terminal cursor is on that row; an action and an error are spoken as sentences; leaving the page says where one is; no drawing characters or the words a reader says for them; nothing is said when nothing is pressed.
+The home page, the album list, an album page, search, the queue and its editing, help, the command line, settings, plugins, playlists with their picker, themes, the mouse switch, ratings, playing, lyrics, a list of 42 albums in a window of 30 lines, and outputs. For each: the name of the page is spoken; the row under the cursor is spoken after `j`, `k`, Down and Up, and the end of a list is said; the terminal cursor is on that row; an action and an error are spoken as sentences; leaving the page says where one is; no drawing characters or the words a reader says for them; nothing is said when nothing is pressed.
 
 ## How Orca decides what to speak
 
