@@ -1,9 +1,9 @@
 use super::*;
 
-/// A found answer with two timed lines and a Spanish translation of the second.
+/// A found answer with two timed lines and a pretend translation of the second.
 pub const SYNCED: &str = r#"{"status":"found","source":"Local file","revision":"3","can_change_source":true,"notice":"",
 "translation":0,"document":{"schema":1,"timing":"line","lines":[{"start_ms":1000,"text":"First line"},{"start_ms":65000,"text":"Second line"}],
-"layers":[{"kind":"translation","language":"es","lines":[{"line":1,"text":"Segunda linea"}]}]}}"#;
+"layers":[{"kind":"translation","language":"fr","lines":[{"line":1,"text":"Line two"}]}]}}"#;
 
 #[test]
 fn synced_lines_carry_their_times_and_the_sung_one_is_marked() {
@@ -13,7 +13,7 @@ fn synced_lines_carry_their_times_and_the_sung_one_is_marked() {
     let keys: Vec<&str> = out.rows.iter().map(|(k, _)| k.as_str()).collect();
     assert_eq!(&keys[2..], ["00:01", "> 01:05", "->"]);
     assert_eq!(out.focus, 3);
-    assert_eq!(out.rows[4].1, "Segunda linea");
+    assert_eq!(out.rows[4].1, "Line two");
 }
 
 #[test]
