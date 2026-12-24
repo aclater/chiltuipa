@@ -215,7 +215,6 @@ impl App {
         self.folders_read(dir, cursor);
         true
     }
-    }
 }
 
 impl App {
