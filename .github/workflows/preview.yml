@@ -63,16 +63,17 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
           persist-credentials: false
+          fetch-depth: 0
       - id: v
         env:
           EVENT: ${{ github.event_name }}
-          RUN_NUMBER: ${{ github.run_number }}
           CI_DONE: ${{ github.event.workflow_run.updated_at }}
         run: |
           set -eu
           sha=$(git rev-parse HEAD)
           short=$(git rev-parse --short=8 HEAD)
-          snapshot="$(date -u +%Y%m%d).$RUN_NUMBER.g$short"
+          # Commit date and commit count, not the run number: the same commit gets the same version everywhere.
+          snapshot="$(TZ=UTC git log -1 --format=%cd --date=format:%Y%m%d).$(git rev-list --count HEAD).g$short"
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' chiltuipa/Cargo.toml | head -1)
           test -n "$version"
           publish=true
