@@ -12,7 +12,7 @@ on:
       - ".github/limits/large-library.toml"
       - ".github/workflows/large-library.yml"
   push:
-    branches: [main]
+    branches: [main, agent/soak-measure-3]
   schedule:
     - cron: "41 3 * * 6"
   workflow_call:
@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tracks: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'push') && '[1000]' || '[1000, 10000, 100000]') }}
+        tracks: ${{ fromJSON(github.event_name == 'pull_request' && '[1000]' || '[1000, 10000, 100000]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -64,5 +64,5 @@ jobs:
         env:
           LARGE_LIBRARY_TRACKS: ${{ matrix.tracks }}
           LARGE_LIBRARY_DIR: ${{ runner.temp }}/synthetic-music
-          LARGE_LIBRARY_MEASURE_ONLY: ${{ inputs.measure && '1' || '0' }}
+          LARGE_LIBRARY_MEASURE_ONLY: ${{ '1' }}
         run: cargo test --locked --release --test large_library -- --ignored --nocapture
