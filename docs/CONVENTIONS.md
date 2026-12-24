@@ -53,6 +53,8 @@ This repository's `ci.yml` already runs clippy, rustdoc, the tests on x86-64, th
 
 Item 2 exists; item 1 is its `tools/lint/fast` step. They run on `pull_request` (never `pull_request_target`), check out with `persist-credentials: false`, hold no secrets and have `contents: read` only, so that code from a pull request cannot reach credentials.
 
+The lock hunks of the patches are generated, not written: `patches/0002-lock.patch` is Chilpa's `Cargo.lock` at the pin plus the packages our crates add. After a change to any `Cargo.toml` of ours run `.github/scripts/drop-in-lock.sh --write` and commit the result; the drop-in workflow runs `--check` and fails with that instruction when the file is stale.
+
 ## How a reviewer checks
 
 Read the diff against this page and the pinned files above. For each PR: the crate is in the right place and depends only on what the graph allows; no new dependency without a reason and a Chilpa-matching version; every user-visible string goes through `t()`/`tf()` and the catalogs are complete; no shielded path; the commits have no model attribution and use the subject style; the PR body has Change, Validation, Resource cost and the model lines; the drop-in job is green. A reviewer who finds a rule here that Chilpa does not hold at the pin fixes this page first.
