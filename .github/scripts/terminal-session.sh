@@ -38,7 +38,8 @@ printf '%s\n' "$reply" | cat -v > da.txt
 echo $? > probe.status
 stty -g > termios.probe
 stty -a > stty.probe
-"$bin" --output file:capture --log "$work/log"
+# The program's own process id is written down, so that the end by signal is sent to it and to nothing by name.
+sh -c 'echo $$ > pid; exec "$0" --output file:capture --log "$1"' "$bin" "$work/log"
 echo $? > status
 stty -g > termios.after
 stty -a > stty.after
@@ -103,8 +104,9 @@ if wait_for "grep -q 'first frame after' '$work/log' 2> /dev/null" 90; then
     fi
     if [ -n "${NO_KEYS:-}" ]; then
         # No keys to type from outside a Wayland compositor: the same end as a closed terminal.
-        pkill -TERM -f "$bin --output" || true
+        kill -TERM "$(cat "$work/pid")" || true
     else
+        # xdotool needs the X display: this script runs under xvfb-run only (see terminals.yml).
         window=$(xdotool search --sync --onlyvisible --class "$class" | head -n 1)
         xdotool windowfocus --sync "$window" || true
         xdotool key --clearmodifiers ctrl+q
