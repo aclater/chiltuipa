@@ -38,7 +38,7 @@ On other systems, download the file of your system from the [latest release](htt
 | Flatpak (any distribution) | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.2.0.x86_64.flatpak` |
 | Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.2.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
 
-If you have one of the an earlier version (0.1.N), the update replaces it: `sudo dnf update` or the same `install` command.
+If you have an earlier version (0.1.N), the update replaces it: `sudo dnf update` or the same `install` command.
 
 The package is called `chiltuipa` and the program `chiltuipa`. It owns no file of the Chilpa packages and does not conflict with them.
 

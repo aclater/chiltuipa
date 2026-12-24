@@ -2,7 +2,7 @@
 
 What a release is, and how it is made. Where a step has no workflow yet, it says so: today the
 packages are built and proved by hand with `packaging/build.sh` and the proof scripts, and
-published as GitHub prereleases. Everything marked planned is not done by anything.
+published as GitHub releases (release candidates as pre-releases). Everything marked planned is not done by anything.
 
 ## Version numbers
 
@@ -19,10 +19,10 @@ environment; the workflows that build previews and releases will read the same f
 script (`packaging/proof/version-test.sh`, run by the job `workflow lint` of `ci.yml`) checks the
 count, the refusal of a shallow clone, the override from the environment and the file names.
 
-A release is the build of the commit that is tagged `v0.1.N` (an annotated tag on a green commit of
-main that all packages were built from); `.copr/srpm.sh` refuses a tag whose number is not the commit
-count of the tagged commit, so the COPR rpm and the release page cannot differ. The release page is
-called "Chiltuipa 0.1.N" and says which demo or release it is. Later releases are `0.2.0` and so on (see Release tags below):
+A release is the build of the commit that is tagged `v0.M.0` (an annotated tag on a green commit of
+main that all packages were built from), so the COPR rpm and the release page have the same version.
+(The older tags `v0.1.N` are checked by `.copr/srpm.sh`: the number must be the commit count of the tagged commit.) The release page is
+called "Chiltuipa 0.M.0" (see Release tags below):
 the tag decides the base and `0.2.N` sorts above every
 `0.1.N`.
 
@@ -32,10 +32,10 @@ main, so a fix for a release is a new build of main, never of a branch.
 
 The order is proved with the package managers themselves (`packaging/prove-versions.sh`): in Fedora
 `0.1.0-2` < `0.1.0^20261224.150.gfa78d967-1` (the first COPR builds) < `0.1.171-1` < `0.1.200-1` < `0.2.0-1`, the same
-without the caret in Debian and Ubuntu, and a real `dnf upgrade` from the demo 3 package and from a
+without the caret in Debian and Ubuntu, and a real `dnf upgrade` from the earliest installed package and from a
 COPR build to the new one. Because the number is made from the commit that is tagged, files of the
 repository cannot contain it: after a release, the README links, the CHANGELOG heading and the
-roadmap's "since demo N" are changed to the number in a follow-up change.
+roadmap's "since" lines are changed to the number in a follow-up change.
 
 ## Release tags
 
@@ -56,14 +56,13 @@ The tag must be an ancestor of main: tags on a squash-merged release branch are 
 ## Steps
 
 1. **Content.** Everything for the release is merged and main is green. The README and the roadmap
-   say "demo N" or "Unreleased" until the number is known. `changelog.sh check` passes (see
+   say "Unreleased" until the number is known. `changelog.sh check` passes (see
    [Changelog fragments](#changelog-fragments)).
 2. **Build.** Packages are built from exactly the commit that will be tagged, with
    `packaging/build.sh` (rpm, deb with the plain archive, Flatpak), and proved on fresh systems.
    (planned: a tag workflow does this; a release candidate `-rc.N` tag and the rule that the final
    tag is the same commit as its candidate belong to it.)
-3. **Tag.** The annotated tag (`v0.2.0-rcN`, then `v0.2.0`; for a demo `v0.1.N`, N from `packaging/version.sh`) on that commit; GitHub prerelease
-   for a demo.
+3. **Tag.** The annotated tag (`v0.2.0-rcN`, then `v0.2.0`) on that commit; a candidate is a GitHub pre-release, the final release is marked Latest.
 4. **Publish.** The packages, the archive and `SHA256SUMS` go on the GitHub release. `SHA256SUMS` is
    written by hand over all four files until `build.sh` includes the archive.
 
