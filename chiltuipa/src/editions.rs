@@ -8,7 +8,9 @@
 //! runs, 1 to n, for every copy. Parts that share no track with another are
 //! the discs of a set and join the copy whose folder name they resemble; the
 //! same song twice in one folder and format (a disc image beside its files) is
-//! one copy. A box set or a bonus track in another format stays as it is.
+//! one copy. Two different rips in one folder and format cannot be told apart
+//! (nothing says which song is whose) and stay one record. A box set or a bonus
+//! track in another format stays as it is.
 
 use chilpa_api::TrackRow;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -57,17 +59,18 @@ pub fn split(songs: &[Song]) -> Vec<Vec<usize>> {
     let whole = || vec![(0..songs.len()).collect::<Vec<usize>>()];
     // A part is the songs of one folder in one format, and of one copy: the
     // same song twice in it with the same title and length (a disc image beside
-    // the files made from it) is one copy, a different song at the same place
-    // (two rips in one folder) starts the next part. Where a place is free in
-    // more than one part, the song goes to the part of the song before it, so
-    // that A1 B1 B2 A2 gives A1 A2 and B1 B2. A record in more than 64 parts is
-    // returned whole: it is not a record, and it keeps the work small.
+    // the files made from it) is one copy. A different song at the same place
+    // (two rips in one folder and format) cannot be assigned to either rip: the
+    // files carry nothing that says which song belongs to which, and a guess by
+    // arrival order mixes them. The record is then returned whole, which plays
+    // songs twice but never plays a song of one copy inside another. A record in
+    // more than 64 parts is returned whole too: it is not a record, and it keeps
+    // the work small.
     type Key<'a> = (&'a str, &'a str, usize);
     type Seen<'a> = HashMap<(u16, u16), (&'a str, u64)>;
     let mut parts: Vec<(Key, Vec<usize>)> = Vec::new();
     let mut seen: Vec<Seen> = Vec::new();
     let mut index: HashMap<(&str, &str), Vec<usize>> = HashMap::new();
-    let mut last: Option<usize> = None;
     for (at, song) in songs.iter().enumerate() {
         let group = index.entry((song.folder.as_str(), song.format.as_str())).or_default();
         let place = (song.disc, song.number);
@@ -76,18 +79,17 @@ pub fn split(songs: &[Song]) -> Vec<Vec<usize>> {
             // A song without a number has no place: it fits anywhere.
             Some(&(title, ms)) => song.number == 0 || (title.eq_ignore_ascii_case(&song.title) && ms.abs_diff(song.ms) <= 2000),
         };
-        let found = last.filter(|p| group.contains(p) && same(&seen[*p], song)).or_else(|| group.iter().copied().find(|&p| same(&seen[p], song)));
+        let found = group.iter().copied().find(|&p| same(&seen[p], song));
         let p = match found {
             Some(p) => p,
-            None if parts.len() >= 64 => return whole(),
+            None if !group.is_empty() || parts.len() >= 64 => return whole(),
             None => {
-                parts.push(((song.folder.as_str(), song.format.as_str(), group.len()), Vec::new()));
+                parts.push(((song.folder.as_str(), song.format.as_str(), 0), Vec::new()));
                 seen.push(HashMap::new());
                 group.push(parts.len() - 1);
                 parts.len() - 1
             }
         };
-        last = Some(p);
         parts[p].1.push(at);
         seen[p].entry(place).or_insert((song.title.as_str(), song.ms));
     }
@@ -226,22 +228,6 @@ mod tests {
     }
 
     #[test]
-    fn two_copies_in_one_folder_arriving_as_a1_b1_b2_a2_are_not_mixed() {
-        let song_at = |n: u16, extra: u64| { let mut s = song("Elephant", "FLAC 16-44.1", 16, n, 1, &format!("Song {n}")); s.ms += extra; s };
-        let order = [song_at(1, 0), song_at(1, 40_000), song_at(2, 40_000), song_at(2, 0), song_at(3, 0), song_at(3, 40_000)];
-        // a: songs 1, 2, 3 with their own lengths; b: 40 s longer each. Arrival: A1 B1 B2 A2 A3 B3.
-        let parts = split(&{ let mut rows = order.to_vec(); rows.extend((4..=6).flat_map(|n| [song_at(n, 0), song_at(n, 40_000)])); rows });
-        assert_eq!(parts.len(), 2, "{parts:?}");
-        for part in &parts {
-            let extras: std::collections::HashSet<bool> = part.iter().map(|&i| i < 6 && [0, 3, 4].contains(&i)).collect();
-            assert_eq!(part.len(), 6, "{part:?} {extras:?}");
-        }
-        let mut firsts: Vec<Vec<usize>> = parts.iter().map(|p| { let mut v: Vec<usize> = p.iter().copied().filter(|&i| i < 6).collect(); v.sort(); v }).collect();
-        firsts.sort();
-        assert_eq!(firsts, vec![vec![0, 3, 4], vec![1, 2, 5]]);
-    }
-
-    #[test]
     fn a_name_that_shares_one_letter_is_not_alike() {
         assert_eq!(resemblance("Extra", "Elephant"), 0);
         assert_eq!(resemblance("Elephant HD", "Elephant CD"), 9);
@@ -259,13 +245,21 @@ mod tests {
     }
 
     #[test]
-    fn two_copies_of_one_format_in_one_folder_come_apart_when_their_songs_differ_in_length() {
-        let first = album(14, "FLAC 16-44.1", 16);
-        let mut second = album(14, "FLAC 16-44.1", 16);
-        second.iter_mut().for_each(|s| s.ms += 40_000);
-        let parts = split(&alternate(first, second));
-        assert_eq!(parts.len(), 2, "{parts:?}");
-        assert!(parts.iter().all(|p| p.len() == 14));
+    fn two_rips_in_one_folder_and_format_are_not_told_apart_in_any_order() {
+        // B is 40 s longer at every place. Nothing says which song of place 2 is A's:
+        // whatever the order, the record stays whole and no song is put in the wrong copy.
+        let song_at = |n: u16, extra: u64| { let mut s = song("Elephant", "FLAC 16-44.1", 16, n, 1, &format!("Song {n}")); s.ms += extra; s };
+        let (a, b): (Vec<Song>, Vec<Song>) = ((1..=6).map(|n| song_at(n, 0)).collect(), (1..=6).map(|n| song_at(n, 40_000)).collect());
+        let all: Vec<usize> = (0..12).collect();
+        let sorted = alternate(a.clone(), b.clone());
+        let mut swapped = sorted.clone();
+        swapped.swap(2, 3);
+        let mut shuffled = sorted.clone();
+        shuffled.reverse();
+        shuffled.swap(1, 6);
+        for rows in [sorted, swapped, shuffled] {
+            assert_eq!(split(&rows), vec![all.clone()]);
+        }
     }
 
     #[test]
