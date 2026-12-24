@@ -59,7 +59,7 @@ fn move_remove_play_next_and_undo_keep_the_cursor_on_the_row() {
     assert_eq!(titles(&mut app), ["Dew", "Gate", "Lark"]);
     // Play next: Lark goes right after the playing song.
     key(&mut app, KeyCode::Down, KeyModifiers::NONE);
-    key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
+    key(&mut app, KeyCode::Char('t'), KeyModifiers::NONE);
     assert_eq!(titles(&mut app), ["Dew", "Lark", "Gate"]);
     key(&mut app, KeyCode::Char('u'), KeyModifiers::NONE);
     assert_eq!(titles(&mut app), ["Dew", "Gate", "Lark"]);
