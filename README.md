@@ -94,6 +94,15 @@ The rpm and deb version uses Chilpa's own profile, so it shares the library, the
 
 Settings, playlists, folders, genres, ratings and translations are not there. It plays, searches, queues and shows covers; it is not a replacement for Chilpa.
 
+## Made for everybody
+
+Chiltuipa is being built to meet Section 508 (WCAG 2.1 AA) and to work with a screen reader, as part of every feature and not as an extra at the end.
+
+- **Today:** everything works from the keyboard alone, in three sets of keys, and without any colour (`NO_COLOR`), which a test checks.
+- **In progress ([#26](https://github.com/aclater/chiltuipa/issues/26)):** a plain mode in one column, a cursor a screen reader can follow, and tests in which a real screen reader, Orca, reads the program and its words are checked.
+
+It has not been tried with a screen reader yet. Do you use one? [Tell us](https://github.com/aclater/chiltuipa/issues/26) what gets in your way.
+
 ## Built the way Chilpa is built
 
 Chiltuipa is developed by Chilpa's own rules for structure, style, tests and texts. **The rule is that whatever is added drops into Chilpa as it is:** what a feature does lives in a crate of its own without any terminal code, uses the same dependencies, and reaches the engine only through `chilpa-api`; the terminal part stays separate.
