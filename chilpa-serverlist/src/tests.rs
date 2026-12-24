@@ -81,6 +81,7 @@ fn the_list_asks_for_sync_turn_off_and_removal_of_the_row_under_the_cursor() {
     m.input(Input::Down);
     assert_eq!(m.at, 1);
     assert_eq!(m.input(Input::Char('s')), Request::Sync(2));
+    assert_eq!(m.notice, "");
     assert_eq!(m.input(Input::Char('d')), Request::Enable(2, false));
     assert_eq!(m.input(Input::Char('x')), Request::AskRemoval(2));
     m.input(Input::Up);
@@ -88,6 +89,16 @@ fn the_list_asks_for_sync_turn_off_and_removal_of_the_row_under_the_cursor() {
     assert_eq!(m.at, 0);
     assert_eq!(m.input(Input::Esc), Request::Close);
     assert_eq!(m.input(Input::Char('q')), Request::Close);
+}
+
+#[test]
+fn a_server_that_is_off_is_not_asked_to_sync_and_the_page_says_why() {
+    let mut off = server(4, "Away");
+    off.enabled = false;
+    let mut m = Model::new(&[off]);
+    assert_eq!(m.input(Input::Char('s')), Request::Nothing);
+    assert_eq!(m.notice, "\"Away\" is off. Turn it on with d to sync it.");
+    assert_eq!(m.input(Input::Char('d')), Request::Enable(4, true));
 }
 
 #[test]

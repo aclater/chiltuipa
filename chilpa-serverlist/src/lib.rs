@@ -378,7 +378,14 @@ impl Model {
             Input::Up | Input::Char('k') => self.at = self.at.saturating_sub(1),
             Input::Down | Input::Char('j') => self.at = (self.at + 1).min(last),
             Input::Char('a') => self.mode = Some(Mode::Kind),
-            Input::Char('s') => return id.map_or(Request::Nothing, |(id, _)| Request::Sync(id)),
+            Input::Char('s') => match id {
+                Some((_, false)) => {
+                    self.notice = t_args("\"{}\" is off. Turn it on with d to sync it.", &[&self.current().map(|r| r.name.clone()).unwrap_or_default()]);
+                    return Request::Nothing;
+                }
+                Some((id, true)) => return Request::Sync(id),
+                None => return Request::Nothing,
+            },
             Input::Char('d') => return id.map_or(Request::Nothing, |(id, on)| Request::Enable(id, !on)),
             Input::Char('x') => return id.map_or(Request::Nothing, |(id, _)| Request::AskRemoval(id)),
             Input::Esc | Input::Char('q') => return Request::Close,

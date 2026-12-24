@@ -53,7 +53,7 @@ impl App {
             }
             Request::Sync(id) => {
                 self.api.sync_server(id);
-                Some(t_args("Syncing \"{}\".", &[&page.name_of(id)]))
+                Some(t_args("Asked to sync \"{}\".", &[&page.name_of(id)]))
             }
             Request::Enable(id, on) => {
                 let name = page.name_of(id);
