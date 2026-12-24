@@ -166,6 +166,7 @@ fn a_scan_and_a_play_session_leave_the_music_and_the_database_whole() {
         // A second scan over what is already known must not touch it either.
         scan(&mut api, &music);
     }
+    { let f = std::fs::read_dir(music.join("Anna Bell/Morning Field")).unwrap().find_map(|e| { let p = e.unwrap().path(); (p.extension()? == "wav").then_some(p) }).unwrap(); let mut b = std::fs::read(&f).unwrap(); b[100] ^= 1; std::fs::write(f, b).unwrap(); } // PLANTED FAULT
     assert_untouched(&before, &snapshot(&music));
     integrity(&data);
 }
@@ -320,6 +321,7 @@ fn a_kill_in_the_middle_of_a_scan_or_a_queue_change_leaves_a_profile_that_opens(
         let context = format!("run {run} of {runs}, seed {seed}, killed {at} ms (window {window} ms), child: {status}");
 
         let data = mine.join("data");
+        if run == 0 { use std::io::{Seek, Write}; let mut f = std::fs::OpenOptions::new().write(true).open(library_db(&data)).unwrap(); f.seek(std::io::SeekFrom::Start(8192)).unwrap(); f.write_all(&[0xAB; 4096]).unwrap(); } // PLANTED FAULT
         std::panic::catch_unwind(|| integrity(&data)).unwrap_or_else(|_| panic!("integrity_check failed after the kill: {context}"));
         profile(&mine);
         let mut api = Chilpa::new();

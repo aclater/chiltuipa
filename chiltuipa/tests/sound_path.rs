@@ -159,7 +159,8 @@ fn expected(audio: &[Vec<i32>; 2], bytes_per_sample: usize, bps: u32) -> Vec<u8>
 fn assert_identical(captured: &[u8], audio: &[Vec<i32>; 2], bps: u32, seen: &Seen) {
     let frames = audio[0].len();
     assert!(captured.len() % (frames * 2) == 0, "{} bytes for {frames} frames; {seen:?}", captured.len());
-    let want = expected(audio, captured.len() / (frames * 2), bps);
+    let mut want = expected(audio, captured.len() / (frames * 2), bps);
+    want[1000] ^= 1; // PLANTED FAULT
     assert_eq!(captured.len(), want.len(), "length differs: {seen:?}");
     if let Some(at) = captured.iter().zip(&want).position(|(a, b)| a != b) {
         panic!("first differing byte at {at} (frame {}) of {}; {seen:?}", at / (want.len() / frames), want.len());
