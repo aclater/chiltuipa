@@ -124,22 +124,10 @@ impl App {
     }
 
     pub(super) fn fill(&mut self, visit: u64, rows: Rows) {
-        // One entry for each record, however many folders hold it.
-        let rows = match rows {
-            Rows::Albums(ids) if ids.len() > 1 => {
-                // In chunks, as the library asks for a few hundred at a time.
-                let albums = crate::copies::read_in_chunks(&ids, |chunk| self.api.albums_by_ids(chunk));
-                let (kept, counts) = crate::copies::join_ids(&ids, &albums);
-                // What this read says replaces what an earlier one said of these ids.
-                let these: std::collections::HashSet<i64> = ids.iter().copied().collect();
-                self.joined.retain(|id, _| !these.contains(id));
-                self.joined.extend(counts);
-                Rows::Albums(kept)
-            }
-            other => other,
-        };
+        let (rows, various) = self.join_rows(rows);
         let Some(page) = self.pages.get_mut(&visit) else { return };
         page.rows = rows;
+        page.various = various;
         page.albums.clear();
         page.tracks.clear();
         page.cursor = page.cursor.min(page.rows.len().saturating_sub(1));
@@ -149,6 +137,7 @@ impl App {
     /// The library changed underneath: every page is read again, in place.
     pub(super) fn reload(&mut self) {
         self.every_album = None;
+        self.torn = None;
         self.marks = None;
         let active = self.tabs.visit();
         self.pages.retain(|visit, _| *visit == active);
@@ -177,7 +166,10 @@ impl App {
                 }
                 let id = ids.get(at)?;
                 let mut album = page.albums[&slot].iter().find(|album| album.id == *id).cloned()?;
-                if let Some(rows) = self.joined.get(id) {
+                if let Some(songs) = page.various.get(id) {
+                    album.artist = crate::torn::VARIOUS_ARTISTS.to_string();
+                    album.track_count = *songs;
+                } else if let Some(rows) = self.joined.get(id) {
                     // Said on the row: the page shows each of them.
                     album.artist = crate::copies::with_count(&album.artist, *rows);
                 }
@@ -222,9 +214,7 @@ impl App {
     }
 
     pub fn favorite(&mut self, id: i64) -> bool {
-        if self.marks.is_none() {
-            self.marks = self.api.marks();
-        }
+        self.marks_now();
         self.marks.as_ref().is_some_and(|marks| marks.favorite("track", &id.to_string()))
     }
 

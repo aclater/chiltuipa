@@ -1,14 +1,16 @@
 # Which files of `chiltuipa/src/app/` each lane may touch
 
-`app.rs` is split into `app/` (the largest file is 252 lines; `mod.rs` 168). After the split, features go into the file of their seam, so lanes stop editing the same lines. New behaviour of any size goes into a new file or crate with a one-line registration here; no file may pass 1500 lines.
+`app.rs` is split into `app/` (the largest file is 250 lines; `mod.rs` 172). After the split, features go into the file of their seam, so lanes stop editing the same lines. New behaviour of any size goes into a new file or crate with a one-line registration here; no file may pass 1500 lines.
 
 | File | What it holds | Lane |
 |---|---|---|
 | `mod.rs` | constants, `App`, `new`, `route`; registration of modules only | nobody adds code here |
 | `state.rs` | the data of the window (no I/O): `Rows`, `Item`, `Page`, `CommandLine`, `Menu`, `Sheet`, `Playing`, `Verdict` | lane 1 (player and window), other lanes by PR to lane 1 |
+| `compilations.rs` | one entry for a compilation a server tore apart: the groups, the list and search join, the songs of the entry | lane 2 (interface) |
 | `pages.rs`, `screens/*.rs` | which page is open, how rows are read, a record page, a search page | lane 2 (interface) |
 | `lists.rs` | list steps, opening a row, the track menu | lane 2 |
 | `help.rs`, `focus.rs` | hints, keys sheet, terminal cursor and later announcements | lane 2 (accessibility) |
+| `rating.rs` | the stars and the heart of the track the listener is on: number keys, the notice, the marks in lists and beside the transport | lane 2 |
 | `command.rs` | the command line | lane 2 |
 | `input.rs` | key handling | lane 2 (mouse, key changes) |
 | `mouse.rs` | mouse reporting on and off, what a click and the wheel do to the window (the meaning is in `chilpa-mouse`) | lane 2 |
