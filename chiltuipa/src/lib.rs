@@ -11,6 +11,7 @@ pub mod cells;
 pub mod config;
 pub mod editions;
 pub mod keys;
+pub mod media;
 pub mod log;
 pub mod scale;
 pub mod term;

@@ -187,6 +187,8 @@ pub struct App {
     volume_seen: u64,
     outputs_seen: u64,
     scan_seen: u64,
+    /// The desktop's media controls, once main has started them.
+    pub media: Option<crate::media::Media>,
 }
 
 fn route(screen: Screen, id: i64, key: &str) -> Route {
@@ -248,6 +250,7 @@ impl App {
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,
             scan_seen: u64::MAX,
+            media: None,
         };
         app.load();
         app.tick();
@@ -598,6 +601,7 @@ impl App {
             changed = true;
         }
         changed |= self.gallery.collect();
+        self.sync_media();
         changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone())
     }
 

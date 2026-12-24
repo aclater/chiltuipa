@@ -116,7 +116,10 @@ fn main() {
         chilpa_api::startup_chain::mark_healthy();
         return;
     }
-    api.start_services();
+    // Not start_services: it also starts Chilpa's own media controls, which call themselves Chilpa.
+    api.start_plugins();
+    api.start_scrobbling();
+    api.start_servers();
     if let Some(output) = &options.output {
         api.use_output(output, false);
     }
@@ -144,6 +147,7 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
     }
     let mut screen = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(stdout()))?;
     let mut app = App::new(api, terminal, every_key);
+    app.media = chiltuipa::media::start();
     let mut drawn = Vec::new();
     let mut draw = true;
     let mut first = true;
