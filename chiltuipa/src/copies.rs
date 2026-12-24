@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 
 /// What names a record: its artist and title, in lower case, with punctuation as
 /// a space. A bracket is dropped only when it says what edition or copy this is
-/// ("[24-96]", "(Deluxe Edition)", "[SACD]"); "(Disc 2)", "(1)" and "(Live)" are
+/// (`[24-96]`, "(Deluxe Edition)", `[SACD]`); "(Disc 2)", "(1)" and "(Live)" are
 /// part of the name. Empty when either is empty: such a record is never joined.
 pub fn key(artist: &str, title: &str) -> String {
     const EDITION: [&str; 22] = [
