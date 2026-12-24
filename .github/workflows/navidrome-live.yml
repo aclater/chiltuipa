@@ -1,0 +1,50 @@
+# chiltuipa against a real Navidrome: the public image, pinned by digest, with generated songs
+# and an account made on the spot (chiltuipa/tests/navidrome_live.rs). Runs when the server
+# reach code or the test changes, every night (a new Navidrome shows up in the digest bump, not
+# here) and by hand. No secrets, nothing of anyone's music.
+name: navidrome-live
+
+on:
+  pull_request:
+    paths:
+      - "chiltuipa/src/reach.rs"
+      - "chiltuipa/src/torn.rs"
+      - "chiltuipa/src/app/**"
+      - "chilpa-copies/**"
+      - "chiltuipa/tests/navidrome_live.rs"
+      - "chiltuipa/tests/common/**"
+      - ".github/workflows/navidrome-live.yml"
+  schedule:
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_STABLE: 1.100.0
+
+jobs:
+  live:
+    name: navidrome in a container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: navidrome-live
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: podman --version
+      - run: cargo test --locked -p chiltuipa --test navidrome_live -- --ignored --nocapture
+        env:
+          CHILTUIPA_NAVIDROME: "1"
