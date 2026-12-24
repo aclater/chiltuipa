@@ -1,0 +1,5 @@
+[
+ {"number":3,"title":"fix(queue): keep the order","body":"Fixes it.\n\n## How to try\n\nPress `q` twice.\nThe order stays.\n\n## Tests\n\nnone","url":"https://example.invalid/3","mergedAt":"2026-12-24T10:00:00Z"},
+ {"number":4,"title":"docs: guide","body":"No section here.","url":"https://example.invalid/4","mergedAt":"2026-12-24T11:00:00Z"},
+ {"number":5,"title":"ci: x","body":null,"url":"https://example.invalid/5","mergedAt":"2026-12-24T09:00:00Z"}
+]

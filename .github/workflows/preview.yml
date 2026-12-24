@@ -1,0 +1,451 @@
+# The preview: after every merge to main whose checks are green, the packages of
+# that commit are built, proved in fresh containers and put under fixed names on
+# the one rolling prerelease "preview". Red main, no preview. Publishing is the
+# last job and swaps all files in one step (.github/scripts/preview-publish.sh).
+name: preview
+
+on:
+  # Safe here: it only starts after ci passed on a push to main, runs the code of
+  # that commit of this repository and takes nothing from a pull request.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  # A change to this workflow, its scripts or the packaging runs the whole build
+  # and the proofs, and publishes nothing.
+  pull_request:
+    paths:
+      - .github/workflows/preview.yml
+      - .github/scripts/**
+      - packaging/**
+
+# One build at a time, in order; a waiting one is replaced by a newer one.
+concurrency:
+  group: preview
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  PREVIEW_TAG: preview
+  RELEASE: "1"
+  # The runners have 4 cores and 16 GB.
+  JOBS: "4"
+  CPUS: "4"
+  MEMORY: 14g
+  SINCE_TAG: v0.1.0-demo.3
+
+jobs:
+  setup:
+    name: version and gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Only a push to main whose checks passed; not a run of ci for a pull request
+    # from a branch that happens to be called main.
+    if: >-
+      github.event_name != 'workflow_run' || (
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.v.outputs.sha }}
+      short: ${{ steps.v.outputs.short }}
+      snapshot: ${{ steps.v.outputs.snapshot }}
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      publish: ${{ steps.v.outputs.publish }}
+      commit_date: ${{ steps.v.outputs.commit_date }}
+      ci_done: ${{ steps.v.outputs.ci_done }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - id: v
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+          CI_DONE: ${{ github.event.workflow_run.updated_at }}
+        run: |
+          set -eu
+          sha=$(git rev-parse HEAD)
+          short=$(git rev-parse --short=8 HEAD)
+          snapshot="$(date -u +%Y%m%d).$RUN_NUMBER.g$short"
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' chiltuipa/Cargo.toml | head -1)
+          test -n "$version"
+          if [ "$EVENT" = workflow_run ]; then publish=true; else publish=false; fi
+          {
+            echo "sha=$sha"
+            echo "short=$short"
+            echo "snapshot=$snapshot"
+            echo "version=$version"
+            echo "tag=$PREVIEW_TAG"
+            echo "publish=$publish"
+            echo "commit_date=$(git log -1 --format=%cI)"
+            echo "ci_done=$CI_DONE"
+          } >> "$GITHUB_OUTPUT"
+          echo "preview $version^$snapshot of $sha, publish=$publish"
+
+  rpm:
+    name: build rpm (Fedora 45)
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.setup.outputs.version }}
+      SNAPSHOT: ${{ needs.setup.outputs.snapshot }}
+      CHILTUIPA_COMMIT: ${{ needs.setup.outputs.short }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ needs.setup.outputs.sha }}
+          persist-credentials: false
+      - name: restore cargo and target caches
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            build/cargo
+            build/target-rpm
+          key: preview-rpm-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+          restore-keys: preview-rpm-
+      - name: restore the builder image
+        id: image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: build/images
+          key: preview-image-builder-${{ hashFiles('packaging/containers/builder.Containerfile') }}
+      - run: if [ -f build/images/builder.tar ]; then podman load -i build/images/builder.tar; fi
+      - run: .github/scripts/prepare-chilpa.sh build
+      - name: build the rpm
+        run: packaging/build.sh rpm
+      - name: versions sort
+        run: .github/scripts/prove-versions.sh chiltuipa-builder "$VERSION" "$RELEASE" "$SNAPSHOT" | tee "$RUNNER_TEMP/versions.txt"
+      - name: fixed file name
+        run: |
+          set -eu
+          . packaging/version.sh
+          mv "build/out/$RPM_FILE" build/out/chiltuipa-x86_64.rpm
+          ls -l build/out
+      - name: save the builder image
+        if: steps.image.outputs.cache-hit != 'true' && github.event_name == 'workflow_run'
+        run: mkdir -p build/images && podman save -o build/images/builder.tar chiltuipa-builder
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        if: steps.image.outputs.cache-hit != 'true' && github.event_name == 'workflow_run'
+        with:
+          path: build/images
+          key: preview-image-builder-${{ hashFiles('packaging/containers/builder.Containerfile') }}
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        if: steps.cache.outputs.cache-hit != 'true' && github.event_name == 'workflow_run'
+        with:
+          path: |
+            build/cargo
+            build/target-rpm
+          key: preview-rpm-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.1
+        with:
+          name: rpm-out
+          path: |
+            build/out/chiltuipa-x86_64.rpm
+            build/out/licenses
+            build/out/library
+          retention-days: 3
+          if-no-files-found: error
+
+  deb:
+    name: build deb and tar.gz (Ubuntu 24.04)
+    needs: [setup, rpm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.setup.outputs.version }}
+      SNAPSHOT: ${{ needs.setup.outputs.snapshot }}
+      CHILTUIPA_COMMIT: ${{ needs.setup.outputs.short }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ needs.setup.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: rpm-out
+          path: build/out
+      - name: restore cargo and target caches
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            build/cargo
+            build/target-deb
+          key: preview-deb-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+          restore-keys: preview-deb-
+      - name: restore the deb builder image
+        id: image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: build/images
+          key: preview-image-deb-${{ hashFiles('packaging/containers/deb.Containerfile') }}
+      - run: if [ -f build/images/deb.tar ]; then podman load -i build/images/deb.tar; fi
+      - run: .github/scripts/prepare-chilpa.sh build
+      - name: build the deb and the tar.gz
+        run: packaging/build.sh deb
+      - name: fixed file names
+        run: |
+          set -eu
+          . packaging/version.sh
+          mv "build/out/$DEB_FILE" build/out/chiltuipa_amd64.deb
+          mv "build/out/$TAR_FILE" build/out/chiltuipa-x86_64-linux.tar.gz
+          ls -l build/out
+      - name: save the deb builder image
+        if: steps.image.outputs.cache-hit != 'true' && github.event_name == 'workflow_run'
+        run: mkdir -p build/images && podman save -o build/images/deb.tar chiltuipa-deb
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        if: steps.image.outputs.cache-hit != 'true' && github.event_name == 'workflow_run'
+        with:
+          path: build/images
+          key: preview-image-deb-${{ hashFiles('packaging/containers/deb.Containerfile') }}
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        if: steps.cache.outputs.cache-hit != 'true' && github.event_name == 'workflow_run'
+        with:
+          path: |
+            build/cargo
+            build/target-deb
+          key: preview-deb-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.1
+        with:
+          name: deb-out
+          path: |
+            build/out/chiltuipa_amd64.deb
+            build/out/chiltuipa-x86_64-linux.tar.gz
+          retention-days: 3
+          if-no-files-found: error
+
+  prove-rpm:
+    name: proof rpm (fresh Fedora 45)
+    needs: [setup, rpm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ needs.setup.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: rpm-out
+          path: build/out
+      - name: install, play, remove
+        env:
+          RPM_FILE: chiltuipa-x86_64.rpm
+          EXPECT_COMMIT: ${{ needs.setup.outputs.short }}
+        run: packaging/prove.sh rpm registry.fedoraproject.org/fedora:45 | tee proof.log; test "${PIPESTATUS[0]}" = 0
+      - name: result
+        if: always()
+        run: grep -E '^(PASS|FAIL|RESULT)' proof.log >> "$GITHUB_STEP_SUMMARY" || true
+
+  prove:
+    name: proof ${{ matrix.name }} (fresh ${{ matrix.system }})
+    needs: [setup, rpm, deb]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: deb, kind: deb, system: Ubuntu 24.04, image: "docker.io/library/ubuntu:24.04" }
+          - { name: tar.gz, kind: tardeb, system: Ubuntu 24.04, image: "docker.io/library/ubuntu:24.04" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ needs.setup.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: rpm-out
+          path: build/out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: deb-out
+          path: build/out
+      - name: install, play, remove
+        env:
+          DEB_FILE: chiltuipa_amd64.deb
+          TAR_FILE: chiltuipa-x86_64-linux.tar.gz
+          EXPECT_COMMIT: ${{ needs.setup.outputs.short }}
+          KIND: ${{ matrix.kind }}
+          IMAGE: ${{ matrix.image }}
+        run: packaging/prove.sh "$KIND" "$IMAGE" | tee proof.log; test "${PIPESTATUS[0]}" = 0
+      - name: result
+        if: always()
+        run: grep -E '^(PASS|FAIL|RESULT)' proof.log >> "$GITHUB_STEP_SUMMARY" || true
+
+  flatpak:
+    name: build and prove Flatpak
+    needs: [setup, rpm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.setup.outputs.version }}
+      SNAPSHOT: ${{ needs.setup.outputs.snapshot }}
+      CHILTUIPA_COMMIT: ${{ needs.setup.outputs.short }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ needs.setup.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: rpm-out
+          path: build/out
+      - run: .github/scripts/prepare-chilpa.sh build
+      - run: packaging/build.sh flatpak
+      - name: fixed file name
+        run: |
+          set -eu
+          . packaging/version.sh
+          mv "build/out/$FLATPAK_FILE" build/out/chiltuipa-x86_64.flatpak
+      - name: install, play, remove
+        env:
+          FLATPAK_FILE: chiltuipa-x86_64.flatpak
+        run: |
+          sudo apt-get install -y -qq tmux
+          packaging/prove-flatpak.sh | tee proof.log
+          grep -q '^RESULT: PASS' proof.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.1
+        with:
+          name: flatpak-out
+          path: build/out/chiltuipa-x86_64.flatpak
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    name: publish preview
+    if: needs.setup.outputs.publish == 'true'
+    needs: [setup, rpm, deb, prove-rpm, prove]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # the release, its files and its tag
+      id-token: write # the signature of the provenance attestation
+      attestations: write # stores the provenance attestation
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ needs.setup.outputs.sha }}
+      TAG: ${{ needs.setup.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ needs.setup.outputs.sha }}
+          persist-credentials: false
+      - name: this build is not older than the preview that is up
+        id: guard
+        run: |
+          set -eu
+          up=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .body 2>/dev/null | sed -n 's/^<!-- commit: \(.*\) -->.*$/\1/p' || true)
+          if [ -n "$up" ]; then
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$up...$SHA" --jq .status)
+            echo "preview up: $up; this build is $status"
+            [ "$status" = ahead ] || { echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Not published: a newer or equal build is up." >> "$GITHUB_STEP_SUMMARY"; }
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          name: rpm-out
+          path: dl/rpm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          name: deb-out
+          path: dl/deb
+      - name: files, checksums and text
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          .github/scripts/preview-notes-test.sh
+          mkdir stage
+          cp dl/rpm/chiltuipa-x86_64.rpm dl/deb/chiltuipa_amd64.deb dl/deb/chiltuipa-x86_64-linux.tar.gz stage/
+          (cd stage && sha256sum chiltuipa-x86_64.rpm chiltuipa_amd64.deb chiltuipa-x86_64-linux.tar.gz > SHA256SUMS && cat SHA256SUMS)
+          since=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SINCE_TAG" --jq .commit.committer.date)
+          gh pr list --state merged --base main --limit 100 --json number,title,body,url,mergedAt \
+            --jq "[.[] | select(.mergedAt > \"$since\")]" > prs.json
+          .github/scripts/preview-notes.sh prs.json stage/SHA256SUMS "$SHA" "$GITHUB_RUN_NUMBER" "$SINCE_TAG" "$GITHUB_REPOSITORY" > notes.md
+          cat notes.md
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          subject-path: stage/*
+      - name: swap the release
+        if: steps.guard.outputs.skip != 'true'
+        run: .github/scripts/preview-publish.sh "$TAG" "$SHA" notes.md stage/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.1
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          name: notes-input
+          path: prs.json
+          retention-days: 3
+      - name: time from merge to download
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          COMMIT_DATE: ${{ needs.setup.outputs.commit_date }}
+          CI_DONE: ${{ needs.setup.outputs.ci_done }}
+        run: |
+          set -eu
+          now=$(date +%s)
+          merged=$(date -d "$COMMIT_DATE" +%s)
+          total=$(( now - merged ))
+          line="Merge to download: $(( total / 60 )) min $(( total % 60 )) s (target 15 min: $([ "$total" -le 900 ] && echo met || echo MISSED))"
+          if [ -n "$CI_DONE" ]; then
+            ci=$(date -d "$CI_DONE" +%s)
+            line="$line; merge to checks green $(( (ci - merged) / 60 )) min, checks green to download $(( (now - ci) / 60 )) min $(( (now - ci) % 60 )) s"
+          fi
+          echo "$line"
+          { echo "### Preview $TAG"; echo; echo "$line"; echo; echo "Commit $SHA. The Flatpak bundle is attached when its build is done and does not count here."; } >> "$GITHUB_STEP_SUMMARY"
+
+  attach-flatpak:
+    name: attach the Flatpak bundle
+    if: needs.setup.outputs.publish == 'true'
+    needs: [setup, publish, flatpak]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the release, its files and its tag
+      id-token: write # the signature of the provenance attestation
+      attestations: write # stores the provenance attestation
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ needs.setup.outputs.sha }}
+      TAG: ${{ needs.setup.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ needs.setup.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: flatpak-out
+          path: dl
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: notes-input
+          path: dl
+        continue-on-error: true
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: dl/chiltuipa-x86_64.flatpak
+      - name: attach
+        run: |
+          set -eu
+          [ -f dl/prs.json ] || { echo "no text input: the build was not published"; exit 0; }
+          .github/scripts/preview-attach.sh "$TAG" "$SHA" dl/chiltuipa-x86_64.flatpak dl/prs.json "$GITHUB_RUN_NUMBER" "$SINCE_TAG"
