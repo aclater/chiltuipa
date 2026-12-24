@@ -41,10 +41,17 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/install-deps.sh
       - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+      # actions/cache and not Swatinem/rust-cache: the dependency review reads the
+      # latter as LGPL-3.0 when a workflow adds it. The cache is restored from the
+      # newest entry of the same kind, whatever the lock file says.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
-          shared-key: sound-${{ matrix.name }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: sound-${{ matrix.name }}-${{ github.run_id }}
+          restore-keys: sound-${{ matrix.name }}-
       # These tests are marked ignored so the test job of ci.yml does not run them
       # a second time; this job runs exactly them.
       - run: cargo test --locked --test sound_path -- --ignored --test-threads=1
@@ -65,10 +72,17 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/install-deps.sh
       - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+      # actions/cache and not Swatinem/rust-cache: the dependency review reads the
+      # latter as LGPL-3.0 when a workflow adds it. The cache is restored from the
+      # newest entry of the same kind, whatever the lock file says.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
-          shared-key: safety-${{ matrix.name }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: safety-${{ matrix.name }}-${{ github.run_id }}
+          restore-keys: safety-${{ matrix.name }}-
       # The kill test starts the headless example in child processes.
       - run: cargo build --locked --example headless
       # CHILTUIPA_KILL_RUNS raises the number of kills (10 here); a nightly
