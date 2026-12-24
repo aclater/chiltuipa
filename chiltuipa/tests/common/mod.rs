@@ -198,3 +198,26 @@ pub fn editions(root: &Path) {
     wav_as(&place.join("Elephant.wav"), 12, 44_100, 16,
         &[("TIT2", "Elephant (the whole record)"), ("TPE1", "The White Stripes"), ("TPE2", "The White Stripes"), ("TALB", "Elephant"), ("TYER", "2003"), ("TRCK", "1")]);
 }
+
+/// The four copies of one record the owner has: a CD, a Japanese CD whose
+/// files carry no album artist, a download in two discs at two rates, and a
+/// high rate rip.
+pub fn copies(root: &Path) {
+    let base = root.join("The White Stripes");
+    let song = |n: usize| format!("Song {n}");
+    let make = |folder: &str, count: usize, first: usize, rate: u32, bits: u16, disc: &str, album_artist: bool| {
+        let place = base.join(folder);
+        std::fs::create_dir_all(&place).unwrap();
+        for n in 1..=count {
+            let (title, number) = (song(n + first - 1), n.to_string());
+            let mut tags = vec![("TIT2", title.as_str()), ("TPE1", "The White Stripes"), ("TALB", "Elephant"), ("TYER", "2003"), ("TRCK", number.as_str())];
+            if album_artist { tags.push(("TPE2", "The White Stripes")); }
+            if !disc.is_empty() { tags.push(("TPOS", disc)); }
+            wav_as(&place.join(format!("{number:0>2} {title}.wav")), 1, rate, bits, &tags);
+        }
+    };
+    make("Elephant (CD)", 14, 1, 44_100, 16, "", true);
+    make("Elephant (Japan)", 17, 1, 44_100, 16, "", false);
+    make("Elephant (HD)", 14, 1, 192_000, 24, "1/2", true);
+    make("Elephant (HD) disc 2", 27, 1, 96_000, 24, "2/2", true);
+}
