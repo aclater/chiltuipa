@@ -82,6 +82,8 @@ cp "$(find "$CARGO_HOME/git/checkouts" -maxdepth 3 -name LICENSE -path '*/chilpa
 %install
 %if %{with prebuilt}
 install -Dm755 %{SOURCE0} %{buildroot}%{_bindir}/chiltuipa
+%{SOURCE0} --man | install -Dm644 /dev/stdin %{buildroot}%{_mandir}/man1/chiltuipa.1
+for sh in bash:%{_datadir}/bash-completion/completions/chiltuipa zsh:%{_datadir}/zsh/site-functions/_chiltuipa fish:%{_datadir}/fish/vendor_completions.d/chiltuipa.fish; do %{SOURCE0} --completion ${sh%%%%:*} | install -Dm644 /dev/stdin %{buildroot}${sh#*:}; done
 install -Dm644 %{SOURCE4} %{buildroot}%{_docdir}/%{name}/README.md
 d=%{_sourcedir}
 for s in 16 32 48 64 128 256; do install -Dm644 $d/icon-$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/io.github.aclater.Chiltuipa.png; done
@@ -90,6 +92,8 @@ install -Dm644 $d/io.github.aclater.Chiltuipa.desktop %{buildroot}%{_datadir}/ap
 for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 %{_sourcedir}/$f %{buildroot}%{_licensedir}/%{name}/$f; done
 %else
 install -Dm755 %{_builddir}/target/release/chiltuipa %{buildroot}%{_bindir}/chiltuipa
+%{_builddir}/target/release/chiltuipa --man | install -Dm644 /dev/stdin %{buildroot}%{_mandir}/man1/chiltuipa.1
+for sh in bash:%{_datadir}/bash-completion/completions/chiltuipa zsh:%{_datadir}/zsh/site-functions/_chiltuipa fish:%{_datadir}/fish/vendor_completions.d/chiltuipa.fish; do %{_builddir}/target/release/chiltuipa --completion ${sh%%%%:*} | install -Dm644 /dev/stdin %{buildroot}${sh#*:}; done
 install -Dm644 README.md %{buildroot}%{_docdir}/%{name}/README.md
 d=packaging/desktop
 for s in 16 32 48 64 128 256; do install -Dm644 $d/icons/$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/io.github.aclater.Chiltuipa.png; done
@@ -102,6 +106,10 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.aclater.Chi
 
 %files
 %{_bindir}/chiltuipa
+%{_mandir}/man1/chiltuipa.1*
+%{_datadir}/bash-completion/completions/chiltuipa
+%{_datadir}/zsh/site-functions/_chiltuipa
+%{_datadir}/fish/vendor_completions.d/chiltuipa.fish
 %{_datadir}/applications/io.github.aclater.Chiltuipa.desktop
 %{_datadir}/icons/hicolor/*/apps/io.github.aclater.Chiltuipa.*
 %doc %{_docdir}/%{name}/README.md

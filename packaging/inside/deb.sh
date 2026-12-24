@@ -8,6 +8,10 @@ cargo build --release --locked -p chiltuipa -j "$JOBS"
 root=/tmp/deb; rm -rf $root /tmp/shl; mkdir -p $root/usr/bin $root/usr/share/doc/chiltuipa $root/DEBIAN /tmp/shl/debian
 install -m755 /target/release/chiltuipa $root/usr/bin/chiltuipa
 strip --strip-unneeded $root/usr/bin/chiltuipa
+/target/release/chiltuipa --man | gzip -9n | install -Dm644 /dev/stdin $root/usr/share/man/man1/chiltuipa.1.gz
+/target/release/chiltuipa --completion bash | install -Dm644 /dev/stdin $root/usr/share/bash-completion/completions/chiltuipa
+/target/release/chiltuipa --completion zsh | install -Dm644 /dev/stdin $root/usr/share/zsh/vendor-completions/_chiltuipa
+/target/release/chiltuipa --completion fish | install -Dm644 /dev/stdin $root/usr/share/fish/vendor_completions.d/chiltuipa.fish
 for s in 16 32 48 64 128 256; do install -Dm644 /packaging/desktop/icons/$s.png $root/usr/share/icons/hicolor/${s}x${s}/apps/io.github.aclater.Chiltuipa.png; done
 install -Dm644 /packaging/desktop/io.github.aclater.Chiltuipa.svg $root/usr/share/icons/hicolor/scalable/apps/io.github.aclater.Chiltuipa.svg
 install -Dm644 /packaging/desktop/io.github.aclater.Chiltuipa.desktop $root/usr/share/applications/io.github.aclater.Chiltuipa.desktop

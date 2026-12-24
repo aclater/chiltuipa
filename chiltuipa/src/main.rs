@@ -11,18 +11,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-const HELP: &str = "Chilpa in a terminal.
-
-  --add FOLDER    add a folder to the library and read it
-  --output ID     play to this output from now on
-  --outputs       list the outputs and leave
-  --art HOW       auto, kitty, iterm, sixel, cells or off
-  --upgrade-library  upgrade an older Chilpa library (asks first), then end: start chiltuipa again
-  --probe         say what the terminal can show and leave
-  --log FILE      where Chilpa's messages go
-
-In the window, ? shows the keys and : opens the command line.";
-
 /// How often the facade is asked what happened: the desktop's own tick.
 const TICK: Duration = Duration::from_millis(250);
 /// The same while a cover or a page is on its way.
@@ -58,9 +46,17 @@ fn options() -> Result<Options, String> {
             Some("--probe") => found.probe = true,
             Some("--upgrade-library") => found.upgrade_library = true,
             Some("--log") => found.log = Some(value()?.into()),
-            Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
+            Some("--man") => { print!("{}", chiltuipa::cli::man(env!("CHILTUIPA_VERSION"))); std::process::exit(0) }
+            Some("--completion") => {
+                let shell = value()?;
+                match shell.to_str().and_then(chiltuipa::cli::completion) {
+                    Some(text) => { print!("{text}"); std::process::exit(0) }
+                    None => return Err("--completion takes bash, zsh or fish".into()),
+                }
+            }
+            Some("--help" | "-h") => { println!("{}", chiltuipa::cli::help()); std::process::exit(0) }
             Some("--version") => { println!("chiltuipa {} ({})", env!("CHILTUIPA_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
-            _ => return Err(format!("unknown option {}\n\n{HELP}", arg.to_string_lossy())),
+            _ => return Err(format!("unknown option {}\n\n{}", arg.to_string_lossy(), chiltuipa::cli::help())),
         }
     }
     Ok(found)
