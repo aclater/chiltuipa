@@ -57,12 +57,18 @@ impl Config {
         format!("keyline = {}\nmouse = {}\ndouble_click = {}\n", on(self.keyline), on(self.mouse), self.double_click)
     }
 
-    pub fn save(&self) {
-        let Some(path) = Self::path() else { return };
+    /// Written to a file beside the config and renamed over it, so a failed write never leaves half a file.
+    pub fn save(&self) -> Result<(), String> {
+        const FAILED: &str = "The settings could not be saved";
+        let path = Self::path().ok_or(FAILED)?;
         if let Some(folder) = path.parent() {
-            let _ = std::fs::create_dir_all(folder);
+            std::fs::create_dir_all(folder).map_err(|_| FAILED)?;
         }
-        let _ = std::fs::write(path, self.write());
+        let part = path.with_extension("part");
+        std::fs::write(&part, self.write()).and_then(|()| std::fs::rename(&part, &path)).map_err(|_| {
+            let _ = std::fs::remove_file(&part);
+            FAILED.to_string()
+        })
     }
 }
 

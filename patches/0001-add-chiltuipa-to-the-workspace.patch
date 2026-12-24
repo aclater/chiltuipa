@@ -1405,7 +1405,7 @@ index 9d0caa3..9cb8a4f 100644
   "serde_repr",
   "tracing",
 diff --git a/Cargo.toml b/Cargo.toml
-index 780f580..80e2679 100644
+index 780f580..6276f2e 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -40,6 +40,13 @@ members = [
@@ -1422,6 +1422,18 @@ index 780f580..80e2679 100644
      "crates/chilpa-qt-kit",
      "crates/chilpa-qt-sources",
      "crates/chilpa-qt-pages",
+@@ -160,3 +167,11 @@ rupnp = { path = "vendor/rupnp" }
+ # Response headers with a space before the colon, as some radio servers
+ # send them, are read instead of failing the whole response.
+ ureq-proto = { path = "vendor/ureq-proto" }
++
++# chiltuipa: crossterm 0.29 reads a mouse report with `column - 1` on a u16; a report with column 0
++# panics with overflow checks and wraps without them. Same behaviour in dev as in release.
++[profile.dev.package.crossterm]
++overflow-checks = false
++
++[profile.release.package.crossterm]
++overflow-checks = false
 diff --git a/tools/lint/arquitectura b/tools/lint/arquitectura
 index 41a030c..2204ad3 100755
 --- a/tools/lint/arquitectura

@@ -12,6 +12,8 @@
 //! a modifier held (the terminal's own text selection uses those); a row
 //! index in an answer is always below the count the map was given.
 
+#![forbid(unsafe_code)]
+
 mod map;
 mod mouse;
 mod wheel;

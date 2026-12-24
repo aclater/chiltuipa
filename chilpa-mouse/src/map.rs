@@ -122,4 +122,12 @@ mod tests {
         assert_eq!(map.hit(65535, 65535), None, "the sum of first and the line does not wrap");
         assert!(Area::new(65535, 0, 9, 1).contains(65535, 0));
     }
+
+    #[test]
+    fn a_first_row_near_the_top_of_the_range_does_not_wrap_with_a_line_offset() {
+        let map = Map { list: Some(List { area: Area::new(0, 3, 10, 5), first: usize::MAX - 2, count: usize::MAX }), ..Map::default() };
+        assert_eq!(map.hit(0, 3), Some(Target::Row(usize::MAX - 2)));
+        assert_eq!(map.hit(0, 4), Some(Target::Row(usize::MAX - 1)));
+        assert_eq!(map.hit(0, 7), None, "the sum of first and the line does not wrap");
+    }
 }

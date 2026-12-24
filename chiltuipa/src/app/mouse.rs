@@ -34,6 +34,11 @@ impl Command for Capture {
     }
 
     #[cfg(windows)]
+    fn is_ansi_code_supported(&self) -> bool {
+        false
+    }
+
+    #[cfg(windows)]
     fn execute_winapi(&self) -> std::io::Result<()> {
         crossterm::event::EnableMouseCapture.execute_winapi()
     }
@@ -42,6 +47,11 @@ impl Command for Capture {
 impl Command for Release {
     fn write_ansi(&self, f: &mut impl std::fmt::Write) -> std::fmt::Result {
         f.write_str("\x1b[?1006l\x1b[?1015l\x1b[?1003l\x1b[?1002l\x1b[?1000l")
+    }
+
+    #[cfg(windows)]
+    fn is_ansi_code_supported(&self) -> bool {
+        false
     }
 
     #[cfg(windows)]
@@ -60,11 +70,14 @@ pub struct State {
     pub refused: bool,
     /// Reporting is on in the terminal now.
     reporting: bool,
+    /// A click put the cursor on a row: the list is not scrolled to keep a margin, or the row a second
+    /// click lands on would not be the row of the first. Ends with the next key or turn of the wheel.
+    pub still: bool,
 }
 
 impl Default for State {
     fn default() -> State {
-        State { map: Map::default(), mouse: Mouse::default(), started: Instant::now(), refused: false, reporting: false }
+        State { map: Map::default(), mouse: Mouse::default(), started: Instant::now(), refused: false, reporting: false, still: false }
     }
 }
 
@@ -124,13 +137,13 @@ impl App {
         match rest {
             "on" | "off" => {
                 self.config.mouse = rest == "on";
-                self.config.save();
+                let saved = self.config.save();
                 if self.pointer.refused && rest == "on" {
                     self.notice = "The mouse is off for this run (--no-mouse); the setting is on for the next".into();
                 }
                 let on = self.mouse_on();
                 self.report(on);
-                Ok(())
+                saved
             }
             _ => Err("mouse on or mouse off".into()),
         }
@@ -147,6 +160,9 @@ impl App {
         let act = self.pointer.mouse.handle(&self.pointer.map, pointer, now);
         // A line being typed, a menu or a sheet is answered by its own keys.
         let Some(act) = act.filter(|_| self.command.is_none() && self.menu.is_none() && self.sheet.is_none()) else { return false };
+        if std::mem::take(&mut self.rating.waiting) {
+            self.notice.clear();
+        }
         match act {
             Act::Select(row) => {
                 self.select(row);
@@ -180,6 +196,7 @@ impl App {
         if rows == 0 || self.command.is_some() {
             return false;
         }
+        self.pointer.still = false;
         for _ in 0..rows.unsigned_abs() {
             self.list(if rows > 0 { "down" } else { "up" });
         }
@@ -191,6 +208,7 @@ impl App {
         let is_row = row < self.page().rows.len() && !matches!(self.item(row), None | Some(Item::Heading(_)));
         if is_row {
             self.page().move_to(row, 1);
+            self.pointer.still = true;
         }
         is_row
     }

@@ -185,3 +185,33 @@ fn the_mouse_command_switches_it_and_says_what_it_takes() {
     let screen = settle(&mut app, 80, 24);
     assert!(screen.contains("mouse on or mouse off"), "{screen}");
 }
+
+#[test]
+fn a_double_click_near_the_edge_of_a_long_list_hits_the_same_row_twice() {
+    let _turn = turn();
+    let mut app = app(true, true);
+    tracks(&mut app);
+    // Eight lines: the list is shorter than the six rows plus the chrome, so the margin would scroll it.
+    settle(&mut app, 80, 9);
+    let list = app.pointer.map.list.expect("the list was drawn");
+    assert!(list.count > usize::from(list.area.height), "the list is longer than its room");
+    let last = list.area.y + list.area.height - 1;
+    assert!(click(&mut app, 10, last));
+    let (cursor_then, top_then) = (cursor(&mut app), app.page().top);
+    settle(&mut app, 80, 9);
+    assert_eq!(app.page().top, top_then, "a click does not scroll the list under the pointer");
+    assert!(click(&mut app, 10, last));
+    assert_eq!(cursor(&mut app), cursor_then, "the second click lands on the row of the first");
+    common::wait(&mut app, "the double click plays", |app| app.now.playing);
+}
+
+#[test]
+fn a_click_cancels_the_rating_prompt() {
+    let _turn = turn();
+    let mut app = app(true, true);
+    tracks(&mut app);
+    key(&mut app, KeyCode::Char('*'));
+    assert!(app.rating_waits());
+    assert!(click(&mut app, 10, 3));
+    assert!(!app.rating_waits());
+}

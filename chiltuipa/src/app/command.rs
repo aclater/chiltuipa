@@ -171,8 +171,7 @@ impl App {
             "keyline" => match rest {
                 "on" | "off" => {
                     self.config.keyline = rest == "on";
-                    self.config.save();
-                    Some(Ok(()))
+                    Some(self.config.save())
                 }
                 _ => Some(Err("keyline on or keyline off".into())),
             },

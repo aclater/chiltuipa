@@ -122,7 +122,7 @@ fn tabs(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let mut spans = vec![Span::styled(" Chiltuipa ", look.accent.add_modifier(Modifier::BOLD))];
     let active = app.tabs.active();
     let mut places = Vec::new();
-    let mut x = area.x + spans[0].content.width() as u16;
+    let mut x = area.x.saturating_add(spans[0].content.width() as u16);
     for (at, route) in app.tabs.routes().iter().enumerate() {
         let (name, _) = app.api.tab_label(route);
         // A search is named by what was typed, not by where it looks.
@@ -190,6 +190,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let numbered = app.queue.is_none() && app.tabs.current().screen == Screen::Album;
     let playing = app.now.path.clone();
     let (scanning, screen) = (app.scan.clone(), app.tabs.current().screen);
+    let still = app.pointer.still;
     let page = app.page();
     let count = page.rows.len();
     let said = match &page.rows {
@@ -207,7 +208,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     }
     // The cursor stays two rows off the edges, and a heading over the first
     // row stays with it.
-    let margin = 2.min(height.saturating_sub(1) / 2);
+    let margin = if still { 0 } else { 2.min(height.saturating_sub(1) / 2) };
     let top = page.top.min(page.cursor.saturating_sub(margin)).max((page.cursor + margin + 1).min(count).saturating_sub(height));
     page.top = top;
     let cursor = page.cursor;
@@ -215,7 +216,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     for line in 0..height.min(count - top) {
         let at = top + line;
         let Some(item) = app.item(at) else { continue };
-        let row = Rect::new(area.x, area.y + line as u16, area.width, 1);
+        let row = Rect::new(area.x, area.y.saturating_add(line as u16), area.width, 1);
         let left;
         let (mut mark, mut under, mut right) = (" ", String::new(), String::new());
         let mut style = Style::new();
@@ -359,7 +360,7 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         lines.push(progress(app, look, width));
         if !app.now.live {
             let (start, room) = bar_columns(app, width);
-            app.pointer.map.progress = Some(crate::app::area_of(Rect::new(text.x + start as u16, text.y + 1, room as u16, 1))).filter(|bar| bar.width > 0);
+            app.pointer.map.progress = Some(crate::app::area_of(Rect::new(text.x.saturating_add(start as u16), text.y.saturating_add(1), room as u16, 1))).filter(|bar| bar.width > 0);
         }
     }
     let (device, route) = app.device.clone();
