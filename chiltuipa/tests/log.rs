@@ -3,6 +3,7 @@
 #![cfg(unix)]
 
 use std::io::Write;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{symlink, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -156,4 +157,74 @@ fn control_characters_in_the_path_do_not_reach_the_terminal() {
     let (code, stderr) = started(&root, &["--outputs", "--log", bad.to_str().unwrap()], &[]);
     assert_eq!(code, Some(1));
     assert!(!stderr.contains('\u{1b}'), "{stderr:?}");
+}
+
+#[test]
+fn a_log_of_the_users_choice_is_made_with_the_folders_on_its_way() {
+    let root = Scratch::new();
+    let log = root.path("a/b/some.log");
+    chiltuipa::log::open(&log, false).unwrap().write_all(b"x").unwrap();
+    assert_eq!(std::fs::read_to_string(&log).unwrap(), "x");
+    assert_eq!(std::fs::metadata(&log).unwrap().permissions().mode() & 0o777, 0o600 & !current_umask());
+}
+
+fn current_umask() -> u32 {
+    // SAFETY: umask only swaps the process's mask; it is put back at once.
+    unsafe {
+        let mask = libc::umask(0o077);
+        libc::umask(mask);
+        mask
+    }
+}
+
+#[test]
+fn a_link_a_pipe_and_a_device_are_refused_in_either_mode() {
+    let root = Scratch::new();
+    let victim = root.path("victim");
+    std::fs::write(&victim, "precious").unwrap();
+    let link = root.path("link");
+    symlink(&victim, &link).unwrap();
+    let pipe = root.path("pipe");
+    let name = std::ffi::CString::new(pipe.to_str().unwrap()).unwrap();
+    // SAFETY: a valid NUL-ended path.
+    assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+    let _reader = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(&pipe).unwrap();
+    for own_folder in [false, true] {
+        assert!(chiltuipa::log::open(&link, own_folder).is_err());
+        let said = chiltuipa::log::open(&pipe, own_folder).unwrap_err().to_string();
+        assert!(said.contains("not a regular file"), "{said}");
+        let said = chiltuipa::log::open(Path::new("/dev/null"), own_folder).unwrap_err().to_string();
+        assert!(!said.is_empty());
+    }
+    assert_eq!(std::fs::read_to_string(&victim).unwrap(), "precious");
+}
+
+#[test]
+fn what_cannot_be_a_folder_or_a_name_is_an_error_and_nothing_else() {
+    let root = Scratch::new();
+    let file = root.path("file");
+    std::fs::write(&file, "").unwrap();
+    // A file where the folder should be, with and without a folder of its own.
+    assert!(chiltuipa::log::open(&file.join("x.log"), true).is_err());
+    assert!(chiltuipa::log::open(&file.join("x.log"), false).is_err());
+    // A name with a NUL byte, and a path that has no name.
+    let nul = Path::new(std::ffi::OsStr::from_bytes(b"nul\0name"));
+    assert!(chiltuipa::log::open(&root.0.join(nul), true).is_err());
+    assert!(chiltuipa::log::open(Path::new("/"), true).is_err());
+}
+
+#[test]
+fn a_folder_that_is_a_link_is_refused_for_its_own_log() {
+    let root = Scratch::new();
+    let real = root.path("real");
+    std::fs::create_dir(&real).unwrap();
+    symlink(&real, root.path("linked")).unwrap();
+    assert!(chiltuipa::log::open(&root.path("linked/x.log"), true).is_err());
+    assert!(!real.join("x.log").exists());
+}
+
+#[test]
+fn the_place_comes_from_the_environment_of_the_process() {
+    // Only that it answers: what it answers is the unit tests' business.
+    let _ = chiltuipa::log::default_from_env();
 }
