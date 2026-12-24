@@ -8,7 +8,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 work=${WORK:-$repo/build}
 kind=$1; image=$2
 extra=()
-if [ "$kind" = flatpak ]; then extra=(--security-opt seccomp=unconfined --security-opt unmask=ALL --cap-add=SYS_ADMIN --device /dev/fuse); fi
+if [ "$kind" = flatpak ]; then extra=(--security-opt seccomp=unconfined --security-opt unmask=ALL --cap-add=SYS_ADMIN --cap-add=NET_ADMIN --device /dev/fuse); fi
 podman run --rm -t --memory=8g --cpus=8 --security-opt label=disable "${extra[@]}" \
     -v "$work/out:/pkg:ro" -v "$work/out/library:/library:ro" -v "$repo/packaging/proof:/proof:ro" \
     "$image" sh /proof/prove.sh "$kind"
