@@ -83,8 +83,12 @@ fn main() {
         std::process::exit(2);
     }
     // The facade and what it is built on write to stderr, which is the screen.
-    let log = options.log.clone().unwrap_or_else(default_log);
-    if let Err(why) = stderr_to(&log) {
+    let own_folder = options.log.is_none();
+    let Some(log) = options.log.clone().or_else(chiltuipa::log::default_from_env) else {
+        eprintln!("chiltuipa: no private folder for the log; name one with --log FILE");
+        std::process::exit(1);
+    };
+    if let Err(why) = stderr_to(&log, own_folder) {
         eprintln!("chiltuipa: {} cannot be written: {why}", log.display());
         std::process::exit(1);
     }
@@ -256,20 +260,10 @@ fn put_back() {
     let _ = disable_raw_mode();
 }
 
-fn default_log() -> PathBuf {
-    let base = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from).filter(|p| p.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")))
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("chiltuipa/chiltuipa.log")
-}
-
 #[cfg(unix)]
-fn stderr_to(path: &std::path::Path) -> std::io::Result<()> {
+fn stderr_to(path: &std::path::Path, own_folder: bool) -> std::io::Result<()> {
     use std::os::fd::AsRawFd;
-    if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    let file = std::fs::File::create(path)?;
+    let file = chiltuipa::log::open(path, own_folder)?;
     // SAFETY: both descriptors are open; stderr is replaced, not closed.
     if unsafe { libc::dup2(file.as_raw_fd(), 2) } < 0 {
         return Err(std::io::Error::last_os_error());
@@ -278,7 +272,7 @@ fn stderr_to(path: &std::path::Path) -> std::io::Result<()> {
 }
 
 #[cfg(not(unix))]
-fn stderr_to(_: &std::path::Path) -> std::io::Result<()> {
+fn stderr_to(_: &std::path::Path, _: bool) -> std::io::Result<()> {
     Ok(())
 }
 
