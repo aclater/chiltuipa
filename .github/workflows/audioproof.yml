@@ -108,7 +108,6 @@ jobs:
       - name: measure and compare with the stored limits
         timeout-minutes: 5
         env:
-          SOUND_DEVICE_FAULT: bits16
           EVENT: ${{ github.event_name }}
         run: |
           mode=full
