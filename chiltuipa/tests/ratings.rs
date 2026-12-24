@@ -55,7 +55,7 @@ fn a_number_key_rates_the_track_under_the_cursor_and_the_same_number_clears_it()
     assert_eq!(stars_of(&mut app, "Dew"), 0);
 
     press(&mut app, "j*1");
-    assert!(screen(&mut app).contains("Gate: 1 star"), "one star is singular");
+    assert!(screen(&mut app).contains("1 star: Gate"), "one star is singular");
     press(&mut app, "*5");
     assert!(line_of(&screen(&mut app), " 2  Gate").contains("5\u{2605}"));
     press(&mut app, "*0");
