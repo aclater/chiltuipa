@@ -11,7 +11,7 @@
 //! Invariants: `parse` never panics on any text; a line whose first word is
 //! not `playlist` or `playlists` is `Ok(None)` so that the caller can go on to
 //! the next owner of the line; every name that comes out went through
-//! [`clean`](crate::name::clean).
+//! [`clean`].
 
 use crate::name::{clean, NameError};
 use std::fmt;
