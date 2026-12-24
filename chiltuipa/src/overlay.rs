@@ -54,6 +54,59 @@ pub fn enter() -> Result<ProfileLock, String> {
     Ok(lock)
 }
 
+/// The window of a player: it works on a configuration folder of its own, `<data>/chiltuipa/profile/window/config`,
+/// made from Chilpa's and the player's settings under a short lock (two windows may start at once), with
+/// `playback.keepQueue = false` forced. With that its facade neither restores nor writes the session, so the
+/// player's `listenlist.json`, `queue.json` and `sounding.json` stay as they are. This never calls
+/// `set_keep_queue(false)`, which would delete those files. The profile lock is the player's alone: not taken here.
+pub fn enter_window() -> Result<(), String> {
+    let made = |e: io::Error| format!("chiltuipa: the window's settings could not be made: {e}");
+    let (data, config) = (base("XDG_DATA_HOME", ".local/share").map_err(made)?, base("XDG_CONFIG_HOME", ".config").map_err(made)?);
+    let player = data.join("chiltuipa").join("profile");
+    let root = player.join("window");
+    let own = root.join("config").join(NAME);
+    private_dirs(&own).map_err(made)?;
+    let guard = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(root.join("syncing")).map_err(made)?;
+    use std::os::fd::AsRawFd;
+    // SAFETY: flock on a file descriptor this process owns; it waits for another window that is syncing.
+    if unsafe { libc::flock(guard.as_raw_fd(), libc::LOCK_EX) } != 0 {
+        return Err(made(io::Error::last_os_error()));
+    }
+    sync(&config.join(NAME), &own).map_err(made)?;
+    settings(&player.join("config").join(NAME).join("settings.conf"), &own.join("settings.conf")).map_err(made)?;
+    force_line(&own.join("settings.conf"), KEEP_QUEUE, "false").map_err(made)?;
+    drop(guard);
+    let _ = REAL_CONFIG.set(config);
+    std::env::set_var("XDG_CONFIG_HOME", root.join("config"));
+    Ok(())
+}
+
+/// The setting that makes the facade keep no session (`KEEP_QUEUE` of chilpa-api).
+const KEEP_QUEUE: &str = "playback.keepQueue";
+
+/// Leaves a window: the facade is not dropped (its Drop would save a session), the program ends.
+pub fn leave_window(api: chilpa_api::Chilpa, code: i32) -> ! {
+    std::mem::forget(api);
+    std::process::exit(code)
+}
+
+/// Makes `key = value` the only line for that key in a settings file, written through a new file.
+fn force_line(file: &Path, key: &str, value: &str) -> io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let old = std::fs::read_to_string(file).unwrap_or_default();
+    let mut text: String = old.lines().filter(|l| !(l.contains('=') && key_of(l) == key)).map(|l| format!("{l}\n")).collect();
+    text.push_str(&format!("{key} = {value}\n"));
+    if text != old {
+        let new = file.with_extension("conf.new");
+        let mut out = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
+        out.write_all(text.as_bytes())?;
+        out.sync_all()?;
+        std::fs::rename(new, file)?;
+    }
+    Ok(())
+}
+
 /// The lock on the profile, as a guard that may be cloned: the last clone to go frees the lock.
 /// The player's listener keeps one while its socket exists and `main` keeps one until the facade has
 /// been dropped (which writes the queue), so a new player cannot start in between.
