@@ -26,3 +26,6 @@ fn it_matches_the_reference_and_the_simple_way_does_not() {
     assert!(ours > 45.0, "{ours:.1} dB");
     assert!(stored < ours - 10.0, "the picture has no detail that tells them apart: {stored:.1} dB");
 }
+
+#[test]
+fn planted_fault_fails() { assert_eq!(1 + 1, 3); }

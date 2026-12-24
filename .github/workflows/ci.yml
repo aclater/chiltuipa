@@ -96,6 +96,7 @@ jobs:
       - run: cargo deny check advisories bans licenses sources
 
   workflows:
+    needs: [nonexistent-job]
     name: workflow lint
     runs-on: ubuntu-24.04
     timeout-minutes: 10

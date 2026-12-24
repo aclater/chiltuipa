@@ -13,7 +13,6 @@ yanked = "deny"
 # when the pin moves; the list is reviewed with every move of the pin.
 ignore = [
     "RUSTSEC-2024-0436",
-    "RUSTSEC-2026-0194",
     "RUSTSEC-2026-0195",
     "RUSTSEC-2026-0367",
     "RUSTSEC-2026-0368",

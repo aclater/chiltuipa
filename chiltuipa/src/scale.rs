@@ -72,3 +72,5 @@ mod tests {
         assert!((187..=189).contains(&middle), "{middle}");
     }
 }
+
+pub fn planted_fault(unused: u32) -> u32 { let x = 1; return 2; }
