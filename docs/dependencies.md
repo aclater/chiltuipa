@@ -79,3 +79,7 @@ The protocol crate of #38 reads and writes JSON messages with `serde` (derive) a
 ## `chilpa-i18n`, for the settings page
 
 `chilpa-settings` and `chiltuipa` call `chilpa_i18n::t()` and `t_args()` for their texts, as Chilpa's own crates do. It is a git dependency on the same Chilpa commit as `chilpa-api` (the pin check counts it), it is in Chilpa's `Cargo.lock`, and its licence is MIT, the same as Chilpa's.
+
+## `url`, for `chilpa-open`
+
+`chilpa-open` reads a pasted or launched music link with `url` 2, the crate Chilpa's own `Cargo.lock` holds (2.5.8 there; this repository's lock may be newer), so the patch adds only the `chilpa-open` entry. The parser also gives the link back in plain ASCII, which is why it is used and not a hand-written check. Its fuzz target (`chilpa-open/fuzz/`) uses `libfuzzer-sys` in a workspace of its own, like the one of `chilpa-remote`.

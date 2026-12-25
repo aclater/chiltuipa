@@ -33,6 +33,8 @@ chilpa-plugins = { path = "../chilpa-plugins", version = "0.1.0" }
 chilpa-tui-plugins = { path = "../chilpa-tui-plugins", version = "0.1.0" }
 # The data of the home page; no terminal code.
 chilpa-home = { path = "../chilpa-home", version = "0.1.0" }
+# What a launch or :open asks for, checked before anything is read.
+chilpa-open = { path = "../chilpa-open", version = "0.1.0" }
 ratatui = { version = "0.30.1", default-features = false, features = ["crossterm"] }
 crossterm = "0.29"
 # Kitty, iTerm2 and sixel pictures. Its chafa feature is LGPL and stays off.

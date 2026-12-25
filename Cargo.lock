@@ -832,6 +832,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-open"
+version = "0.1.0"
+dependencies = [
+ "url",
+]
+
+[[package]]
 name = "chilpa-outputs"
 version = "0.1.0"
 dependencies = [
@@ -1086,6 +1093,7 @@ dependencies = [
  "chilpa-lyricview",
  "chilpa-media",
  "chilpa-mouse",
+ "chilpa-open",
  "chilpa-outputs",
  "chilpa-playlists",
  "chilpa-plugins",

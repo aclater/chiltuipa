@@ -248,6 +248,10 @@ impl App {
 
     fn pick_playlist_with(&mut self, text: &str) -> Result<(), String> {
         let ids = self.chosen_ids();
+        if ids.contains(&0) {
+            // A file opened from outside (`:open`) has no row in the library to put into a list.
+            return Err(self.api.t("Only tracks in the library can be added to a playlist"));
+        }
         if ids.is_empty() {
             return Err(self.api.t("Put the cursor on a track or a record to add it to a playlist"));
         }

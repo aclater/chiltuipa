@@ -20,6 +20,7 @@ mod lyricpage;
 mod mouse;
 mod outputs;
 mod pagemouse;
+mod open;
 mod pages;
 mod plugins;
 mod queue_edit;
@@ -143,6 +144,8 @@ pub struct App {
     scan_seen: u64,
     /// The folder `:add` is reading, until the scan ends and the bar says so.
     reading: Option<std::path::PathBuf>,
+    /// What `open.rs` keeps: files and links opened from outside.
+    opening: open::Opening,
 }
 
 fn route(screen: Screen, id: i64, key: &str) -> Route {
@@ -230,6 +233,7 @@ impl App {
             plugins_seen: None, plugins_updates: None,
             scan_seen: u64::MAX,
             reading: None,
+            opening: Default::default(),
         };
         if let Some(said) = volume_notice {
             app.notice = said;

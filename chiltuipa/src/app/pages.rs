@@ -57,6 +57,10 @@ impl App {
                 let items = self.album_items(at.id, &at.key);
                 self.fill(visit, Rows::Mixed(items));
             }
+            Screen::OpenMedia => {
+                let rows = self.media_items();
+                self.fill(visit, rows);
+            }
             Screen::Search => {
                 let (target, text) = at.key.split_once(' ').unwrap_or(("all", &at.key));
                 let (target, text) = (target.to_string(), text.to_string());
