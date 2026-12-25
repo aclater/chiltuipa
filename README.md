@@ -31,16 +31,16 @@ On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build o
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
 
-On other systems, download the file of your system from the [latest release](https://github.com/chiltuipa/chiltuipa/releases/latest), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The version is in the file name; the names below are for 0.2.0 (see [releasing](docs/releasing.md) for how versions are numbered).
+On other systems, download the file of your system from the [latest release](https://github.com/chiltuipa/chiltuipa/releases/latest), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The version is in the file name; the names below are for 0.3.0 (see [releasing](docs/releasing.md) for how versions are numbered).
 
 | System | Command |
 | --- | --- |
-| Fedora 45 only (without COPR; on Fedora 44 use the COPR line above) | `sudo dnf install ./chiltuipa-0.2.0-1.x86_64.rpm` |
-| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.2.0-1_amd64.deb` |
-| Flatpak (any distribution) | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.2.0.x86_64.flatpak` |
-| Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.2.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
+| Fedora 45 only (without COPR; on Fedora 44 use the COPR line above) | `sudo dnf install ./chiltuipa-0.3.0-1.x86_64.rpm` |
+| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.3.0-1_amd64.deb` |
+| Flatpak (any distribution) | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.3.0.x86_64.flatpak` |
+| Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.3.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
 
-If you have an earlier version (0.1.N), the update replaces it: `sudo dnf update` or the same `install` command.
+If you have an earlier version, the update replaces it: `sudo dnf update` or the same `install` command. **Read "[Update](docs/guide.md#update)" in the guide first if you also use the desktop Chilpa:** 0.3.0 works on Chilpa 0.1.6's library (version 72), which raises your library once, with a copy kept; update Chilpa and chiltuipa together.
 
 The package is called `chiltuipa` and the program `chiltuipa`. It owns no file of the Chilpa packages and does not conflict with them.
 
@@ -48,7 +48,7 @@ The Flatpak is started with `flatpak run io.github.chiltuipa.Chiltuipa`. It has 
 
 ### The plain archive
 
-`chiltuipa-0.2.0-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
+`chiltuipa-0.3.0-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
 
 Flatpak permissions, each with its reason:
 
@@ -86,6 +86,7 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `Space` | play or pause |
 | `a`, `o`, `f` | for the marked track: add to the queue, menu, like |
 | `*` then `0` to `5` | rate the track (0 or the same number again clears it; Esc cancels) |
+| `R` | [Song Swarm](docs/guide.md#song-swarm): 25 songs that fit the one under the cursor, or the one that plays, each with the reason; on its page `X` gives another list and `W` saves it as a playlist |
 | `q`, `z` | show the queue, full-screen view |
 | `Alt+Up` / `Alt+Down`, `d`, `t`, `u` | in the queue: move the song, remove it, play it next, undo |
 | `?` | all keys |
@@ -93,6 +94,14 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `:q`, `:quit`, `:q!`, `:qa`, `:wq`, `:x`, `ZZ`, `Ctrl+Q`, `Ctrl+C` twice | quit |
 | `:tabclose` or `Ctrl+W` | close the tab |
 | `:add ~/Music` | add a folder of music and read it |
+| `:info` | page about the track and its album (may ask MusicBrainz over the network) |
+| `:folders` or `T` | the folders of the library: look through them, play from them, add, read again, take out |
+| `:servers` | add, sync, turn off and remove music servers |
+| `:open PATH` or `:open LINK` | play files, a folder or a music link without adding them to the library (also `chiltuipa PATH` on the command line) |
+| `:sleep 30`, `:sleep off` | stop playing after 30 minutes; take it back |
+| `:loop a`, `:loop b`, `:loop off` | repeat a part of the track |
+| `:infinite on`, `:infinite off`, `E` on the Song Swarm page | Chilpa's infinite play: it adds songs like the last one when the queue runs out |
+| `:skipsilent on` | leave runs of silent filler tracks out of playback |
 | `:keyline off` | hide the line with the keys at the bottom |
 | `:mouse off` | leave the mouse to the terminal (`:mouse on` reads it again) |
 | `:go settings`, `:outputs`, `:plugins`, `:lyrics` | the pages for the settings, the sound output, the plugins and the words of the song; `Esc` closes them |
@@ -113,10 +122,13 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 
 The rpm and deb version uses Chilpa's own data folder in place, so it shows the same music, queue and resume places as an installed desktop Chilpa, and both can run at the same time. Only the settings are its own copy (tabs, keys, scans, output, language, album order, last folder). Limits: the media keys and the media widget go to the program that started last; if both save the queue, the one that saves last wins; if both renew the same sign-in in the same second, a service may ask you to sign in again.
 
-## What is missing
+## What it does, and what is missing
 
-<!-- RELEASE 0.2.0: server playlists #140, track info #175 and genres #157 were not in when this was written. -->
-Folders, genres, the playlists of music servers and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track. Playlists can be made, filled, played and deleted (`:playlists`). The program opens on a home page and has pages for the settings (`:go settings`), the sound output (`:outputs`), the plugins (`:plugins`) and the lyrics (`:lyrics`).
+It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track. Playlists can be made, filled, played and deleted (`:playlists`), and those of your servers are listed and played beside them. The program opens on a home page and has pages for the settings (`:go settings`), the sound output (`:outputs`), the plugins (`:plugins`), the music servers (`:servers`), the folders (`:folders`), the lyrics (`:lyrics`) and everything about a track (`:info`). `R` makes a playlist of songs that fit one song, each with its reason (Song Swarm). `:open` plays a file, a folder or a link without adding it, there is a sleep timer and a loop for a part of a track, and `man chiltuipa` and Tab completion exist.
+
+**New in 0.3.0:** it works on Chilpa 0.1.6's library (version 72); Song Swarm; the servers, folders and track information pages; playlists of servers and plugins; `:open` and files given on the command line; the sleep timer and the loop; a manual page and completions; runs of silent filler tracks folded on a record's page; compilations of a music server found without a limit on the size of the library; Chilpa's own blacklist is respected everywhere music starts. The full list is in the [changelog](CHANGELOG.md).
+
+Genres and years as pages, translations, Ban Hammer, running in the background and the rest are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next.
 
 ## Made for everybody
 
@@ -169,7 +181,7 @@ Inside tmux, `ratatui-image` turns `allow-passthrough` on for the pane.
 
 ## Build
 
-Against Chilpa commit `13cd9b4b`, the one pinned in `setup.sh`:
+Against Chilpa commit `67dfb086`, the one pinned in `setup.sh`:
 
     ./setup.sh /path/to/a/chilpa/clone
     cd /path/to/a/chilpa/clone && cargo build --release -p chiltuipa

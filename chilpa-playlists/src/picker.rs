@@ -11,6 +11,7 @@
 //! with a control character is never added to the field.
 
 use crate::name::{clean, NameError};
+use crate::origin::Why;
 use std::fmt;
 
 /// A playlist as the picker needs it.
@@ -22,6 +23,10 @@ pub struct Target {
     pub present: usize,
     /// Whether it takes these tracks, as the facade says.
     pub accepts: bool,
+    /// The server or plugin it belongs to, by the name its owner gave it; empty for the library's own.
+    pub origin: String,
+    /// Why it does not take them, when it does not.
+    pub why: Option<Why>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,7 +47,7 @@ pub enum PickError {
     /// Nothing to choose.
     NoRow,
     /// This playlist does not take these tracks.
-    NotAccepted(String),
+    NotAccepted(String, Why),
     Name(NameError),
 }
 
@@ -51,7 +56,10 @@ impl fmt::Display for PickError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             PickError::NoRow => f.write_str("No playlist matches; type a name to make one"),
-            PickError::NotAccepted(_) => f.write_str("That playlist cannot take these tracks"),
+            PickError::NotAccepted(_, Why::ReadOnly) => f.write_str("That playlist is read only"),
+            PickError::NotAccepted(_, Why::NotNow) => f.write_str("That playlist's server cannot take changes now"),
+            PickError::NotAccepted(_, Why::NotHere) => f.write_str("That playlist is not changed from here yet"),
+            PickError::NotAccepted(_, Why::OtherSource) => f.write_str("That playlist takes only tracks of its own source"),
             PickError::Name(why) => why.fmt(f),
         }
     }
@@ -132,7 +140,7 @@ impl Picker {
             None => Err(PickError::NoRow),
             Some(Row::Create(name)) => clean(&name).map(Choice::New).map_err(PickError::Name),
             Some(Row::Target(target)) if target.accepts => Ok(Choice::Existing(target.id)),
-            Some(Row::Target(target)) => Err(PickError::NotAccepted(target.name)),
+            Some(Row::Target(target)) => Err(PickError::NotAccepted(target.name, target.why.unwrap_or(Why::ReadOnly))),
         }
     }
 }
@@ -142,7 +150,7 @@ mod tests {
     use super::*;
 
     fn target(id: i64, name: &str, accepts: bool) -> Target {
-        Target { id, name: name.into(), present: 0, accepts }
+        Target { id, name: name.into(), present: 0, accepts, origin: String::new(), why: (!accepts).then_some(Why::ReadOnly) }
     }
 
     #[test]
@@ -163,7 +171,7 @@ mod tests {
         assert_eq!(picker.rows(), vec![Row::Target(target(1, "Road", true))]);
         assert_eq!(picker.choice(), Ok(Choice::Existing(1)));
         let picker = Picker::new(vec![target(2, "Road", false)], "road");
-        assert_eq!(picker.choice(), Err(PickError::NotAccepted("Road".into())));
+        assert_eq!(picker.choice(), Err(PickError::NotAccepted("Road".into(), Why::ReadOnly)));
     }
 
     #[test]
@@ -178,7 +186,7 @@ mod tests {
         picker.down();
         assert_eq!(picker.choice(), Ok(Choice::New("jazz".into())));
         let mut picker = Picker::new(vec![target(3, "Server list", false)], "server");
-        assert_eq!(picker.choice(), Err(PickError::NotAccepted("Server list".into())));
+        assert_eq!(picker.choice(), Err(PickError::NotAccepted("Server list".into(), Why::ReadOnly)));
         picker.push('\u{1b}');
         assert_eq!(picker.text(), "server");
     }

@@ -68,7 +68,7 @@ impl App {
         let page = self.page();
         let (len, cursor) = (page.rows.len(), page.cursor);
         let (from, to) = (cursor.saturating_sub(WATCHED), (cursor + WATCHED).min(len));
-        let mut ids: Vec<i64> = (from..to).filter_map(|at| match self.item(at) { Some(Item::Track { row, .. }) => Some(row.id), _ => None }).collect();
+        let mut ids: Vec<i64> = (from..to).filter_map(|at| match self.item(at) { Some(Item::Track { row, .. } | Item::Pick { row, .. }) => Some(row.id), _ => None }).collect();
         ids.extend(self.playing_track().map(|(id, _)| id));
         ids
     }
@@ -127,7 +127,7 @@ impl App {
     /// The track a rating key is for: the one under the cursor, else the one that plays.
     fn rated_track(&mut self) -> Option<(i64, String)> {
         let cursor = self.page().cursor;
-        if let Some(Item::Track { row, .. }) = self.item(cursor) {
+        if let Some(Item::Track { row, .. } | Item::Pick { row, .. }) = self.item(cursor) {
             return Some((row.id, row.title));
         }
         self.playing_track()
@@ -184,6 +184,11 @@ impl App {
             self.notice = self.api.t("Select a track to rate it");
             return true;
         };
+        if id == 0 {
+            // A file opened from outside (`:open`) has no row in the library to hold the stars.
+            self.notice = self.api.t("Only tracks in the library can be rated");
+            return true;
+        }
         let want = self.stars(id).after(pressed);
         if self.api.rate_as("track", id, i32::from(want.count())) {
             self.marks = None;
@@ -201,7 +206,8 @@ impl App {
 
     /// The favorite key for what plays, with the answer said.
     pub(super) fn like_playing_said(&mut self) {
-        let (_, was) = self.api.playing_favorite();
+        let id = self.api.playing_track_id();
+        let was = id != 0 && self.api.marks().is_some_and(|marks| marks.favorite("track", &id.to_string()));
         if self.api.like_playing() {
             self.marks = None;
             let title = self.now.title.clone();

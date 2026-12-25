@@ -24,12 +24,12 @@ if [ -z "$bin" ]; then
 else
   lib=${CHILTUIPA_LIBRARY_BIN:-$(dirname "$bin")/examples/library}
 fi
-rm -rf "$out/music" "$out/many"; "$lib" "$out/music"; "$lib" "$out/many" 40
+rm -rf "$out/music" "$out/many" "$out/styles"; "$lib" "$out/music"; "$lib" "$out/many" 40; "$lib" "$out/styles" styles
 name=srbench-$$
 cleanup() { [ -n "${BENCH_KEEP:-}" ] || podman rm -f "$name" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 podman run -d --name "$name" --cpus=2 --memory=4g --network=none -e BENCH_ART="${BENCH_ART:-off}" -e CHILTUIPA_SCREEN_READER="${BENCH_READER:-}" ${BENCH_CMD:+-e BENCH_CMD="$BENCH_CMD"} \
-  -v "$here:/bench:ro,z" -v "$bin:/opt/chiltuipa:ro,z" -v "$out/music:/music:ro,z" -v "$out/many:/many:ro,z" \
+  -v "$here:/bench:ro,z" -v "$bin:/opt/chiltuipa:ro,z" -v "$out/music:/music:ro,z" -v "$out/many:/many:ro,z" -v "$out/styles:/styles:ro,z" \
   "$image" dbus-run-session -- /bench/session.sh >/dev/null
 stop() { echo "bench stack broken: $1" >&2; echo "report: none ($1)"; exit 2; }
 ready=

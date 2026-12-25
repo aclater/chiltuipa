@@ -151,10 +151,10 @@ required check yet: it reports, and a merge is not blocked by it until it is add
   published): an issue on the roadmap that is closed needs its line ticked; a ticked line needs all
   its issues closed, except an issue written as `(part of [#26](https://github.com/chiltuipa/chiltuipa/issues/26))` (several: `(part of [#2](link), [#3](link))`), which may stay open while the line is ticked (a malformed form fails); no line, ticked or not, may say "in review" or "next build"; an issue named in a `feat(...)` commit subject since the previous tag needs a
   roadmap line (a number that is a pull request, as squash merges write, is not an issue and is
-  skipped); a line ticked since the previous tag must say `(since VERSION)`. The release stops and
+  skipped); a line ticked since the previous tag must say `(since VERSION)`. A line that is already ticked in the previous tag's roadmap may say that earlier version and stays out of the release notes (`--previous`). The release stops and
   prints the lines that break a rule.
 - **Release notes**: the lines ticked since the previous tag (the roadmap now against the roadmap
-  of that tag) are written to `roadmap-notes.txt` for the release page.
+  of that tag) are written to `roadmap-notes.txt` for the release page. A line that was already ticked in that roadmap and only says the previous release is not listed again.
 - **Done**: when a section gets long, finished lines are moved by hand to the section "Done" at the
   end of the roadmap, keeping their "since" text. Nothing moves them automatically.
 

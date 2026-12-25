@@ -17,6 +17,9 @@ impl App {
         if route.screen == Screen::Search {
             return format!("/ {}", route.key.split_once(' ').map_or(route.key.as_str(), |(_, text)| text));
         }
+        if self.is_mix_route(route) {
+            return super::mix::NAME.to_string();
+        }
         self.api.tab_label(route).0
     }
 

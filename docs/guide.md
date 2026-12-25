@@ -7,22 +7,24 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 ## Contents
 
 1. [Do I need Chilpa installed?](#do-i-need-chilpa-installed)
-2. [Where is everything stored?](#where-is-everything-stored)
-3. [Add music](#add-music)
-4. [Scan again, remove a folder, network shares](#scan-again-remove-a-folder-network-shares)
-5. [Change a setting](#change-a-setting)
-6. [Useful settings](#useful-settings)
-7. [Choose the sound output](#choose-the-sound-output)
-8. [What the line at the bottom means](#what-the-line-at-the-bottom-means)
-9. [Plugins](#plugins)
-10. [Music servers](#music-servers)
-11. [Keys](#keys)
-12. [The command line](#the-command-line)
-13. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
-14. [Problems](#problems)
-15. [Back up](#back-up)
-16. [Remove everything](#remove-everything)
-17. [With a screen reader](#with-a-screen-reader)
+2. [Update](#update)
+3. [Where is everything stored?](#where-is-everything-stored)
+4. [Add music](#add-music)
+5. [Scan again, remove a folder, network shares](#scan-again-remove-a-folder-network-shares)
+6. [Change a setting](#change-a-setting)
+7. [Useful settings](#useful-settings)
+8. [Choose the sound output](#choose-the-sound-output)
+9. [What the line at the bottom means](#what-the-line-at-the-bottom-means)
+10. [Plugins](#plugins)
+11. [Music servers](#music-servers)
+12. [Keys](#keys)
+13. [The command line](#the-command-line)
+14. [Song Swarm](#song-swarm)
+15. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
+16. [Problems](#problems)
+17. [Back up](#back-up)
+18. [Remove everything](#remove-everything)
+19. [With a screen reader](#with-a-screen-reader)
 
 ## Do I need Chilpa installed?
 
@@ -41,7 +43,22 @@ If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or a
 
 The Flatpak is different: it has its own profile and shares nothing with desktop Chilpa.
 
-Some things cannot be done from chiltuipa yet and need desktop Chilpa once: approving a plugin, adding a music server, removing a library folder. They are marked below. Desktop Chilpa is at <https://github.com/vicrodh/chilpa> and its install page is <https://github.com/vicrodh/chilpa/blob/main/INSTALL.md>.
+Some things cannot be done from chiltuipa yet and need desktop Chilpa once, such as removing a library folder. They are marked below. Desktop Chilpa is at <https://github.com/vicrodh/chilpa> and its install page is <https://github.com/vicrodh/chilpa/blob/main/INSTALL.md>.
+
+## Update
+
+**Update desktop Chilpa and chiltuipa together.** chiltuipa 0.3.0 is built on Chilpa 0.1.6, and Chilpa 0.1.6 keeps its library in a new format (library version 72). The two programs share one library, so they have to speak the same version: with desktop Chilpa 0.1.5 or older, 0.3.0 asks first (below); once the library is version 72, Chilpa 0.1.5 and chiltuipa 0.2.0 no longer open it, and say to update. Both programs in one step: `sudo dnf update` (Fedora) or the install command of your system for each of them.
+
+**What the library question means.** If your library is still from an older Chilpa (chiltuipa 0.2.0 and Chilpa 0.1.5 make version 60), chiltuipa 0.3.0 does not start and changes nothing: it says so and offers two ways on.
+
+1. Start the desktop Chilpa 0.1.6 or newer once. It raises the library itself.
+2. Close desktop Chilpa and run `chiltuipa --upgrade-library`. It says which version your library has, where the copy will lie, and asks: "Type yes to go on:". Anything but `yes` leaves everything as it was. With `yes` the library is raised once, which can take a moment on a big one, and the program ends with "Start chiltuipa again."
+
+Your ratings, hearts, plays and playlists are in the library and come over with it. The library is raised once; it is never raised a second time, and a library of a newer Chilpa than this chiltuipa knows is never written to (the message says to update chiltuipa).
+
+**Where the copy lies.** Before the library is raised, a copy of it is kept beside it, named `library.db.before-upgrade`: `~/.local/share/chilpa/library.db.before-upgrade` for the rpm, the deb and the archive, `~/.var/app/io.github.chiltuipa.Chiltuipa/data/chilpa/library.db.before-upgrade` for the Flatpak. It is a whole copy and takes as much room as the library. To go back to Chilpa 0.1.5 and chiltuipa 0.2.0, close every program, put the copy in place of `library.db` and install the older versions; whatever you did after the update (plays, ratings, new music) is not in the copy. If the disk is full the upgrade says so and stops; nothing is lost, free room and run it again.
+
+**The Flatpak** has its own application ID since 0.2.0 and its own library; see [I have the old Flatpak](#i-have-the-old-flatpak-before-020).
 
 ## Where is everything stored?
 
@@ -80,17 +97,17 @@ or inside the program, type `:` and then:
 
 The folder is remembered and read. Albums appear as they are found. Flatpak: `flatpak run io.github.chiltuipa.Chiltuipa --add ~/Music`; the Flatpak may read only your Music folder, other folders need `flatpak override --user --filesystem=/path/to/folder:ro io.github.chiltuipa.Chiltuipa` (from the packaging notes, **not tried**).
 
-**Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/chiltuipa/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works.
+**Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/chiltuipa/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works. The same works on the folders page (`T`): `a` adds a folder.
 
 A folder that does not exist, or a file instead of a folder, gives an error at the bottom and nothing is added.
 
 ## Scan again, remove a folder, network shares
 
-**Scan again:** run `:add` with the same folder. New files appear; files you deleted from the disk disappear from the library. chiltuipa does not look for changes by itself when it starts: a new album is not there until you add the folder again.
+**Scan again:** press `T` for the folders of the library and then `r`: all of them are read again. For one folder run `:add` with it once more. New files appear; files you deleted from the disk disappear from the library. chiltuipa does not look for changes by itself when it starts: a new album is not there until you add the folder again.
 
-**Remove a folder from the library:** not from chiltuipa yet ([#13](https://github.com/chiltuipa/chiltuipa/issues/13)). In desktop Chilpa it is Settings, Library, Library folders. Chilpa's code says this forgets the folder and keeps your files and your listening history; **not tried**.
+**Remove a folder from the library:** press `T`, go to the folder and press `d`; chiltuipa asks, `y` takes it out. Your files are not touched, and Chilpa keeps your ratings and plays of its songs: they are back when you add the folder again.
 
-**Network shares (NFS, SMB, a NAS):** mount the share first, with your system's own tools, and add the mounted folder. If the share is away when you start, the albums stay listed and nothing is deleted (tried: a folder was moved away, the albums were still there). Adding a path that is not there gives "No such file or directory". Playing a track whose share is away: **not tried**. Flatpak: the share's mount point needs the folder override above.
+**Network shares (NFS, SMB, a NAS):** mount the share first, with your system's own tools, and add the mounted folder. If the share is away when you start, the albums stay listed and nothing is deleted (tried: a folder was moved away, the albums were still there); the same holds when you read the library again while only the empty mount point is there (from Chilpa's code, **not tried**). Adding a path that is not there gives "No such file or directory". Playing a track whose share is away: **not tried**. Flatpak: the share's mount point needs the folder override above.
 
 ## Change a setting
 
@@ -104,9 +121,13 @@ The key is completed with Tab. A value that is not allowed is refused with "Inva
 
 **Edit the file by hand:** it is plain text and can be edited while chiltuipa (and desktop Chilpa) is closed. I changed `ui.keys.own` this way and the change was there, and kept, at the next start. Edit with the program closed, because the running program writes the file back.
 
-Settings that only chiltuipa knows (the key line) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`. The mouse is `:mouse off` and `:mouse on` (or `--no-mouse` for one run; `mouse = off` in the file); `double_click = 400` is the time for a double click in milliseconds. If the program is killed without a chance to clean up (`kill -9`, a power cut of the terminal), the terminal may go on sending mouse reports as odd characters: type `reset` and Enter, or `printf "\033[?1000l\033[?1006l"`, to switch it off.
+Settings that only chiltuipa knows (the key line, the mouse, the colours, the first page, skipping silent tracks) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`. The mouse is `:mouse off` and `:mouse on` (or `--no-mouse` for one run; `mouse = off` in the file); `double_click = 400` is the time for a double click in milliseconds. If the program is killed without a chance to clean up (`kill -9`, a power cut of the terminal), the terminal may go on sending mouse reports as odd characters: type `reset` and Enter, or `printf "\033[?1000l\033[?1006l"`, to switch it off.
+
+**Infinite play:** `:infinite on` or `:infinite off` (without a word it switches) turns on Chilpa's Infinite play: when two songs are left in the queue, 25 more come in, like the last one, from your media server's own mix, from Last.fm (asked without a Last.fm sign-in; see the privacy note below) or from songs of your library that sound alike (needs Chilpa's analysis to have run); songs the blacklist hides and the last 200 plays are left out. It is the same switch as in the desktop Chilpa; "infinite" is shown in the line with the volume while it is on. The switch for infinite play is taken over from the desktop Chilpa's setting, and infinite play may ask Last.fm for similar songs.
 
 The colours are `:theme terminal`, `dark`, `light`, `high-contrast` or `none`; the choice is kept as `theme = NAME` in the same file. It is separate from the theme of desktop Chilpa: `:set appearance.theme dark` is refused. The page the program opens on is `:start home` or `:start albums` (`start = albums` in the file).
+
+`:skipsilent on` (`skip_silent = on` in the file, off by default) leaves runs of silent filler tracks out of playback. It applies only when a track is started on a record's page; playing a whole record (the record's row in a list, or the play and queue actions of the whole record) does not honour it.
 
 ## Useful settings
 
@@ -201,11 +222,11 @@ Plugins that run as separate programs need `bubblewrap` and user namespaces, as 
 
 Navidrome, Jellyfin, Plex and Subsonic servers (and DLNA) are Chilpa sources. Their albums show in chiltuipa's library next to your files and play like them (reported by a user, with desktop and chiltuipa on one rpm setup).
 
-**Add one:** not from chiltuipa yet ([#19](https://github.com/chiltuipa/chiltuipa/issues/19)). In desktop Chilpa: Settings, Servers (**not tried**). Close desktop Chilpa afterwards and start chiltuipa; the server is in the shared setup.
+**Add one:** `:servers`, then `a`, then `1` for Navidrome or another OpenSubsonic server, `2` for Jellyfin, `3` for Plex; type or paste the address, then user and password (each once it is asked for; what is typed while the server is being asked is dropped and the page says so; when the user name was among it, the cursor waits in the password field), and choose the libraries. On the list `s` syncs a server, `d` turns it off or on, and `x` removes it after a question that says what leaves the library with it (`y` removes, any other key keeps it). Tried with a Navidrome; Jellyfin and Plex are **not tried**. DLNA servers and offline copies of albums cannot be set up here yet ([#19](https://github.com/chiltuipa/chiltuipa/issues/19)); use desktop Chilpa: Settings, Servers.
 
 **Where the password goes:** into the system's key store (libsecret on Linux), not into a file. Where no key store is running (as in my container, where the log said so), Chilpa derives the key from the machine instead, so stored passwords cannot be copied to another computer. After you restore a backup on another machine, you sign in to each server again.
 
-**Sync:** Chilpa copies a server's catalogue into the library. A sync that was cut short removes nothing (from Chilpa's code, **not tried**). Whether chiltuipa starts a sync by itself: **not tried**; start it in desktop Chilpa.
+**Sync:** Chilpa copies a server's catalogue into the library. A sync that was cut short removes nothing (from Chilpa's code, **not tried**). Whether chiltuipa starts a sync by itself: **not tried**; start it with `s` on `:servers`.
 
 **Server away:** **not tried** with chiltuipa; this is part of [#10](https://github.com/chiltuipa/chiltuipa/issues/10).
 
@@ -219,7 +240,7 @@ chiltuipa uses vi keys unless you chose another keymap; the table is in the READ
     :set keymap letters
     :set keymap default
 
-This is Chilpa's own setting, so it changes desktop Chilpa too.
+This is chiltuipa's own setting; desktop Chilpa keeps the one it has.
 
 **Stars:** press `*`, then a number from `0` to `5`, to rate the track under the cursor (or the one that plays, when the cursor is not on a track). The line at the bottom asks "0 to 5 stars, Esc cancels" while it waits. `0`, or the number the track already has, clears the rating. Esc cancels; any other key cancels and then does what it always does. This works in all three keymaps. In the letters keymap a lone digit rates too, as a shortcut; in the vi keymap digits are counts ("5j"), so use `*`. The rating is Chilpa's own and is never written into a music file; with ratings turned off in the settings the keys say so and change nothing.
 
@@ -242,25 +263,58 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:seek +10`, `:seek 1:30` | jump |
 | `:vol 50`, `:vol +5` | volume; a new profile starts at 100 %, which leaves the samples unchanged, and the volume you set is kept |
 | `:mute` | mute or unmute |
-| `:sleep 30`, `:sleep off` | sleep timer in minutes |
+| `:sleep 30`, `:sleep off` | stop playback after 30 minutes (a day at most), whatever is played until then; take it back. The time left shows beside the volume; a computer that sleeps itself stops the clock too |
 | `:search night` | search; `/` does the same |
 | `:filter bo` | filter the library; `:filter` alone clears it |
 | `:queue save Mine`, `:queue clear` | save or clear the queue |
 | `:go album`, `:go artist` | go to the playing track's album or artist |
 | `:like` | like the track |
-| `:loop a`, `:loop b`, `:loop off` | repeat part of a track |
+| `:loop a`, `:loop b`, `:loop off` | mark the start and the end (at least two seconds later) of a part to repeat, and let it go; another track ends the loop too |
 | `:add FOLDER` | add a folder and read it |
-| `:playlists` | open the list of playlists (Enter opens one, Enter on a track plays the list from there) |
+| `:open PATH` or `:open LINK` | play files or a folder without adding them to the library, or open an https music link; the same words can be given on the command line (`chiltuipa ~/Music/Album`). What is opened this way takes no stars and goes into no playlist |
+| `:folders` | the folders of the library (also the `T` key): look through them, play from them, `a` adds one, `r` reads them all again, `d` takes one out after a question. Your files are never changed |
+| `:servers` | add, sync, turn off and remove [music servers](#music-servers) |
+| `:playlists` | open the list of playlists, the library's own and those of your servers and plugins (marked with the server's name as you gave it; "read only" when you may not change it). Enter opens one, Enter on a track plays the list from there |
 | `:playlist new NAME` | make an empty playlist (`c` on the list of playlists) |
 | `:playlist add` | choose a playlist for the track or record under the cursor (`P`, or "Add to playlist" in the track menu); type to narrow the list, or type a new name to make one |
-| `:playlist play`, `:playlist delete` | play the open or selected playlist; delete it after one question (`D`, then `y`; on the page of an open playlist `D` deletes that playlist, never the track under the cursor) |
+| `:playlist play`, `:playlist delete` | play the open or selected playlist (a server that does not answer is named and nothing changes; the queue stays); delete one of your own after one question (`D`, then `y`; on the page of an open playlist `D` deletes that playlist, never the track under the cursor). A server's or plugin's playlist is not deleted from here |
+| `:info` | a page about the track under the cursor (or the one that plays) and its album; opening it may ask MusicBrainz and other text sources over the network, in the background |
+| `:swarm`, `:swarm 50`, `:swarm again`, `:swarm on`, `:swarm off`, `:swarm save` | [Song Swarm](#song-swarm): songs that fit the one under the cursor, 25 or the number you give (`R`); another list; infinite play on or off; save it as a playlist. `:mix` is the same command |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
 | `:mouse off` | leave the mouse to the terminal, to select text |
 | `:outputs`, `:plugins`, `:lyrics` | open the page for the sound output, the plugins, the words of the song |
 | `:theme high-contrast` | the colours of the window |
 | `:start albums` | open the program on the albums, or `home` |
+| `:skipsilent on` | leave runs of silent filler tracks (`[silence]`, under ten seconds) out of playback; they are one folded line on a record's page that Enter opens; it applies only when a track is started on a record's page, not when a whole record is played |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
+
+The options of the program itself (`chiltuipa --help`) are also in the manual page, `man chiltuipa`, and bash, zsh and fish complete them with the Tab key. The rpm and the deb install both. With the plain archive print them yourself, for example for bash:
+
+    mkdir -p ~/.local/share/bash-completion/completions ~/.local/share/man/man1
+    chiltuipa --completion bash > ~/.local/share/bash-completion/completions/chiltuipa
+    chiltuipa --man > ~/.local/share/man/man1/chiltuipa.1
+
+## Song Swarm
+
+Put the cursor on a song and press `R` (or type `:swarm`): you get 25 songs of your library that fit it, each with the reason in words, for example "Same genre (Jazz) · Same year (1962)". On a record, an artist or a playlist it starts from the first song there; anywhere else from the song that plays. `:swarm 50` makes a longer list, up to 100 songs.
+
+| Key on its page | What it does |
+| --- | --- |
+| Enter | play from this song, the list as the queue |
+| `X` or `:swarm again` | another list from the same song; songs of the lists before are left out until too few are left; going back shows the list before |
+| `E`, `:swarm on` or `:swarm off` | switch infinite play on or off, see below |
+| `W` or `:swarm save` | save it as a playlist: a name is typed already, change it or press Enter |
+
+The other keys work as on every list: `P` adds the song to a playlist, `o` opens its menu, `*` and a digit rate it. `:mix` is the same command.
+
+The first list reads the whole library, which takes a moment on a big one; the keys work meanwhile. For the list nothing leaves your computer, but `E` (and `:infinite on`) switches Chilpa's infinite play on, and that may ask Last.fm with the artist and title of the song (see Infinite play below): genres, years, records shared by artists, composers, your favorites and your ratings decide. The rules are in [more-like-this.md](more-like-this.md).
+
+Infinite play is Chilpa's own: when two songs are left, Chilpa adds up to 25 like the last one of the queue. It is one switch, for every queue, also one of opened files. At first it is set as in desktop Chilpa; from then on each program keeps its own, and it stays as you left it after a restart. Chilpa chooses these songs, not Song Swarm: it asks the music server of the last song, then Last.fm, then its own analysis of the sound. So with it on, the title and artist of the last song can leave your computer, also with a library of files only: for a song that is not from a music server Chilpa asks Last.fm for every refill, and for a song from a music server it asks Last.fm too when the server gives nothing new (songs among the last 200 plays count as nothing) or only songs from another source. The question goes to Chilpa's own address (api.chilpa.app) with the artist and title only, and no Last.fm sign-in is needed (read in the code of Chilpa 0.1.6, not watched on the network). In a library that was never analysed it may find nothing. It adds nothing while repeat is on.
+
+What the blacklist of Chilpa hides is in no Song Swarm.
+
+What it cannot do yet: songs you heard in the last hours are not left out, because Chilpa does not tell chiltuipa when a song was played. What you played together, similar artists and the label are not used. It takes songs from your library only, servers included, not from streaming services. A library with few genre tags gives short lists.
 
 ## Covers in your terminal, tmux and ssh
 
@@ -290,11 +344,11 @@ chiltuipa and desktop Chilpa can run at the same time, open or in the tray. chil
 
 Limits: the media keys and the media widget (the MPRIS name) go to the program started last, and the other one loses them (the name is requested with zbus's default flags, which allow replacement; seen with Chilpa 0.1.5 on a private bus in both start orders, nothing crashed); if both save the queue or the resume places, the last to save wins; if both programs renew the same sign-in in the same second, a service may ask you to sign in again. A second chiltuipa on the same profile says "Chiltuipa is already running in another terminal. Close it there with :q." and ends (an older build, which still asks the session bus, says "Chilpa is already open" instead: update every chiltuipa).
 
-If Chilpa's library is from an older Chilpa than this chiltuipa needs, chiltuipa does not start and says so: updating Chilpa is the way, or `chiltuipa --upgrade-library`, which asks first, refuses while Chilpa runs, ends when the upgrade is done with "Start chiltuipa again.", and relies on Chilpa's own upgrade, which keeps a backup of the library beside it as `library.db.before-upgrade` (an older Chilpa cannot open the upgraded library). A library from a newer Chilpa is never written to.
+If Chilpa's library is from an older Chilpa than this chiltuipa needs (before Chilpa 0.1.6, library version 72), chiltuipa does not start and says so, and nothing is changed. Two ways on: start the desktop Chilpa 0.1.6 or newer once, it updates the library itself; or run `chiltuipa --upgrade-library`, which tells where the copy of the library will lie (`library.db.before-upgrade`, beside `library.db`), asks first, refuses while Chilpa runs, and ends with "Start chiltuipa again." after Chilpa's own upgrade. An older desktop Chilpa (before 0.1.6) refuses an upgraded library and asks to update; to go back to it, close Chilpa and put the copy in place of `library.db`. A library from a newer Chilpa than this chiltuipa knows is never written to: the message says to update chiltuipa.
 
 ### "chiltuipa needs a terminal"
 
-Run it in a terminal window, not from a script or a pipe. `chiltuipa --outputs` and `--version` work without one.
+Run it in a terminal window, not from a script or a pipe. `chiltuipa --outputs`, `--version`, `--help`, `--man` and `--completion` work without one.
 
 ### No sound
 
@@ -316,7 +370,7 @@ Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art 
 
 ### A compilation shows as many albums with one song each
 
-Your music server found no album artist and no compilation flag in the files, so it made one album for each song's artist (Navidrome 0.66 does this). chiltuipa joins such albums into one, "Various Artists", in the album list, on its page and in a search, when they share title, year and folder, have different artists and their song numbers fill the gaps, and the list holds every part of the compilation (a filter or the albums of one artist show the parts as they are). To find them chiltuipa reads the songs of albums that share a title and a year and have at least three different artists, once after start and after each library change, up to 3000 songs in all; the first list waits for that read. Groups are taken in the order of their names, so in a library over the limit the compilations that come last in that order stay as separate albums, without a message. The lasting cure is in the files: tag every song of the compilation with `ALBUMARTIST=Various Artists` and `COMPILATION=1`, then scan again.
+Your music server found no album artist and no compilation flag in the files, so it made one album for each song's artist (Navidrome 0.66 does this). chiltuipa joins such albums into one, "Various Artists", in the album list, on its page and in a search, when they share title, year and folder, have different artists and their song numbers fill the gaps, and the list holds every part of the compilation (a filter or the albums of one artist show the parts as they are). To find them chiltuipa reads the songs of albums that share a title and a year and have at least three different artists, once after start and after each library change, in small slices between two screen updates: the album list is there at once, and each compilation joins in as it becomes known, with the cursor staying on the album it was on. A search made before that reading has ended shows the parts it does not know yet; search again a moment later. There is no limit on the size of the library; a group whose albums claim more than 20,000 songs is a name and not a compilation. The lasting cure is in the files: tag every song of the compilation with `ALBUMARTIST=Various Artists` and `COMPILATION=1`, then scan again.
 
 ### The log
 

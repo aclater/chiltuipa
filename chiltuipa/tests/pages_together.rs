@@ -7,7 +7,7 @@ use chiltuipa::app::App;
 use common::{app, settle, turn, wait};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-const PAGES: [&str; 4] = ["Settings", "Outputs", "Plugins", "Lyrics"];
+const PAGES: [&str; 6] = ["Settings", "Outputs", "Plugins", "Music servers", "Library folders", "Lyrics"];
 
 fn press(app: &mut App, code: KeyCode) {
     app.key(KeyEvent::new(code, KeyModifiers::NONE));
@@ -30,20 +30,24 @@ fn open(app: &mut App, page: &str) {
         "Settings" => app.open_settings(),
         "Outputs" => app.open_outputs(),
         "Plugins" => app.open_plugins(),
+        "Music servers" => app.open_servers(),
+        "Library folders" => app.open_folders(),
         _ => app.open_lyrics(),
     }
 }
 
 /// The page the state says is on top.
 fn on_top(app: &App) -> &'static str {
-    let open = [app.settings.is_some(), app.outputs.is_some(), app.plugins.is_some()];
+    let open = [app.settings.is_some(), app.outputs.is_some(), app.plugins.is_some(), app.servers_page.is_some(), app.folders.is_some()];
     assert!(open.iter().filter(|o| **o).count() <= 1, "two pages open at once: {open:?}");
     match (&app.sheet, open) {
         (Some(sheet), _) if sheet.title == "Lyrics" => "Lyrics",
         (Some(_), _) => "a sheet",
-        (None, [true, _, _]) => "Settings",
-        (None, [_, true, _]) => "Outputs",
-        (None, [_, _, true]) => "Plugins",
+        (None, [true, _, _, _, _]) => "Settings",
+        (None, [_, true, _, _, _]) => "Outputs",
+        (None, [_, _, true, _, _]) => "Plugins",
+        (None, [_, _, _, true, _]) => "Music servers",
+        (None, [_, _, _, _, true]) => "Library folders",
         _ => "",
     }
 }
@@ -77,7 +81,7 @@ fn window() -> App {
 fn a_page_opened_from_any_other_or_from_the_cover_is_the_only_one_seen_and_escape_goes_back() {
     let _turn = turn();
     install();
-    for from in ["the cover", "Settings", "Outputs", "Plugins", "Lyrics"] {
+    for from in ["the cover", "Settings", "Outputs", "Plugins", "Library folders", "Lyrics"] {
         for page in PAGES.into_iter().filter(|page| *page != from) {
             let what = format!("{page} from {from}");
             let mut app = window();

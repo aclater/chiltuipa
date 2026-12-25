@@ -26,7 +26,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::{Frame, Terminal};
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 
 /// How the listener wants the mode: found out from the desktop, on, or off.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -119,6 +119,8 @@ pub struct Reader {
     waiting: bool,
     row: Option<(u16, String)>,
     page: Vec<String>,
+    /// What the servers page waited for in the last frame.
+    asked: String,
     /// The command line was open in the last frame.
     command: bool,
     /// The cover view was drawn in the last frame.
@@ -210,11 +212,11 @@ fn laid(text: &str, width: usize, height: usize, shift: usize) -> Vec<String> {
     let mut cells = vec![" ".to_string(); width * height];
     for (line, text) in wrap(text, width - 4, height).iter().enumerate() {
         let mut at = line * width + shift;
-        for c in text.chars().filter(|c| !c.is_control() && !crate::ui::is_format(*c)) {
-            match c.width().unwrap_or(0) {
-                0 => if at > 0 { cells[at - 1].push(c) },
+        for (piece, wide) in crate::ui::pieces(text) {
+            match wide {
+                0 => if at > 0 { cells[at - 1].push_str(&piece) },
                 wide => {
-                    cells[at] = c.to_string();
+                    cells[at] = piece;
                     at += wide;
                 }
             }
@@ -299,7 +301,13 @@ fn page_notice(app: &mut App) -> Option<&mut String> {
     if let Some(page) = &mut app.settings {
         return Some(&mut page.notice);
     }
-    app.plugins.as_mut().map(|page| &mut page.notice)
+    if let Some(page) = &mut app.plugins {
+        return Some(&mut page.notice);
+    }
+    if let Some(page) = &mut app.folders {
+        return Some(&mut page.notice);
+    }
+    app.servers_page.as_mut().map(|page| &mut page.notice)
 }
 
 /// What is new since the last frame, in words: the notice, the player, the row, the end of a list.
@@ -312,6 +320,16 @@ fn words(app: &mut App, cells: &Buffer, row: Option<&(u16, String)>, from_page: 
     }
     app.reader.notice = notice;
     player(app, &mut words);
+    // A step of the servers page, or a question about a folder, is not a row: what it waits for is said when it changes.
+    let asked = app.servers_page.as_ref().filter(|_| app.page_over()).map(|page| page.prompt()).unwrap_or_default();
+    let asked = app.folders.as_ref().filter(|_| app.page_over()).map(|page| page.question()).filter(|q| !q.is_empty()).unwrap_or(asked);
+    if !asked.is_empty() && asked != app.reader.asked {
+        words.push(asked.clone());
+    }
+    if !asked.is_empty() {
+        app.reader.waiting = false;
+    }
+    app.reader.asked = asked;
     let (entered, left) = (cover && !app.reader.cover, !cover && app.reader.cover);
     app.reader.cover = cover;
     if entered {
@@ -345,6 +363,9 @@ fn words(app: &mut App, cells: &Buffer, row: Option<&(u16, String)>, from_page: 
             // What the setting is and does, which the page leaves out for this; the arrow keys say the row alone.
             if let (Key::Letter | Key::Other, Some(page)) = (reader.key, &app.settings) {
                 words.extend(page.current().map(|setting| setting.detail().join(" ")));
+            }
+            if let (Key::Letter | Key::Other, Some(server)) = (reader.key, app.servers_page.as_ref().and_then(|page| page.current())) {
+                words.push(server.text.clone());
             }
         }
         reader.waiting = false;
@@ -513,7 +534,7 @@ fn wrap(text: &str, width: usize, most: usize) -> Vec<String> {
             *line = crate::ui::fit(line, width);
         }
     }
-    debug_assert!(lines.iter().all(|l| l.chars().map(|c| c.width().unwrap_or(0)).sum::<usize>() <= width.max(1)));
+    debug_assert!(lines.iter().all(|l| l.width() <= width.max(1)));
     lines
 }
 

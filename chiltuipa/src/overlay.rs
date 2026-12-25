@@ -29,11 +29,11 @@ const NAME: &str = "chilpa";
 const OWN_SETTINGS: &[&str] = &["ui.", "layout", "visualizer", "window.", "library.scanPolicies", "library.scanIntent"];
 
 /// Settings this program saves itself (the output it plays to, its language, the
-/// order of albums, the last folder, the volume and its mute): they start as
+/// order of albums, the last folder, the volume and its mute, infinite play): they start as
 /// Chilpa's value and are the program's own from then on, or the next start
 /// would undo them (#208: the volume was written here and rebuilt from
 /// Chilpa's file, which this program never writes, at every start).
-const SEEDED_SETTINGS: &[&str] = &["output", "language", "album_sort", "last_folder", "playback.volume", "playback.muted"];
+const SEEDED_SETTINGS: &[&str] = &["output", "language", "album_sort", "last_folder", "playback.volume", "playback.muted", "queue.infinite"];
 
 /// The one `ui.` setting that is Chilpa's choice and not the program's: the
 /// sections of the home page. It follows Chilpa's settings file on every
@@ -338,7 +338,7 @@ mod tests {
 }
 
 /// The schema of Chilpa that this program is built for (the pin).
-pub const SCHEMA_WE_NEED: u32 = 60;
+pub const SCHEMA_WE_NEED: u32 = 72;
 
 /// The schema number stored in a library file, read without opening it with
 /// SQLite (so nothing is migrated): the header of the file, then the write
@@ -353,9 +353,11 @@ pub fn stored_schema(library: &Path) -> Option<u32> {
     }
     let version_of = |page: &[u8]| u32::from_be_bytes([page[60], page[61], page[62], page[63]]);
     let mut found = version_of(&head);
+    // SQLite allows 512 to 65536, a power of two; 1 means 65536. Anything else is no library.
     let page_size = match u16::from_be_bytes([head[16], head[17]]) {
         1 => 65_536usize,
-        n => usize::from(n),
+        n if (512..=32_768).contains(&n) && n.is_power_of_two() => usize::from(n),
+        _ => return None,
     };
     let mut wal = String::from(library.to_string_lossy());
     wal.push_str("-wal");
@@ -460,13 +462,13 @@ mod schema_tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("library.db");
-        for (version, expected) in [(57, Gate::TooOld(57)), (61, Gate::TooNew(61)), (SCHEMA_WE_NEED, Gate::Go)] {
+        for (version, expected) in [(57, Gate::TooOld(57)), (60, Gate::TooOld(60)), (SCHEMA_WE_NEED - 1, Gate::TooOld(SCHEMA_WE_NEED - 1)), (SCHEMA_WE_NEED + 1, Gate::TooNew(SCHEMA_WE_NEED + 1)), (SCHEMA_WE_NEED, Gate::Go)] {
             std::fs::write(&file, library_with(version)).unwrap();
             assert_eq!(gate(&file), expected);
         }
         std::fs::write(&file, b"").unwrap();
         assert_eq!(gate(&file), Gate::Unreadable, "an empty file fails closed");
-        std::fs::write(&file, &library_with(60)[..50]).unwrap();
+        std::fs::write(&file, &library_with(SCHEMA_WE_NEED)[..50]).unwrap();
         assert_eq!(gate(&file), Gate::Unreadable, "a cut file fails closed");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -479,11 +481,11 @@ mod schema_tests {
         let file = dir.join("library.db");
         std::fs::write(&file, library_with(0)).unwrap();
         assert_eq!(gate(&file), Gate::Go);
-        std::fs::write(&file, library_with(61)).unwrap();
-        std::fs::write(dir.join("library.db-wal"), log_with(61, true)).unwrap();
+        std::fs::write(&file, library_with(SCHEMA_WE_NEED + 1)).unwrap();
+        std::fs::write(dir.join("library.db-wal"), log_with(SCHEMA_WE_NEED + 1, true)).unwrap();
         std::fs::write(dir.join("library.db-shm"), vec![7u8; 32768]).unwrap();
         let before: Vec<Vec<u8>> = ["library.db", "library.db-wal", "library.db-shm"].iter().map(|n| std::fs::read(dir.join(n)).unwrap()).collect();
-        assert_eq!(gate(&file), Gate::TooNew(61));
+        assert_eq!(gate(&file), Gate::TooNew(SCHEMA_WE_NEED + 1));
         let after: Vec<Vec<u8>> = ["library.db", "library.db-wal", "library.db-shm"].iter().map(|n| std::fs::read(dir.join(n)).unwrap()).collect();
         assert_eq!(before, after);
         let _ = std::fs::remove_dir_all(&dir);
@@ -495,13 +497,13 @@ mod schema_tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let (real, own) = (root.join("real.conf"), root.join("own.conf"));
-        std::fs::write(&real, "output = default\nlanguage = en\nalbum_sort = title\n").unwrap();
+        std::fs::write(&real, "output = default\nlanguage = en\nalbum_sort = title\nqueue.infinite = false\n").unwrap();
         settings(&real, &own).unwrap();
         assert!(std::fs::read_to_string(&own).unwrap().contains("output = default"), "starts as Chilpa's value");
-        std::fs::write(&own, "output = alsa:hw1\nlanguage = de\nalbum_sort = title\n").unwrap();
+        std::fs::write(&own, "output = alsa:hw1\nlanguage = de\nalbum_sort = title\nqueue.infinite = true\n").unwrap();
         settings(&real, &own).unwrap();
         let text = std::fs::read_to_string(&own).unwrap();
-        assert!(text.contains("output = alsa:hw1") && text.contains("language = de"), "{text}");
+        assert!(text.contains("output = alsa:hw1") && text.contains("language = de") && text.contains("queue.infinite = true"), "{text}");
     }
 
     #[test]
@@ -518,6 +520,32 @@ mod schema_tests {
         assert_eq!(stored_schema(&file), Some(57), "a migration that was cut short does not count");
         std::fs::write(&file, b"not a library").unwrap();
         assert_eq!(stored_schema(&file), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_page_size_that_sqlite_does_not_allow_is_unreadable_and_never_a_panic() {
+        let dir = std::env::temp_dir().join(format!("chiltuipa-schema-{}-pagesize", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("library.db");
+        for size in [0u16, 2, 63, 100, 511, 1000, 4097] {
+            let mut head = library_with(57);
+            head[16..18].copy_from_slice(&size.to_be_bytes());
+            std::fs::write(&file, &head).unwrap();
+            std::fs::write(dir.join("library.db-wal"), log_with(60, true)).unwrap();
+            assert_eq!(stored_schema(&file), None, "page size {size}");
+            let _ = std::fs::remove_file(dir.join("library.db-wal"));
+            assert_eq!(stored_schema(&file), None, "page size {size} without a log");
+        }
+        // 512 and 65536 (written as 1) are the edges that SQLite allows.
+        let mut head = library_with(57);
+        head[16..18].copy_from_slice(&512u16.to_be_bytes());
+        std::fs::write(&file, &head).unwrap();
+        assert_eq!(stored_schema(&file), Some(57));
+        head[16..18].copy_from_slice(&1u16.to_be_bytes());
+        std::fs::write(&file, &head).unwrap();
+        assert_eq!(stored_schema(&file), Some(57));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

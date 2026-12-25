@@ -57,6 +57,8 @@ pub fn answers(host: &str, port: u16, wait: Duration) -> bool {
 pub enum Again {
     Play,
     Queue,
+    /// The playlist that is open or under the cursor, from its start.
+    Playlist,
 }
 
 /// The question to one server, and the action that waits for its answer.
@@ -82,6 +84,7 @@ pub struct Reach {
 pub fn track_path(item: &Item) -> Option<String> {
     match item {
         Item::Track { row, key } => Some(if key.is_empty() { row.path.clone() } else { key.clone() }),
+        Item::Pick { row, .. } => Some(row.path.clone()),
         _ => None,
     }
 }
@@ -169,14 +172,16 @@ impl App {
         let now = match pending.again {
             Again::Play => self.item(cursor).as_ref().and_then(track_path).into_iter().collect(),
             Again::Queue => self.chosen_paths(),
+            Again::Playlist => self.playlist_paths_now(),
         };
         // The user may have moved on while it was asked: then it is not what they meant.
         if pending.still_wanted(&self.tabs.current(), cursor, &now) {
             self.reach.passed = true;
-            self.list(match pending.again {
-                Again::Play => "play",
-                Again::Queue => "queue",
-            });
+            match pending.again {
+                Again::Play => self.list("play"),
+                Again::Queue => self.list("queue"),
+                Again::Playlist => self.play_playlist_again(),
+            }
             self.reach.passed = false;
         }
         true
@@ -221,7 +226,18 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         assert!(answers("127.0.0.1", port, WAIT));
         drop(listener);
-        assert!(!answers("127.0.0.1", port, WAIT));
+        // Tests run side by side and another one may bind the freed port at once: a closed port is one of a few.
+        let mut closed = !answers("127.0.0.1", port, WAIT);
+        for _ in 0..5 {
+            if closed {
+                break;
+            }
+            let l = TcpListener::bind("127.0.0.1:0").unwrap();
+            let p = l.local_addr().unwrap().port();
+            drop(l);
+            closed = !answers("127.0.0.1", p, WAIT);
+        }
+        assert!(closed);
     }
 
     #[test]

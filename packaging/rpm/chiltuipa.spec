@@ -98,10 +98,21 @@ install -Dm644 $d/io.github.chiltuipa.Chiltuipa.desktop %{buildroot}%{_datadir}/
 for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 $f %{buildroot}%{_licensedir}/%{name}/$f; done
 %endif
 strip --strip-unneeded %{buildroot}%{_bindir}/chiltuipa
+# The program prints them itself. Through files and not a pipe, so a program that fails stops the build.
+%{buildroot}%{_bindir}/chiltuipa --man > chiltuipa.1
+for sh in bash zsh fish; do %{buildroot}%{_bindir}/chiltuipa --completion $sh > chiltuipa.$sh; done
+install -Dm644 chiltuipa.1 %{buildroot}%{_mandir}/man1/chiltuipa.1
+install -Dm644 chiltuipa.bash %{buildroot}%{_datadir}/bash-completion/completions/chiltuipa
+install -Dm644 chiltuipa.zsh %{buildroot}%{_datadir}/zsh/site-functions/_chiltuipa
+install -Dm644 chiltuipa.fish %{buildroot}%{_datadir}/fish/vendor_completions.d/chiltuipa.fish
 desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.chiltuipa.Chiltuipa.desktop
 
 %files
 %{_bindir}/chiltuipa
+%{_mandir}/man1/chiltuipa.1*
+%{_datadir}/bash-completion/completions/chiltuipa
+%{_datadir}/zsh/site-functions/_chiltuipa
+%{_datadir}/fish/vendor_completions.d/chiltuipa.fish
 %{_datadir}/applications/io.github.chiltuipa.Chiltuipa.desktop
 %{_datadir}/icons/hicolor/*/apps/io.github.chiltuipa.Chiltuipa.*
 %doc %{_docdir}/%{name}/README.md
@@ -111,6 +122,10 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.chiltuipa.C
 %license %{_licensedir}/%{name}/THIRD-PARTY-LICENSES.txt
 
 %changelog
+* Fri Dec 25 2026 aclater <105859+aclater@users.noreply.github.com> - 0.3.0-1
+- Chilpa 0.1.6 (library version 72; an older library is raised once, after a question, with a copy kept). Song Swarm, servers, folders and information pages, playlists of servers, :open, sleep timer and loop, manual page and completions. See CHANGELOG.md.
+* Fri Dec 25 2026 aclater <105859+aclater@users.noreply.github.com> - 0.2.0-1
+- The first full release: home, playlists, ratings, settings, outputs and plugins pages, themes, mouse, screen reader mode.
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - %{version}-%{release}
 - Every build is 0.1.N, N the number of commits (packaging/version.sh); the commit is in "chiltuipa --version".
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-2
