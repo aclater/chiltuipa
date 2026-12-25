@@ -20,6 +20,7 @@ impl App {
     /// a field of the servers page.
     fn types_text(&self) -> bool {
         self.command.is_some()
+            || self.blocklist.as_ref().is_some_and(|page| page.typing)
             || self.picker.is_some()
             || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search)
             || self.servers_page.as_ref().is_some_and(|page| page.typing())
@@ -133,6 +134,8 @@ impl App {
             KeyCode::Tab if plain && self.sheet.is_none() => self.group(1),
             KeyCode::BackTab if self.sheet.is_none() => self.group(-1),
             KeyCode::Char('P') if letter && self.sheet.is_none() => self.pick_playlist(),
+            KeyCode::Char('B') if letter && self.sheet.is_none() => self.block_key(false),
+            KeyCode::Char('b') if plain && self.sheet.is_none() => self.block_key(true),
             KeyCode::Char('c') if plain && self.sheet.is_none() => self.new_playlist_key(),
             KeyCode::Char('D') if letter && self.sheet.is_none() => self.delete_key(),
             KeyCode::Char('R') if letter && self.sheet.is_none() => self.mix_key(),

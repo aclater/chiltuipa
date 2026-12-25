@@ -50,6 +50,7 @@ impl App {
             SongOrder::Artist => self.api.t("artist"),
             SongOrder::Album => self.api.t("album"),
             SongOrder::Length => self.api.t("length"),
+            SongOrder::Plays => self.api.t("most played first"),
         }
     }
 

@@ -254,6 +254,16 @@ This is chiltuipa's own setting; desktop Chilpa keeps the one it has.
 
    Other ids, from Chilpa's code (only the one above was tried): `playback.next`, `playback.prev`, `playback.mute`, `playback.shuffle`, `playback.repeat`, `playback.favorite`, `nav.search`, `ui.queue`, `ui.showShortcuts`, `nav.quit`. Keys are written like `p`, `Space`, `Shift+S`, `Ctrl+q`, `Ctrl+ArrowRight`, `Escape`.
 
+## The blacklist
+
+Chilpa keeps a list of artists, records and genres it never shows or plays, the same list as in desktop Chilpa; chiltuipa keeps none of its own.
+
+- `B` on an artist or a record blocks it, and unblocks it when it is blocked. `b` does the same for the artist or record whose page is open. Each says what happened and how to undo it.
+- `:block genre NAME` and `:unblock genre NAME` do it for a genre (there is no genre list here yet).
+- `:blacklist`, or Enter on **Manage** in the settings, opens the page: Left and Right change between artists, records and genres, `/` searches, `u` takes the entry off, `C` takes the whole list off after a question (`y` yes, `n` no), `s` turns the blacklist off and on again without losing what is on it, Esc closes.
+- A row that is on the list but that Chilpa still shows (the blacklist is off) says "blocked" or "blocked, list off" in words.
+- What is already in the queue stays there; Chilpa keeps it.
+
 ## The command line
 
 Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one. These ran without an error in my test:
@@ -279,7 +289,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:playlist new NAME` | make an empty playlist (`c` on the list of playlists) |
 | `:playlist add` | choose a playlist for the track or record under the cursor (`P`, or "Add to playlist" in the track menu); type to narrow the list, or type a new name to make one |
 | `O` on the list of playlists, or on an open playlist | go to the next order: for the list name, last changed (newest first, a playlist without a date at the end and says so), most songs, most played, where it comes from; for the songs of one playlist its own order, newest added first, title, artist, album, length. The order is written on the page and kept: the list's in Chilpa's settings, a playlist's by Chilpa itself, so the desktop shows the same. The playlist is never changed by it, and playing follows the order shown |
-| Smart playlists | Chilpa's smart playlists stand in the list under "Smart playlists", marked "smart playlist". Enter opens one with its rules in words (they are edited in Chilpa's window, not here). On its page or its row: `A` or `:playlist queue` adds it to the queue, `:playlist play` plays it, `W` or `:playlist freeze` keeps the songs as they are now as a playlist of their own, `D` deletes it after one question |
+| Smart playlists | A smart playlist is a snapshot while it is open: what is added or changed in the library or in Chilpa's window shows after the page is opened again. Chilpa's smart playlists stand in the list under "Smart playlists", marked "smart playlist". Enter opens one with its rules in words (they are edited in Chilpa's window, not here). On its page or its row: `A` or `:playlist queue` adds it to the queue, `:playlist play` plays it, `W` or `:playlist freeze` keeps the songs as they are now as a playlist of their own, `D` deletes it after one question |
 | `:playlist play`, `:playlist delete` | play the open or selected playlist (a server that does not answer is named and nothing changes; the queue stays); delete one of your own after one question (`D`, then `y`; on the page of an open playlist `D` deletes that playlist, never the track under the cursor). A server's or plugin's playlist is not deleted from here |
 | `:info` | a page about the track under the cursor (or the one that plays) and its album; opening it may ask MusicBrainz and other text sources over the network, in the background |
 | `:swarm`, `:swarm 50`, `:swarm again`, `:swarm on`, `:swarm off`, `:swarm save` | [Song Swarm](#song-swarm): songs that fit the one under the cursor, 25 or the number you give (`R`); another list; infinite play on or off; save it as a playlist. `:mix` is the same command |

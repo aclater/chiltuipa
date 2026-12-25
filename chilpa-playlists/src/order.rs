@@ -91,9 +91,11 @@ pub enum SongOrder {
     Artist,
     Album,
     Length,
+    /// The most played first.
+    Plays,
 }
 
-const SONG_ORDERS: [SongOrder; 6] = [SongOrder::Own, SongOrder::Added, SongOrder::Title, SongOrder::Artist, SongOrder::Album, SongOrder::Length];
+const SONG_ORDERS: [SongOrder; 7] = [SongOrder::Own, SongOrder::Added, SongOrder::Title, SongOrder::Artist, SongOrder::Album, SongOrder::Length, SongOrder::Plays];
 
 impl SongOrder {
     pub fn next(self) -> SongOrder {
@@ -110,11 +112,12 @@ impl SongOrder {
             SongOrder::Artist => "artist",
             SongOrder::Album => "album",
             SongOrder::Length => "duration",
+            SongOrder::Plays => "plays",
         }
     }
 
-    /// Reads what Chilpa kept ("title", "added-asc", "plays-desc"). An order of Chilpa's that has no
-    /// key here (plays) reads as the playlist's own.
+    /// Reads what Chilpa kept ("title", "added-asc", "plays-desc"). An order that is not one of these
+    /// reads as the playlist's own.
     pub fn from_kept(kept: &str) -> SongOrder {
         let named = kept.strip_suffix("-desc").or_else(|| kept.strip_suffix("-asc")).unwrap_or(kept);
         SONG_ORDERS.iter().copied().find(|order| order.key() == named).unwrap_or_default()
@@ -170,7 +173,8 @@ mod tests {
     fn kept_orders_read_with_or_without_a_direction() {
         assert_eq!(SongOrder::from_kept("title-desc"), SongOrder::Title);
         assert_eq!(SongOrder::from_kept("added-asc"), SongOrder::Added);
-        assert_eq!(SongOrder::from_kept("plays"), SongOrder::Own);
+        assert_eq!(SongOrder::from_kept("plays-desc"), SongOrder::Plays, "a played order is not read as the own order");
+        assert_eq!(SongOrder::from_kept("colour"), SongOrder::Own);
         assert_eq!(SongOrder::from_kept(""), SongOrder::Own);
     }
 }
