@@ -307,6 +307,6 @@ section "The log of what was spoken"
 # along the way, or never started, leaves a log that proves nothing.
 pid=$(cat /run/bench/module.pid 2>/dev/null)
 if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ ! -e /run/bench/module.quit ] && [ -s "$LOG" ]; then broke=0; else broke=1; fi
-_result "the module that writes the log ran to the end (claims no speech; red means this run proves nothing)" "$broke" "" "module pid '${pid:-none}' alive: $(kill -0 "${pid:-0}" 2>/dev/null && echo yes || echo no); quit marker: $([ -e /run/bench/module.quit ] && echo yes || echo no); log: $(wc -c < "$LOG" 2>/dev/null || echo missing) bytes"
+_result "the module that writes the log ran to the end (claims no speech; red means this run proves nothing)" "$broke" "" "module pid '${pid:-none}' alive: $([ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && echo yes || echo no); quit marker: $([ -e /run/bench/module.quit ] && echo yes || echo no); log: $(wc -c < "$LOG" 2>/dev/null || echo missing) bytes"
 
 finish
