@@ -6,17 +6,17 @@
 //! ready, or that does not exist, is a frame of plain characters with the first
 //! letter of the title, so the layout never shifts while covers come in.
 //!
-//! The cursor tile is drawn bold in reverse video with a marker, and framed by bars in the
-//! blank cells around its cover, so it is not told by colour alone. The heading of a shelf
+//! The cursor tile is drawn bold in reverse video with a marker, and has a bar in the
+//! blank cells at either side of its cover, so it is not told by colour alone. The heading of a shelf
 //! that goes on says where the window is ("‹ 3-10 of 24 ›"); on sixel and iTerm2 the shelves
 //! move by whole pages.
 //!
-//! Invariants: only tiles whole inside the body are drawn (the layout
-//! guarantees it; sixel and iTerm2 pictures lie over the text and must not
-//! reach under the player); nothing is drawn in screen reader mode or with
+//! Invariants: nothing is drawn outside the body; only pictures made of text cells
+//! (kitty, characters) are cut by its lower edge, sixel and iTerm2 pictures lie over the text
+//! and are drawn whole or not at all; nothing is drawn in screen reader mode or with
 //! no art, where the page is the list of lines.
 
-use super::{fit, picture, Look};
+use super::{fit, picture_top, Look};
 use crate::app::{App, Item, Rows};
 use chilpa_api::navigation::Screen;
 use crate::shelf_layout::Tile;
@@ -42,7 +42,7 @@ pub(super) fn wanted(app: &App, body: Rect) -> Option<Tile> {
         return None;
     }
     // The last line of the body is the line of the cursor's tile (`sentence_of`).
-    crate::shelf_layout::tile_for(body.width, body.height.saturating_sub(1), app.gallery.kind().cell())
+    crate::shelf_layout::tile_for(body.width, body.height.saturating_sub(1), app.gallery.kind().cell(), !app.gallery.kind().lingers())
 }
 
 /// The reason of a Discover tile: a third small line under it.
@@ -121,25 +121,17 @@ fn where_in(shelf: &crate::shelf_layout::Shelf, offset: usize, across: usize) ->
     format!("{} {range} {}", if at.more_left { "‹" } else { " " }, if at.more_right { "›" } else { " " })
 }
 
-/// Marks the cursor's tile with shapes in the cells around its cover, which belong to the tile and hold
-/// nothing else: a bar along each side (in the gap columns) and one above (in the blank line, when there
-/// is one). Nothing is drawn over the cover, so pictures stay whole and the layout does not move.
-fn mark(frame: &mut Frame, look: &Look, body: Rect, tile: Tile, at: (u16, u16), spacer: u16) {
+/// Marks the cursor's tile with a bar along each side of its cover, in the columns between the tiles, which hold
+/// nothing else. Nothing is drawn over the cover, so pictures stay whole and the layout does not move.
+fn mark(frame: &mut Frame, look: &Look, body: Rect, cover: Rect) {
     let style = look.accent.add_modifier(Modifier::BOLD);
-    let (x, y) = at;
-    let bar = |frame: &mut Frame, x: u16, glyph: &str| {
-        for row in 0..tile.cover_rows {
-            frame.render_widget(Line::styled(glyph.to_string(), style), Rect::new(x, y + row, 1, 1));
+    for y in cover.top()..cover.bottom() {
+        if cover.right() < body.right() {
+            frame.render_widget(Line::styled("▌", style), Rect::new(cover.right(), y, 1, 1));
         }
-    };
-    if x + tile.cover_cols < body.right() {
-        bar(frame, x + tile.cover_cols, "▌");
-    }
-    if x > body.x {
-        bar(frame, x - 1, "▐");
-    }
-    if spacer > 0 && y > body.y {
-        frame.render_widget(Line::styled("▄".repeat(usize::from(tile.cover_cols)), style), Rect::new(x, y - 1, tile.cover_cols, 1));
+        if cover.x > body.x {
+            frame.render_widget(Line::styled("▐", style), Rect::new(cover.x - 1, y, 1, 1));
+        }
     }
 }
 
@@ -159,61 +151,64 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, look: &Look, body: Rect, ti
     // Sixel and iTerm2 pictures are sent again whenever the page moves: those move by whole pages.
     let paged = app.gallery.kind().lingers();
     let placed = crate::shelf_layout::layout(&shelves, &tile, cursor, body.width, body.height, paged, &mut app.shelf.scroll);
-    let spacer = crate::shelf_layout::spacer_for(&tile, body.height);
-    let across = usize::from(body.width / tile.width());
-    app.room = ((usize::from(body.height) + 1) / crate::shelf_layout::band_for(&tile, body.height)).max(1);
+    let across = usize::from(tile.across);
+    app.room = tile.visible(body.height);
     app.shelf.tile = Some(tile);
     app.shelf.placed = placed.clone();
     app.shelf.area = body;
     // The mouse map knows lists of lines; tiles are reached through a virtual one (see `shelf_pointer`).
     let count = items.len().min(usize::from(u16::MAX));
     app.pointer.map.list = Some(chilpa_mouse::List { area: chilpa_mouse::Area::new(crate::app::VIRTUAL_X, 0, 1, count as u16), first: 0, count });
-    // The text under a cover stops one column short of it, so it never touches the text of the next tile.
-    let short = tile.cover_cols.saturating_sub(1).max(1);
-    let width = usize::from(short);
     for p in &placed {
         let Some(item) = items.get(p.row) else { continue };
         let (x, y) = (body.x + p.x, body.y + p.y);
         if p.heading {
             if let Item::Heading(name) = item {
                 let place = shelves.iter().position(|s| s.heading == p.row).map(|n| where_in(&shelves[n], app.shelf.scroll.offsets.get(n).copied().unwrap_or(0), across)).unwrap_or_default();
-                let room = usize::from(body.width).saturating_sub(Span::raw(place.as_str()).width() + usize::from(!place.is_empty()));
+                let area = Rect::new(body.x + tile.left, y, body.width.saturating_sub(2 * tile.left), 1);
+                let room = usize::from(area.width).saturating_sub(Span::raw(place.as_str()).width() + usize::from(!place.is_empty()));
                 let line = Line::from(vec![
-                    Span::styled(fit(&format!(" {name}"), room), look.accent.add_modifier(Modifier::BOLD)),
+                    Span::styled(fit(name, room), look.accent.add_modifier(Modifier::BOLD)),
                     Span::styled(if place.is_empty() { String::new() } else { format!(" {place}") }, look.dim),
                 ]);
-                frame.render_widget(line, Rect::new(body.x, y, body.width, 1));
+                frame.render_widget(line, area);
             }
             continue;
         }
         let (path, title, under) = words(item);
         let cover = Rect::new(x, y, tile.cover_cols, tile.cover_rows);
-        if !pictures || picture(frame, app, &path, cover).is_none() {
-            frame.render_widget(Paragraph::new(frame_of(&title, tile.cover_cols, tile.cover_rows)).style(look.dim), cover);
+        // A shelf the lower edge cuts shows the upper part of its covers.
+        let seen = Rect { height: tile.cover_rows.min(p.lines), ..cover };
+        if !pictures || picture_top(frame, app, &path, cover, seen.height).is_none() {
+            frame.render_widget(Paragraph::new(frame_of(&title, tile.cover_cols, tile.cover_rows)).style(look.dim), seen);
         }
         let chosen = p.row == cursor;
-        let text = |line: u16| Rect::new(x, y + tile.cover_rows + line, short, 1);
-        // The title takes two lines, the artist the third; the reason is in the line at the bottom.
-        let (first, rest) = split_title(&title, width);
-        let (head, more, sub) = if chosen {
-            let style = look.chosen.add_modifier(Modifier::BOLD | Modifier::REVERSED);
-            (Line::from(Span::styled(fit(&format!("▸{first}"), width), style)), Line::from(Span::styled(fit(&rest, width), style)), Line::from(Span::styled(fit(&under, width), look.chosen)))
-        } else {
-            (Line::styled(fit(&first, width), Modifier::BOLD), Line::styled(fit(&rest, width), Modifier::BOLD), Line::styled(fit(&under, width), look.dim))
-        };
-        frame.render_widget(head, text(0));
-        frame.render_widget(more, text(1));
-        frame.render_widget(sub, text(2));
+        // The text may use the gap but for its last column, so it never touches the text of the next tile.
+        let width = usize::from(tile.width().min(body.right().saturating_sub(x)).saturating_sub(1).max(1));
+        // The title in as many lines as there are for it, the artist right under it; the reason is in the line at the bottom.
+        let (first, rest) = if tile.text > 2 { split_title(&title, width) } else { (title.clone(), String::new()) };
+        let (bold, dim) = if chosen { (look.chosen.add_modifier(Modifier::BOLD | Modifier::REVERSED), look.chosen) } else { (ratatui::style::Style::new().add_modifier(Modifier::BOLD), look.dim) };
+        let texts = [(first, bold), (rest, bold), (under, dim)];
+        let left = p.lines.saturating_sub(tile.cover_rows).min(tile.text);
+        for (line, (text, style)) in (0..left).zip(texts.into_iter().filter(|(text, _)| !text.is_empty())) {
+            let text = fit(&text, width).trim_end().to_string();
+            // The mark of the cursor is as wide as the cover, or as a text that goes on into the gap.
+            let wide = u16::try_from(Span::raw(text.as_str()).width()).unwrap_or(0).max(tile.cover_cols);
+            frame.render_widget(Line::styled(text, style), Rect::new(x, y + tile.cover_rows + line, wide, 1));
+        }
         if chosen {
-            mark(frame, look, body, tile, (x, y), spacer);
+            mark(frame, look, body, seen);
+            if x > body.x {
+                frame.render_widget(Line::styled("▸", look.accent.add_modifier(Modifier::BOLD)), Rect::new(x - 1, y + tile.cover_rows, 1, 1));
+            }
         }
     }
     if let Some(item) = items.get(cursor) {
         let heading = shelves.iter().find(|s| cursor >= s.heading && cursor < s.first + s.count).and_then(|s| match items.get(s.heading) { Some(Item::Heading(name)) => Some(name.clone()), _ => None }).unwrap_or_default();
-        let line = Rect::new(body.x, note_at, body.width, 1);
-        frame.render_widget(Line::styled(fit(&sentence_of(&heading, item), usize::from(body.width)), Modifier::BOLD), line);
+        let line = Rect::new(body.x + tile.left, note_at, body.width.saturating_sub(tile.left), 1);
+        frame.render_widget(Line::styled(fit(&sentence_of(&heading, item), usize::from(line.width)), Modifier::BOLD), line);
         // The cursor stands after the last letter: a screen reader finds the line, no letter is under a block.
-        let end = u16::try_from(Span::raw(sentence_of(&heading, item)).width()).unwrap_or(u16::MAX).min(body.width.saturating_sub(1));
-        frame.set_cursor_position((body.x + end, note_at));
+        let end = u16::try_from(Span::raw(sentence_of(&heading, item)).width()).unwrap_or(u16::MAX).min(line.width.saturating_sub(1));
+        frame.set_cursor_position((line.x + end, note_at));
     }
 }

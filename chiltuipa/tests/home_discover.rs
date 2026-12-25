@@ -162,6 +162,47 @@ fn a_banned_artist_never_comes() {
     assert!(!again.is_empty() && again.iter().all(|(_, artist, _)| *artist != banned), "{banned}: {again:?}");
 }
 
+/// Waits until the library has taken in a change of Chilpa's blacklist, with the home page in view.
+fn hidden(app: &mut App, gone: impl Fn(&(String, String, String)) -> bool) {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        settle(app, 100, 40);
+        let now = shelf(app);
+        if !now.iter().any(&gone) {
+            return;
+        }
+        assert!(std::time::Instant::now() < until, "still in the shelf: {now:?}");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn what_chilpa_hides_by_album_or_genre_leaves_the_list_of_the_day_and_stays_out_after_a_restart() {
+    let _turn = turn_with(more);
+    config("");
+    let mut app = settled(100, 40);
+    play(&mut app, "Fugue Album 8");
+    visit(&mut app);
+    assert!(cache().exists());
+    let title = shelf(&mut app).into_iter().map(|(title, _, _)| title).find(|t| t.starts_with("Fugue")).expect("a record");
+    let id = app.api.albums(1000, 0).into_iter().find(|a| a.title == title).expect("the record").id;
+    assert_eq!(app.api.blacklist_album_call("blacklist:block", id), Some(true));
+    hidden(&mut app, |(t, _, _)| *t == title);
+    // The file of the day still names the record: a restart asks the library before the shelf is shown.
+    drop(app);
+    let mut app = settled(100, 40);
+    assert!(std::fs::read_to_string(cache()).unwrap().lines().any(|l| l.starts_with(&format!("{id}\t"))), "the file is the one from before");
+    let after = shelf(&mut app);
+    assert!(!after.is_empty() && after.iter().all(|(t, _, _)| *t != title), "{title}: {after:?}");
+    // The genre of all the Fugue records.
+    assert_eq!(app.api.blacklist_toggle_genre("Garage"), Some(true));
+    hidden(&mut app, |(t, _, _)| t.starts_with("Fugue"));
+    command(&mut app, "discover again");
+    settle(&mut app, 100, 40);
+    let again = shelf(&mut app);
+    assert!(again.iter().all(|(t, _, _)| !t.starts_with("Fugue")), "{again:?}");
+}
+
 #[test]
 fn the_same_list_comes_back_after_a_restart_the_same_day() {
     let _turn = turn_with(more);

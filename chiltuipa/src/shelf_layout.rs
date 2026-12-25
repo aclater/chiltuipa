@@ -14,74 +14,106 @@ pub enum RowKind {
     Tile,
 }
 
-/// Text lines under a cover: title, artist, reason (blank when there is none).
-pub const TEXT_LINES: u16 = 3;
-
-/// Cover size in cells. The tile is the cover with one blank column on its
-/// right (the gap, where the text of the neighbour must not reach) and three
-/// lines below it (title, artist, reason).
+/// The size of a tile in cells and how the shelves share the window. The cover
+/// has `text` lines under it (one or two of the title, one of the artist);
+/// `gap` blank columns stand between two tiles, where the text of the neighbour
+/// must not reach, and the first tile starts at column `left`; `blank` lines
+/// (0 or 1) stand between a shelf and the heading of the next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tile {
     pub cover_cols: u16,
     pub cover_rows: u16,
+    pub text: u16,
+    pub blank: u16,
+    pub gap: u16,
+    pub left: u16,
+    /// Tiles side by side.
+    pub across: u16,
+    /// Whether a cover may be shown with its lower part cut off (pictures made of text cells can).
+    pub cut: bool,
 }
 
 impl Tile {
+    /// As many tiles of this cover as `width` holds with a blank column on either side of each; what is left over is
+    /// shared between the gaps, and the rest of that goes to the two edges.
+    pub fn in_width(cover: (u16, u16), text: u16, blank: u16, width: u16, cut: bool) -> Tile {
+        let (cover_cols, cover_rows) = cover;
+        let across = width.saturating_sub(1) / cover_cols.saturating_add(1);
+        let free = width.saturating_sub(across.saturating_mul(cover_cols));
+        let gap = (free.saturating_sub(2) / across.saturating_sub(1).max(1)).max(1);
+        let left = free.saturating_sub(gap.saturating_mul(across.saturating_sub(1))) / 2;
+        Tile { cover_cols, cover_rows, text, blank, gap, left, across, cut }
+    }
+
+    /// From one tile to the next.
     pub fn width(&self) -> u16 {
-        self.cover_cols.saturating_add(1)
+        self.cover_cols.saturating_add(self.gap)
     }
 
     pub fn height(&self) -> u16 {
-        self.cover_rows.saturating_add(TEXT_LINES)
+        self.cover_rows.saturating_add(self.text)
+    }
+
+    /// The lines from one heading to the next.
+    pub fn band(&self) -> u16 {
+        self.height().saturating_add(1).saturating_add(self.blank)
+    }
+
+    /// The whole shelves `height` lines hold; at least one, so that the cursor always has a place.
+    pub fn visible(&self, height: u16) -> usize {
+        usize::from(height.saturating_add(self.blank) / self.band()).max(1)
     }
 }
 
-/// Cover rows tried, largest first, with how many shelves must be seen at
-/// once for that size. A shelf takes its heading, a blank line, the tile and
-/// a blank line before the next heading; only whole shelves are shown. Three
-/// shelves are preferred to bigger covers: a 120x40 window shows three whole
-/// shelves with small covers, not two with bigger ones.
-const SIZES: [(u16, u16); 8] = [(10, 5), (8, 3), (7, 3), (6, 3), (5, 3), (7, 2), (6, 2), (5, 1)];
+/// Rows of the largest and of the smallest cover that is tried with a third shelf looking in from below.
+const LARGEST: u16 = 12;
+const SMALL: u16 = 5;
+
+/// From this many rows on a cover is large: three whole shelves are preferred to a larger one.
+const LARGE: u16 = 8;
+
+/// The least that is shown of a shelf that does not fit: its heading and two rows of its covers.
+const PEEK: u16 = 3;
 
 /// The smallest window width that gets shelves.
 const MIN_WIDTH: u16 = 40;
 
-/// Tiles that must fit across.
+/// Tiles that must fit across, and across with covers above the small ones.
 const MIN_ACROSS: u16 = 3;
+const MANY_ACROSS: u16 = 5;
 
-/// The cover for a window, or `None` when the lines view must be used (too
+/// The widest gap between larger covers; when they leave more, a smaller size has another tile in the row.
+const WIDEST_GAP: u16 = 4;
+
+/// The tile for a window, or `None` when the lines view must be used (too
 /// narrow, or not even the smallest cover fits). `cell` is the pixel width and
 /// height of one cell; the columns of a cover are rows * height / width,
 /// rounded to an even number and at least 4, so the cover is square in pixels
-/// whatever the font. An unknown cell (a zero) counts as 10x20. The smallest
-/// cover asks for a heading and one tile and a line of the next shelf.
-pub fn tile_for(width: u16, height: u16, cell: (u16, u16)) -> Option<Tile> {
+/// whatever the font. An unknown cell (a zero) counts as 10x20.
+///
+/// The covers are as large as they can be with two whole shelves (three from
+/// `LARGE` on) and the top of the next one in view (`cut`: pictures that can
+/// be shown in part; the others show whole shelves only). Room that is left
+/// goes to a second title line first, then to a blank line between shelves.
+/// A low window has two whole shelves and no third, then one.
+pub fn tile_for(width: u16, height: u16, cell: (u16, u16), cut: bool) -> Option<Tile> {
     if width < MIN_WIDTH {
         return None;
     }
     let (cw, ch) = if cell.0 == 0 || cell.1 == 0 { (10u32, 20u32) } else { (u32::from(cell.0), u32::from(cell.1)) };
-    SIZES.iter().find_map(|&(rows, shelves_seen)| {
-        let cols = ((u32::from(rows) * ch + cw) / (2 * cw) * 2).max(4);
-        let cols = u16::try_from(cols).ok()?;
-        let tile = Tile { cover_cols: cols, cover_rows: rows };
-        let h = u32::from(tile.height());
-        // One shelf and a line of the next; else whole shelves with their blank lines (none after the last).
-        let fits_down = if shelves_seen == 1 { 1 + h < u32::from(height) } else { (h + 3) * u32::from(shelves_seen) - 1 <= u32::from(height) };
-        let fits_across = width / tile.width() >= MIN_ACROSS;
-        (fits_down && fits_across).then_some(tile)
-    })
-}
-
-/// The blank lines between a heading and its covers: one, unless the area is
-/// tight (not room for a whole shelf with it and the next heading with its own).
-pub fn spacer_for(tile: &Tile, height: u16) -> u16 {
-    u16::from(u32::from(height) >= u32::from(tile.height()) + 4)
-}
-
-/// The lines one shelf takes from one heading to the next: the heading, the blank line under it (unless the
-/// area is tight), the tile, and a blank line before the next heading.
-pub fn band_for(tile: &Tile, height: u16) -> usize {
-    usize::from(tile.height()) + 2 + usize::from(spacer_for(tile, height))
+    let of = |rows: u16, text: u16, blank: u16| {
+        let cols = u16::try_from(((u32::from(rows) * ch + cw) / (2 * cw) * 2).max(4)).unwrap_or(u16::MAX);
+        let tile = Tile::in_width((cols, rows), text, blank, width, cut);
+        (if rows > SMALL { tile.across >= MANY_ACROSS && tile.gap <= WIDEST_GAP } else { tile.across >= MIN_ACROSS }).then_some(tile)
+    };
+    let next = |blank: u16| if cut { PEEK + blank } else { 0 };
+    let roomy = (SMALL..=LARGEST).rev().flat_map(|rows| [(rows, 3, 1), (rows, 3, 0), (rows, 2, 0)]).find_map(|(rows, text, blank)| {
+        let shelves = if rows >= LARGE { 3 } else { 2 };
+        of(rows, text, blank).filter(|tile| shelves * tile.band() - blank + next(blank) <= height)
+    });
+    let two = || [SMALL, SMALL - 1].into_iter().find_map(|rows| of(rows, 2, 0).filter(|tile| 2 * tile.band() <= height));
+    let one = || of(SMALL, 2, 0).filter(|tile| tile.band() + 2 <= height);
+    roomy.or_else(two).or_else(one)
 }
 
 /// Which tiles of a shelf are in its window, and whether more is on either side.
@@ -197,6 +229,8 @@ pub struct Placed {
     pub row: usize,
     pub x: u16,
     pub y: u16,
+    /// The lines that are seen of it: less than the tile's height for a shelf cut by the lower edge.
+    pub lines: u16,
     pub heading: bool,
 }
 
@@ -213,11 +247,10 @@ pub struct Scroll {
 /// Places the shelves in an area of `width` x `height` cells. The cursor's
 /// shelf is kept in view (with one shelf above and below when at least three
 /// fit), and the cursor's tile inside its shelf's window; other shelves keep
-/// their remembered offset. Only tiles that fit completely are returned; a
-/// shelf is returned only whole, with its heading, so no heading stands over
-/// an empty area. Each shelf takes a heading line (blank when it has no
-/// heading), a blank line when `spacer_for` says so, the tile height and a
-/// blank line before the next heading (`band_for`).
+/// their remembered offset. Whole shelves come first; under them the next one
+/// looks in with its heading and the upper part of its tiles when the tile can
+/// be cut and there is room for `PEEK` lines, so the page shows that it goes
+/// on; the cursor is never in that one. No heading stands over an empty area.
 /// The order is the drawing order.
 ///
 /// With `paged` (sixel and iTerm2, where every picture is sent again whenever
@@ -231,11 +264,9 @@ pub fn layout(shelves: &[Shelf], tile: &Tile, cursor: usize, width: u16, height:
         return placed;
     }
     let (cursor_shelf, cursor_col) = locate(shelves, cursor).unwrap_or((0, 0));
-    let gap = usize::from(spacer_for(tile, height));
-    let band = band_for(tile, height);
-    let across = usize::from(width / tile.width());
-    // The last shelf needs no blank line after it.
-    let visible = ((usize::from(height) + 1) / band).max(1);
+    let band = usize::from(tile.band());
+    let across = usize::from(tile.across);
+    let visible = tile.visible(height);
 
     // Down the page: move only as far as the cursor's shelf (and its margin) needs.
     if paged {
@@ -274,23 +305,21 @@ pub fn layout(shelves: &[Shelf], tile: &Tile, cursor: usize, width: u16, height:
     }
 
     for (n, shelf) in shelves.iter().enumerate().skip(scroll.top) {
-        let y = (n - scroll.top) * band;
-        if y >= usize::from(height) {
-            break;
-        }
-        let Ok(y16) = u16::try_from(y) else { break };
-        // Whole shelves only: no heading over an empty area.
-        if y + band - 1 > usize::from(height) {
+        let nth = n - scroll.top;
+        let Ok(y) = u16::try_from(nth * band) else { break };
+        let room = height.saturating_sub(y);
+        // Whole, or the one shelf that looks in from below.
+        if room < tile.height() + 1 && !(tile.cut && nth == visible && room >= PEEK) {
             break;
         }
         if shelf.has_heading {
-            placed.push(Placed { row: shelf.heading, x: 0, y: y16, heading: true });
+            placed.push(Placed { row: shelf.heading, x: 0, y, lines: 1, heading: true });
         }
+        let lines = tile.height().min(room - 1);
         let off = scroll.offsets[n];
         for k in 0..across.min(shelf.count.saturating_sub(off)) {
-            let x = k * usize::from(tile.width());
-            if let (Ok(x), Ok(ty)) = (u16::try_from(x), u16::try_from(y + 1 + gap)) {
-                placed.push(Placed { row: shelf.first + off + k, x, y: ty, heading: false });
+            if let Ok(x) = u16::try_from(usize::from(tile.left) + k * usize::from(tile.width())) {
+                placed.push(Placed { row: shelf.first + off + k, x, y: y + 1, lines, heading: false });
             }
         }
     }
@@ -301,7 +330,7 @@ pub fn layout(shelves: &[Shelf], tile: &Tile, cursor: usize, width: u16, height:
 /// cell gives none.
 pub fn tile_at(placed: &[Placed], x: u16, y: u16, tile: &Tile) -> Option<usize> {
     placed.iter().filter(|p| !p.heading).find(|p| {
-        x >= p.x && u32::from(x) < u32::from(p.x) + u32::from(tile.width()) && y >= p.y && u32::from(y) < u32::from(p.y) + u32::from(tile.height())
+        x >= p.x && u32::from(x) < u32::from(p.x) + u32::from(tile.width()) && y >= p.y && u32::from(y) < u32::from(p.y) + u32::from(p.lines)
     }).map(|p| p.row)
 }
 
@@ -318,29 +347,98 @@ mod tests {
         rows.iter().enumerate().filter(|(_, k)| **k == RowKind::Tile).map(|(i, _)| i).collect()
     }
 
+    /// The lines the shelves have in a window of `rows`: all but the tabs, the player with its rule, the keys and the
+    /// line of the cursor's tile.
+    fn body(rows: u16) -> u16 {
+        rows - 8
+    }
+
     #[test]
-    fn sizes_of_the_design_table() {
-        for ((w, body), (cols, rows)) in [((80, 17), (10, 5)), ((120, 33), (10, 5)), ((200, 53), (16, 8)), ((300, 90), (20, 10))] {
-            assert_eq!(tile_for(w, body, (10, 20)), Some(Tile { cover_cols: cols, cover_rows: rows }), "{w}x{body}");
+    fn the_covers_of_common_windows() {
+        for ((w, rows), cell, (cover, text, blank), whole) in [
+            ((129, 29), (13, 30), ((14, 6), 2, 0), 2),
+            ((100, 30), (10, 20), ((12, 6), 2, 0), 2),
+            ((80, 24), (10, 20), ((10, 5), 2, 0), 2),
+            ((120, 40), (10, 20), ((14, 7), 3, 1), 2),
+            ((160, 45), (10, 20), ((16, 8), 2, 0), 3),
+            ((200, 60), (10, 20), ((22, 11), 3, 1), 3),
+        ] {
+            let t = tile_for(w, body(rows), cell, true).expect("fits");
+            assert_eq!(((t.cover_cols, t.cover_rows), t.text, t.blank), (cover, text, blank), "{w}x{rows}");
+            assert_eq!(t.visible(body(rows)), whole, "{w}x{rows}");
         }
-        assert_eq!(Tile { cover_cols: 10, cover_rows: 5 }.width(), 11);
-        assert_eq!(Tile { cover_cols: 10, cover_rows: 5 }.height(), 8, "cover and three text lines");
+    }
+
+    #[test]
+    fn a_window_of_129x29_shows_two_whole_shelves_and_the_top_of_a_third() {
+        let s = shelves(&rows_of(&[20, 20, 20, 20, 20]));
+        let h = body(29);
+        let tile = tile_for(129, h, (13, 30), true).expect("fits");
+        let placed = layout(&s, &tile, s[0].first, 129, h, false, &mut Scroll::default());
+        let heads: Vec<u16> = placed.iter().filter(|p| p.heading).map(|p| p.y).collect();
+        assert_eq!(heads, [0, 9, 18]);
+        let lines: Vec<u16> = [0, 1, 2].map(|n| placed.iter().find(|p| p.row == s[n].first).expect("tile").lines).to_vec();
+        assert_eq!(lines, [8, 8, 2], "the third shelf shows two rows of its covers");
+        assert_eq!(placed.iter().filter(|p| !p.heading && p.y == 1).count(), 8, "eight covers side by side");
+        // What cannot be cut (sixel, iTerm2) shows the two whole shelves only, and no heading over nothing.
+        let whole = Tile { cut: false, ..tile };
+        let placed = layout(&s, &whole, s[0].first, 129, h, true, &mut Scroll::default());
+        assert_eq!(placed.iter().filter(|p| p.heading).count(), 2);
+        assert!(placed.iter().filter(|p| !p.heading).all(|p| p.lines == tile.height()));
+    }
+
+    #[test]
+    fn the_width_that_is_left_is_shared() {
+        for w in 40..=300u16 {
+            for cols in [10u16, 12, 14, 18, 28] {
+                let t = Tile::in_width((cols, 5), 2, 0, w, true);
+                let used = t.across * cols + (t.across - 1) * t.gap;
+                let right = w - t.left - used;
+                assert!(t.gap >= 1 && t.left >= 1 && right >= 1, "{w} {t:?}");
+                assert!(right.abs_diff(t.left) <= 1, "the edges are alike: {w} {t:?}");
+                assert!(w < (t.across + 1) * (cols + 1) + 1, "no room for one more: {w} {t:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn at_least_two_whole_shelves_from_24_lines_on_and_never_a_heading_over_nothing() {
+        let s = shelves(&rows_of(&[9, 9, 9, 9, 9, 9, 9]));
+        for cut in [true, false] {
+            for (w, rows) in [80u16, 100, 129, 160, 200, 300].into_iter().flat_map(|w| (18..=100u16).map(move |rows| (w, rows))) {
+                let h = body(rows);
+                let tile = tile_for(w, h, (13, 30), cut).expect("shelves");
+                for cursor in [s[0].first, s[3].first, s[6].first + 8] {
+                    let placed = layout(&s, &tile, cursor, w, h, false, &mut Scroll::default());
+                    let mut whole = 0;
+                    for p in placed.iter().filter(|p| p.heading) {
+                        let shelf = s.iter().find(|x| x.heading == p.row).expect("shelf");
+                        let first = placed.iter().find(|t| !t.heading && t.row >= shelf.first && t.row < shelf.first + shelf.count).expect("a tile under the heading");
+                        assert!(first.lines >= 2 && first.y == p.y + 1, "{w}x{rows} {first:?}");
+                        assert!(cut || first.lines == tile.height(), "{w}x{rows} {first:?}");
+                        whole += usize::from(first.lines == tile.height());
+                    }
+                    assert!(rows < 24 || whole >= 2, "{w}x{rows} {tile:?}: {whole}");
+                    let on = placed.iter().find(|p| p.row == cursor).expect("the cursor");
+                    assert_eq!(on.lines, tile.height(), "the cursor is on a whole tile: {w}x{rows}");
+                }
+            }
+        }
     }
 
     #[test]
     fn no_shelves_when_too_small() {
-        assert_eq!(tile_for(39, 100, (10, 20)), None);
-        assert_eq!(tile_for(80, 9, (10, 20)), None);
-        assert_eq!(tile_for(0, 0, (0, 0)), None);
-        assert_eq!(tile_for(40, 9, (10, 20)), None, "a small shelf and a line of the next need 10 lines");
-        assert!(tile_for(40, 10, (10, 20)).is_some());
+        for (w, h) in [(39, 100), (80, 9), (0, 0), (40, 9)] {
+            assert_eq!(tile_for(w, h, (10, 20), true), None, "{w}x{h}");
+        }
+        assert!(tile_for(40, 10, (10, 20), true).is_some());
     }
 
     #[test]
     fn covers_stay_square_in_pixels() {
         for cell in [(8u16, 16u16), (10, 20), (14, 29)] {
             for (w, h) in [(80, 17), (120, 33), (200, 53), (300, 90)] {
-                let t = tile_for(w, h, cell).expect("fits");
+                let t = tile_for(w, h, cell, true).expect("fits");
                 let (pw, ph) = (f64::from(t.cover_cols) * f64::from(cell.0), f64::from(t.cover_rows) * f64::from(cell.1));
                 assert!((pw / ph - 1.0).abs() <= 0.05, "{cell:?} {t:?}");
                 assert!(t.cover_cols.is_multiple_of(2) && t.cover_cols >= 4);
@@ -414,7 +512,7 @@ mod tests {
         let s = shelves(&rows);
         let tiles = tile_rows(&rows);
         for (w, h) in [(80u16, 17u16), (120, 33), (200, 53), (60, 16), (45, 20), (200, 100)] {
-            let Some(tile) = tile_for(w, h, (10, 20)) else { continue };
+            let Some(tile) = tile_for(w, h, (10, 20), true) else { continue };
             for &start in &[tiles[0], tiles[tiles.len() / 2], *tiles.last().expect("tiles")] {
                 let mut scroll = Scroll::default();
                 let mut cursor = start;
@@ -429,7 +527,7 @@ mod tests {
                     let heading = s.iter().find(|x| cursor >= x.first && cursor < x.first + x.count).expect("shelf").heading;
                     assert!(placed.iter().any(|p| p.heading && p.row == heading), "heading of the cursor's shelf");
                     for p in &placed {
-                        let (pw, ph) = if p.heading { (1, 1) } else { (tile.width(), tile.height()) };
+                        let (pw, ph) = if p.heading { (1, 1) } else { (tile.cover_cols + 1, p.lines) };
                         assert!(u32::from(p.x) + u32::from(pw) <= u32::from(w) && u32::from(p.y) + u32::from(ph) <= u32::from(h), "inside {p:?}");
                     }
                     let tiles_placed: Vec<&Placed> = placed.iter().filter(|p| !p.heading).collect();
@@ -448,8 +546,8 @@ mod tests {
     fn layout_moves_only_as_far_as_needed_and_remembers_other_shelves() {
         let rows = rows_of(&[10, 10, 10, 10, 10]);
         let s = shelves(&rows);
-        let tile = Tile { cover_cols: 10, cover_rows: 5 }; // 11 wide, 8 high, band 8 + heading + spacer
-        let (w, h) = (33, 32); // 3 across, 3 whole shelves, each with its blank lines: band 11
+        let tile = Tile::in_width((10, 5), 3, 1, 34, false); // 11 wide, 8 high, band 10
+        let (w, h) = (34, 32); // 3 across, 3 whole shelves
         let mut scroll = Scroll::default();
         let p = layout(&s, &tile, s[0].first, w, h, false, &mut scroll);
         assert_eq!(scroll.top, 0);
@@ -457,7 +555,7 @@ mod tests {
         // Go right in shelf 0 up to tile 4: window moves just enough.
         let p = layout(&s, &tile, s[0].first + 4, w, h, false, &mut scroll);
         assert_eq!(scroll.offsets[0], 2);
-        assert_eq!(p.iter().find(|p| p.row == s[0].first + 4).map(|p| p.x), Some(22));
+        assert_eq!(p.iter().find(|p| p.row == s[0].first + 4).map(|p| p.x), Some(23));
         // Down to shelf 1 and 2: shelf 1 is kept with a margin, no scroll yet.
         layout(&s, &tile, s[1].first + 4, w, h, false, &mut scroll);
         assert_eq!(scroll.top, 0);
@@ -472,78 +570,19 @@ mod tests {
     }
 
     #[test]
-    fn a_cut_shelf_is_not_drawn_at_all() {
-        let rows = rows_of(&[4, 4]);
-        let s = shelves(&rows);
-        let tile = Tile { cover_cols: 10, cover_rows: 5 };
-        let mut scroll = Scroll::default();
-        let p = layout(&s, &tile, s[0].first, 44, 12, false, &mut scroll); // band 10, second heading at 10, its tiles would end at 20
-        assert!(!p.iter().any(|p| p.row >= s[1].heading), "no heading over an empty area");
-        assert!(p.iter().any(|p| p.heading && p.row == s[0].heading));
-    }
-
-    #[test]
-    fn a_heading_is_never_placed_without_its_tiles_and_a_blank_line_ends_every_shelf() {
-        let rows = rows_of(&[9, 9, 9, 9, 9, 9, 9]);
-        let s = shelves(&rows);
-        for (w, body) in [(120u16, 33u16), (200, 53), (120, 34), (200, 54)].into_iter().chain((20..=60).map(|h| (120, h))).chain((20..=60).map(|h| (200, h))) {
-            let Some(tile) = tile_for(w, body, (10, 20)) else { continue };
-            for cursor in [s[0].first, s[3].first, s[6].first + 8] {
-                let placed = layout(&s, &tile, cursor, w, body, false, &mut Scroll::default());
-                for p in placed.iter().filter(|p| p.heading) {
-                    let shelf = s.iter().find(|x| x.heading == p.row).expect("shelf");
-                    assert!(placed.iter().any(|t| !t.heading && t.row >= shelf.first && t.row < shelf.first + shelf.count), "a heading without tiles at {w}x{body}: {p:?}");
-                }
-                // The next heading is two lines below the last text line of the shelf before: one blank line.
-                let mut heads: Vec<u16> = placed.iter().filter(|p| p.heading).map(|p| p.y).collect();
-                heads.sort_unstable();
-                for pair in heads.windows(2) {
-                    let tile_y = placed.iter().filter(|p| !p.heading && p.y > pair[0] && p.y < pair[1]).map(|p| p.y).max().expect("tile");
-                    assert_eq!(pair[1], tile_y + tile.height() + 1, "a blank line before the next heading at {w}x{body}");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn three_whole_shelves_at_120x40_and_200x60() {
-        let s = shelves(&rows_of(&[9, 9, 9, 9, 9]));
-        for (w, body, shelves_seen) in [(120u16, 33u16, 3usize), (200, 53, 3)] {
-            let tile = tile_for(w, body, (10, 20)).expect("fits");
-            let placed = layout(&s, &tile, s[0].first, w, body, false, &mut Scroll::default());
-            assert_eq!(placed.iter().filter(|p| p.heading).count(), shelves_seen, "{w}x{body} {tile:?}");
-        }
-    }
-
-    #[test]
     fn mouse_finds_the_tile_under_a_cell() {
         let rows = rows_of(&[4]);
         let s = shelves(&rows);
-        let tile = Tile { cover_cols: 10, cover_rows: 5 };
+        let tile = Tile::in_width((10, 5), 3, 1, 45, false); // 4 across from column 1
         let mut scroll = Scroll::default();
-        let p = layout(&s, &tile, 1, 44, 10, false, &mut scroll);
-        assert_eq!(tile_at(&p, 0, 0, &tile), None, "heading line");
-        assert_eq!(tile_at(&p, 0, 1, &tile), Some(1));
-        assert_eq!(tile_at(&p, 10, 8, &tile), Some(1), "blank column and the last text line belong to the tile");
-        assert_eq!(tile_at(&p, 11, 1, &tile), Some(2));
-        assert_eq!(tile_at(&p, 43, 9, &tile), None);
+        let p = layout(&s, &tile, 1, 45, 10, false, &mut scroll);
+        assert_eq!(tile_at(&p, 1, 0, &tile), None, "heading line");
+        assert_eq!(tile_at(&p, 0, 1, &tile), None, "the edge");
+        assert_eq!(tile_at(&p, 1, 1, &tile), Some(1));
+        assert_eq!(tile_at(&p, 11, 8, &tile), Some(1), "blank column and the last text line belong to the tile");
+        assert_eq!(tile_at(&p, 12, 1, &tile), Some(2));
+        assert_eq!(tile_at(&p, 44, 9, &tile), None);
         assert_eq!(tile_at(&p, 5, 9, &tile), None);
-    }
-
-    #[test]
-    fn a_blank_line_separates_the_heading_from_the_covers_unless_the_area_is_tight() {
-        let s = shelves(&rows_of(&[4, 4]));
-        let tile = Tile { cover_cols: 10, cover_rows: 5 }; // 8 high
-        assert_eq!(spacer_for(&tile, 11), 0);
-        assert_eq!(spacer_for(&tile, 12), 1);
-        let tile_y = |height| {
-            let p = layout(&s, &tile, 1, 44, height, false, &mut Scroll::default());
-            (p.iter().find(|p| p.heading).map(|p| p.y), p.iter().find(|p| !p.heading).map(|p| p.y))
-        };
-        assert_eq!(tile_y(17), (Some(0), Some(2)), "heading, blank line, covers");
-        assert_eq!(tile_y(11), (Some(0), Some(1)), "tight: no blank line");
-        let p = layout(&s, &tile, 1, 44, 25, false, &mut Scroll::default());
-        assert_eq!(p.iter().find(|p| p.heading && p.row == s[1].heading).map(|p| p.y), Some(11), "the next shelf starts after heading, blank line, tile and a blank line");
     }
 
     #[test]
@@ -561,8 +600,8 @@ mod tests {
         let counts = [24, 5, 17, 8, 30, 3, 9];
         let rows = rows_of(&counts);
         let s = shelves(&rows);
-        let tile = Tile { cover_cols: 10, cover_rows: 5 }; // 11 wide
-        let (w, h) = (44u16, 21u16); // 4 across, band 10: 2 shelves
+        let tile = Tile::in_width((10, 5), 3, 1, 45, false); // 11 wide
+        let (w, h) = (45u16, 21u16); // 4 across, band 10: 2 shelves
         let (across, visible) = (4usize, 2usize);
         let mut scroll = Scroll::default();
         let mut cursor = tile_rows(&rows)[0];
@@ -605,7 +644,7 @@ mod tests {
 
     #[test]
     fn empty_and_zero_sizes_do_not_panic() {
-        let tile = Tile { cover_cols: 10, cover_rows: 5 };
+        let tile = Tile::in_width((10, 5), 2, 0, 80, true);
         let mut scroll = Scroll::default();
         assert!(layout(&[], &tile, 0, 80, 24, false, &mut scroll).is_empty());
         let s = shelves(&rows_of(&[3]));
@@ -613,7 +652,7 @@ mod tests {
             let _ = layout(&s, &tile, 99, w, h, false, &mut scroll);
             let _ = layout(&s, &tile, 99, w, h, true, &mut scroll);
         }
-        let none = Tile { cover_cols: 0, cover_rows: 0 };
+        let none = Tile::in_width((0, 0), 0, 0, 0, true);
         let _ = layout(&s, &none, 1, 80, 24, false, &mut scroll);
         let _ = layout(&s, &none, 1, 80, 24, true, &mut scroll);
         assert_eq!(tile_at(&[], 0, 0, &tile), None);

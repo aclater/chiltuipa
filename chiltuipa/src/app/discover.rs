@@ -9,6 +9,7 @@
 //! function of the records, the taste, the day and the ban rule, so it is the same for the whole day, in
 //! memory and (the ids and the reason as data) in the program's own cache folder, never in Chilpa's data;
 //! another day, or `:discover again`, makes a new one; nothing is computed while the setting is off; banned
+//! records hidden by album or genre are left out by the library's own listing (asked for a kept list too), and
 //! artists are dropped by the `Allow` the window was given, when the list is made and again when it is
 //! read back from the cache.
 
@@ -82,17 +83,22 @@ pub struct Discover {
     failed: Option<std::time::Instant>,
     /// Who may be chosen; the one rule every list of ours is given.
     allow: Arc<dyn Allow + Send + Sync>,
+    /// Which records of the list Chilpa's library shows now. A list from the cache file is on the page only
+    /// after this was asked, and it is asked again whenever the page is read again.
+    visible: HashSet<i64>,
+    /// That question on its way.
+    check: Option<Receiver<HashSet<i64>>>,
 }
 
 impl Default for Discover {
     fn default() -> Discover {
-        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything) }
+        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None }
     }
 }
 
 impl Discover {
     pub fn busy(&self) -> bool {
-        !matches!(self.phase, Phase::Idle)
+        self.check.is_some() || !matches!(self.phase, Phase::Idle)
     }
 }
 
@@ -258,14 +264,16 @@ impl App {
 
     /// Asks for the list of the day when the setting is on: from memory, then from the cache file, else a new one.
     pub(super) fn discover_want(&mut self, again: bool) {
-        if !self.config.home_discover || self.discover.busy() || self.discover.failed.is_some_and(|at| at.elapsed().as_secs() < 60) {
+        if !self.config.home_discover || !matches!(self.discover.phase, Phase::Idle) || self.discover.failed.is_some_and(|at| at.elapsed().as_secs() < 60) {
             return;
         }
         let day = today();
         if !again && self.discover.day == Some(day) {
+            self.discover_check();
             return;
         }
         if !again && self.discover_load(day) {
+            self.discover_check();
             return;
         }
         if self.worker.is_none() {
@@ -280,6 +288,28 @@ impl App {
         });
         if sent {
             self.discover.phase = Phase::Reading { day, job };
+        } else {
+            self.worker = None;
+        }
+    }
+
+    /// Asks the library which records of the list it still shows. Its listing leaves out what the blacklist hides
+    /// by artist, album or genre, which a record asked for by its id does not; so the rule is Chilpa's own.
+    fn discover_check(&mut self) {
+        if self.worker.is_none() {
+            self.worker = self.api.query_worker();
+        }
+        let wanted: HashSet<i64> = self.discover.found.iter().map(|f| f.album.id).collect();
+        let (tell, answer) = channel();
+        let sent = self.worker.as_ref().is_some_and(|worker| {
+            worker.submit_checked(move |reader| {
+                if let Ok(reader) = reader {
+                    let _ = tell.send(reader.snapshot(&Filter::default(), TrackOrder::Title).album_ids.into_iter().filter(|id| wanted.contains(id)).collect());
+                }
+            })
+        });
+        if sent {
+            self.discover.check = Some(answer);
         } else {
             self.worker = None;
         }
@@ -315,8 +345,26 @@ impl App {
         true
     }
 
-    /// Moves a list that is being made one step on; true when the page has something new.
+    /// Takes the library's answers and moves a list that is being made one step on; true when the page has something new.
     pub(super) fn discover_tick(&mut self) -> bool {
+        let mut new = false;
+        if let Some(answer) = self.discover.check.take() {
+            match answer.try_recv() {
+                Ok(visible) if visible != self.discover.visible => {
+                    self.discover.visible = visible;
+                    self.home.dirty = true;
+                    new = true;
+                }
+                Err(TryRecvError::Empty) => self.discover.check = Some(answer),
+                // Nothing new, or a library that could not be read: the next visit asks again.
+                Ok(_) | Err(TryRecvError::Disconnected) => {}
+            }
+        }
+        self.discover_step() || new
+    }
+
+    /// Moves a list that is being made one step on.
+    fn discover_step(&mut self) -> bool {
         match std::mem::replace(&mut self.discover.phase, Phase::Idle) {
             Phase::Idle => false,
             Phase::Reading { day, job } => match job.try_recv() {
@@ -378,6 +426,9 @@ impl App {
         let mut albums: HashMap<i64, Album> = records.into_iter().map(|(record, album)| (record.id, album)).collect();
         let saved: Vec<(i64, Reason)> = picks.iter().map(|p| (p.id, p.reason.clone())).collect();
         self.discover.found = picks.into_iter().filter_map(|p| albums.remove(&p.id).map(|album| Found { album, reason: p.reason })).collect();
+        // Made from the library's own listing just now, so nothing in it is hidden; a check asked for the list before is void.
+        self.discover.visible = saved.iter().map(|(id, _)| *id).collect();
+        self.discover.check = None;
         // A list made from nothing (an empty library that is still being read) is not
         // kept for the day: the next visit makes it again, so the first day is not spent on an empty shelf.
         // A list made while nothing was played (no taste) is shown but not kept either: with the first play the
@@ -398,7 +449,7 @@ impl App {
         }
         // A record played lately is never here, whatever list it was in when it was played.
         let lately = self.played_lately();
-        let rows: Vec<Item> = self.discover.found.iter().filter(|f| !lately.contains(&f.album.id)).map(|f| Item::Found { album: f.album.clone(), why: say(&f.reason) }).collect();
+        let rows: Vec<Item> = self.discover.found.iter().filter(|f| self.discover.visible.contains(&f.album.id) && !lately.contains(&f.album.id)).map(|f| Item::Found { album: f.album.clone(), why: say(&f.reason) }).collect();
         if rows.is_empty() {
             return Vec::new();
         }

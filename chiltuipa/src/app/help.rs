@@ -72,6 +72,8 @@ impl App {
             Screen::Playlist => format!("↑↓ move · Enter play · P add to a playlist · D delete · Esc back · ? keys · {quit}"),
             Screen::Album => format!("↑↓ move · Enter play · Esc back · {search} search · {}? keys · {quit}", self.rating_hint()),
             Screen::Search => format!("↑↓ move · Enter open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
+            // Covers side by side: Left and Right move too.
+            Screen::Home if self.shelf.tile.is_some() => format!("←→↑↓ hjkl move · Enter open · v lines · {search} search · ? keys · {quit}"),
             Screen::Home | Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
             _ => format!("Esc back · ? keys · {quit}"),
         }

@@ -182,7 +182,7 @@ fn the_heading_says_where_the_window_of_a_long_shelf_is() {
 }
 
 #[test]
-fn a_blank_line_stands_between_a_heading_and_its_covers_and_the_text_stops_short_of_the_next_tile() {
+fn the_covers_follow_their_heading_and_the_text_stops_short_of_the_next_tile() {
     let _turn = turn();
     let mut app = shelves();
     settle(&mut app, 120, 40);
@@ -192,44 +192,48 @@ fn a_blank_line_stands_between_a_heading_and_its_covers_and_the_text_stops_short
     let lines: Vec<&str> = screen.lines().collect();
     let (at, _) = line_of(&screen, "First shelf");
     assert_eq!(at, 1, "{screen}");
-    assert!(lines[at + 1].trim().is_empty(), "the blank line under a heading: {:?}", lines[at + 1]);
-    assert!(!lines[at + 2].trim().is_empty(), "the covers follow: {:?}", lines[at + 2]);
-    let (second, _) = line_of(&screen, "Second shelf");
-    assert!(lines[second + 1].trim().chars().all(|c| c == '▄'), "the cursor's shelf has its mark in the blank line: {:?}", lines[second + 1]);
-    // Long texts are cut one column before the end of the cover, with an ellipsis.
+    assert!(!lines[at + 1].trim().is_empty(), "the covers follow at once: {:?}", lines[at + 1]);
+    // A short title takes one line and the artist is right under it.
+    one_shelf(&mut app, 5, false);
+    let screen = settle(&mut app, 120, 40);
+    let (first, _) = line_of(&screen, "▸Morning");
+    assert!(screen.lines().nth(first + 1).expect("a line").contains("Anna"), "{screen}");
+    // A title that does not fit goes on in a second line, the artist stands under it, cut; the last column of the gap stays blank.
     one_shelf(&mut app, 5, true);
-    let screen = settle(&mut app, 120, 40); // three whole shelves: tiles 11 columns wide, texts 9 columns
-    // A title goes on in a second line; the line of the artist is the one that is cut.
-    for word in ["An artis"] {
-        let (_, line) = line_of(&screen, word);
-        let cut = cells(line);
-        assert_eq!(cut[11 + 8], '…', "{line:?}");
-        assert_eq!(&cut[11 + 9..11 + 11], &[' ', ' '], "the cover's last column and the gap stay blank: {line:?}");
-    }
+    let screen = settle(&mut app, 120, 40);
+    let tile = app.shelf.tile.expect("shelves");
+    assert_eq!(tile.text, 3, "room for two title lines: {tile:?}");
+    let (step, left) = (usize::from(tile.width()), usize::from(tile.left));
+    let (first, title) = line_of(&screen, "A record with");
+    assert!(title.contains("▸A record with"), "{title:?}");
+    let rest = cells(screen.lines().nth(first + 1).expect("a second line"));
+    assert!(rest[left..left + step].iter().collect::<String>().starts_with("very long"), "{rest:?}");
+    let artist = cells(screen.lines().nth(first + 2).expect("a third line"));
+    assert_eq!(artist[left + step - 2], '…', "{artist:?}");
+    assert_eq!(artist[left + step - 1], ' ', "a blank column before the next tile: {artist:?}");
 }
 
 #[test]
-fn the_cursor_tile_is_framed_by_marks_next_to_its_cover_without_colour() {
+fn the_cursor_tile_has_a_bar_at_either_side_of_its_cover_without_colour() {
     let _turn = turn();
     let mut app = shelves();
     settle(&mut app, 120, 40);
-    one_shelf(&mut app, 5, false); // tiles 11 wide (cover 10), five cover rows
-    let screen = settle(&mut app, 120, 40);
-    let rows: Vec<Vec<char>> = screen.lines().map(cells).collect();
-    let (heading, _) = line_of(&screen, "Long shelf");
-    assert_eq!(rows[heading + 1][..10].iter().collect::<String>(), "▄".repeat(10), "bar above the first cover");
-    for (row, cells) in rows.iter().enumerate().skip(heading + 2).take(5) {
-        assert_eq!(cells[10], '▌', "bar on the right of the first cover, row {row}");
+    one_shelf(&mut app, 5, false);
+    for n in 0..2usize {
+        let rows: Vec<Vec<char>> = settle(&mut app, 120, 40).lines().map(cells).collect();
+        let tile = app.shelf.tile.expect("shelves");
+        let (left, step, cover) = (usize::from(tile.left), usize::from(tile.width()), usize::from(tile.cover_cols));
+        for (row, cells) in rows.iter().enumerate().skip(2).take(usize::from(tile.cover_rows)) {
+            let at = left + n * step;
+            assert_eq!((cells[at - 1], cells[at + cover]), ('▐', '▌'), "tile {n}, row {row}");
+            let bars = (0..5).filter(|k| *k != n).filter(|k| cells[left + k * step + cover] == '▌' && *k + 1 != n).count();
+            assert_eq!(bars, 0, "no other tile has one, row {row}");
+        }
+        let under = &rows[2 + usize::from(tile.cover_rows)];
+        assert_ne!(under[left + n * step + cover], '▌', "the bars are as high as the cover");
+        assert_eq!(under[left + n * step - 1], '▸');
+        press(&mut app, "l");
     }
-    assert_eq!(rows[heading + 2][11 + 10], ' ', "the next tile has none");
-    press(&mut app, "l");
-    let rows: Vec<Vec<char>> = settle(&mut app, 120, 40).lines().map(cells).collect();
-    assert_eq!(rows[heading + 1][11..21].iter().collect::<String>(), "▄".repeat(10));
-    assert_eq!(rows[heading + 1][..10].iter().collect::<String>().trim(), "", "the first tile lost its bar");
-    for (row, cells) in rows.iter().enumerate().skip(heading + 2).take(5) {
-        assert_eq!((cells[10], cells[21]), ('▐', '▌'), "bars on both sides of the second cover, row {row}");
-    }
-    assert!(rows[heading + 7][10] != '▐' && rows[heading + 7][21] != '▌', "the bars are as high as the cover");
 }
 
 #[test]

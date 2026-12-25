@@ -252,7 +252,12 @@ fn page(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
 }
 
 fn picture(frame: &mut Frame, app: &mut App, path: &str, area: Rect) -> Option<Rect> {
-    let at = app.gallery.get(path, area.width, area.height)?.draw(area, frame.buffer_mut());
+    picture_top(frame, app, path, area, area.height)
+}
+
+/// The upper `lines` of the picture that fills `area`: a cover that the lower edge of the page cuts.
+fn picture_top(frame: &mut Frame, app: &mut App, path: &str, area: Rect, lines: u16) -> Option<Rect> {
+    let at = app.gallery.get(path, area.width, area.height)?.draw_top(area, lines, frame.buffer_mut());
     app.drawn.push((path.to_string(), at));
     Some(at)
 }

@@ -99,11 +99,20 @@ impl Picture {
 
     /// Draws it in the middle of `area`, and says where it went.
     pub fn draw(&self, area: Rect, buffer: &mut Buffer) -> Rect {
+        self.draw_top(area, area.height, buffer)
+    }
+
+    /// The same, but only the upper `lines` of `area` are drawn; a picture whose kind lingers cannot be cut so.
+    pub fn draw_top(&self, area: Rect, lines: u16, buffer: &mut Buffer) -> Rect {
         let size = self.size();
         let (width, height) = (size.width.min(area.width), size.height.min(area.height));
         let at = Rect::new(area.x + (area.width - width) / 2, area.y + (area.height - height) / 2, width, height);
+        let at = at.intersection(Rect { height: lines.min(area.height), ..area });
+        if at.is_empty() {
+            return at;
+        }
         match self {
-            Picture::Protocol(protocol) => Image::new(protocol).render(at, buffer),
+            Picture::Protocol(protocol) => Image::new(protocol).allow_clipping(!matches!(**protocol, Protocol::Sixel(_) | Protocol::ITerm2(_))).render(at, buffer),
             Picture::Cells(cells) => cells.draw(at, buffer),
         }
         at
