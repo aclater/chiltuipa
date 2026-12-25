@@ -41,12 +41,36 @@ pub const MAX_ENQUEUE: usize = 5_000;
 pub const MAX_CHUNK: usize = 5_000;
 /// Longest text (bytes) in a title, name, notice code or argument.
 pub const MAX_TEXT: usize = 4 * 1024;
+/// Most bytes one piece of the queue may weigh (see [`item_weight`]): a snapshot chunk or an insertion.
+/// Far below [`crate::MAX_FRAME`], so that a piece with long texts still fits one frame.
+pub const MAX_PIECE_WEIGHT: usize = 512 * 1024;
 /// Most arguments in a notice.
 pub const MAX_ARGS: usize = 16;
 /// Largest position or duration (ms) taken from a peer: 2^53, the most a JavaScript number holds.
 pub const MAX_POSITION_MS: u64 = 1 << 53;
 /// Largest playback rate (thousandths): ten times normal speed.
 pub const MAX_RATE_MILLI: u32 = 10_000;
+
+/// What an entry takes in a frame at most: a fixed part and six bytes for each byte of text (a control
+/// character is written as `\u00XX`).
+pub fn item_weight(item: &QueueItem) -> usize {
+    128 + item.text.as_ref().map_or(0, |t| 6 * (t.title.len() + t.artist.len() + t.album.len()))
+}
+
+/// How many of the first entries make one piece: at most `max_count`, at most [`MAX_PIECE_WEIGHT`], and
+/// always one (an entry is cut to [`MAX_TEXT`] a text, so one fits). Not for an empty slice.
+pub fn piece_len(items: &[QueueItem], max_count: usize) -> usize {
+    let mut weight = 0;
+    let mut n = 0;
+    for item in items.iter().take(max_count) {
+        weight += item_weight(item);
+        if n > 0 && weight > MAX_PIECE_WEIGHT {
+            break;
+        }
+        n += 1;
+    }
+    n.max(1).min(items.len())
+}
 
 /// Texts and duration of a "now playing" within the limits.
 pub(crate) fn now_playing_ok(n: &NowPlaying) -> bool {

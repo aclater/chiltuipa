@@ -506,3 +506,41 @@ fn publishing_after_a_volume_change_copies_no_queue() {
     s.observe(&o, t);
     assert!(Arc::ptr_eq(&before.model().queue, &s.model().queue));
 }
+
+// ---- long texts: every piece fits one frame ----
+
+#[test]
+fn five_thousand_entries_with_three_long_texts_arrive_as_changes_and_as_a_snapshot() {
+    use chilpa_remote::state::{INTERNED_FROM, MAX_TEXT};
+    use chilpa_remote::{encode_message, Message};
+    let long = |c: char| c.to_string().repeat(MAX_TEXT);
+    let mut s = State::new(1);
+    let mut m = start(&s);
+    let q: Vec<ObservedItem> = (0..5000u64).map(|i| item(INTERNED_FROM + i, i + 1)).collect();
+    let mut o = observed(&q, None, Mode::Paused, 0);
+    for it in &q {
+        o.texts.insert(it.track, ObservedText { title: long('t'), artist: long('a'), album: long('b'), duration_ms: 1 });
+    }
+    let events = s.observe(&o, Instant::now());
+    // The window that was there: every change encodes into one frame, and what arrives is the queue.
+    let mut inserts = 0;
+    for e in &events {
+        let wire = chilpa_remote::convert::event_to_wire(e, s.model()).unwrap();
+        encode_message(&wire).unwrap_or_else(|why| panic!("a change does not fit one frame: {why:?}"));
+        inserts += usize::from(matches!(e.change, Change::QueueInsert { .. }));
+    }
+    assert!(inserts > 1, "5000 entries of 12 KiB do not go in one piece");
+    feed(&mut m, events);
+    assert_eq!(m.model(), Some(s.model()));
+    // A window that joins later: the same, through the snapshot.
+    let mut late = Mirror::new();
+    let mut chunks = 0;
+    for msg in SnapshotMessages::new(Arc::new(s.snapshot())) {
+        encode_message(&msg).unwrap_or_else(|why| panic!("a snapshot piece does not fit one frame: {why:?}"));
+        chunks += usize::from(matches!(msg, Message::QueueChunk { .. }));
+        late.apply(update_from_wire(&msg, 1).unwrap().unwrap()).unwrap();
+    }
+    assert!(chunks > 1);
+    assert_eq!(late.model(), Some(s.model()));
+    assert_eq!(late.model().unwrap().queue.len(), 5000);
+}

@@ -192,6 +192,10 @@ pub fn event_to_wire(e: &Event, model: &Model) -> Result<w::Message, Invalid> {
 pub struct SnapshotMessages {
     snap: Arc<Snapshot>,
     next: usize,
+    /// How many entries of the queue the chunks given hold.
+    pos: usize,
+    /// The end was given.
+    ended: bool,
     /// The time the begin says the place of the track for.
     now: std::time::Instant,
 }
@@ -199,11 +203,11 @@ pub struct SnapshotMessages {
 impl SnapshotMessages {
     /// The messages of a snapshot for a window that joins at `now` (tests; [`SnapshotMessages::new`] takes the clock).
     pub fn at(snap: Arc<Snapshot>, now: std::time::Instant) -> Self {
-        SnapshotMessages { snap, next: 0, now }
+        SnapshotMessages { snap, next: 0, pos: 0, ended: false, now }
     }
 
     pub fn new(snap: Arc<Snapshot>) -> Self {
-        SnapshotMessages { snap, next: 0, now: std::time::Instant::now() }
+        SnapshotMessages { snap, next: 0, pos: 0, ended: false, now: std::time::Instant::now() }
     }
 }
 
@@ -229,13 +233,17 @@ impl Iterator for SnapshotMessages {
                 sound: sound_to_wire(&model.sound),
             });
         }
-        let chunks = model.queue.len().div_ceil(w::QUEUE_CHUNK);
-        if step <= chunks {
-            let from = (step - 1) * w::QUEUE_CHUNK;
-            let to = (from + w::QUEUE_CHUNK).min(model.queue.len());
-            return Some(w::Message::QueueChunk { items: model.queue[from..to].iter().map(item_to_wire).collect() });
+        // A chunk ends at a count or at a weight, whichever comes first: long texts make short chunks.
+        if self.pos < model.queue.len() {
+            let rest = &model.queue[self.pos..];
+            let n = crate::state::piece_len(rest, w::QUEUE_CHUNK);
+            self.pos += n;
+            return Some(w::Message::QueueChunk { items: rest[..n].iter().map(item_to_wire).collect() });
         }
-        (step == chunks + 1).then_some(w::Message::SnapshotEnd)
+        if std::mem::replace(&mut self.ended, true) {
+            return None;
+        }
+        Some(w::Message::SnapshotEnd)
     }
 }
 

@@ -76,6 +76,20 @@ fn run_number() -> u64 {
     (nanos ^ u64::from(std::process::id()).rotate_left(40)).max(1)
 }
 
+/// How long the engine may take to be made: 120 s; a test shortens it, and only in a development run.
+fn ready_within() -> Duration {
+    match dev_ms("CHILTUIPA_PLAYER_READY_MS") {
+        Some(ms) => Duration::from_millis(ms),
+        None => READY_WITHIN,
+    }
+}
+
+/// A number of milliseconds from the environment, honoured only in a development run (CHILPA_DEV=1).
+fn dev_ms(name: &str) -> Option<u64> {
+    let dev = std::env::var_os("CHILPA_DEV").is_some_and(|v| v == "1");
+    std::env::var(name).ok().and_then(|v| v.parse::<u64>().ok()).filter(|_| dev)
+}
+
 /// The quiet period: 30 minutes; a test shortens it, and only in a development run.
 fn quiet() -> Duration {
     let dev = std::env::var_os("CHILPA_DEV").is_some_and(|v| v == "1");
@@ -116,6 +130,10 @@ pub fn main() -> ! {
     let (ready_tx, ready) = channel::<()>();
     let host = Host::start(listener, move || {
         // On the loop thread for good: Chilpa's facade is not made to move.
+        // A test makes the start hang here, as a library on a dead disk does.
+        if let Some(ms) = dev_ms("CHILTUIPA_PLAYER_STALL_MS") {
+            std::thread::sleep(Duration::from_millis(ms));
+        }
         let mut api = Chilpa::new();
         // Not start_services: it starts Chilpa's own media controls under Chilpa's name.
         api.start_plugins();
@@ -125,7 +143,7 @@ pub fn main() -> ! {
         let _ = ready_tx.send(());
         engine
     }, config).unwrap_or_else(|why| fail(1, &format!("chiltuipa player: {why}")));
-    let waiting = Instant::now() + READY_WITHIN;
+    let waiting = Instant::now() + ready_within();
     let mut engine_ready = false;
     loop {
         match ready.recv_timeout(Duration::from_millis(50)) {
@@ -139,6 +157,9 @@ pub fn main() -> ! {
         }
     }
     if !engine_ready && !STOP.load(Ordering::Relaxed) {
+        // The loop thread may be stuck inside the engine's making: waiting for it has no end, so the
+        // hard limit runs first, as it does for every other end.
+        hard_limit();
         host.handle().shutdown(false);
         let _ = host.wait();
         fail(1, "chiltuipa player: the engine could not be started (see player.log)");
@@ -151,6 +172,15 @@ pub fn main() -> ! {
     to_the_end(host, lock)
 }
 
+/// Leaves the process, whatever hangs, once the end has begun for this long.
+fn hard_limit() {
+    std::thread::spawn(|| {
+        std::thread::sleep(HARD_LIMIT);
+        eprintln!("chiltuipa player: did not end in time, leaving");
+        std::process::exit(1);
+    });
+}
+
 /// Waits for the end of the host or a stop from outside, saves, and leaves with an exit code.
 fn to_the_end(host: Host, lock: overlay::ProfileLock) -> ! {
     let handle = host.handle();
@@ -158,11 +188,7 @@ fn to_the_end(host: Host, lock: overlay::ProfileLock) -> ! {
         std::thread::sleep(Duration::from_millis(50));
     }
     // The end begins: the hard limit first, then the save (before anything that can hang).
-    std::thread::spawn(|| {
-        std::thread::sleep(HARD_LIMIT);
-        eprintln!("chiltuipa player: did not end in time, leaving");
-        std::process::exit(1);
-    });
+    hard_limit();
     if STOP.load(Ordering::Relaxed) {
         handle.shutdown(true);
     }

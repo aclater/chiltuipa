@@ -29,7 +29,7 @@ use std::time::Instant;
 use crate::mirror::apply_change;
 use crate::state::{
     Change, Event, ItemId, Mode, NowPlaying, QueueItem, Repeat, Sound, State, Transport, MAX_ENQUEUE, MAX_POSITION_MS, MAX_QUEUE,
-    MAX_RATE_MILLI, MAX_TEXT,
+    MAX_RATE_MILLI, MAX_TEXT, piece_len,
 };
 
 /// How far the position may be from the expected place before it is a change (milliseconds).
@@ -149,16 +149,18 @@ impl State {
             while end < ids.len() && fresh.contains(&ids[end]) {
                 end += 1;
             }
-            for (c, part) in ids[p..end].chunks(MAX_ENQUEUE).enumerate() {
-                let base = p + c * MAX_ENQUEUE;
-                let items: Vec<QueueItem> = part
-                    .iter()
-                    .enumerate()
-                    .map(|(k, id)| QueueItem { id: *id, track: queue[base + k].track, text: o.texts.get(&queue[base + k].track).map(cut_text) })
-                    .collect();
-                let last = part.last().copied();
+            // A piece ends at a count or at a weight (long texts): one frame must hold it.
+            let run: Vec<QueueItem> = (p..end)
+                .map(|k| QueueItem { id: ids[k], track: queue[k].track, text: o.texts.get(&queue[k].track).map(cut_text) })
+                .collect();
+            let mut from = 0;
+            while from < run.len() {
+                let n = piece_len(&run[from..], MAX_ENQUEUE);
+                let items = run[from..from + n].to_vec();
+                let last = items.last().map(|i| i.id);
                 self.push(Change::QueueInsert { after, items }, &mut out);
                 after = last;
+                from += n;
             }
                 p = end;
             }

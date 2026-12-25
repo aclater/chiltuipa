@@ -428,3 +428,30 @@ fn a_library_too_old_or_unreadable_ends_with_code_1_and_is_not_touched() {
         assert_eq!(bytes_of(&home), before);
     }
 }
+
+#[test]
+fn a_start_that_never_gets_ready_ends_by_the_hard_limit_with_code_1() {
+    let home = home();
+    // The engine hangs while it is made (an hour); the start may take 300 ms.
+    let mut c = home.command(None);
+    c.env("CHILTUIPA_PLAYER_STALL_MS", "3600000").env("CHILTUIPA_PLAYER_READY_MS", "300");
+    let mut p = Proc(Some(c.spawn().unwrap()));
+    let status = p.wait_within(Duration::from_secs(10));
+    assert_eq!(status.and_then(|s| s.code()), Some(1), "the process ends by itself, with code 1, though the engine never came");
+}
+
+#[test]
+fn sigterm_during_a_start_that_hangs_ends_it_within_a_few_seconds() {
+    let home = home();
+    let mut c = home.command(None);
+    c.env("CHILTUIPA_PLAYER_STALL_MS", "3600000");
+    let mut p = Proc(Some(c.spawn().unwrap()));
+    // The socket is bound before the engine is made: wait for it, then ask the player to end.
+    let until = Instant::now() + Duration::from_secs(20);
+    while !home.paths().socket().exists() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(home.paths().socket().exists(), "the socket is bound");
+    p.signal(libc::SIGTERM);
+    assert!(p.wait_within(Duration::from_secs(8)).is_some(), "SIGTERM is heard while the engine is not ready");
+}
