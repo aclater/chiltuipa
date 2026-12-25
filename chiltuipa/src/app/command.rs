@@ -226,8 +226,8 @@ impl App {
             return Err("add needs a folder, for example :add ~/Music".into());
         }
         let typed = typed.trim_matches(['"', '\'']);
-        let path = match (typed.strip_prefix("~/"), std::env::var_os("HOME")) {
-            (Some(rest), Some(home)) => std::path::PathBuf::from(home).join(rest),
+        let path = match (typed.strip_prefix("~/"), crate::platform::home()) {
+            (Some(rest), Some(home)) => home.join(rest),
             _ => std::path::PathBuf::from(typed),
         };
         let path = path.canonicalize().map_err(|why| folder_sentence(typed, &why))?;

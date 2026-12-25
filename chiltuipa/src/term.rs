@@ -118,7 +118,7 @@ fn colors(name: &str, tmux: Option<&str>, env: impl Fn(&str) -> String) -> Optio
     }
     let said = matches!(env("COLORTERM").as_str(), "truecolor" | "24bit") || term.contains("direct");
     // COLORTERM does not travel over ssh; the terminal's name does.
-    let known = ["VTE(", "kitty(", "foot(", "ghostty", "WezTerm", "iTerm2", "Konsole", "contour"].iter().any(|k| name.starts_with(k));
+    let known = ["VTE(", "kitty(", "foot(", "ghostty", "WezTerm", "iTerm2", "Konsole", "contour", "Windows Terminal"].iter().any(|k| name.starts_with(k));
     Some(if said || known { Depth::True } else { Depth::Indexed })
 }
 
@@ -193,9 +193,12 @@ fn settle(said: &[u8]) -> Answers {
     read_answers(&String::from_utf8_lossy(&answers))
 }
 
+/// The console's own input is not read as text here, so nothing can be asked. Windows Terminal says who
+/// it is in the environment; another terminal gets the plain answers.
 #[cfg(not(unix))]
 fn ask() -> Answers {
-    Answers::default()
+    let name = if std::env::var_os("WT_SESSION").is_some() { "Windows Terminal".into() } else { String::new() };
+    Answers { name, ..Answers::default() }
 }
 
 /// Whether the reply to the last question, Device Attributes, is whole, and

@@ -15,10 +15,15 @@ pub fn default_path(state: Option<OsString>, home: Option<OsString>, runtime: Op
 
 /// The log's place from the environment.
 pub fn default_from_env() -> Option<PathBuf> {
+    if std::env::var_os("XDG_STATE_HOME").is_none() {
+        if let Some(file) = crate::platform::log_file() {
+            return Some(file);
+        }
+    }
     default_path(std::env::var_os("XDG_STATE_HOME"), std::env::var_os("HOME"), std::env::var_os("XDG_RUNTIME_DIR"))
 }
 
-/// Only where there are links and owners to check; elsewhere nothing is logged (main.rs).
+/// Only where there are links and owners to check; Windows has its own (platform/windows.rs).
 #[cfg(unix)]
 pub use unix::open;
 

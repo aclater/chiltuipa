@@ -6,7 +6,7 @@ use chiltuipa::reader::{Reader, Wanted};
 use chiltuipa::{term, ui};
 use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen};
-use crossterm::execute;
+use crossterm::{execute, queue};
 use std::io::{stdin, stdout, IsTerminal, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,7 +51,6 @@ struct Options {
     probe: bool,
     no_mouse: bool,
     upgrade_library: bool,
-    #[cfg_attr(not(unix), allow(dead_code))]
     log: Option<PathBuf>,
 }
 
@@ -70,13 +69,19 @@ fn options() -> Result<Options, String> {
             Some("--no-mouse") => found.no_mouse = true,
             Some("--upgrade-library") => found.upgrade_library = true,
             Some("--log") => found.log = Some(value()?.into()),
-            Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
+            Some("--help" | "-h") => { println!("{HELP}{MISSING}"); std::process::exit(0) }
             Some("--version") => { println!("chiltuipa {} ({})", env!("CHILTUIPA_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
             _ => return Err(format!("unknown option {}\n\n{HELP}", arg.to_string_lossy())),
         }
     }
     Ok(found)
 }
+
+/// What this system does not have yet, said with the help instead of a silent nothing.
+const MISSING: &str = if cfg!(target_os = "linux") { "" } else { "
+
+On this system chiltuipa has no media keys and no lock screen controls yet, and it cannot tell
+whether a screen reader runs: start it with --screen-reader on." };
 
 fn main() {
     let started = Instant::now();
@@ -100,7 +105,6 @@ fn main() {
     }
     // The facade and what it is built on write to stderr, which is the screen.
     // Refused with exit code 1 when it cannot be opened safely (see docs/guide.md).
-    #[cfg(unix)]
     {
         let own_folder = options.log.is_none();
         let Some(log) = options.log.clone().or_else(chiltuipa::log::default_from_env) else {
@@ -351,8 +355,21 @@ impl Drop for Restore {
 }
 
 fn put_back() {
-    let _ = execute!(stdout(), chiltuipa::app::Release, PopKeyboardEnhancementFlags, DisableBracketedPaste, LeaveAlternateScreen, crossterm::cursor::Show);
+    // Each for itself: the Windows console refuses some of them, and the others must still be done.
+    let mut out = stdout();
+    let _ = queue!(out, chiltuipa::app::Release);
+    let _ = queue!(out, PopKeyboardEnhancementFlags);
+    let _ = queue!(out, DisableBracketedPaste);
+    let _ = queue!(out, LeaveAlternateScreen);
+    let _ = queue!(out, crossterm::cursor::Show);
+    let _ = out.flush();
     let _ = disable_raw_mode();
+}
+
+/// Windows has no owner to check: the default place is in the user's own profile.
+#[cfg(windows)]
+fn stderr_to(path: &std::path::Path, _: bool) -> std::io::Result<()> {
+    chiltuipa::platform::stderr_to(path)
 }
 
 #[cfg(unix)]
@@ -401,8 +418,10 @@ fn suspend(every_key: bool) {
 #[cfg(not(unix))]
 fn suspend(_: bool) {}
 
-#[cfg(not(unix))]
-fn on_signals() {}
+#[cfg(windows)]
+fn on_signals() {
+    chiltuipa::platform::leave_on_close(&LEAVE);
+}
 
 /// The one run that upgrades an older library. The facade starts the upgrade only through
 /// `start_services`, and at the end of an upgrade it starts its own media controls, under the name

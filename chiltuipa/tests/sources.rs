@@ -1,5 +1,6 @@
 //! A source that speaks the native protocol plays through the rows the
 //! window of Chilpa reads, and the plugin is asked to resolve the song.
+#![cfg(unix)]
 
 mod common;
 

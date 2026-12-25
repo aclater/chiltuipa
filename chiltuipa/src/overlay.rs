@@ -16,7 +16,7 @@
 
 use std::collections::BTreeMap;
 use std::io;
-use std::os::unix::fs::symlink;
+use crate::platform::{self, link_folder, private_dirs, private_file, unlink_folder};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -56,7 +56,7 @@ pub fn real_config_base() -> Option<&'static Path> {
 /// Moves the program onto its own configuration for this run. Call it before
 /// anything reads `chilpa_api`'s folders and before any thread starts.
 pub fn enter() -> Result<std::fs::File, String> {
-    let (data, config) = (base("XDG_DATA_HOME", ".local/share").map_err(|e| e.to_string())?, base("XDG_CONFIG_HOME", ".config").map_err(|e| e.to_string())?);
+    let (data, config) = (base("XDG_DATA_HOME", platform::data_base).map_err(|e| e.to_string())?, base("XDG_CONFIG_HOME", platform::config_base).map_err(|e| e.to_string())?);
     let root = data.join("chiltuipa").join("profile");
     // The lock first: a second program on this profile must not touch it.
     let lock = lock_at(&root)?;
@@ -69,31 +69,22 @@ pub fn enter() -> Result<std::fs::File, String> {
 /// What a second chiltuipa on one profile is told; it says nothing of Chilpa or a window.
 pub const ALREADY_RUNNING: &str = "Chiltuipa is already running in another terminal. Close it there with :q.";
 
-/// The lock on one profile folder: a flock, which needs no session bus and
+/// The lock on one profile folder: the system's own lock on a file (a flock on Unix), which needs no session bus and
 /// goes with the process, however it ends.
 pub fn lock_at(root: &Path) -> Result<std::fs::File, String> {
     private_dirs(root).map_err(|why| format!("chiltuipa: {} cannot be made: {why}", root.display()))?;
     let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(root.join("running"))
         .map_err(|why| format!("chiltuipa: its lock cannot be opened: {why}"))?;
-    use std::os::fd::AsRawFd;
-    // SAFETY: flock on a file descriptor this process owns.
-    if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+    if file.try_lock().is_err() {
         return Err(ALREADY_RUNNING.into());
     }
     Ok(file)
 }
 
-/// Folders only the user can read, as the profile holds sign-in settings.
-fn private_dirs(path: &Path) -> io::Result<()> {
-    use std::os::unix::fs::DirBuilderExt;
-    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(path)
-}
-
-fn base(variable: &str, under_home: &str) -> io::Result<PathBuf> {
+fn base(variable: &str, usual: fn() -> Option<PathBuf>) -> io::Result<PathBuf> {
     match std::env::var_os(variable).map(PathBuf::from).filter(|p| p.is_absolute()) {
         Some(path) => Ok(path),
-        None => std::env::var_os("HOME").map(|home| PathBuf::from(home).join(under_home))
-            .ok_or_else(|| io::Error::other("neither the XDG folder nor HOME is set")),
+        None => usual().ok_or_else(|| io::Error::other("neither the XDG folder nor HOME is set")),
     }
 }
 
@@ -110,12 +101,12 @@ pub fn sync(real: &Path, own: &Path) -> io::Result<()> {
             match std::fs::symlink_metadata(&here) {
                 Ok(meta) if meta.file_type().is_symlink() => {
                     if std::fs::read_link(&here)? != target {
-                        std::fs::remove_file(&here)?;
-                        symlink(&target, &here)?;
+                        unlink_folder(&here)?;
+                        link_folder(&target, &here)?;
                     }
                 }
                 Ok(_) => eprintln!("chiltuipa: {} exists in both profiles and is not shared", here.display()),
-                Err(_) => symlink(&target, &here)?,
+                Err(_) => link_folder(&target, &here)?,
             }
         }
     }
@@ -141,7 +132,6 @@ fn own_setting(key: &str) -> bool {
 /// one here (see `FOLLOWED_SETTING`).
 fn settings(real: &Path, own: &Path) -> io::Result<()> {
     use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
     let read = |path: &Path| std::fs::read_to_string(path).unwrap_or_default();
     let (theirs, ours) = (read(real), read(own));
     let mine: BTreeMap<&str, &str> = ours.lines().filter(|l| l.contains('=') && own_setting(key_of(l))).map(|l| (key_of(l), l)).collect();
@@ -199,7 +189,7 @@ fn settings(real: &Path, own: &Path) -> io::Result<()> {
     if text != ours {
         // Written through a new file, as Chilpa writes its own, for the user alone.
         let new = own.with_extension("conf.new");
-        let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
+        let mut file = private_file(&new)?;
         file.write_all(text.as_bytes())?;
         file.sync_all()?;
         std::fs::rename(new, own)?;
@@ -242,6 +232,7 @@ mod tests {
         assert!(root.join("own/chilpa").is_dir());
     }
 
+    #[cfg(unix)]
     #[test]
     fn comments_stay_the_file_is_private_and_the_profile_folders_are_closed_to_others() {
         use std::os::unix::fs::PermissionsExt;
@@ -392,7 +383,7 @@ pub fn stored_schema(library: &Path) -> Option<u32> {
 
 /// Chilpa's library file, when one exists in the data folder already.
 pub fn existing_library() -> Option<PathBuf> {
-    let file = base("XDG_DATA_HOME", ".local/share").ok()?.join(NAME).join("library.db");
+    let file = base("XDG_DATA_HOME", platform::data_base).ok()?.join(NAME).join("library.db");
     file.is_file().then_some(file)
 }
 
@@ -421,11 +412,8 @@ pub fn gate(file: &Path) -> Gate {
 /// Whether a desktop Chilpa of this user is running here (by the name of its
 /// process). One in another sandbox is not seen.
 pub fn chilpa_running() -> bool {
-    let Ok(dir) = std::fs::read_dir("/proc") else { return false };
-    dir.flatten().any(|e| {
-        e.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit())
-            && std::fs::read_to_string(e.path().join("comm")).is_ok_and(|c| matches!(c.trim(), "chilpa-qt" | "chilpa"))
-    })
+    // Unknown counts as running: this is asked before the library is upgraded.
+    platform::programs().is_none_or(|names| names.iter().any(|name| matches!(name.to_lowercase().as_str(), "chilpa-qt" | "chilpa")))
 }
 
 #[cfg(test)]
