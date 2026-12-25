@@ -90,12 +90,17 @@ impl App {
         Rows::Mixed(items)
     }
 
-    /// The files of the selected playlist that can play, in order.
-    pub(crate) fn playlist_paths_now(&mut self) -> Vec<String> {
+    /// The songs of the selected playlist that can play, in order.
+    fn playlist_rows_now(&mut self) -> Vec<chilpa_api::TrackRow> {
         match self.selected_playlist() {
-            Some((id, _)) => self.playlist_rows_of(id).into_iter().filter(|row| row.available).map(|row| row.path).collect(),
+            Some((id, _)) => self.playlist_rows_of(id).into_iter().filter(|row| row.available).collect(),
             None => Vec::new(),
         }
+    }
+
+    /// Their files.
+    pub(crate) fn playlist_paths_now(&mut self) -> Vec<String> {
+        self.playlist_rows_now().into_iter().map(|row| row.path).collect()
     }
 
     /// Plays the playlist that is open or under the cursor, from its start. A playlist of a
@@ -104,19 +109,19 @@ impl App {
         let Some((id, name)) = self.selected_playlist() else {
             return Err(self.api.t("Open a playlist, or put the cursor on one, to play it"));
         };
-        let paths = self.playlist_paths_now();
+        let rows = self.playlist_rows_now();
+        let paths: Vec<String> = rows.iter().map(|row| row.path.clone()).collect();
         if self.hold(&paths, crate::reach::Again::Playlist) {
             return Ok(());
         }
         if paths.is_empty() {
             return Err(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&name]));
         }
-        if id < 0 {
-            self.play_from(&paths, 0);
-        } else if !self.play_saved(id, &paths) {
-            return Err(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&name]));
+        let went = self.start_playlist(id, &rows);
+        if went.songs == 0 {
+            return Err(went.and(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&name])));
         }
-        self.notice = self.api.tf("Playing {}", "Playing {}", 1, &[&name]);
+        self.notice = went.and(self.api.tf("Playing {}", "Playing {}", 1, &[&name]));
         Ok(())
     }
 

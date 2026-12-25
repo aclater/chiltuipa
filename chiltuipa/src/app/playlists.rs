@@ -186,10 +186,10 @@ impl App {
     // --- adding -------------------------------------------------------------
 
     /// The library ids of what is under the cursor: a track, or the best edition of a record.
-    fn chosen_ids(&mut self) -> Vec<i64> {
+    pub(super) fn chosen_ids(&mut self) -> Vec<i64> {
         let cursor = self.page().cursor;
         match self.item(cursor) {
-            Some(Item::Track { row, .. }) => vec![row.id],
+            Some(Item::Track { row, .. } | Item::Pick { row, .. }) => vec![row.id],
             Some(Item::Album(album)) => self.editions_of(album.id).into_iter().next().map(|(_, _, rows)| rows.into_iter().map(|r| r.id).collect()).unwrap_or_default(),
             Some(Item::Edition { album_id, part, .. }) => {
                 let all = self.editions_of(album_id);
@@ -215,11 +215,16 @@ impl App {
         if ids.is_empty() {
             return Err(self.api.t("Put the cursor on a track or a record to add it to a playlist"));
         }
+        self.pick_playlist_for(ids, text);
+        Ok(())
+    }
+
+    /// The choice of a playlist for these songs, in this order, with a name already typed.
+    pub(super) fn pick_playlist_for(&mut self, ids: Vec<i64>, name: &str) {
         let targets = self.picker_targets(&ids);
         self.leave_page();
         self.menu = None;
-        self.picker = Some((Picker::new(targets, text), ids));
-        Ok(())
+        self.picker = Some((Picker::new(targets, name), ids));
     }
 
     pub(super) fn picker_key(&mut self, event: KeyEvent) {

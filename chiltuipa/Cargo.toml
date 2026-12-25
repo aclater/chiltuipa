@@ -17,6 +17,9 @@ chilpa-playlists = { path = "../chilpa-playlists", version = "0.1.0" }
 chilpa-mouse = { path = "../chilpa-mouse", version = "0.1.0" }
 # The scale of a rating and what a number key does to it; no terminal code, no dependency.
 chilpa-ratings = { path = "../chilpa-ratings", version = "0.1.0" }
+# The playlist from one song: the score, the rules and the reasons as data; no terminal code, no dependency.
+chilpa-mix = { path = "../chilpa-mix", version = "0.1.0" }
+chilpa-timers = { path = "../chilpa-timers", version = "0.1.0" }
 # What is one album when a server tore a compilation apart.
 chilpa-copies = { path = "../chilpa-copies", version = "0.1.0" }
 # The outputs page: its data and its drawing.

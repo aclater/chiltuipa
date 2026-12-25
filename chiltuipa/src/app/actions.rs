@@ -27,14 +27,14 @@ impl App {
             "search.previous" => self.step_result(-1),
             "playback.play" => {
                 if self.now.paused {
-                    self.set_paused(false);
+                    self.hold_still(false);
                 } else if !self.now.playing {
-                    self.queue_command("play", "", "");
+                    self.start_queue();
                 }
             }
             "playback.pause" => {
                 if self.now.playing && !self.now.paused {
-                    self.set_paused(true);
+                    self.hold_still(true);
                 }
             }
             "playback.toggle" => self.toggle(),
@@ -55,12 +55,10 @@ impl App {
                     self.set_muted(!self.volume.muted);
                 }
             }
-            "playback.sleep" => {
-                self.sleep_in(argument.and_then(|a| a.parse().ok()).unwrap_or(0));
-            }
-            "playback.loop" => {}
-            "playback.next" => self.next(),
-            "playback.prev" => self.previous(),
+            "playback.sleep" => self.sleep_action(argument),
+            "playback.loop" => self.loop_action(argument),
+            "playback.next" => self.go_next(),
+            "playback.prev" => self.go_back(),
             "playback.shuffle" => self.set_shuffle(!self.shuffle),
             "playback.repeat" => {
                 self.set_repeat(match self.repeat {
@@ -127,7 +125,7 @@ impl App {
                 self.announce_tab();
             }
             "queue.next" | "queue.previous" => {
-                self.queue_command(if action == "queue.next" { "next" } else { "previous" }, "", "");
+                self.queue_turn(action == "queue.next");
                 self.read_queue();
             }
             "nav.quit" => self.quit = true,

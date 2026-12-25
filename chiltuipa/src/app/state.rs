@@ -9,6 +9,9 @@
 use chilpa_api::{Album, Artist, TrackRow};
 use std::collections::HashMap;
 
+/// The ids of a list as the library gave them, the songs each album holds and its key as a record.
+pub(super) type RawList = (Vec<i64>, HashMap<i64, usize>, HashMap<i64, String>);
+
 /// What a page of the window lists. Long lists hold ids and read their rows
 /// as they are shown.
 #[derive(Default)]
@@ -34,6 +37,8 @@ pub enum Item {
     /// One of the listener's playlists, on the list of playlists.
     Playlist { id: i64, name: String, detail: String },
     Track { row: TrackRow, key: String },
+    /// A song of a mix, and why it is there (already in the listener's words and cleaned).
+    Pick { row: TrackRow, why: String },
     /// A result of a source, by its place among the results.
     Hit { at: usize, title: String, detail: String, playable: bool },
     /// A result of a source that speaks the native protocol, as the window of
@@ -70,6 +75,9 @@ pub struct Page {
     pub(super) tracks: HashMap<usize, Vec<Option<TrackRow>>>,
     /// The entries that stand for a whole compilation (see `compilations`), with their song count.
     pub(super) various: HashMap<i64, usize>,
+    /// The albums of a list as the library gave them, before compilations were joined in; a compilation
+    /// found later is joined into the list again from these.
+    pub(super) raw: Option<RawList>,
 }
 
 /// The line at the bottom while a command is typed.
@@ -88,9 +96,9 @@ pub struct CommandLine {
 pub struct Menu {
     pub entries: Vec<(String, String)>,
     pub cursor: usize,
-    pub(super) path: String,
-    pub(super) album_id: i64,
-    pub(super) artist: String,
+    /// The row's key in a queue; empty on every other list.
+    pub(super) key: String,
+    pub(super) row: TrackRow,
 }
 
 /// A text over the page: the keys, or the help of the command line.

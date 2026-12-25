@@ -126,3 +126,143 @@ fn another_page_ends_the_setup() {
     assert!(app.servers_page.is_none());
     assert_eq!(app.api.server_setup().step, "idle");
 }
+
+/// What is pasted goes into the field, only its first line, and nothing of it is a key.
+#[test]
+fn a_paste_goes_into_the_field_up_to_the_line_break() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    open(&mut app);
+    app.paste("aq");
+    assert_eq!(app.servers_page.as_ref().map(|p| p.typing()), Some(false), "a paste is no key of the list");
+    type_in(&mut app, "a1");
+    app.paste("http://127.0.0.1:9\nq");
+    assert_eq!(app.servers_page.as_ref().map(|p| p.field.as_str()), Some("http://127.0.0.1:9"));
+    let page = app.servers_page.as_mut().unwrap();
+    page.step.name = "signin".into();
+    page.focus = 1;
+    app.paste("S3cret\rxyq");
+    let page = app.servers_page.as_ref().unwrap();
+    assert_eq!((page.secret_len(), page.user.as_str()), (6, ""));
+}
+
+/// A password manager that types address, user and password in one go: what comes while the server is being asked is
+/// dropped with the rest of the burst, so the password does not land in the user field, where it could be read.
+#[test]
+fn what_is_typed_ahead_is_dropped_to_its_end() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    open(&mut app);
+    type_in(&mut app, "a1");
+    app.servers_rest = std::time::Duration::from_secs(3600);
+    app.servers_page.as_mut().unwrap().step.busy = true;
+    type_in(&mut app, "alice");
+    press(&mut app, KeyCode::Tab);
+    let page = app.servers_page.as_mut().unwrap();
+    page.step.busy = false;
+    page.step.name = "signin".into();
+    type_in(&mut app, "S3cret");
+    app.paste("S3cret");
+    press(&mut app, KeyCode::Enter);
+    let page = app.servers_page.as_ref().unwrap();
+    assert_eq!((page.user.as_str(), page.secret_len(), page.field.as_str()), ("", 0, ""));
+    assert_eq!(page.notice, "Typed too early: that was not used. Type it again.");
+    // After a rest typing counts again. The Tab was among what was dropped, so what comes next is the password: it
+    // goes behind the dots, and a slow typist's password is not read out of the user field.
+    app.servers_rest = std::time::Duration::ZERO;
+    app.paste("p");
+    let page = app.servers_page.as_ref().unwrap();
+    assert_eq!((page.user.as_str(), page.secret_len(), page.focus, page.notice.as_str()), ("", 1, 1, ""));
+}
+
+/// Without a Tab among the dropped keys the user is still to be typed.
+#[test]
+fn after_a_rest_the_user_is_typed_again() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    open(&mut app);
+    type_in(&mut app, "a1");
+    app.servers_page.as_mut().unwrap().step.busy = true;
+    type_in(&mut app, "ali");
+    let page = app.servers_page.as_mut().unwrap();
+    page.step.busy = false;
+    page.step.name = "signin".into();
+    app.servers_rest = std::time::Duration::ZERO;
+    app.paste("bob");
+    let page = app.servers_page.as_ref().unwrap();
+    assert_eq!((page.user.as_str(), page.secret_len()), ("bob", 0));
+}
+
+/// A request to open something takes the place of a result that still waits behind a typed line.
+#[test]
+fn a_newer_file_takes_the_place_of_one_that_waits() {
+    let turn = turn();
+    let mut app = app(false, false);
+    let folder = turn.join("music/Anna Bell/Morning Field");
+    app.open_paths(&[folder.join("1 Dew.wav")]);
+    app.run("commands.open", &serde_json::Value::Null);
+    // The reader answers while the line is open; its answer waits.
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    app.tick();
+    assert_ne!(app.notice, "Opened Dew, one track");
+    type_in(&mut app, &format!(":open {}", folder.join("2 Gate.wav").display()));
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.notice, "Reading what was opened");
+    common::wait(&mut app, "the newer file opens", |app| app.notice == "Opened Gate, one track");
+}
+
+/// A click on a tab while the user or the password is typed would close the page, and the next letters would be keys of the list.
+#[test]
+fn a_click_on_a_tab_does_not_end_the_typing() {
+    use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    let _turn = turn();
+    let mut app = app(true, false);
+    open(&mut app);
+    settle(&mut app, 100, 24);
+    type_in(&mut app, "a1http");
+    settle(&mut app, 100, 24);
+    let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 14, row: 0, modifiers: KeyModifiers::NONE };
+    app.mouse(click);
+    assert_eq!(app.servers_page.as_ref().map(|p| p.field.as_str()), Some("http"));
+    assert_eq!(app.notice, "Escape ends adding the server first");
+    press(&mut app, KeyCode::Esc);
+    settle(&mut app, 100, 24);
+    app.mouse(click);
+    assert!(app.servers_page.is_none(), "on the list of servers the tab opens");
+}
+
+/// Many keyboards write `@`, `{`, `€` with AltGr. Some terminals send the bare character, others the character with
+/// Ctrl and Alt held; both are text in every field, and Ctrl or Alt alone is not. (`tests/daily` types a password so.)
+#[test]
+fn altgr_characters_are_text_in_every_field_however_they_are_reported() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    let altgr = KeyModifiers::CONTROL | KeyModifiers::ALT;
+    for held in [KeyModifiers::NONE, altgr, altgr | KeyModifiers::SHIFT] {
+        let write = |app: &mut App| {
+            "@{€".chars().for_each(|c| app.key(KeyEvent::new(KeyCode::Char(c), held)));
+            for alone in [KeyModifiers::CONTROL, KeyModifiers::ALT] {
+                app.key(KeyEvent::new(KeyCode::Char('x'), alone));
+            }
+        };
+        app.run("commands.open", &serde_json::Value::Null);
+        write(&mut app);
+        assert!(app.command.as_ref().unwrap().text.ends_with("@{€"), "command line, {held:?}: {}", app.command.as_ref().unwrap().text);
+        press(&mut app, KeyCode::Esc);
+
+        open(&mut app);
+        type_in(&mut app, "a1");
+        write(&mut app);
+        assert_eq!(app.servers_page.as_ref().unwrap().field, "@{€", "address, {held:?}");
+        press(&mut app, KeyCode::Esc);
+        press(&mut app, KeyCode::Esc);
+
+        app.open_settings();
+        press(&mut app, KeyCode::Char('/'));
+        write(&mut app);
+        assert!(settle(&mut app, 100, 24).contains("@{€"), "search of the settings, {held:?}");
+        press(&mut app, KeyCode::Esc);
+        press(&mut app, KeyCode::Esc);
+        app.settings = None;
+    }
+}

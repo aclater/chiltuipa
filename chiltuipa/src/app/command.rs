@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "detach", "headless", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "servers", "skipsilent off", "skipsilent on", "start albums", "start home", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
+const OWN_COMMANDS: &[&str] = &["add ", "detach", "folders", "headless", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mix", "mix 100", "mix 50", "mix again", "mix save", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "servers", "skipsilent off", "skipsilent on", "start albums", "start home", "swarm", "swarm 100", "swarm 50", "swarm again", "swarm off", "swarm on", "swarm save", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -107,6 +107,8 @@ impl App {
             line.text.insert_str(line.at, &text);
             line.at += text.len();
             self.complete();
+        } else if self.page_over() {
+            self.servers_paste(text);
         }
     }
 
@@ -148,10 +150,12 @@ impl App {
                 (":lyrics [reject|source]".to_string(), "Show the words of the song; ask for other lyrics".to_string()),
                 (":plugins".to_string(), chilpa_i18n::t("Manage the plugins")),
                 (":open file, folder or link".to_string(), "Play files or a folder without adding them to the library, or open a music link".to_string()),
+                (":folders".to_string(), self.api.t("Open the folders of the library: look through them, add, read again, take out (T)")),
                 (":info".to_string(), self.api.t("Show everything about the track and its album; may ask MusicBrainz over the network")),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
                 (":playlists".to_string(), "Open the list of playlists".to_string()),
                 (":playlist new name".to_string(), "Make an empty playlist (c on the list of playlists)".to_string()),
+                (":swarm [number|again|on|off|save]".to_string(), self.api.t("Song Swarm: songs that fit the one under the cursor or the one playing, 25 or the number you give, each with the reason (R); another list, go on without end or no longer, or save it as a playlist (:mix is the same)")),
                 (":playlist add".to_string(), "Choose a playlist for the track or record under the cursor (P)".to_string()),
                 (":playlist play".to_string(), "Play the open playlist, or the one under the cursor".to_string()),
                 (":playlist delete".to_string(), "Delete the open playlist, or the one under the cursor, after one question (D)".to_string()),
@@ -213,11 +217,16 @@ impl App {
                 self.open_info(None);
                 Some(Ok(()))
             }
+            "folders" if rest.is_empty() => {
+                self.open_folders();
+                Some(Ok(()))
+            }
             "servers" if rest.is_empty() => {
                 self.open_servers();
                 Some(Ok(()))
             }
             "add" => Some(self.add_folder(rest)),
+            "swarm" | "mix" => Some(self.mix_command(rest)),
             "theme" => Some(self.set_theme(rest)),
             "playlist" | "playlists" => self.playlist_command(typed),
             "open" => Some(self.open_typed(rest)),
@@ -260,6 +269,10 @@ impl App {
             return Err(format!("{} is not a folder", path.display()));
         }
         if !self.api.start_scan(&path) {
+            // A reading that was cut off refuses every other one until it is dealt with, which the folders page does.
+            if self.api.scan_status().can_resume {
+                return Err(self.api.t("The last reading of the library was cut off. Open the folders with T and press r to read them all, then add this one."));
+            }
             return Err(self.api.now_playing().error.clone());
         }
         self.notice = format!("Reading {}", path.display());

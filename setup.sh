@@ -17,6 +17,7 @@ cp -r "$here/chilpa-media" crates/chilpa-media
 cp -r "$here/chilpa-playlists" crates/chilpa-playlists
 cp -r "$here/chilpa-mouse" crates/chilpa-mouse
 cp -r "$here/chilpa-ratings" crates/chilpa-ratings
+cp -r "$here/chilpa-timers" crates/chilpa-timers
 cp -r "$here/chilpa-remote" crates/chilpa-remote
 cp -r "$here/chilpa-outputs" crates/chilpa-outputs
 cp -r "$here/chilpa-tui-outputs" crates/chilpa-tui-outputs
@@ -26,6 +27,7 @@ cp -r "$here/chilpa-lyricview" crates/chilpa-lyricview
 cp -r "$here/chilpa-plugins" crates/chilpa-plugins
 cp -r "$here/chilpa-tui-plugins" crates/chilpa-tui-plugins
 cp -r "$here/chilpa-home" crates/chilpa-home
+cp -r "$here/chilpa-mix" crates/chilpa-mix
 cp -r "$here/chilpa-info" crates/chilpa-info
 cp -r "$here/chilpa-serverlist" crates/chilpa-serverlist
 cp -r "$here/chilpa-tui-serverlist" crates/chilpa-tui-serverlist

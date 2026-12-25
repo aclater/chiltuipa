@@ -13,11 +13,14 @@ mod actions;
 mod command;
 mod compilations;
 mod focus;
+mod folders;
 mod help;
 mod info;
 mod input;
 mod lists;
 mod lyricpage;
+mod mix;
+mod mix_on;
 mod mouse;
 mod outputs;
 mod pagemouse;
@@ -33,16 +36,19 @@ mod servers;
 mod screens;
 mod settings;
 mod silent;
+pub mod start;
 mod server_playlists;
 mod state;
 mod tabsay;
 mod theme;
 mod tick;
+mod timers;
 mod volume_start;
 
 pub use focus::Focus;
 pub use servers::asked_to_sync;
 pub use playback::Playback;
+pub use folders::{Folders, Line as FolderLine};
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use mouse::{area_of, Capture, Release};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
@@ -71,6 +77,13 @@ pub struct App {
     pub queue: Option<Page>,
     /// The edits of the queue page that can be taken back, newest last.
     pub(super) queue_edits: Vec<queue_edit::Edit>,
+    /// The folders page, while it is open.
+    pub folders: Option<Folders>,
+    folders_seen: u64,
+    /// The whole library is being read again, asked for on the folders page.
+    rescanning: bool,
+    /// The last key began a sequence of the keymap ("g" of "gT"): the next one belongs to it.
+    chord: bool,
     pub lyrics: bool,
     /// The cover and nothing else: the immersive view.
     pub immersive: bool,
@@ -97,6 +110,10 @@ pub struct App {
     pub(super) info: Option<info::Info>,
     /// The music servers page while it is open; it takes every key.
     pub servers_page: Option<chilpa_serverlist::Model>,
+    /// When the last key came that was typed too early for the servers page (`servers.rs`).
+    servers_ahead: Option<servers::Ahead>,
+    /// How long the hands rest before typing counts again after that. A test sets it.
+    pub servers_rest: std::time::Duration,
     /// Which server or choice each line of that page belongs to, as it was drawn last; for the mouse.
     pub(crate) servers_lines: Vec<Option<usize>>,
     pub now: Playing,
@@ -142,12 +159,32 @@ pub struct App {
     every_album: Option<Vec<chilpa_api::Album>>,
     /// The compilations a server tore apart, as the ids of their parts; read with `every_album`.
     torn: Option<Vec<Vec<i64>>>,
+    /// The reading that finds `torn` in slices between ticks, until it has met every group.
+    hunt: Option<crate::torn::Hunt>,
+    /// What that reading found so far. `torn` keeps the groups of the last reading until this one is
+    /// done, so a library that changed does not tear every list apart for a while.
+    fresh: Vec<Vec<i64>>,
+    /// The library changed since `torn` was read.
+    torn_old: bool,
+    /// Compilations were found that the lists on show do not have yet, and when the lists were joined last.
+    unjoined: bool,
+    rejoined: Option<std::time::Instant>,
+    /// The song rows that one tick of that reading may read.
+    pub hunt_slice: usize,
     tell: Sender<Loaded>,
     told: Receiver<Loaded>,
     /// The listener's marks as last read; none after a change.
     marks: Option<Marks>,
     /// What `rating.rs` keeps between keys.
     rating: rating::RatingState,
+    /// What `mix.rs` keeps: the library as the mix reads it, and the lists seen.
+    mix: mix::MixState,
+    /// The Song Swarm that goes on, when one does.
+    mix_on: Option<mix_on::On>,
+    /// One that was ended by its key, to go on where it was.
+    mix_rests: Option<mix_on::On>,
+    /// What `timers.rs` last put into words.
+    timers: timers::Timers,
     art_revision: i32,
     lyrics_seen: u64,
     volume_seen: u64,
@@ -206,6 +243,10 @@ impl App {
             pages: HashMap::new(),
             queue: None,
             queue_edits: Vec::new(),
+            folders: None,
+            folders_seen: u64::MAX,
+            rescanning: false,
+            chord: false,
             lyrics: false,
             immersive: false,
             command: None,
@@ -221,6 +262,8 @@ impl App {
             question_seen: false,
             info: None,
             servers_page: None,
+            servers_ahead: None,
+            servers_rest: servers::REST,
             servers_lines: Vec::new(),
             now: Playing::default(),
             verdict: Verdict::default(),
@@ -250,10 +293,20 @@ impl App {
             more_folders: 0,
             every_album: None,
             torn: None,
+            hunt: None,
+            fresh: Vec::new(),
+            torn_old: false,
+            unjoined: false,
+            rejoined: None,
+            hunt_slice: crate::torn::SLICE_SONGS,
             tell,
             told,
             marks: None,
             rating: Default::default(),
+            mix: Default::default(),
+            mix_on: None,
+            mix_rests: None,
+            timers: Default::default(),
             lyrics_seen: 0,
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,

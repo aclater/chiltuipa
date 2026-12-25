@@ -45,7 +45,7 @@ snap() { screen >"$RESULTS/screen-$1.txt"; }
 prog() { screen | grep -Eo '(^| )[0-9]+:[0-9][0-9] [━─╸╺]' | head -1 | awk '{ split($1, a, ":"); print a[1] * 60 + a[2] }'; }
 # The title after the play triangle on the screen.
 now_playing() { screen | grep -E '^ ?[▶‖] ' | head -1 | sed -E 's/^ ?[▶‖] //; s/  .*//'; }
-# playing_moves NAME: the clock of the song moves within 4 s.
+# clock_moves NAME: the clock of the song moves within 4 s.
 clock_moves() {
     local p1 p2 t0=$(now)
     p1=$(prog); sleep 2.2; p2=$(prog)
@@ -90,11 +90,11 @@ start_app() { # PROFILE-DIR [ARGS...]
 # --- a generated library; never anyone's real music ---
 # tone FILE SECONDS FREQ ARTIST ALBUMARTIST ALBUM TITLE TRACK [YEAR] [COMPILATION]
 tone() {
-    local f=$1 s=$2 hz=$3 ar=$4 aa=$5 al=$6 ti=$7 tr=$8 yr=${9:-2020} comp=${10:-0}
+    local f=$1 s=$2 hz=$3 ar=$4 aa=$5 al=$6 ti=$7 tr=$8 yr=${9:-2020} comp=${10:-0} ge=${11:-}
     mkdir -p "$(dirname "$f")"
     ffmpeg -v error -y -f lavfi -i "sine=frequency=$hz:duration=$s:sample_rate=44100" -af volume=0.1 -ac 2 \
         -metadata artist="$ar" -metadata album_artist="$aa" -metadata album="$al" -metadata title="$ti" \
-        -metadata track="$tr" -metadata date="$yr" -metadata compilation="$comp" "$f"
+        -metadata track="$tr" -metadata date="$yr" -metadata compilation="$comp" ${ge:+-metadata genre="$ge"} "$f"
 }
 gen_music() { # DIR: two normal albums, one compilation of three artists, one album with a long song
     local d=$1
@@ -116,7 +116,7 @@ gen_music() { # DIR: two normal albums, one compilation of three artists, one al
 
 # --- a real Navidrome in a container with the generated music ---
 ND_IMAGE=${ND_IMAGE:-docker.io/deluan/navidrome@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f}
-ND_USER=daily; ND_PASS=daily-pass
+ND_USER=daily; ND_PASS=daily-p@ss
 nd_up() { # NAME PORT MUSICDIR DATADIR SONGS
     NDNAME=$1 NDPORT=$2
     podman rm -f -t0 "$1" >/dev/null 2>&1

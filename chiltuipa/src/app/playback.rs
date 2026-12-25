@@ -62,16 +62,16 @@ impl App {
     }
 
     /// An action of a queue row (by its key), as `play` or the listen menu's own.
-    pub fn row_action(&mut self, key: &str, act: &str) {
+    pub fn row_action(&mut self, key: &str, act: &str) -> bool {
         if self.is_remote() {
             self.remote_row(key, act);
-            return;
+            return true;
         }
-        self.api.listen_row_action(key, act, "");
+        self.api.listen_row_action(key, act, "")
     }
 
     /// The queue page's commands: `next`, `previous`, `clear`, `saveNamed`, `play`.
-    pub fn queue_command(&mut self, action: &str, target: &str, text: &str) {
+    pub fn queue_order(&mut self, action: &str, target: &str, text: &str) {
         if self.is_remote() {
             let (cmd, from) = (action, self.current_item());
             match (cmd, from) {
@@ -191,6 +191,36 @@ impl App {
         self.notice = self.api.sleep_left();
     }
 
+    /// The facade's own sleep timer. A player's timer is set with `sleep_in`, never here.
+    pub fn set_sleep_timer(&mut self, left: Option<std::time::Duration>) {
+        if !self.is_remote() {
+            self.api.set_sleep_timer(left);
+        }
+    }
+
+    /// Stops the music, as the stop key does.
+    pub fn stop_playing(&mut self) {
+        if self.is_remote() {
+            self.tell(vec![Cmd::Stop]);
+            return;
+        }
+        self.api.stop();
+    }
+
+    /// The A-B loop: a mark. Not in a player yet.
+    pub fn loop_mark(&mut self) {
+        if !self.is_remote() {
+            self.api.ab_mark();
+        }
+    }
+
+    /// The A-B loop: take it away.
+    pub fn loop_clear(&mut self) {
+        if !self.is_remote() {
+            self.api.ab_clear();
+        }
+    }
+
     /// A hit of the search page by its place.
     pub fn play_hit(&mut self, at: usize) {
         if self.is_remote() {
@@ -242,14 +272,14 @@ impl App {
         self.api.now_playing().album_id
     }
 
-    /// Plays a playlist of the library from its start; false when it has nothing to play.
-    pub fn play_saved(&mut self, id: i64, paths: &[String]) -> bool {
+    /// Plays a playlist of the library from its start; how many songs went (0: it has nothing to play).
+    pub fn play_saved(&mut self, id: i64, paths: &[String]) -> usize {
         if self.is_remote() {
             self.remote_play(paths, 0);
-            return true;
+            return paths.len();
         }
         let (device, exact) = self.api.chosen_output();
-        !self.api.play_saved_playlist(id, &device, exact).is_empty()
+        self.api.play_saved_playlist(id, &device, exact).len()
     }
 
     /// Moves a queue row to where the row `target` stands. False when the queue would not have it.

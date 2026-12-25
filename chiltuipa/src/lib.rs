@@ -8,6 +8,7 @@ pub mod adding;
 pub mod app;
 pub mod art;
 pub mod cells;
+pub mod cli;
 pub mod config;
 pub mod copies;
 pub mod editions;

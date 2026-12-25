@@ -84,6 +84,7 @@ pub struct Reach {
 pub fn track_path(item: &Item) -> Option<String> {
     match item {
         Item::Track { row, key } => Some(if key.is_empty() { row.path.clone() } else { key.clone() }),
+        Item::Pick { row, .. } => Some(row.path.clone()),
         _ => None,
     }
 }

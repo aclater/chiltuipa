@@ -18,12 +18,13 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 10. [Music servers](#music-servers)
 11. [Keys](#keys)
 12. [The command line](#the-command-line)
-13. [Music in the background](#music-in-the-background)
-14. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
-15. [Problems](#problems)
-16. [Back up](#back-up)
-17. [Remove everything](#remove-everything)
-18. [With a screen reader](#with-a-screen-reader)
+13. [Song Swarm](#song-swarm)
+14. [Music in the background](#music-in-the-background)
+15. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
+16. [Problems](#problems)
+17. [Back up](#back-up)
+18. [Remove everything](#remove-everything)
+19. [With a screen reader](#with-a-screen-reader)
 
 ## Do I need Chilpa installed?
 
@@ -81,17 +82,17 @@ or inside the program, type `:` and then:
 
 The folder is remembered and read. Albums appear as they are found. Flatpak: `flatpak run io.github.chiltuipa.Chiltuipa --add ~/Music`; the Flatpak may read only your Music folder, other folders need `flatpak override --user --filesystem=/path/to/folder:ro io.github.chiltuipa.Chiltuipa` (from the packaging notes, **not tried**).
 
-**Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/chiltuipa/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works.
+**Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/chiltuipa/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works. The same works on the folders page (`T`): `a` adds a folder.
 
 A folder that does not exist, or a file instead of a folder, gives an error at the bottom and nothing is added.
 
 ## Scan again, remove a folder, network shares
 
-**Scan again:** run `:add` with the same folder. New files appear; files you deleted from the disk disappear from the library. chiltuipa does not look for changes by itself when it starts: a new album is not there until you add the folder again.
+**Scan again:** press `T` for the folders of the library and then `r`: all of them are read again. For one folder run `:add` with it once more. New files appear; files you deleted from the disk disappear from the library. chiltuipa does not look for changes by itself when it starts: a new album is not there until you add the folder again.
 
-**Remove a folder from the library:** not from chiltuipa yet ([#13](https://github.com/chiltuipa/chiltuipa/issues/13)). In desktop Chilpa it is Settings, Library, Library folders. Chilpa's code says this forgets the folder and keeps your files and your listening history; **not tried**.
+**Remove a folder from the library:** press `T`, go to the folder and press `d`; chiltuipa asks, `y` takes it out. Your files are not touched, and Chilpa keeps your ratings and plays of its songs: they are back when you add the folder again.
 
-**Network shares (NFS, SMB, a NAS):** mount the share first, with your system's own tools, and add the mounted folder. If the share is away when you start, the albums stay listed and nothing is deleted (tried: a folder was moved away, the albums were still there). Adding a path that is not there gives "No such file or directory". Playing a track whose share is away: **not tried**. Flatpak: the share's mount point needs the folder override above.
+**Network shares (NFS, SMB, a NAS):** mount the share first, with your system's own tools, and add the mounted folder. If the share is away when you start, the albums stay listed and nothing is deleted (tried: a folder was moved away, the albums were still there); the same holds when you read the library again while only the empty mount point is there (from Chilpa's code, **not tried**). Adding a path that is not there gives "No such file or directory". Playing a track whose share is away: **not tried**. Flatpak: the share's mount point needs the folder override above.
 
 ## Change a setting
 
@@ -204,7 +205,7 @@ Plugins that run as separate programs need `bubblewrap` and user namespaces, as 
 
 Navidrome, Jellyfin, Plex and Subsonic servers (and DLNA) are Chilpa sources. Their albums show in chiltuipa's library next to your files and play like them (reported by a user, with desktop and chiltuipa on one rpm setup).
 
-**Add one:** `:servers`, then `a`, then `1` for Navidrome or another OpenSubsonic server, `2` for Jellyfin, `3` for Plex; type the address, then user and password, and choose the libraries. On the list `s` syncs a server, `d` turns it off or on, and `x` removes it after a question that says what leaves the library with it (`y` removes, any other key keeps it). Tried with a Navidrome; Jellyfin and Plex are **not tried**. DLNA servers and offline copies of albums cannot be set up here yet ([#19](https://github.com/chiltuipa/chiltuipa/issues/19)); use desktop Chilpa: Settings, Servers.
+**Add one:** `:servers`, then `a`, then `1` for Navidrome or another OpenSubsonic server, `2` for Jellyfin, `3` for Plex; type or paste the address, then user and password (each once it is asked for; what is typed while the server is being asked is dropped), and choose the libraries. On the list `s` syncs a server, `d` turns it off or on, and `x` removes it after a question that says what leaves the library with it (`y` removes, any other key keeps it). Tried with a Navidrome; Jellyfin and Plex are **not tried**. DLNA servers and offline copies of albums cannot be set up here yet ([#19](https://github.com/chiltuipa/chiltuipa/issues/19)); use desktop Chilpa: Settings, Servers.
 
 **Where the password goes:** into the system's key store (libsecret on Linux), not into a file. Where no key store is running (as in my container, where the log said so), Chilpa derives the key from the machine instead, so stored passwords cannot be copied to another computer. After you restore a backup on another machine, you sign in to each server again.
 
@@ -245,21 +246,23 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:seek +10`, `:seek 1:30` | jump |
 | `:vol 50`, `:vol +5` | volume; a new profile starts at 100 %, which leaves the samples unchanged, and the volume you set is kept |
 | `:mute` | mute or unmute |
-| `:sleep 30`, `:sleep off` | sleep timer in minutes |
+| `:sleep 30`, `:sleep off` | stop playback after 30 minutes (a day at most), whatever is played until then; take it back. The time left shows beside the volume; a computer that sleeps itself stops the clock too |
 | `:search night` | search; `/` does the same |
 | `:filter bo` | filter the library; `:filter` alone clears it |
 | `:queue save Mine`, `:queue clear` | save or clear the queue |
 | `:go album`, `:go artist` | go to the playing track's album or artist |
 | `:like` | like the track |
-| `:loop a`, `:loop b`, `:loop off` | repeat part of a track |
+| `:loop a`, `:loop b`, `:loop off` | mark the start and the end (at least two seconds later) of a part to repeat, and let it go; another track ends the loop too |
 | `:add FOLDER` | add a folder and read it |
 | `:open PATH` or `:open LINK` | play files or a folder without adding them to the library, or open an https music link; the same words can be given on the command line (`chiltuipa ~/Music/Album`). What is opened this way takes no stars and goes into no playlist |
+| `:folders` | the folders of the library (also the `T` key): look through them, play from them, `a` adds one, `r` reads them all again, `d` takes one out after a question. Your files are never changed |
 | `:servers` | add, sync, turn off and remove [music servers](#music-servers) |
 | `:playlists` | open the list of playlists, the library's own and those of your servers and plugins (marked with the server's name as you gave it; "read only" when you may not change it). Enter opens one, Enter on a track plays the list from there |
 | `:playlist new NAME` | make an empty playlist (`c` on the list of playlists) |
 | `:playlist add` | choose a playlist for the track or record under the cursor (`P`, or "Add to playlist" in the track menu); type to narrow the list, or type a new name to make one |
 | `:playlist play`, `:playlist delete` | play the open or selected playlist (a server that does not answer is named and nothing changes; the queue stays); delete one of your own after one question (`D`, then `y`; on the page of an open playlist `D` deletes that playlist, never the track under the cursor). A server's or plugin's playlist is not deleted from here |
 | `:info` | a page about the track under the cursor (or the one that plays) and its album; opening it may ask MusicBrainz and other text sources over the network, in the background |
+| `:swarm`, `:swarm 50`, `:swarm again`, `:swarm on`, `:swarm off`, `:swarm save` | [Song Swarm](#song-swarm): songs that fit the one under the cursor, 25 or the number you give (`R`); another list; go on without end, or no longer; save it as a playlist. `:mix` is the same command |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
 | `:mouse off` | leave the mouse to the terminal, to select text |
@@ -269,6 +272,31 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:skipsilent on` | leave runs of silent filler tracks (`[silence]`, under ten seconds) out of playback; they are one folded line on a record's page that Enter opens; it applies only when a track is started on a record's page, not when a whole record is played |
 | `:detach` (or `:headless`) | leave the music playing in the background and give the shell its prompt back; see [Music in the background](#music-in-the-background) |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
+
+The options of the program itself (`chiltuipa --help`) are also in the manual page, `man chiltuipa`, and bash, zsh and fish complete them with the Tab key. The rpm and the deb install both. With the plain archive print them yourself, for example for bash:
+
+    mkdir -p ~/.local/share/bash-completion/completions ~/.local/share/man/man1
+    chiltuipa --completion bash > ~/.local/share/bash-completion/completions/chiltuipa
+    chiltuipa --man > ~/.local/share/man/man1/chiltuipa.1
+
+## Song Swarm
+
+Put the cursor on a song and press `R` (or type `:swarm`): you get 25 songs of your library that fit it, each with the reason in words, for example "Same genre (Jazz) · Same year (1962)". On a record, an artist or a playlist it starts from the first song there; anywhere else from the song that plays. `:swarm 50` makes a longer list, up to 100 songs.
+
+| Key on its page | What it does |
+| --- | --- |
+| Enter | play from this song, the list as the queue |
+| `X` or `:swarm again` | another list from the same song; songs of the lists before are left out until too few are left; going back shows the list before |
+| `E` or `:swarm on` | go on without end (when nothing plays, it starts from this row): when ten songs are left, more are added quietly. `E` again, or `:swarm off` anywhere, ends that; the queue plays to its end |
+| `W` or `:swarm save` | save it as a playlist: a name is typed already, change it or press Enter |
+
+The other keys work as on every list: `P` adds the song to a playlist, `o` opens its menu, `*` and a digit rate it. `:mix` is the same command.
+
+The first list reads the whole library, which takes a moment on a big one; the keys work meanwhile. Nothing leaves your computer: genres, years, records shared by artists, composers, your favorites and your ratings decide. The rules are in [more-like-this.md](more-like-this.md).
+
+Without end, it goes on from the first song and from what you listened to since; a song you skip holds back what is like it. No song comes twice within 500 (in a library too small for that: within three quarters of its songs), no artist twice within ten (sooner only when the library has no other left). When nothing close is left, the row says "Further away". It never starts the music by itself. It ends when you play something else, when AutoMix is switched on (starting it switches AutoMix off, because both order the queue), when nothing of the library can come any more, at 5,000 songs in the queue, and when you leave the program.
+
+What it cannot do yet: songs you heard in the last hours are not left out, because Chilpa does not tell chiltuipa when a song was played. What you played together, similar artists and the label are not used. It takes songs from your library only, servers included, not from streaming services. A library with few genre tags gives short lists.
 
 ## Music in the background
 
@@ -310,7 +338,7 @@ If Chilpa's library is from an older Chilpa than this chiltuipa needs, chiltuipa
 
 ### "chiltuipa needs a terminal"
 
-Run it in a terminal window, not from a script or a pipe. `chiltuipa --outputs` and `--version` work without one.
+Run it in a terminal window, not from a script or a pipe. `chiltuipa --outputs`, `--version`, `--help`, `--man` and `--completion` work without one.
 
 ### No sound
 
@@ -332,7 +360,7 @@ Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art 
 
 ### A compilation shows as many albums with one song each
 
-Your music server found no album artist and no compilation flag in the files, so it made one album for each song's artist (Navidrome 0.66 does this). chiltuipa joins such albums into one, "Various Artists", in the album list, on its page and in a search, when they share title, year and folder, have different artists and their song numbers fill the gaps, and the list holds every part of the compilation (a filter or the albums of one artist show the parts as they are). To find them chiltuipa reads the songs of albums that share a title and a year and have at least three different artists, once after start and after each library change, up to 3000 songs in all; the first list waits for that read. Groups are taken in the order of their names, so in a library over the limit the compilations that come last in that order stay as separate albums, without a message. The lasting cure is in the files: tag every song of the compilation with `ALBUMARTIST=Various Artists` and `COMPILATION=1`, then scan again.
+Your music server found no album artist and no compilation flag in the files, so it made one album for each song's artist (Navidrome 0.66 does this). chiltuipa joins such albums into one, "Various Artists", in the album list, on its page and in a search, when they share title, year and folder, have different artists and their song numbers fill the gaps, and the list holds every part of the compilation (a filter or the albums of one artist show the parts as they are). To find them chiltuipa reads the songs of albums that share a title and a year and have at least three different artists, once after start and after each library change, in small slices between two screen updates: the album list is there at once, and each compilation joins in as it becomes known, with the cursor staying on the album it was on. A search made before that reading has ended shows the parts it does not know yet; search again a moment later. There is no limit on the size of the library; a group whose albums claim more than 20,000 songs is a name and not a compilation. The lasting cure is in the files: tag every song of the compilation with `ALBUMARTIST=Various Artists` and `COMPILATION=1`, then scan again.
 
 ### The log
 

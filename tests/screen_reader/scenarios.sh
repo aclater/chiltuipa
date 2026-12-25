@@ -175,7 +175,7 @@ spoken "the kinds of server are spoken" '1 Navidrome'
 press 1; record "1 (Navidrome)"
 spoken "the field that waits for text is named" 'Address of the server'
 typeit "http://127.0.0.1:9"; press Return; settle 3; collect; record "Enter on an address nothing answers at"
-spoken "the error is spoken and the field is named again" 'Address of the server'
+spoken "the error is spoken and the field is named again" 'the connection failed.*Address of the server'
 no_garbage "no drawing characters on the servers page"
 press Escape; record "leaving the setup"
 spoken "leaving the setup says where one is" 'No servers yet'
@@ -202,6 +202,26 @@ rows_speak "opened files" 2
 press P; record "P on an opened file"
 spoken "why it goes into no playlist is said" 'Only tracks in the library can be added to a playlist'
 press Escape; albums
+
+section "Library folders"
+press shift+t; record "T (library folders)"
+spoken "the folders page and its first folder are spoken" 'music.*tracks'
+no_garbage "no drawing characters on the folders page"
+press Return; record "Enter on a folder"
+spoken "the first line of the folder is spoken" 'Anna Bell'
+press j; record "j on the folders page"
+spoken "j speaks the next line" 'Stone Garden|tracks'
+press Left; record "Left (one folder up)"
+spoken "going up says where one is" 'music.*tracks'
+press d; record "d (take the folder out)"
+spoken "the question is spoken with its keys" 'Take this folder out of the library\? y yes, n no'
+press n; record "n (keep it)"
+spoken "keeping it is said" 'Kept'
+press r; settle 3; collect; record "r (read again)"
+spoken "reading the library again is said" 'Reading the folders of the library again|The library was read again'
+press Escape; record "leaving the folders page"
+spoken "leaving the folders page speaks the row one is on" 'Morning Field'
+albums
 
 section "Silent tracks"
 command_line "skipsilent on"; record ":skipsilent on"
@@ -297,6 +317,16 @@ press space; record "Space (play again)"
 spoken "playing again is said in words" "playing"
 command_line "vol 50"; record ":vol 50"
 spoken "the new volume is said in words" 'Volume 50 %'
+command_line "sleep 30"; record ":sleep 30"
+spoken "the sleep timer is said in words" 'sleep 30 min left'
+settle 1; mark; sleep 5; collect
+silent "a running sleep timer is quiet"
+command_line "sleep off"; record ":sleep off"
+spoken "taking the timer back is said" 'Sleep timer off'
+command_line "loop a"; record ":loop a"
+spoken "the start of a loop is said" 'loop from'
+command_line "loop off"; record ":loop off"
+spoken "letting the loop go is said" 'Loop off'
 command_line "lyrics"; record ":lyrics"
 spoken "our sentence for the lyrics page is spoken" 'Lyrics, (The search failed|Searching)'
 # Observed only, because it comes and goes: the terminal can hand Orca a new page in two pieces, and then its end is
@@ -328,6 +358,54 @@ press Prior; record "Page Up in the long list"
 spoken "Page Up speaks the row it went to" 'Record [0-9]+|Stones|Morning Field'
 press End; record "End in the long list"
 spoken "End in the long list speaks its last rows" 'Record 40'
+
+section "The fold of silent tracks"
+albums
+for _ in $(seq 8); do caret_line_text | grep -q 'Record 00' && break; press Down; done
+press Return; press Home; record "Enter on a record with silent tracks"
+press Down; record "Down to the fold"
+cursor_on "the cursor is on the fold" 'silent tracks'
+spoken "the fold says how many silent tracks it holds" '4 silent tracks'
+press Return; record "Enter on the fold"
+cursor_on "Enter opens the fold, the cursor on its first track" 'silence'
+spoken "the first silent track is spoken" 'silence'
+albums
+
+section "Song Swarm"
+# Songs in four styles, eight songs each; a list from a jazz song holds the other jazz songs.
+press Escape; albums
+command_line "swarm 500"; record ":swarm 500"
+spoken "a length that is too much is an error in words" 'A Song Swarm has 1 to 100 songs'
+press Escape
+command_line "swarm again"; record ":swarm again without a list"
+spoken "another list where none is open is an error in words" 'Open a Song Swarm first'
+press Escape
+command_line "add /styles"; press Escape
+for _ in $(seq 20); do command_line "search Jazz song 1"; settle 1 5; caret_line_text | grep -q 'Jazz song 1' && break; press Escape; sleep 1; done
+press R; wait_said 'songs that fit' 60; collect; record "R on a song"
+said_once "the name of the page and what it holds are one sentence" 'Song Swarm: [0-9]+ songs that fit Jazz song 1'
+spoken "and the row it stands on, the song it started from" 'Jazz song 1, [A-Z][a-z]+ .*The song you started from'
+for key in j Down; do
+  press "$key"; record "$key on a Song Swarm"
+  spoken "$key speaks title, artist and reason" 'Jazz song [2-8],? [A-Z][a-z]+ .*Same genre'
+  cursor_on "the cursor is on that row ($key)" 'Jazz song [2-8] .*Same genre'
+done
+for key in k Up; do
+  press "$key"; record "$key on a Song Swarm"
+  spoken "$key speaks title, artist and reason" 'Jazz song [1-8],? [A-Z][a-z]+ .*(Same genre|The song you started from)'
+done
+no_garbage "no drawing characters on the page"
+press X; record "X (another list)"
+spoken "X says that it is another list" 'Another list from the same song'
+press W; record "W (save as a playlist)"
+spoken "W speaks the name that is typed already" 'Like Jazz song 1'
+press Return; record "Enter on the name"
+spoken "that it was saved is said in words" 'Added [0-9]+ tracks? to Like Jazz song 1'
+press Home; press j; press Return; press E; record "E (go on without end)"
+spoken "E says that it goes on without end" 'Song Swarm goes on without end'
+press E; record "E again"
+spoken "E again says that no more songs are added" 'no more songs are added'
+press space; press Escape; albums
 
 section "Outputs page"
 # Last, because it leaves the output of the bench. The devices in the list are only names here: the container

@@ -156,7 +156,7 @@ fn every_line_knows_its_server_and_a_question_takes_the_cursor() {
     terminal.draw(|frame| said = Some(draw(frame, frame.area(), &m, &looks(), fit))).unwrap();
     assert_eq!(said, Some((Rect::new(0, 2, 60, 7), vec![Some(0), Some(0), Some(1), Some(1)])));
     m.at = 1;
-    m.confirm_removal(2, "{}");
+    m.confirm_removal(2, r#"{"tracks":0,"albums":0,"plays":0,"playlists":0,"touched":0}"#);
     let (lines, cursor) = screen(&m, 60, 9);
     assert_eq!(cursor, Some((1, 2)), "{lines:?}");
     assert!(lines[2].starts_with(" Remove \"Away\"?"), "{lines:?}");

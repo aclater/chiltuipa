@@ -3,7 +3,7 @@
 # packaging/rpm/chiltuipa.spec).
 #
 # Version scheme, in rpm order (packaging/version.sh makes it, in this one place):
-#   0.1.0-2            the demo package, which users have installed
+#   0.1.0-2            the first package, which users have installed
 #   0.1.0^20261224.150.gfa78d967-1   the first COPR builds, before this scheme
 #   0.1.N-1            every build: N is the number of commits of the history of the commit that is
 #                      built; it rises with each change on main. A release is the build of the

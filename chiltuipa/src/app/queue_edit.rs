@@ -16,6 +16,7 @@
 //! touched. Every refused key says why on the notice line.
 
 use super::{App, Item, Rows};
+use chilpa_api::TrackRow;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// How many edits can be taken back.
@@ -28,8 +29,8 @@ pub(crate) struct Edit {
     key: String,
     /// The key the removed row had; empty for a move.
     gone: String,
-    /// The file, to put a removed row back.
-    path: String,
+    /// The song, to put a removed row back.
+    song: TrackRow,
     prev: Option<String>,
     next: Option<String>,
     /// The queue as the edit left it: the buffer, then the keys of its rows.
@@ -125,15 +126,15 @@ impl App {
     }
 
     /// The row under the cursor that may be edited: its position, key and
-    /// file. Says why when there is none or it stays where it is.
-    fn queue_row(&mut self) -> Option<(usize, String, String)> {
+    /// song. Says why when there is none or it stays where it is.
+    fn queue_row(&mut self) -> Option<(usize, String, TrackRow)> {
         let at = self.queue.as_ref()?.cursor;
         if !self.queue_items().iter().any(|i| matches!(i, Item::Track { .. })) {
             self.notice = self.api.t("The queue is empty");
             return None;
         }
         let row = match self.queue_items().get(at) {
-            Some(Item::Track { row, key }) if !key.is_empty() => Some((at, key.clone(), row.path.clone())),
+            Some(Item::Track { row, key }) if !key.is_empty() => Some((at, key.clone(), row.clone())),
             _ => None,
         };
         if row.is_none() {
@@ -178,7 +179,7 @@ impl App {
     }
 
     fn queue_step(&mut self, up: bool) {
-        let Some((at, key, path)) = self.queue_row() else { return };
+        let Some((at, key, song)) = self.queue_row() else { return };
         let to = if up { at.checked_sub(1) } else { Some(at + 1) };
         let target = to.filter(|&to| self.is_up_next(to) && self.queue_items().len() > to);
         let Some(Item::Track { key: target, .. }) = target.and_then(|to| self.queue_items().get(to)).cloned() else {
@@ -186,10 +187,10 @@ impl App {
             return;
         };
         let (prev, next) = around(self.queue_items(), at);
-        if self.move_row(&key, &target) {
+        if self.queue_act(&key, "move", &target) {
             self.notice = if up { self.api.t("Move up") } else { self.api.t("Move down") };
             self.queue_reread(&key, at);
-            self.remember(Edit { key, gone: String::new(), path, prev, next, after: Vec::new() });
+            self.remember(Edit { key, gone: String::new(), song, prev, next, after: Vec::new() });
         } else {
             self.queue_reread(&key, at);
             self.notice = self.api.t("The queue could not be changed");
@@ -197,12 +198,12 @@ impl App {
     }
 
     fn queue_remove(&mut self) {
-        let Some((at, key, path)) = self.queue_row() else { return };
+        let Some((at, key, song)) = self.queue_row() else { return };
         let (prev, next) = around(self.queue_items(), at);
-        if self.remove_row(&key) {
+        if self.queue_act(&key, "remove", "") {
             self.notice = self.api.t("Remove from queue");
             self.queue_reread("", at);
-            self.remember(Edit { key: String::new(), gone: key, path, prev, next, after: Vec::new() });
+            self.remember(Edit { key: String::new(), gone: key, song, prev, next, after: Vec::new() });
         } else {
             self.queue_reread("", at);
             self.notice = self.api.t("The queue could not be changed");
@@ -211,7 +212,7 @@ impl App {
 
     /// The row goes to the place right after the playing one.
     fn queue_play_next(&mut self) {
-        let Some((at, key, path)) = self.queue_row() else { return };
+        let Some((at, key, song)) = self.queue_row() else { return };
         let items = self.queue_items();
         let first = (0..items.len()).find(|&i| self.is_up_next(i) && matches!(&items[i], Item::Track { .. }));
         let Some(first) = first.filter(|&first| first < at) else {
@@ -220,10 +221,10 @@ impl App {
         };
         let Some(Item::Track { key: target, .. }) = items.get(first).cloned() else { return };
         let (prev, next) = around(items, at);
-        if self.move_row(&key, &target) {
+        if self.queue_act(&key, "move", &target) {
             self.notice = self.api.t("Play next");
             self.queue_reread(&key, first);
-            self.remember(Edit { key, gone: String::new(), path, prev, next, after: Vec::new() });
+            self.remember(Edit { key, gone: String::new(), song, prev, next, after: Vec::new() });
         } else {
             self.queue_reread(&key, first);
             self.notice = self.api.t("The queue could not be changed");
@@ -253,7 +254,7 @@ impl App {
     fn undo_one(&mut self, edit: &Edit) -> String {
         let key = if edit.key.is_empty() {
             let before: Vec<String> = self.queue_items().iter().filter_map(|i| match i { Item::Track { key, .. } => Some(key.clone()), _ => None }).collect();
-            self.add_row(&edit.path);
+            self.queue_put_back(&edit.song);
             self.read_queue();
             let added = self.queue_items().iter().find_map(|i| match i { Item::Track { key, .. } if !before.contains(key) => Some(key.clone()), _ => None });
             let Some(added) = added else {
@@ -277,7 +278,7 @@ impl App {
             _ => edit.next.clone(),
         };
         if let Some(target) = target.filter(|t| *t != key) {
-            self.move_row(&key, &target);
+            self.queue_act(&key, "move", &target);
         }
         key
     }

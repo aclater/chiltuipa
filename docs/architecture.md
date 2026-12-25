@@ -43,6 +43,7 @@ terminal's keys into the ones the facade reads.
   files and folders or an https music link, checked before anything is read, and `plain`, which cleans a text
   from outside for a notice ([README](../chilpa-open/README.md)). The terminal part is
   `chiltuipa/src/app/open.rs`; the files are read and the link resolved through `chilpa-api`.
+- `chilpa-timers` (core crate, no terminal code, no dependency): the sleep timer's time left in whole minutes and the loop's marks as clocks ([README](../chilpa-timers/README.md)). The terminal part is `chiltuipa/src/app/timers.rs`.
 - `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
   the caller gives, so that the lock screen and the media widget do not say "Chilpa"
   ([README](../chilpa-media/README.md)).
@@ -81,6 +82,7 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | `chilpa-playlists` | What a playlist screen decides apart from drawing: what a playlist may be called, the `:playlist` command words, the picker that chooses where tracks go, and the one question before a delete. Plain data, no terminal code, no dependency (only `proptest` for its tests); [README](../chilpa-playlists/README.md). Playlists are read and written through `chilpa-api` in Chilpa's own storage; no format is added. Its errors are enums whose `Display` is the English msgid; the terminal part passes them through `t()`. |
 | `chilpa-mouse` | What a mouse does in the window, from where things were drawn: the hit map (tabs, rows, progress line), double clicks and the wheel. Plain data, no terminal code, no dependency (only `proptest` for its tests); [README](../chilpa-mouse/README.md). The terminal part is `chiltuipa/src/app/mouse.rs`. It carries no user-visible text. |
 | `chilpa-home` | The data of the home page: the sections, their order and size as Chilpa keeps them (`ui.home.sections`, read only), what to ask `chilpa-api` for each, and the first page. No terminal code; depends on `serde_json` only; [README](../chilpa-home/README.md). It carries no user-visible text (titles are msgids Chilpa already holds), so no `.po` msgid comes with it. The page itself is `app/screens/home.rs`. |
+| `chilpa-mix` | A playlist from one song: reads the library once (`Library`), scores it against a seed from tags and play history and returns songs with a reason each; deterministic, no server asked. No terminal code, no dependency (only `proptest` for its tests); [rules](more-like-this.md). It carries English reason text and the same reasons as data; the terminal part words them through `chilpa_i18n` and brings the `.po` msgids. |
 
 A core crate is copied into Chilpa by `setup.sh` and added to the workspace and to `tools/lint/arquitectura` by the patch in `patches/`.
 

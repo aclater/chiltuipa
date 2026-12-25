@@ -133,7 +133,7 @@ proptest! {
     /// Fault this property found: `fit` added up the width of single
     /// characters, which is narrower than the string's for "❤\u{fe0f}" and
     /// the like, so a line of them is drawn wider than the room it was cut
-    /// for..
+    /// for.
     #[test]
     fn fit_never_draws_wider_than_its_room(text in hostile_text(), width in small_width()) {
         let out = ui::fit(&text, width);
@@ -411,6 +411,14 @@ fn song() -> impl Strategy<Value = Song> {
 fn pinned_fit_drops_a_right_to_left_override() {
     let out = ui::fit("a\u{202e}b", 3);
     assert!(!out.contains('\u{202e}'), "{out:?}");
+}
+
+/// Fault the property found: a joiner between a heart and a flag belongs to neither, and a terminal may still join the two.
+#[test]
+fn pinned_fit_drops_a_joiner_that_joins_nothing() {
+    let out = ui::fit("\u{2764}\u{fe0f}\u{200d}🇩🇪", 4);
+    assert_eq!((out.as_str(), out.width()), ("\u{2764}\u{fe0f}🇩🇪", 4));
+    assert_eq!(ui::fit("👨\u{200d}👩\u{200d}👧", 2), "👨\u{200d}👩\u{200d}👧", "a family stays one");
 }
 
 #[test]

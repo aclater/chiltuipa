@@ -68,7 +68,7 @@ impl App {
         let page = self.page();
         let (len, cursor) = (page.rows.len(), page.cursor);
         let (from, to) = (cursor.saturating_sub(WATCHED), (cursor + WATCHED).min(len));
-        let mut ids: Vec<i64> = (from..to).filter_map(|at| match self.item(at) { Some(Item::Track { row, .. }) => Some(row.id), _ => None }).collect();
+        let mut ids: Vec<i64> = (from..to).filter_map(|at| match self.item(at) { Some(Item::Track { row, .. } | Item::Pick { row, .. }) => Some(row.id), _ => None }).collect();
         ids.extend(self.playing_track().map(|(id, _)| id));
         ids
     }
@@ -128,7 +128,7 @@ impl App {
     /// The track a rating key is for: the one under the cursor, else the one that plays.
     fn rated_track(&mut self) -> Option<(i64, String)> {
         let cursor = self.page().cursor;
-        if let Some(Item::Track { row, .. }) = self.item(cursor) {
+        if let Some(Item::Track { row, .. } | Item::Pick { row, .. }) = self.item(cursor) {
             return Some((row.id, row.title));
         }
         self.playing_track()

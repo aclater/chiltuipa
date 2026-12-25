@@ -9,9 +9,11 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 - Renaming and reordering playlists, taking a track out of one, their import and export; deleting a playlist of a music server or changing one of a plugin; sorting and filtering by ratings; and installing or updating plugins: what is in the program today is in the [guide](guide.md); the rest is in the [roadmap](roadmap.md) with its issues ([#12](https://github.com/chiltuipa/chiltuipa/issues/12), [#15](https://github.com/chiltuipa/chiltuipa/issues/15), [#20](https://github.com/chiltuipa/chiltuipa/issues/20)).
 - Setting up DLNA servers and offline copies of albums ([#19](https://github.com/chiltuipa/chiltuipa/issues/19)); Jellyfin and Plex can be added but were not tried. Giving a file to a chiltuipa that is already running ([#23](https://github.com/chiltuipa/chiltuipa/issues/23)): `chiltuipa FILE` starts another window.
 - Runs of silent tracks are folded on a record's page, not on the joined page of a compilation, and `:skipsilent on` works only for a track started on a record's page.
+- A password typed on the servers page is overwritten in memory by chiltuipa after use; the copy the sign-in makes is freed without that ([#218](https://github.com/chiltuipa/chiltuipa/issues/218)).
+- Folders of the library whose names are not valid UTF-8 can be taken out only in Chilpa, and the Flatpak and the plain archive have no manual page (`chiltuipa --man` prints it) ([#222](https://github.com/chiltuipa/chiltuipa/issues/222)).
 - With the mouse: right click, the cover grid, clicks on the lyrics and the buttons of the player ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)).
 - Running in the background and coming back to it ([#38](https://github.com/chiltuipa/chiltuipa/issues/38)).
-- Genres, years and saved filters, folders, other languages ([#14](https://github.com/chiltuipa/chiltuipa/issues/14), [#27](https://github.com/chiltuipa/chiltuipa/issues/27)); the new pages show English in every language until their texts are translated.
+- Genres, years and saved filters, other languages ([#14](https://github.com/chiltuipa/chiltuipa/issues/14), [#27](https://github.com/chiltuipa/chiltuipa/issues/27)); the new pages show English in every language until their texts are translated.
 - Playing on Sonos or Roon, in sync on several machines, or as a speaker in the Spotify app ([#47](https://github.com/chiltuipa/chiltuipa/issues/47), [#48](https://github.com/chiltuipa/chiltuipa/issues/48), [#43](https://github.com/chiltuipa/chiltuipa/issues/43), [#122](https://github.com/chiltuipa/chiltuipa/issues/122)).
 
 ## Sound
@@ -41,6 +43,7 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 - A compilation from a music server can fall apart into several albums for servers that tear it into one album per artist ([#117](https://github.com/chiltuipa/chiltuipa/issues/117)), unless the guide says it is fixed.
 - Beside desktop Chilpa on one library: the media keys go to the program that started last, and if both save the queue the one that saves last wins.
 - When a music server goes away, chiltuipa says so and comes back when it does; what is still known to be wrong with an existing Chilpa setup is in [#10](https://github.com/chiltuipa/chiltuipa/issues/10).
+- Song Swarm does not leave out songs you heard a short while ago: Chilpa's interface does not pass on when a song was played. It knows only what the tags, your favorites and your ratings say, and only songs of your library. Without end, a queue holds 5,000 songs at most, because played songs cannot be taken out of Chilpa's queue ([#143](https://github.com/chiltuipa/chiltuipa/issues/143)).
 
 ## Systems
 

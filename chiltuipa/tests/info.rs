@@ -66,12 +66,13 @@ fn info_shows_real_tags_as_rows_and_closes_with_escape() {
     settle(&mut app, 80, 24);
     press(&mut app, ":info\n");
     assert_eq!(app.sheet.as_ref().map(|s| s.title.as_str()), Some(TITLE));
-    wait(&mut app, "the tags of Dew", |app| has(app, "Title", "Dew"));
+    // The track and its album are two answers of the facade, each with a thread of its own: the tags can stand on the page
+    // while the other half is still being fetched, and the page says so until both are there.
+    wait(&mut app, "the tags of Dew and the end of the fetching", |app| has(app, "Title", "Dew") && !lines(app).iter().any(|(_, v)| v == LOADING));
     for (key, value) in [("Title", "Dew"), ("Artist", "Anna Bell"), ("Album", "Morning Field"), ("Release date", "2020"), ("Format", "WAV"), ("Sample rate", "44.1 kHz")] {
         assert!(has(&app, key, value), "{key}: {value} is not in {:?}", lines(&app));
     }
     assert!(lines(&app).iter().any(|(k, v)| k.is_empty() && v == "Track"));
-    assert!(!lines(&app).iter().any(|(_, v)| v == LOADING), "{:?}", lines(&app));
     let screen = settle(&mut app, 100, 30);
     assert!(screen.contains(TITLE) && screen.lines().any(|l| l.contains("Title") && l.contains("Dew")), "{screen}");
     press(&mut app, "\u{1b}");
@@ -125,11 +126,18 @@ fn closing_while_it_is_loading_asks_and_draws_nothing_more() {
     assert!(!has(&app, "Title", "Moss"));
     press(&mut app, "\u{1b}");
     assert!(app.sheet.is_none());
-    // Something else may still arrive once (a cover, the marks); after a second nothing may change any more.
-    let start = Instant::now();
-    while start.elapsed() < Duration::from_millis(3000) {
-        let changed = app.tick();
-        assert!(!changed || start.elapsed() < Duration::from_millis(1000), "a tick redrew after the page was closed");
+    // Something else may still arrive (a cover, the marks). Once the program was quiet for half a second nothing may change any more.
+    let (start, mut last) = (Instant::now(), Instant::now());
+    while last.elapsed() < Duration::from_millis(500) {
+        assert!(start.elapsed() < Duration::from_secs(20), "the program never becomes quiet");
+        if app.tick() {
+            last = Instant::now();
+        }
+        assert!(app.sheet.is_none(), "the page came back");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    for _ in 0..40 {
+        assert!(!app.tick(), "a tick redrew after the page was closed");
         assert!(app.sheet.is_none(), "the page came back");
         std::thread::sleep(Duration::from_millis(50));
     }

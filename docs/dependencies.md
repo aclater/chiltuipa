@@ -78,9 +78,11 @@ The player host depends on `chilpa-remote` (this repository) and on nothing else
 
 The engine of the player (`chiltuipa/src/player`) puts Chilpa's facade behind the host's `Engine` trait, so `chiltuipa` now depends on the two crates of this repository. They are workspace paths: nothing is downloaded, nothing of Chilpa's lock changes except the two lines in the `chiltuipa` entry of the patch (and of this repository's lock). The test of the engine uses the crates `chiltuipa` has already.
 
-## `proptest`, for the tests of `chilpa-copies`, `chilpa-playlists`, `chilpa-ratings`, `chilpa-mouse` and `chilpa-remote`
+## `proptest`, for the tests of `chilpa-copies`, `chilpa-playlists`, `chilpa-ratings`, `chilpa-mouse`, `chilpa-timers` and `chilpa-remote`
 
 `chilpa-copies`, `chilpa-playlists`, `chilpa-ratings` and `chilpa-mouse` have no dependency, but their property tests use `proptest` 1 (a dev-dependency). Chilpa's `Cargo.lock` does not hold it. It enters this repository's `Cargo.lock` with the crates it needs that Chilpa does not lock (see the `Cargo.lock` diff of the pull request), and the patch in `patches/` adds the same packages to Chilpa's lock in the copy-into-Chilpa build. It is kept in the patch because the crate's tests must run there as well (the drop-in job runs `cargo test` for the crate). It is a dev-dependency only: it is not linked into any program. If Chilpa refuses it, the property tests go and the crate stays; the other tests do not need it. The licences are MIT or Apache-2.0, checked by `cargo deny` in CI.
+
+`chilpa-mix` has no dependency; it uses `proptest` as a dev-dependency only, as `chilpa-copies` does, so it adds nothing to the patch but its own lock entry.
 
 `chilpa-remote` uses `proptest` in the same way (dev-dependency, `tests/model.rs`), already in the lock and the patch through `chilpa-copies`. Its fuzz targets (`chilpa-remote/fuzz/`, a workspace of its own with its own lock file, as cargo-fuzz wants) use `libfuzzer-sys`; that crate is not in the root lock, is not linked into any program and is not part of the copy-into-Chilpa build.
 

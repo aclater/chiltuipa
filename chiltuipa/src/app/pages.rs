@@ -102,6 +102,7 @@ impl App {
                     self.fill(visit, Rows::Mixed(Vec::new()));
                 }
             }
+            Screen::Source if at.key.starts_with("mix:") => self.mix_page(visit, at),
             Screen::PlaylistManager => {
                 let items = self.playlist_list_items();
                 self.fill(visit, Rows::Mixed(items));
@@ -136,10 +137,11 @@ impl App {
     }
 
     pub(super) fn fill(&mut self, visit: u64, rows: Rows) {
-        let (rows, various) = self.join_rows(rows);
+        let (rows, various, raw) = self.join_rows(rows);
         let Some(page) = self.pages.get_mut(&visit) else { return };
         page.rows = rows;
         page.various = various;
+        page.raw = raw;
         page.albums.clear();
         page.tracks.clear();
         page.cursor = page.cursor.min(page.rows.len().saturating_sub(1));
@@ -149,8 +151,10 @@ impl App {
     /// The library changed underneath: every page is read again, in place.
     pub(super) fn reload(&mut self) {
         self.every_album = None;
-        self.torn = None;
+        self.torn_old = true;
+        self.hunt = None;
         self.marks = None;
+        self.mix_forget();
         let active = self.tabs.visit();
         self.pages.retain(|visit, _| *visit == active);
         self.pages.entry(active).or_default();
@@ -221,7 +225,7 @@ impl App {
         match self.item(cursor) {
             Some(Item::Album(album)) => (album.artwork_path, album.title, album.artist),
             Some(Item::Artist(artist)) => (artist.artwork_path, artist.name, String::new()),
-            Some(Item::Track { row, .. }) => (row.artwork_path, row.album, row.artist),
+            Some(Item::Track { row, .. } | Item::Pick { row, .. }) => (row.artwork_path, row.album, row.artist),
             _ => Default::default(),
         }
     }
