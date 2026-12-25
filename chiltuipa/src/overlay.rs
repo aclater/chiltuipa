@@ -55,32 +55,145 @@ pub fn real_config_base() -> Option<&'static Path> {
 
 /// Moves the program onto its own configuration for this run. Call it before
 /// anything reads `chilpa_api`'s folders and before any thread starts.
-pub fn enter() -> Result<std::fs::File, String> {
+pub fn enter() -> Result<ProfileLock, String> {
+    enter_when(false)
+}
+
+/// [`enter`] for a window that finds no player: the lock may still be held by a player that is ending (its socket
+/// is gone first), so it is waited for a moment.
+pub fn enter_waiting() -> Result<ProfileLock, String> {
+    enter_when(true)
+}
+
+fn enter_when(wait: bool) -> Result<ProfileLock, String> {
     let (data, config) = (base("XDG_DATA_HOME", ".local/share").map_err(|e| e.to_string())?, base("XDG_CONFIG_HOME", ".config").map_err(|e| e.to_string())?);
     let root = data.join("chiltuipa").join("profile");
     // The lock first: a second program on this profile must not touch it.
-    let lock = lock_at(&root)?;
-    sync(&config.join(NAME), &root.join("config").join(NAME)).map_err(|e| format!("chiltuipa: its own settings could not be made: {e}"))?;
+    let lock = if wait { lock_when_free(&root)? } else { lock_at(&root)? };
+    sync(&config.join(NAME), &root.join("config").join(NAME)).map_err(|e| chilpa_i18n::t_args("chiltuipa: its own settings could not be made: {}", &[&e.to_string()]))?;
     let _ = REAL_CONFIG.set(config);
     std::env::set_var("XDG_CONFIG_HOME", root.join("config"));
     Ok(lock)
 }
 
+/// What went wrong in [`enter_window_once`], for the sentence the window ends with.
+static WINDOW_ERROR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub fn window_error() -> Option<String> {
+    WINDOW_ERROR.lock().map_or(None, |e| e.clone())
+}
+
+/// [`enter_window`] once: the setup the window of a player makes while it has no other thread. A second call
+/// (a restart of the player from the window) does nothing.
+pub fn enter_window_once() -> Result<(), String> {
+    static ENTERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if ENTERED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Ok(());
+    }
+    enter_window().inspect_err(|why| {
+        ENTERED.store(false, std::sync::atomic::Ordering::SeqCst);
+        if let Ok(mut e) = WINDOW_ERROR.lock() {
+            *e = Some(why.clone());
+        }
+    })
+}
+
+/// The window of a player: it works on a configuration folder of its own, `<data>/chiltuipa/profile/window/config`,
+/// made from Chilpa's and the player's settings under a short lock (two windows may start at once), with
+/// `playback.keepQueue = false` forced. With that its facade neither restores nor writes the session, so the
+/// player's `listenlist.json`, `queue.json` and `sounding.json` stay as they are. This never calls
+/// `set_keep_queue(false)`, which would delete those files. The profile lock is the player's alone: not taken here.
+pub fn enter_window() -> Result<(), String> {
+    let made = |e: io::Error| chilpa_i18n::t_args("chiltuipa: the window's settings could not be made: {}", &[&e.to_string()]);
+    let (data, config) = (base("XDG_DATA_HOME", ".local/share").map_err(made)?, base("XDG_CONFIG_HOME", ".config").map_err(made)?);
+    let player = data.join("chiltuipa").join("profile");
+    let root = player.join("window");
+    let own = root.join("config").join(NAME);
+    private_dirs(&own).map_err(made)?;
+    let guard = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(root.join("syncing")).map_err(made)?;
+    use std::os::fd::AsRawFd;
+    // SAFETY: flock on a file descriptor this process owns; it waits for another window that is syncing.
+    if unsafe { libc::flock(guard.as_raw_fd(), libc::LOCK_EX) } != 0 {
+        return Err(made(io::Error::last_os_error()));
+    }
+    sync(&config.join(NAME), &own).map_err(made)?;
+    settings(&player.join("config").join(NAME).join("settings.conf"), &own.join("settings.conf")).map_err(made)?;
+    force_line(&own.join("settings.conf"), KEEP_QUEUE, "false").map_err(made)?;
+    drop(guard);
+    let _ = REAL_CONFIG.set(config);
+    std::env::set_var("XDG_CONFIG_HOME", root.join("config"));
+    Ok(())
+}
+
+/// The setting that makes the facade keep no session (`KEEP_QUEUE` of chilpa-api).
+const KEEP_QUEUE: &str = "playback.keepQueue";
+
+/// Leaves a window: the facade is not dropped (its Drop would save a session), the program ends.
+pub fn leave_window(api: chilpa_api::Chilpa, code: i32) -> ! {
+    std::mem::forget(api);
+    // The window's own settings are written from a thread of Chilpa's: the end waits for it.
+    crate::player::process::settle_settings();
+    std::process::exit(code)
+}
+
+/// Makes `key = value` the only line for that key in a settings file, written through a new file.
+fn force_line(file: &Path, key: &str, value: &str) -> io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let old = std::fs::read_to_string(file).unwrap_or_default();
+    let mut text: String = old.lines().filter(|l| !(l.contains('=') && key_of(l) == key)).map(|l| format!("{l}\n")).collect();
+    text.push_str(&format!("{key} = {value}\n"));
+    if text != old {
+        let new = file.with_extension("conf.new");
+        let mut out = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
+        out.write_all(text.as_bytes())?;
+        out.sync_all()?;
+        std::fs::rename(new, file)?;
+    }
+    Ok(())
+}
+
+/// The lock on the profile, as a guard that may be cloned: the last clone to go frees the lock.
+/// The player's listener keeps one while its socket exists and `main` keeps one until the facade has
+/// been dropped (which writes the queue), so a new player cannot start in between.
+#[derive(Clone, Debug)]
+#[allow(dead_code)] // held for its Drop only
+pub struct ProfileLock(std::sync::Arc<std::fs::File>);
+
+impl chilpa_remote::unix::HoldsProfileLock for ProfileLock {}
+
 /// What a second chiltuipa on one profile is told; it says nothing of Chilpa or a window.
-pub const ALREADY_RUNNING: &str = "Chiltuipa is already running in another terminal. Close it there with :q.";
+pub fn already_running() -> String {
+    chilpa_i18n::t("Chiltuipa is already running in another terminal. Close it there with :q.")
+}
+
+/// How long a start waits for a lock held by a player that is ending: the player saves, then waits for the settings
+/// to reach the disk, and only then lets the lock go.
+const ENDING: std::time::Duration = std::time::Duration::from_millis(2500);
+
+/// [`lock_at`], tried again for a moment when the lock is held: the holder may be a player on its way out.
+fn lock_when_free(root: &Path) -> Result<ProfileLock, String> {
+    let until = std::time::Instant::now() + ENDING;
+    loop {
+        match lock_at(root) {
+            Err(why) if why == already_running() && std::time::Instant::now() < until => std::thread::sleep(std::time::Duration::from_millis(50)),
+            other => return other,
+        }
+    }
+}
 
 /// The lock on one profile folder: a flock, which needs no session bus and
 /// goes with the process, however it ends.
-pub fn lock_at(root: &Path) -> Result<std::fs::File, String> {
-    private_dirs(root).map_err(|why| format!("chiltuipa: {} cannot be made: {why}", root.display()))?;
+pub fn lock_at(root: &Path) -> Result<ProfileLock, String> {
+    private_dirs(root).map_err(|why| chilpa_i18n::t_args("chiltuipa: {} cannot be made: {}", &[&root.display().to_string(), &why.to_string()]))?;
     let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(root.join("running"))
-        .map_err(|why| format!("chiltuipa: its lock cannot be opened: {why}"))?;
+        .map_err(|why| chilpa_i18n::t_args("chiltuipa: its lock cannot be opened: {}", &[&why.to_string()]))?;
     use std::os::fd::AsRawFd;
     // SAFETY: flock on a file descriptor this process owns.
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-        return Err(ALREADY_RUNNING.into());
+        return Err(already_running());
     }
-    Ok(file)
+    Ok(ProfileLock(std::sync::Arc::new(file)))
 }
 
 /// Folders only the user can read, as the profile holds sign-in settings.
@@ -128,6 +241,12 @@ fn key_of(line: &str) -> &str {
 
 fn seeded(key: &str) -> bool {
     SEEDED_SETTINGS.contains(&key)
+}
+
+/// Whether a window of a player keeps a change of this setting: it is the program's own (see `OWN_SETTINGS`), so its
+/// file is not made anew from Chilpa's at the next start.
+pub fn window_keeps(key: &str) -> bool {
+    own_setting(key)
 }
 
 fn own_setting(key: &str) -> bool {
@@ -418,6 +537,33 @@ pub fn gate(file: &Path) -> Gate {
         Some(v) if v < SCHEMA_WE_NEED => Gate::TooOld(v),
         Some(_) => Gate::Go,
     }
+}
+
+/// Looks at Chilpa's library before anything opens it. `Err` is the text to print before leaving with
+/// code 1; `Ok(true)` means the library was older and the user typed yes to upgrade it (only when
+/// `upgrade` is set: without it an older library is an `Err`, and nothing is asked).
+pub fn check_library(upgrade: bool) -> Result<bool, String> {
+    let Some(file) = existing_library() else { return Ok(false) };
+    match gate(&file) {
+        Gate::Go => Ok(false),
+        Gate::Unreadable => Err(format!("chiltuipa: Chilpa's library {} cannot be read (empty, cut short or not a library). Nothing was changed. Start Chilpa once, or restore the library from a backup.", file.display())),
+        Gate::TooNew(have) => Err(format!("chiltuipa: Chilpa's library is from a newer Chilpa (library version {have}; this chiltuipa understands up to {SCHEMA_WE_NEED}). Nothing was changed.\nUpdate chiltuipa to the newest version (your package manager, or the Flatpak), then start it again.")),
+        Gate::TooOld(have) if !upgrade => Err(format!("chiltuipa: Chilpa's library is from an older Chilpa (library version {have}; this chiltuipa needs {SCHEMA_WE_NEED}). Nothing was changed.\nTo go on, do one of these:\n  1. Start the desktop Chilpa 0.1.6 or newer once: it updates the library itself.\n  2. Run: chiltuipa --upgrade-library\n     It asks first, keeps a copy of the library beside it (library.db.before-upgrade) and ends with \"Start chiltuipa again.\"\nAfterwards an older desktop Chilpa (before 0.1.6) refuses the library and says to update it: it does not write to it.")),
+        Gate::TooOld(_) if chilpa_running() => Err("chiltuipa: Chilpa is running. Close it before the library is upgraded; nothing was changed.".into()),
+        Gate::TooOld(have) => {
+            println!("Chilpa's library is version {have}. chiltuipa will upgrade it to {SCHEMA_WE_NEED}.\nA copy of the library from before is kept at {}.\nA desktop Chilpa older than 0.1.6 will refuse the upgraded library and ask you to update it; to go back to it, put the copy back in place of library.db (with Chilpa closed).\nType yes to go on:", before_upgrade(&file).display());
+            let mut answer = String::new();
+            let _ = std::io::stdin().read_line(&mut answer);
+            if answer.trim() == "yes" { Ok(true) } else { Err("Nothing was changed.".into()) }
+        }
+    }
+}
+
+/// Where Chilpa's own upgrade keeps the copy of a library (`library.db.before-upgrade`, beside it).
+pub fn before_upgrade(library: &std::path::Path) -> std::path::PathBuf {
+    let mut name = library.file_name().unwrap_or_default().to_os_string();
+    name.push(".before-upgrade");
+    library.with_file_name(name)
 }
 
 /// Whether a desktop Chilpa of this user is running here (by the name of its

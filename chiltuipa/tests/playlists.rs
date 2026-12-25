@@ -167,6 +167,7 @@ fn in_the_program_a_playlist_is_made_played_and_deleted() {
     let root = std::env::temp_dir().join(format!("chiltuipa-playlists-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     common::library(&root.join("music"));
+    common::discover_off(&root);
     let socket = root.join("tmux");
     let tmux = |args: &[&str]| Command::new("tmux").arg("-S").arg(&socket).args(args).output().expect("tmux is needed for this test");
     let keys = |keys: &[&str]| {
@@ -192,7 +193,7 @@ fn in_the_program_a_playlist_is_made_played_and_deleted() {
     let started = tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "chilpa", "-x", "80", "-y", "24", &command]);
     assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
 
-    wait("Morning Field");
+    wait("Anna Bell");
     // The scan is still committing tracks when the first record is drawn, and P reads the library at
     // the keypress. Open the record until all three tracks are listed (Esc between tries), go back,
     // then press P once.
@@ -209,7 +210,7 @@ fn in_the_program_a_playlist_is_made_played_and_deleted() {
         }
     }
     assert!(all_in, "the three tracks of the first record never all came");
-    wait("Morning Field");
+    wait("Anna Bell");
     // Let the window settle: the program asks the terminal about its size for up to a second after a
     // resize and drops the keys that come in meanwhile (#197); one P after that, never a second try.
     std::thread::sleep(Duration::from_millis(2500));

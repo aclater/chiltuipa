@@ -61,7 +61,9 @@ impl App {
             "pageUp" => page.move_to(page.cursor.saturating_sub(full), -1),
             "first" => page.move_to(0, 1),
             "last" => page.move_to(last, -1),
-            "play" => self.open_row(),
+            "play" => self.open_row(false),
+            // Right and `l`: what Enter did before; a playlist opens where Enter plays it.
+            "open" => self.open_row(true),
             "queue" => {
                 let rows = self.chosen_rows();
                 if !rows.is_empty() {
@@ -103,23 +105,37 @@ impl App {
 
     /// Enter: a record or an artist opens, a track plays with what is
     /// around it as the queue.
-    fn open_row(&mut self) {
+    /// `opens`: Right and `l`. A playlist (own, smart, of a server, a plugin or a service, the week's) plays on
+    /// Enter, from its first song, and opens on Right.
+    pub(super) fn open_row(&mut self, opens: bool) {
         let cursor = self.page().cursor;
         let Some(item) = self.item(cursor) else { return };
         if self.hold_row(&item) {
             return;
         }
+        if !opens && self.play_playlist_row(&item) {
+            return;
+        }
         match item {
-            Item::Heading(_) => {}
+            Item::Heading(_) | Item::Waiting(_) => {}
+            Item::More { group, .. } => self.open_group(group),
             Item::Pick { .. } => self.play_mix_from(cursor),
             Item::Silent(_) => self.open_silent(),
-            Item::Album(album) => {
+            Item::Album(album) | Item::Found { album, .. } => {
                 let key = self.page().entry_key(album.id);
                 self.go(route(Screen::Album, album.id, key));
             }
             Item::Edition { album_id, part, .. } => self.go(route(Screen::Album, album_id, &format!("ed:{album_id}:{part}"))),
             Item::Artist(artist) => self.go(route(Screen::Artist, 0, &artist.name)),
             Item::Playlist { id, .. } => self.go(route(Screen::Playlist, id, "")),
+            Item::Smart { id, .. } => self.go(route(Screen::SmartPlaylist, id, "")),
+            Item::Source { row: chilpa_api::FoundRow::Remote(r), source, .. } if r.entity == "artist" => {
+                // Chilpa's page of a source's artist has no console page yet: the songs and records the
+                // source has under that name, by a search in that source alone.
+                self.notice = self.api.tf("Songs and records of {} at {}, found by a search", "Songs and records of {} at {}, found by a search", 1, &[&r.title, &source]);
+                self.go(route(Screen::Search, 0, &format!("{} {}", r.source, r.title)));
+            }
+            Item::Weekly { id, .. } => self.go(route(Screen::SmartPlaylist, id, "")),
             Item::Source { row, playable, .. } => {
                 if !playable {
                     self.notice = "That source does not deliver audio".into();
@@ -176,8 +192,8 @@ impl App {
         let cursor = self.page().cursor;
         match self.item(cursor) {
             Some(Item::Track { row, .. } | Item::Pick { row, .. }) => vec![row],
-            Some(Item::Album(album)) if self.is_compilation(album.id) => self.compilation_rows(album.id),
-            Some(Item::Album(album)) => self.best_edition(album.id),
+            Some(Item::Album(album) | Item::Found { album, .. }) if self.is_compilation(album.id) => self.compilation_rows(album.id),
+            Some(Item::Album(album) | Item::Found { album, .. }) => self.best_edition(album.id),
             Some(Item::Edition { album_id, part, .. }) => {
                 let all = self.editions_of(album_id);
                 all.into_iter().find(|(id, p, _)| *id == album_id && *p == part).map(|(_, _, rows)| rows).unwrap_or_default()
@@ -208,7 +224,7 @@ impl App {
         let (row, key) = match self.item(cursor) {
             Some(Item::Track { row, key }) => (row, key),
             Some(Item::Pick { row, .. }) => (row, String::new()),
-            _ => return,
+            other => return self.open_row_menu(other),
         };
         let entries = if key.is_empty() {
             chilpa_api::track_menu(chilpa_api::TrackMenuContext {
@@ -219,7 +235,7 @@ impl App {
                 ..Default::default()
             })
         } else {
-            self.api.listen_menu(&key)
+            self.row_menu(&key)
         };
         // Only what this window can do: the rest needs its own pages.
         let can = ["play", "queue", "next", "later", "album", "artist", "pick"];
@@ -230,7 +246,7 @@ impl App {
         let mut entries = entries;
         entries.push(("info".to_string(), self.api.t("Information")));
         if !entries.is_empty() {
-            self.menu = Some(Menu { entries, cursor: 0, key, row });
+            self.menu = Some(Menu { entries, cursor: 0, key, row: Some(row), item: None });
         }
     }
 
@@ -246,10 +262,15 @@ impl App {
             "last" => menu.cursor = last,
             "play" => {
                 let Some(menu) = self.menu.take() else { return };
+                if let Some(item) = &menu.item {
+                    let act = menu.entries[menu.cursor].0.clone();
+                    return self.row_menu_do(item, &act);
+                }
                 let (act, _) = &menu.entries[menu.cursor];
-                let song = std::slice::from_ref(&menu.row);
+                let Some(row) = &menu.row else { return };
+                let song = std::slice::from_ref(row);
                 // What the facade names the row by: its key in a queue, else its file.
-                let path = if menu.key.is_empty() { &menu.row.path } else { &menu.key };
+                let path = if menu.key.is_empty() { &row.path } else { &menu.key };
                 match act.as_str() {
                     "play" if self.queue.is_some() => { self.queue_act(path, "play", ""); }
                     "play" => { self.start_song(song, 0); }
@@ -257,8 +278,8 @@ impl App {
                     "next" => { self.add_songs(song, Place::Next); }
                     "later" => { self.add_songs(song, Place::Later); }
                     "info" => self.open_info(Some(path.clone())),
-                    "album" => self.go(route(Screen::Album, menu.row.album_id, "")),
-                    "artist" => self.go(route(Screen::Artist, 0, &menu.row.artist)),
+                    "album" => self.go(route(Screen::Album, row.album_id, "")),
+                    "artist" => self.go(route(Screen::Artist, 0, &row.artist)),
                     "pick" => self.pick_playlist(),
                     act => {
                         self.queue_act(path, act.trim_start_matches("listen:"), "");

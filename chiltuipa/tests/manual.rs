@@ -17,6 +17,8 @@ fn the_table_is_what_main_parses() {
         .lines()
         .filter_map(|l| l.trim_start().strip_prefix("Some(\"--"))
         .map(|rest| rest.split(['"', ' ']).next().unwrap_or("").to_string())
+        // `Some("--")` is the end of the options, not an option.
+        .filter(|name| !name.is_empty())
         .collect();
     parsed.sort();
     parsed.dedup();

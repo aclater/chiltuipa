@@ -102,14 +102,18 @@ fn the_right_arrow_opens_such_a_record_the_same_way() {
 
 fn late_songs_with(key: KeyCode) {
     let _turn = turn();
-    plugin("2", SONGS);
+    plugin("5", SONGS);
     let mut app = app(true, false);
     if !found(&mut app, "Fixture Record") {
         return;
     }
     press(&mut app, key);
     assert_eq!(app.tabs.current().screen, chilpa_api::navigation::Screen::Album);
-    let screen = settle(&mut app, 100, 30);
+    // One frame right after the key, not a wait until nothing is on its way: the page says it waits for as long as the
+    // source is slow, and a wait that ends first would never show it.
+    let mut frame = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+    frame.draw(|f| chiltuipa::ui::draw(f, &mut app)).unwrap();
+    let screen = common::text(frame.backend());
     assert!(screen.contains("Reading it from Late fixture"), "the page does not say that it waits\n{screen}");
     assert!(!screen.contains("Nothing here"), "{screen}");
     // The songs come by themselves, with the cursor on the first.
@@ -235,7 +239,7 @@ fn kitty_app() -> (App, Screen) {
     use ratatui_image::picker::{Picker, ProtocolType};
     let mut picker = Picker::from_fontsize(ratatui_image::FontSize::new(13, 30));
     picker.set_protocol_type(ProtocolType::Kitty);
-    let terminal = chiltuipa::term::Terminal { name: "test".into(), tmux: false, colors: Some(chiltuipa::cells::Depth::True), dark: true, art: Kind::Pictures(Box::new(picker)) };
+    let terminal = chiltuipa::term::Terminal { name: "test".into(), tmux: false, colors: Some(chiltuipa::cells::Depth::True), text: None, dark: true, art: Kind::Pictures(Box::new(picker)) };
     let mut api = chilpa_api::Chilpa::new();
     api.clear_queue();
     let app = App::new(api, terminal, true);

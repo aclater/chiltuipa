@@ -36,11 +36,11 @@ impl App {
     pub(super) fn timers_tick(&mut self) -> bool {
         match self.timers.until.look(std::time::Instant::now(), self.api.sleep_timer_remaining()) {
             Act::Rest => {}
-            Act::Again(left) => self.api.set_sleep_timer(Some(left)),
+            Act::Again(left) => self.set_sleep_timer(Some(left)),
             // Also when the facade stopped already: something may have been started in the same moment.
             Act::Stop => {
                 self.timers.ended = Some(self.timers.played || self.now.playing);
-                self.api.stop();
+                self.stop_playing();
             }
         }
         let remaining = self.api.sleep_timer_remaining().map(|d| d.as_secs());
@@ -63,6 +63,21 @@ impl App {
         changed
     }
 
+    /// In a window of a background player the timer is the player's: it is set there and says nothing of its time yet.
+    fn sleep_action_remote(&mut self, argument: Option<&str>) {
+        match argument.map(str::trim) {
+            None => self.notice = self.api.t("Use :sleep 30 to stop playback after 30 minutes, :sleep off to take it back"),
+            Some("off") => {
+                self.sleep_in(0);
+                self.notice = self.api.t("Sleep timer off");
+            }
+            Some(minutes) => {
+                self.sleep_in(minutes.parse().unwrap_or(0));
+                self.notice = self.api.t("The background player stops the music when the time is up; its time left is not shown here yet");
+            }
+        }
+    }
+
     fn sleep_words(&self, seconds: u64) -> String {
         let (api, shown) = (&self.api, |n: u64| n.to_string());
         match left(seconds) {
@@ -83,17 +98,20 @@ impl App {
     /// `:sleep N`, `:sleep off`. A timer is the facade's; an unusable number was
     /// already refused by the command line.
     pub(super) fn sleep_action(&mut self, argument: Option<&str>) {
+        if self.is_remote() {
+            return self.sleep_action_remote(argument);
+        }
         match argument.map(str::trim) {
             None if !self.timers.until.is_on() => self.notice = self.api.t("Use :sleep 30 to stop playback after 30 minutes, :sleep off to take it back"),
             None => self.notice = self.timers.sleep.clone(),
             Some("off") => {
                 self.timers.until.off();
-                self.api.set_sleep_timer(None);
+                self.set_sleep_timer(None);
                 self.timers_tick();
                 self.notice = self.api.t("Sleep timer off");
             }
             Some(minutes) => {
-                self.api.sleep_in_minutes(minutes.parse().unwrap_or(0));
+                self.sleep_in(minutes.parse().unwrap_or(0));
                 self.timers_tick();
                 self.notice = self.timers.sleep.clone();
             }
@@ -104,11 +122,15 @@ impl App {
     /// already marked for the command; a key marks the next step here:
     /// start, end, then clear.
     pub(super) fn loop_action(&mut self, argument: Option<&str>) {
+        if self.is_remote() {
+            self.notice = self.api.t("The loop is not in the background player yet");
+            return;
+        }
         let before = self.api.ab_state().0;
         if argument.is_none() {
             match self.api.ab_state().0 {
-                2 => self.api.ab_clear(),
-                _ => self.api.ab_mark(),
+                2 => self.loop_clear(),
+                _ => self.loop_mark(),
             }
         }
         self.timers_tick();

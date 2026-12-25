@@ -79,6 +79,7 @@ fn rate_in(columns: u32) {
     // Declared before the pane, so it is dropped after it: the folder goes also when an assertion fails.
     let _cleanup = Cleanup(root.clone());
     common::library(&root.join("music"));
+    common::discover_off(&root);
     let socket = root.join("tmux");
     let pane = Pane { socket: &socket };
     let command = format!(
@@ -87,7 +88,7 @@ fn rate_in(columns: u32) {
     );
     let started = pane.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "chilpa", "-x", &columns.to_string(), "-y", "24", &command]);
     assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
-    pane.wait("Morning Field");
+    pane.wait("Anna Bell");
     pane.keys(&["Enter"]);
     pane.wait("1  Dew");
     pane.keys(&["*", "3"]);

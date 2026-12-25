@@ -32,6 +32,26 @@ for id in first second third; do
   mkdir -p "$XDG_DATA_HOME/chilpa/plugins/app.example.$id"
   printf '{"id":"app.example.%s","name":"Bench %s","version":"1.0.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{"type":"register_source"}]}' "$id" "$id" > "$XDG_DATA_HOME/chilpa/plugins/app.example.$id/manifest.json"
 done
+# Two sources that answer a search, for "Sources in a search" (sources.sh).
+[ -z "${BENCH_SOURCES:-}" ] || for id in quartz sunwave; do
+  folder="$XDG_DATA_HOME/chilpa/plugins/app.example.$id"; mkdir -p "$folder"
+  printf '{"id":"app.example.%s","name":"Bench %s","version":"1.0.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{"type":"register_source"},{"type":"register_panel"}]}' "$id" "$id" > "$folder/manifest.json"
+  sed "s/@NAME@/Bench $id/; s/@TITLE@/Morning ${id^}/g" /bench/conf/source-plugin.sh > "$folder/plugin"; chmod 755 "$folder/plugin"
+done
+# A sound server with one sink that can be removed, only for the scenario "B4 the output went away" (BENCH_PIPEWIRE=1).
+# Other scenarios must find no sound device at all (the outputs page).
+if [ -n "${BENCH_PIPEWIRE:-}" ]; then
+  pipewire >/run/bench/pipewire.log 2>&1 &
+  sleep 1
+  wireplumber >/run/bench/wireplumber.log 2>&1 &
+  pipewire-pulse >/run/bench/pipewire-pulse.log 2>&1 &
+  sleep 2
+  pactl load-module module-null-sink sink_name=bench sink_properties=device.description=Bench >/run/bench/sink.id 2>>/run/bench/pipewire.log
+  # A second sink stays: it is the default and gives the graph its clock, so a song on "bench" runs while bench is there
+  # (with one sink the song stood at 0:00), and the default is somewhere to go when bench is removed.
+  pactl load-module module-null-sink sink_name=keep sink_properties=device.description=Keep >>/run/bench/sink.id 2>>/run/bench/pipewire.log
+  pactl set-default-sink keep
+fi
 # The file output takes as long as the music does, so there is time to pause it.
 export CHILPA_CAPTURE_REALTIME=1
 xfce4-terminal --disable-server --geometry=100x30 -e "${BENCH_CMD:-/opt/chiltuipa --art ${BENCH_ART:-off} --add /music --output file:/run/bench/capture --log /run/bench/chiltuipa.log}" >/run/bench/term.log 2>&1 &

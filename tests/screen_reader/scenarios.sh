@@ -23,7 +23,26 @@ press End; press Home   # let Orca settle on the window before the first checked
 press j; record "j on the home page"
 spoken "j speaks a row of the home page" 'Morning Field|Stones|Start of list|End of list'
 press Down; record "Down on the home page"
-spoken "Down on the home page speaks the end of the list" 'End of list'
+press End; press Down; record "Down at the last row of the home page"
+spoken "Down at the last row of the home page speaks the end of the list" 'End of list'
+
+section "Home: Discover after a play, and the view key (a screen reader always gets the list, never shelves)"
+# Discover needs at least one play (it learns the taste from what was played): a song is played first, then the list is
+# asked for again. Its rows are read as "Discover. Title, Artist. Reason." The reason is a sentence.
+press Home; press Return; press Return; record "a song is played from the home page, for the taste of Discover"
+spoken "the play that gives Discover its taste is spoken" 'playing: '
+press Escape; press Escape; record "Esc back to the home page"
+command_line "discover again"; record ":discover again"
+# The new list is made in the background: the rows (with their reasons) are on the screen when it is there.
+for _ in $(seq 40); do sleep 1; screen_text | grep -qE 'Not played yet|Like |More by|Same genre|Same decade' && break; done
+settle 3 20
+press Home; press j; record "j on the first row of the home page (Discover)"
+spoken "a Discover row names its section, then the record and its reason" 'Discover[.,:]? .*(Not played yet|Like |More by|Same genre|Same decade)'
+press v; record "v on the home page"
+spoken "v says which view the page is in, as a sentence" 'Home: lines'
+press Home; press Down; record "Down after v"
+spoken "the list is still one row for each line after v" 'Discover|Morning Field|Stones|End of list'
+press Escape; command_line "queue clear"; record ":queue clear"   # nothing of this play stays for the sections after
 
 section "Library (Albums tab)"
 press Home; press g t; record "gt (next tab)"
@@ -412,7 +431,8 @@ section "Song Swarm: songs that fit"
 # sentence of a full one and the switch for similar artists with what it does. Nothing is asked of anybody here:
 # the bench has no network, and the switch is put back off at the end.
 ARTISTS='(Blue Harbor Trio|Quiet Lantern Quartet|Velvet Moth|Harbor Light Ensemble)'
-press Escape; albums
+# The section brings its own music (it may be run apart from "Song Swarm"): the folder of generated jazz records.
+command_line "add /styles"; settle 3 30; press Escape; albums
 for _ in $(seq 20); do command_line "search Jazz song 1"; settle 1 5; caret_line_text | grep -q 'Jazz song 1' && break; press Escape; sleep 1; done
 press R; settle 3 30; collect; record "R on a song: a list shorter than asked for"
 said_once "a short list says how many songs fit and that there is little like it" 'Song Swarm: [0-9]+ songs fit; there is little like it in this library'
@@ -432,6 +452,21 @@ command_line "swarm similar on"; record ":swarm similar on"
 said_once "the switch says what it does, once" "Similar artists are (asked for: the names of the song.s artist and of up to five like it go to your music server, MusicBrainz and Last.fm|switched on, but Chilpa.s settings let nobody be asked)"
 command_line "swarm similar off"; record ":swarm similar off"
 said_once "and that it is off again, once" 'Similar artists are not asked for; what Chilpa keeps from its artist pages is used'
+
+press Escape; albums
+
+section "Play words"
+# A playlist named by its words plays without end (#241): the line that says so is spoken exactly once.
+# "Winter" is the playlist made in the section Playlists.
+press Escape; albums
+command_line "play winter"; record ":play winter"
+said_once "the line of a playlist played by its words is spoken exactly once" 'Playlist.{0,3}Winter.{0,3}: 1 song'
+no_garbage "no drawing characters in that line"
+# The same for words that start a Song Swarm: the line says from what, once.
+press Escape; albums
+command_line "swarm Jazz song 1"; record ":swarm Jazz song 1"
+said_once "the line of a Song Swarm from words is spoken exactly once" 'Song Swarm from the song.{0,3}Jazz song 1'
+no_garbage "no drawing characters in the swarm line"
 press Escape; albums
 
 section "Outputs page"

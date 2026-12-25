@@ -28,14 +28,95 @@ impl App {
         };
         Some(match command {
             Command::List => {
-                self.go(Route::of(Screen::PlaylistManager));
+                self.open_playlists("");
+                Ok(())
+            }
+            Command::Find(words) => {
+                self.open_playlists(&words);
                 Ok(())
             }
             Command::New(name) => self.make_playlist(&name).map(|_| ()),
             Command::Add(text) => self.pick_playlist_with(&text),
+            Command::Play if self.smart_here() => self.play_smart(),
             Command::Play => self.play_playlist(),
+            Command::Queue => self.queue_smart(),
+            Command::Freeze => self.freeze_smart(),
+            Command::Delete if self.smart_here() => self.ask_delete_smart(),
             Command::Delete => self.ask_delete(),
         })
+    }
+
+    /// `:enter play`, `:enter open`, `:enter`: what Enter does on a playlist or a record.
+    pub(super) fn enter_command(&mut self, rest: &str) -> Result<(), String> {
+        match rest {
+            "play" | "open" => {
+                self.config.enter_plays = rest == "play";
+                self.config.save()?;
+            }
+            "" => {}
+            _ => return Err(self.api.t("Use :enter play or :enter open")),
+        }
+        self.notice = if self.config.enter_plays {
+            self.api.t("Enter plays a playlist or a record from its first song; Right opens it")
+        } else {
+            self.api.t("Enter opens a playlist or a record; Right opens it too")
+        };
+        Ok(())
+    }
+
+    /// Enter on a playlist row: plays it from its first song. False when the row is not a playlist.
+    pub(super) fn play_playlist_row(&mut self, item: &Item) -> bool {
+        // On the shelves of the home page Right moves along the shelf, so Enter is the only way in there: it opens.
+        if !self.config.enter_plays || self.shelf.tile.is_some() {
+            return false;
+        }
+        self.play_row_now(item)
+    }
+
+    /// Plays the playlist, record or result of a service the cursor is on, from its first song (Enter, and the row's menu).
+    pub(super) fn play_row_now(&mut self, item: &Item) -> bool {
+        let said = match item {
+            Item::Playlist { .. } => self.play_playlist(),
+            Item::Smart { id, name, .. } | Item::Weekly { id, name, .. } => self.play_smart_of(*id, name),
+            Item::Source { row: chilpa_api::FoundRow::Remote(r), playable, .. } if r.collection && r.entity == "playlist" => {
+                if !*playable {
+                    self.notice = self.api.t("That source does not deliver audio");
+                    return true;
+                }
+                // The service sends its songs when asked: the line says so, and the songs start when they are in.
+                self.notice = self.api.tf("Loading {}", "Loading {}", 1, &[&r.title]);
+                self.act_on_found(chilpa_api::FoundRow::Remote(r.clone()), "play");
+                Ok(())
+            }
+            Item::Album(album) | Item::Found { album, .. } => {
+                let rows = self.chosen_rows();
+                let went = self.start_all(&rows);
+                if went.songs == 0 {
+                    self.notice = went.and(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&album.title]));
+                } else {
+                    self.notice = went.and(self.api.tf("Playing {}", "Playing {}", 1, &[&album.title]));
+                }
+                return true;
+            }
+            _ => return false,
+        };
+        if let Err(why) = said {
+            self.notice = why;
+        }
+        true
+    }
+
+    /// Whether Enter plays here (the setting is on) and the cursor is on a playlist or a record: Right opens it.
+    pub fn on_playlist_row(&mut self) -> bool {
+        if !self.config.enter_plays || self.shelf.tile.is_some() {
+            return false;
+        }
+        let cursor = self.page().cursor;
+        match self.item(cursor) {
+            Some(Item::Playlist { .. } | Item::Smart { .. } | Item::Weekly { .. } | Item::Album(_) | Item::Found { .. }) => true,
+            Some(Item::Source { row: chilpa_api::FoundRow::Remote(r), .. }) => r.collection && r.entity == "playlist",
+            _ => false,
+        }
     }
 
     // --- what went wrong, each text in its own call so that Chilpa's extractor finds it ---
@@ -51,7 +132,7 @@ impl App {
     fn command_wrong(&self, why: &CommandError) -> String {
         match why {
             CommandError::Name(why) => self.name_wrong(why),
-            CommandError::Unknown => self.api.t("playlist: new NAME, add, play, delete, or playlists to list them"),
+            CommandError::Unknown => self.api.t("playlist: new NAME, add, play, queue, freeze, delete, or playlists to list them"),
             CommandError::NoArgument => self.api.t("That playlist word takes no argument"),
         }
     }
@@ -94,9 +175,9 @@ impl App {
 
     /// Reads the open page again when it is the list of playlists or one of them, and puts the
     /// cursor on `focus` when it is on the list.
-    fn refresh_playlists(&mut self, focus: Option<i64>) {
+    pub(super) fn refresh_playlists(&mut self, focus: Option<i64>) {
         let at = self.tabs.current();
-        if !matches!(at.screen, Screen::PlaylistManager | Screen::Playlist) {
+        if !matches!(at.screen, Screen::PlaylistManager | Screen::Playlist | Screen::SmartPlaylist) {
             return;
         }
         self.reload();
@@ -130,7 +211,7 @@ impl App {
 
     /// The key `D` on a playlist.
     pub(super) fn delete_key(&mut self) {
-        if let Err(why) = self.ask_delete() {
+        if let Err(why) = if self.smart_here() { self.ask_delete_smart() } else { self.ask_delete() } {
             self.notice = why;
         }
     }
@@ -160,6 +241,10 @@ impl App {
             }
             chilpa_playlists::confirm::Answer::Yes => {
                 self.confirm = None;
+                if ask.smart {
+                    self.delete_smart(ask.id, &ask.name);
+                    return;
+                }
                 // Asked a while ago: check again before the call, which cannot be taken back.
                 if let Some(why) = self.not_deleted_here(ask.id, &ask.name) {
                     self.notice = why;
@@ -173,6 +258,7 @@ impl App {
                     self.tabs.forget(&Route { screen: Screen::Playlist, id: ask.id, key: String::new() });
                 }
                 self.pages.clear();
+                self.searched.clear();
                 self.load();
                 self.notice = if gone {
                     self.api.tf("Deleted the playlist {}", "Deleted the playlist {}", 1, &[&ask.name])
@@ -190,7 +276,7 @@ impl App {
         let cursor = self.page().cursor;
         match self.item(cursor) {
             Some(Item::Track { row, .. } | Item::Pick { row, .. }) => vec![row.id],
-            Some(Item::Album(album)) => self.editions_of(album.id).into_iter().next().map(|(_, _, rows)| rows.into_iter().map(|r| r.id).collect()).unwrap_or_default(),
+            Some(Item::Album(album) | Item::Found { album, .. }) => self.editions_of(album.id).into_iter().next().map(|(_, _, rows)| rows.into_iter().map(|r| r.id).collect()).unwrap_or_default(),
             Some(Item::Edition { album_id, part, .. }) => {
                 let all = self.editions_of(album_id);
                 all.into_iter().find(|(id, p, _)| *id == album_id && *p == part).map(|(_, _, rows)| rows.into_iter().map(|r| r.id).collect()).unwrap_or_default()

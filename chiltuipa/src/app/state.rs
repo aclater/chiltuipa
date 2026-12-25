@@ -33,17 +33,27 @@ pub enum Rows {
 pub enum Item {
     Heading(String),
     Album(Album),
+    /// A record of Discover and why it is there (already in the listener's words).
+    Found { album: Album, why: String },
     Artist(Artist),
     /// One of the listener's playlists, on the list of playlists.
-    Playlist { id: i64, name: String, detail: String },
+    Playlist { id: i64, name: String, detail: String, from: Option<(String, String)> },
+    /// One of Chilpa's smart playlists, on the list of playlists: its rules are run when it is opened.
+    Smart { id: i64, name: String, detail: String },
+    /// One of the four lists of the week (Chilpa's own, below zero as its ids go), with the first of its covers.
+    Weekly { id: i64, name: String, detail: String, cover: String },
     Track { row: TrackRow, key: String },
     /// A song of a mix, and why it is there (already in the listener's words and cleaned).
     Pick { row: TrackRow, why: String },
     /// A result of a source, by its place among the results.
-    Hit { at: usize, title: String, detail: String, source: String, playable: bool },
+    Hit { at: usize, title: String, detail: String, source: String, id: String, icon: String, playable: bool },
     /// A result of a source that speaks the native protocol, as the window of
     /// Chilpa takes it: by its found row, and acted on through that.
-    Source { row: chilpa_api::FoundRow, title: String, detail: String, source: String, playable: bool },
+    Source { row: chilpa_api::FoundRow, title: String, detail: String, source: String, id: String, icon: String, playable: bool },
+    /// "All songs (43)": opens the rest of a group of a search in place (`group` counts artists, songs, records, playlists from 0).
+    More { group: usize, label: String, hidden: usize },
+    /// The place of a shelf that is being put together, so that nothing moves when it is ready (Discover).
+    Waiting(String),
     /// A row of silent filler tracks before a hidden song, folded into one line.
     Silent(Vec<TrackRow>),
     /// One edition of a record, when it has several: opens that edition alone.
@@ -80,6 +90,22 @@ pub struct Page {
     pub(super) raw: Option<RawList>,
     /// The last cover (path, title, artist) a streaming record's page had; it stays while the source has none.
     pub(super) cover: Option<(String, String, String)>,
+    /// Counts the reads made because the library changed underneath: the rows of each keep the row under the cursor. Never for a list the
+    /// listener opened, sorted or narrowed.
+    pub(super) keep_row: u8,
+    /// A key or a click moved the choice on the home page: until then it is the first tile of the topmost shelf.
+    pub(super) moved: bool,
+    /// What the choice stands on, set only by a key or a click: every rebuild of the home page looks from it, never from the last cursor.
+    pub(super) anchor: Option<Anchor>,
+}
+
+/// A chosen tile of the home page: its shelf (none before any heading), its identity, its place in the shelf, and the shelves' order.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Anchor {
+    pub(super) shelf: Option<String>,
+    pub(super) id: String,
+    pub(super) place: usize,
+    pub(super) order: Vec<Option<String>>,
 }
 
 /// The line at the bottom while a command is typed.
@@ -100,7 +126,9 @@ pub struct Menu {
     pub cursor: usize,
     /// The row's key in a queue; empty on every other list.
     pub(super) key: String,
-    pub(super) row: TrackRow,
+    pub(super) row: Option<TrackRow>,
+    /// The row the menu is of when it is no song: a record, an artist, a playlist, a result of a service.
+    pub(super) item: Option<Item>,
 }
 
 /// A text over the page: the keys, or the help of the command line.
@@ -144,14 +172,16 @@ pub struct Verdict {
 
 impl Page {
     pub(super) fn move_to(&mut self, to: usize, direction: isize) {
+        self.moved = true;
         self.cursor = to.min(self.rows.len().saturating_sub(1));
         self.settle(direction);
+        self.anchor = super::screens::anchor_at(&self.rows, self.cursor);
     }
 
     /// Off a heading: on in that direction, or back when there is nothing.
     pub(super) fn settle(&mut self, direction: isize) {
         let Rows::Mixed(items) = &self.rows else { return };
-        let stands = |at: usize| items.get(at).is_some_and(|item| !matches!(item, Item::Heading(_)));
+        let stands = |at: usize| items.get(at).is_some_and(|item| !matches!(item, Item::Heading(_) | Item::Waiting(_)));
         for direction in [direction, -direction] {
             let mut at = self.cursor as isize;
             while at >= 0 && (at as usize) < items.len() {

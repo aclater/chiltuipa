@@ -20,7 +20,8 @@ fn press(app: &mut App, keys: &str) {
 /// Opens with the home page, which is what a profile with no setting gets.
 fn home(color: bool) -> App {
     let config = chiltuipa::config::Config::path().expect("a config folder");
-    std::fs::write(config, "").unwrap();
+    // What these tests count is the library's own sections; Discover has tests/home_discover.rs.
+    std::fs::write(config, "ui.home.discover = off\n").unwrap();
     app(color, false)
 }
 
@@ -35,8 +36,8 @@ fn lines(app: &mut App) -> Vec<String> {
     }).collect()
 }
 
-const EXPECT_FIRST: [&str; 3] = ["# Recently added albums", "album Morning Field", "album Stones"];
-const EXPECT_ONE: [&str; 2] = ["# Recently added albums", "album Morning Field"];
+const EXPECT_FIRST: [&str; 6] = ["# Recently added", "album Morning Field", "album Stones", "# Playlists of the week", "other", "other"];
+const EXPECT_ONE: [&str; 5] = ["# Recently added", "album Morning Field", "# Playlists of the week", "other", "other"];
 
 fn shows(screen: &str, words: &[&str]) {
     for word in words {
@@ -51,7 +52,7 @@ fn the_program_opens_on_the_home_page_with_what_came_in() {
     assert_eq!(app.tabs.current().screen, Screen::Home);
     let screen = settle(&mut app, 80, 24);
     // Nothing was played in this library, so there is no section of plays and no empty heading.
-    shows(&screen, &["Home", "Albums", "Recently added albums", "Morning Field", "Stones", "Anna Bell"]);
+    shows(&screen, &["Home", "Albums", "Recently added", "Morning Field", "Stones", "Anna Bell"]);
     assert!(!screen.contains("Recently played") && !screen.contains("Most played"), "{screen}");
     // The cursor is on the first album, not on the heading.
     assert_eq!(app.page().cursor, 1);
@@ -117,7 +118,7 @@ fn the_choice_of_chilpa_decides_the_sections_and_their_size() {
     assert_eq!(lines(&mut app), EXPECT_ONE, "one heading and one row of size 1");
     assert_eq!(app.api.preference(chilpa_home::PREFERENCE).as_deref(), Some(kept), "the choice was not written to");
     // Everything off: the page says so, in words.
-    let off = r#"[{"id":"library.recentlyAdded","enabled":false,"size":0,"mode":""},{"id":"library.recentlyPlayed","enabled":false,"size":0,"mode":""},{"id":"library.mostPlayed","enabled":false,"size":0,"mode":""}]"#;
+    let off = r#"[{"id":"library.recentlyAdded","enabled":false,"size":0,"mode":""},{"id":"library.recentlyPlayed","enabled":false,"size":0,"mode":""},{"id":"library.mostPlayed","enabled":false,"size":0,"mode":""},{"id":"library.weekly","enabled":false,"size":0,"mode":""},{"id":"library.recentPlaylists","enabled":false,"size":0,"mode":""}]"#;
     app.api.remember_preference(chilpa_home::PREFERENCE, off);
     drop(app);
     let mut app = app_again();
@@ -163,7 +164,7 @@ fn the_home_page_is_not_the_first_page_when_the_albums_were_chosen() {
     assert_eq!(app.tabs.current().screen, Screen::Albums);
     press(&mut app, "gT");
     assert_eq!(app.tabs.current().screen, Screen::Home, "the home page is still a tab");
-    shows(&settle(&mut app, 80, 24), &["Recently added albums"]);
+    shows(&settle(&mut app, 80, 24), &["Recently added"]);
 }
 
 #[test]

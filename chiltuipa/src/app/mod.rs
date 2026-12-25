@@ -11,11 +11,17 @@ use chilpa_api::navigation::{Route, Screen, Tabs};
 use chilpa_api::{Chilpa, Filter, Marks, QueryWorker, Repeat, VolumeView};
 mod actions;
 mod command;
+mod discover;
 mod compilations;
 mod focus;
+mod ban;
 mod blacklist;
+mod find_playlist;
+mod found;
 mod folders;
+mod hang;
 mod help;
+mod home_view;
 mod info;
 mod input;
 mod lists;
@@ -27,19 +33,26 @@ mod outputs;
 mod pagemouse;
 mod open;
 mod pages;
+pub mod play_words;
 mod plugins;
 mod queue_edit;
 mod playlists;
+mod playback;
+mod remote;
+mod row_menu;
 mod rating;
 mod servers;
 mod screens;
 mod settings;
 mod silent;
 mod source_album;
+mod standin;
 pub mod start;
 mod server_playlists;
+mod smart_lists;
 mod state;
 mod tabsay;
+mod source_show;
 mod theme;
 mod tick;
 mod timers;
@@ -47,10 +60,14 @@ mod volume_start;
 
 pub use focus::Focus;
 pub use servers::asked_to_sync;
+pub use tick::processing_words_of;
+pub use playback::Playback;
 pub use blacklist::{BlockMarks, Blocks, Entry as BlockedEntry};
 pub use folders::{Folders, Line as FolderLine};
+pub use found::place as found_place;
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use mouse::{area_of, Capture, Release};
+pub(crate) use home_view::VIRTUAL_X;
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
 
 use std::collections::HashMap;
@@ -68,13 +85,23 @@ type Loaded = (u64, Rows);
 
 pub struct App {
     pub api: Chilpa,
+    /// Who makes the sound.
+    pub playback: Playback,
     pub terminal: Terminal,
     pub gallery: Gallery,
+    /// The pictures in front of search rows that say where each comes from; made once, sent once.
+    pub icons: crate::source_icon::Icons,
+    /// The sign each source was given, the same on every page.
+    pub signs: crate::source_sign::Signs,
+    album_froms: HashMap<i64, (crate::source_sign::Origin, Instant)>,
+    playing_from: Option<(String, crate::source_sign::Origin)>,
     pub tabs: Tabs,
     pub pages: HashMap<u64, Page>,
     pub queue: Option<Page>,
     /// The edits of the queue page that can be taken back, newest last.
     pub(super) queue_edits: Vec<queue_edit::Edit>,
+    /// A queue edit sent to a player that has not answered yet.
+    pub(super) queue_held: Option<queue_edit::Held>,
     /// The folders page, while it is open.
     pub folders: Option<Folders>,
     /// The blacklist page, while it is open.
@@ -83,6 +110,8 @@ pub struct App {
     pub blocked: BlockMarks,
     /// What Chilpa said of a change made here: our own notice says it with how to undo it, so this is not shown.
     pub(super) chilpa_said: String,
+    /// Who is never played, as the list says it.
+    pub(super) ban: ban::Ban,
     folders_seen: u64,
     /// The whole library is being read again, asked for on the folders page.
     rescanning: bool,
@@ -123,6 +152,10 @@ pub struct App {
     source_seen: (i32, i32),
     source_polled: Instant,
     /// The pictures of the sources as last drawn, and when that was (`pictures_tick`).
+    /// Covers of other editions standing in for an edition that has none (`standin`), by record.
+    standins: std::collections::HashMap<i64, (Instant, String)>,
+    /// How long such an answer is kept. A test sets it.
+    pub standin_kept: std::time::Duration,
     pictures_seen: i32,
     pictures_drawn: Instant,
     /// The least time between two redraws for pictures that keep arriving. A test sets it.
@@ -147,9 +180,21 @@ pub struct App {
     pub reach: crate::reach::Reach,
     pub filter_text: String,
     pub quit: bool,
+    /// `:qa`: the player ends too, when there is one.
+    pub quit_player: bool,
+    /// `:detach` in a window of the player: only the window goes, whatever else ends the program ends the player too.
+    pub window_only: bool,
+    /// `--keep-playing` (or the setting) was given: the player stays when this window ends with nothing playing.
+    pub keep_player: bool,
+    /// `:detach`: the window goes and the music plays on, if it can.
+    pub detach: bool,
     pub config: Config,
     /// The sections of the home page and what arrived for them.
     home: screens::Home,
+    /// The list of Discover on the home page.
+    discover: discover::Discover,
+    /// What the last frame drew of the home page's shelves, for the keys and the mouse.
+    pub shelf: home_view::Drawn,
     ctrl_c: Option<Instant>,
     pending_z: bool,
     /// The terminal tells every key apart (the kitty keyboard protocol).
@@ -172,6 +217,16 @@ pub struct App {
     torn: Option<Vec<Vec<i64>>>,
     /// The reading that finds `torn` in slices between ticks, until it has met every group.
     hunt: Option<crate::torn::Hunt>,
+    /// What the search page was made from (see `found`).
+    searched: std::collections::HashMap<u64, found::View>,
+    /// The words that narrow the list of playlists, whether they are being typed, and how many of how many show.
+    playlist_find: String,
+    finding: bool,
+    playlist_counts: (usize, usize),
+    /// The search page that asked the sources last: they answer that one.
+    asked_last: u64,
+    /// How many times the line under the search field has been shown (it names its words the first few times).
+    pub(crate) search_hints: u8,
     /// What that reading found so far. `torn` keeps the groups of the last reading until this one is
     /// done, so a library that changed does not tear every list apart for a while.
     fresh: Vec<Vec<i64>>,
@@ -197,6 +252,12 @@ pub struct App {
     lyrics_seen: u64,
     volume_seen: u64,
     outputs_seen: u64,
+    /// Why the music of this window stopped when its output went away (the player says it itself for a window that is its client).
+    pub(super) gone: crate::player::output_watch::OutputWatch,
+    gone_list: (u64, Vec<(String, String)>),
+    /// The last key or mouse press: a pause so soon after is the listener's.
+    pub(super) last_input: Option<std::time::Instant>,
+    gone_said: String,
     /// The choice made on the outputs page and the error showing then, until the engine answers: (id, name, stale error).
     outputs_asked: Option<(String, String, String)>,
     /// The plugins page while it is open; it takes every key.
@@ -210,6 +271,8 @@ pub struct App {
     reading: Option<std::path::PathBuf>,
     /// What `open.rs` keeps: files and links opened from outside.
     opening: open::Opening,
+    /// What `play_words.rs` keeps: the theme that plays, and the question about the words.
+    pub(super) play: play_words::PlayWords,
 }
 
 fn route(screen: Screen, id: i64, key: &str) -> Route {
@@ -217,7 +280,11 @@ fn route(screen: Screen, id: i64, key: &str) -> Route {
 }
 
 impl App {
-    pub fn new(mut api: Chilpa, terminal: Terminal, every_key: bool) -> App {
+    pub fn new(api: Chilpa, terminal: Terminal, every_key: bool) -> App {
+        App::with_playback(api, terminal, every_key, Playback::Own)
+    }
+
+    pub fn with_playback(mut api: Chilpa, terminal: Terminal, every_key: bool, playback: Playback) -> App {
         // Vi unless the listener chose a keymap. Choosing one through the
         // facade also writes it down, and the desktop reads the same
         // setting; it is put back to "never chosen".
@@ -242,17 +309,27 @@ impl App {
             pictures_seen: api.source_revisions().1,
             pictures_drawn: Instant::now(),
             pictures_every: source_album::PICTURES_EVERY,
+            standins: Default::default(),
+            standin_kept: standin::KEPT,
+            shelf: Default::default(),
             api,
+            playback,
             terminal,
             gallery,
+            icons: Default::default(),
+            signs: Default::default(),
+            album_froms: HashMap::new(),
+            playing_from: None,
             tabs,
             pages: HashMap::new(),
             queue: None,
             queue_edits: Vec::new(),
+            queue_held: None,
             folders: None,
             blocklist: None,
             blocked: BlockMarks::default(),
             chilpa_said: String::new(),
+            ban: Default::default(),
             folders_seen: u64::MAX,
             rescanning: false,
             chord: false,
@@ -290,8 +367,13 @@ impl App {
             reach: Default::default(),
             filter_text: String::new(),
             quit: false,
+            quit_player: false,
+            window_only: false,
+            keep_player: false,
+            detach: false,
             config,
             home: screens::Home::default(),
+            discover: Default::default(),
             ctrl_c: None,
             pending_z: false,
             every_key,
@@ -305,6 +387,12 @@ impl App {
             every_album: None,
             torn: None,
             hunt: None,
+            searched: Default::default(),
+            playlist_find: String::new(),
+            finding: false,
+            playlist_counts: (0, 0),
+            asked_last: 0,
+            search_hints: 0,
             fresh: Vec::new(),
             torn_old: false,
             unjoined: false,
@@ -320,16 +408,22 @@ impl App {
             lyrics_seen: 0,
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,
+            gone: Default::default(),
+            gone_list: (u64::MAX, Vec::new()),
+            last_input: None,
+            gone_said: String::new(),
             outputs_asked: None,
             plugins: None,
             plugins_seen: None, plugins_updates: None,
             scan_seen: u64::MAX,
             reading: None,
             opening: Default::default(),
+            play: Default::default(),
         };
         if let Some(said) = volume_notice {
             app.notice = said;
         }
+        app.blocked_read();
         app.load();
         app.tick();
         app

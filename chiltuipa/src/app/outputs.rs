@@ -39,7 +39,7 @@ impl App {
             Request::Close => return self.close_outputs(),
             Request::Use(id) => {
                 let name = page.current().map(|i| i.label.clone()).unwrap_or_default();
-                self.api.use_output_as_chosen(&id);
+                self.choose_output(&id);
                 self.outputs_seen = u64::MAX;
                 page.notice = chilpa_i18n::t_args("Asked Chilpa to use \"{}\".", &[&name]);
                 // An error already showing belongs to something before this choice.

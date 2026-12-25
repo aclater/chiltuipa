@@ -12,10 +12,11 @@
 //! `seq + 1`. A snapshot may be replaced by a newer one at any moment, also half-way.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use crate::state::{
     notice_ok, now_playing_ok, transport_ok, Change, Event, ItemId, Model, NowPlaying, QueueItem,
-    Transport, MAX_CHUNK, MAX_ENQUEUE, MAX_QUEUE,
+    Repeat, Sound, Transport, MAX_CHUNK, MAX_ENQUEUE, MAX_QUEUE,
 };
 
 /// The head of a snapshot: everything but the queue entries, which come in chunks.
@@ -27,10 +28,13 @@ pub struct SnapshotBegin {
     pub now_playing: Option<NowPlaying>,
     pub transport: Transport,
     pub volume: u8,
+    pub shuffle: bool,
+    pub repeat: Repeat,
     pub library_rev: u64,
     pub current: Option<ItemId>,
     /// How many entries the chunks add up to.
     pub queue_len: usize,
+    pub sound: Sound,
 }
 
 /// What a client receives about the state, in order.
@@ -163,6 +167,7 @@ impl Mirror {
                 if head.volume > 100
                     || head.seq == u64::MAX
                     || !transport_ok(&head.transport)
+                    || !head.sound.ok()
                     || head
                         .now_playing
                         .as_ref()
@@ -214,9 +219,12 @@ impl Mirror {
                     now_playing: h.now_playing,
                     transport: h.transport,
                     volume: h.volume,
+                    shuffle: h.shuffle,
+                    repeat: h.repeat,
                     library_rev: h.library_rev,
-                    queue: l.items,
+                    queue: std::sync::Arc::new(l.items),
                     current: h.current,
+                    sound: h.sound,
                 });
                 self.lost = false;
                 Ok(())
@@ -273,6 +281,16 @@ pub(crate) fn apply_change(m: &mut Model, change: &Change) -> Result<(), ChangeF
             }
             m.volume = *v;
         }
+        Change::Sound(s) => {
+            if !s.ok() {
+                return Err(ChangeFault::Invalid);
+            }
+            m.sound = s.clone();
+        }
+        // Its `seq` counted in the caller; nothing else happens.
+        Change::Unknown => {}
+        Change::Shuffle(on) => m.shuffle = *on,
+        Change::Repeat(r) => m.repeat = *r,
         Change::LibraryChanged { rev } => m.library_rev = *rev,
         Change::Notice { code, args } => {
             if !notice_ok(code, args) {
@@ -297,7 +315,7 @@ pub(crate) fn apply_change(m: &mut Model, change: &Change) -> Result<(), ChangeF
             if items.iter().any(|it| !seen.insert(it.id)) {
                 return Err(ChangeFault::DuplicateItem);
             }
-            m.queue.splice(pos..pos, items.iter().cloned());
+            Arc::make_mut(&mut m.queue).splice(pos..pos, items.iter().cloned());
         }
         Change::QueueRemove { ids } => {
             if ids.len() > MAX_ENQUEUE {
@@ -313,7 +331,7 @@ pub(crate) fn apply_change(m: &mut Model, change: &Change) -> Result<(), ChangeF
                     return Err(ChangeFault::DuplicateItem);
                 }
             }
-            m.queue.retain(|q| !gone.contains(&q.id));
+            Arc::make_mut(&mut m.queue).retain(|q| !gone.contains(&q.id));
             // Never a current entry that is not in the queue: a `QueueCurrent` follows.
             if m.current.is_some_and(|c| gone.contains(&c)) {
                 m.current = None;
@@ -327,12 +345,12 @@ pub(crate) fn apply_change(m: &mut Model, change: &Change) -> Result<(), ChangeF
             if let Some(a) = after {
                 m.index_of(*a).ok_or(ChangeFault::UnknownItem)?;
             }
-            let item = m.queue.remove(from);
+            let item = Arc::make_mut(&mut m.queue).remove(from);
             let to = match after {
                 None => 0,
                 Some(a) => m.index_of(*a).map_or(0, |i| i + 1),
             };
-            m.queue.insert(to, item);
+            Arc::make_mut(&mut m.queue).insert(to, item);
         }
     }
     Ok(())

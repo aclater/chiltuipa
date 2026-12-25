@@ -127,7 +127,7 @@ if asset flatpak '^io\.github\.chiltuipa\.Chiltuipa-.*\.x86_64\.flatpak$'; then
     { download; printf 'flatpak install --user ./%s\nflatpak run io.github.chiltuipa.Chiltuipa\n' "$a_name"; } | code; fileinfo
 else gone "Flatpak"; fi
 printf '</details>\n<details id="archive"><summary>Archive (tar.gz)</summary>\n'
-printf '<p>The program alone, for glibc 2.34 or newer. You install its libraries yourself (the list is in the <a href="https://github.com/%s#the-plain-archive">README</a>).</p>\n' "$REPO"
+printf '<p>The program alone, for glibc 2.34 or newer. You install its libraries yourself (the list is in the <a href="https://github.com/%s/blob/main/docs/install.md#the-plain-archive">install notes</a>).</p>\n' "$REPO"
 if asset tar '^chiltuipa-.*-x86_64-linux\.tar\.gz$'; then
     { download; printf 'tar -xzf %s\n./%s/chiltuipa\n' "$a_name" "${a_name%.tar.gz}"; } | code; fileinfo
 else gone "archive"; fi

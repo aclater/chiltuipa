@@ -11,13 +11,16 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "block genre ", "blacklist", "folders", "infinite", "infinite off", "infinite on", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mix", "mix 100", "mix 50", "mix again", "mix save", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "servers", "unblock genre ", "skipsilent off", "skipsilent on", "start albums", "start home", "swarm", "swarm 100", "swarm 50", "swarm again", "swarm off", "swarm on", "swarm save", "swarm similar off", "swarm similar on", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
+const OWN_COMMANDS: &[&str] = &["add ", "blacklist", "block genre ", "detach", "discover again", "discover off", "discover on", "folders", "headless", "infinite off", "infinite on", "infinite", "info", "keyline off", "keyline on", "lyrics reject", "lyrics source", "lyrics", "mix 100", "mix 50", "mix again", "mix save", "mix", "mouse off", "mouse on", "open ", "outputs", "play ", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "restart", "servers", "skipsilent off", "skipsilent on", "source icon", "source off", "source word", "start albums", "start home", "strictban off", "strictban on", "swarm 100", "swarm 50", "swarm again", "swarm off", "swarm on", "swarm save", "swarm similar off", "swarm similar on", "swarm", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme red", "theme terminal", "unblock genre "];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
         let history: Vec<String> = serde_json::from_str(&self.api.command_history_json()).unwrap_or_default();
         self.sheet = None;
         self.command = Some(CommandLine { text: initial.to_string(), at: initial.len(), history_at: history.len(), history, ..Default::default() });
+        if initial.trim_start_matches(':').starts_with("search") {
+            self.search_hints = self.search_hints.saturating_add(1);
+        }
         self.complete();
     }
 
@@ -33,6 +36,12 @@ impl App {
             if own.starts_with(typed) && !choices.iter().any(|c| c == own) {
                 choices.push((*own).to_string());
             }
+        }
+        // The words that narrow a search (`artist:`, `song:`), for Tab, while the first word is being typed.
+        if let Some(first) = typed.strip_prefix("search ").map(str::trim_start).filter(|w| !w.is_empty() && !w.contains([' ', ':'])) {
+            let mut words: Vec<String> = chilpa_rank::WORDS.iter().filter(|w| w.starts_with(&first.to_lowercase())).map(|w| format!("search {w}:")).collect();
+            words.append(&mut choices);
+            choices = words;
         }
         line.choices = choices;
     }
@@ -143,8 +152,11 @@ impl App {
             lines.extend([
                 (":q :quit :q! :qa :qa! :wq :x, ZZ".to_string(), "Quit".to_string()),
                 (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
+                (":detach :headless".to_string(), chilpa_i18n::t("Leave the music playing in the background and give the terminal back")),
+                (":restart".to_string(), chilpa_i18n::t("Start the player in the background again with this program, at the same place")),
                 (":outputs".to_string(), chilpa_i18n::t("Choose the audio output")),
                 (":servers".to_string(), chilpa_i18n::t("Add, sync and remove music servers")),
+                (":play words".to_string(), chilpa_i18n::t("Play this kind of music without end: a genre, an artist, an album or a song, for example :play hip hop christmas")),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
                 (":lyrics [reject|source]".to_string(), "Show the words of the song; ask for other lyrics".to_string()),
                 (":blacklist".to_string(), chilpa_i18n::t("Open the blacklist: what Chilpa never shows or plays (B blocks an artist or a record, b the open one)")),
@@ -153,18 +165,22 @@ impl App {
                 (":open file, folder or link".to_string(), "Play files or a folder without adding them to the library, or open a music link".to_string()),
                 (":folders".to_string(), self.api.t("Open the folders of the library: look through them, add, read again, take out (T)")),
                 (":info".to_string(), self.api.t("Show everything about the track and its album; may ask MusicBrainz over the network")),
+                (":enter play | open".to_string(), self.api.t("Enter plays a playlist or a record from its first song, or opens it (the default)")),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
-                (":playlists".to_string(), "Open the list of playlists".to_string()),
+                (":playlists [words]".to_string(), self.api.t("Open the list of playlists, or only those with these words in the name")),
                 (":playlist new name".to_string(), "Make an empty playlist (c on the list of playlists)".to_string()),
-                (":swarm [number|again|on|off|similar on|save]".to_string(), self.api.t("Song Swarm: songs that fit the one under the cursor or the one playing, 25 or the number you give, each with the reason (R); another list, infinite play on or off, or save it as a playlist (:mix is the same)")),
+                (":swarm [words|number|again|on|off|similar on|save]".to_string(), self.api.t("Song Swarm: with words, one that plays without end from the song, album or artist they name; else songs that fit the one under the cursor or the one playing, 25 or the number you give, each with the reason (R); another list, infinite play on or off, or save it as a playlist (:mix is the same)")),
                 (":playlist add".to_string(), "Choose a playlist for the track or record under the cursor (P)".to_string()),
                 (":playlist play".to_string(), "Play the open playlist, or the one under the cursor".to_string()),
                 (":playlist delete".to_string(), "Delete the open playlist, or the one under the cursor, after one question (D)".to_string()),
                 (":infinite on | off".to_string(), self.api.t("Infinite play on or off; without a word it switches")),
                 (":mouse on | off".to_string(), "Read the mouse, or leave it to the terminal (to select text)".to_string()),
-                (":theme terminal | dark | light | high-contrast | none".to_string(), self.api.t("Choose the colors of the window")),
+                (":theme terminal | dark | light | high-contrast | red | none".to_string(), self.api.t("Choose the colors of the window")),
+                (":source icon | word | off".to_string(), self.api.t("Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing")),
                 (":start home | albums".to_string(), self.api.t("Choose the page the program opens on")),
+                (":discover on | off | again".to_string(), self.api.t("Show or hide Discover on the home page, or make another list")),
                 (":skipsilent on | off".to_string(), chilpa_i18n::t("Leave runs of silent filler tracks out of playback (off by default)")),
+                (":strictban on | off".to_string(), chilpa_i18n::t("A banned artist is never played, not as a guest either (on); off leaves it to Chilpa's blacklist alone")),
             ]);
             self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0, mark: None });
             return;
@@ -185,6 +201,22 @@ impl App {
         match word {
             "q" | "Q" | "quit" | "q!" | "qa" | "QA" | "qa!" | "qall" | "wq" | "wq!" | "wqa" | "x" | "xa" | "exit" if rest.is_empty() => {
                 self.quit = true;
+                self.quit_player = matches!(word, "qa" | "qa!" | "qall" | "wqa" | "xa");
+                Some(Ok(()))
+            }
+            "detach" | "headless" if rest.is_empty() => {
+                // The player has the music already: its window just goes.
+                if self.is_client() {
+                    self.quit = true;
+                    self.window_only = true;
+                } else {
+                    self.ban_leaving();
+                    self.detach = true;
+                }
+                Some(Ok(()))
+            }
+            "restart" if rest.is_empty() => {
+                self.restart_command();
                 Some(Ok(()))
             }
             "tabclose" | "tabc" if rest.is_empty() => {
@@ -197,7 +229,7 @@ impl App {
             }
             "infinite" => Some(match rest {
                 "" => {
-                    let on = !self.api.infinite();
+                    let on = !self.infinite_on();
                     self.infinite_play(on)
                 }
                 "on" => self.infinite_play(true),
@@ -237,8 +269,10 @@ impl App {
             "add" => Some(self.add_folder(rest)),
             "swarm" | "mix" => Some(self.mix_command(rest)),
             "theme" => Some(self.set_theme(rest)),
+            "source" => Some(self.set_source(rest)),
             "playlist" | "playlists" => self.playlist_command(typed),
             "open" => Some(self.open_typed(rest)),
+            "play" if !rest.is_empty() => Some(self.play_command(rest)),
             "keyline" => match rest {
                 "on" | "off" => {
                     self.config.keyline = rest == "on";
@@ -247,6 +281,7 @@ impl App {
                 _ => Some(Err("keyline on or keyline off".into())),
             },
             "mouse" => Some(self.mouse_command(rest)),
+            "enter" => Some(self.enter_command(rest)),
             "start" => match chilpa_home::Start::parse(rest) {
                 Some(start) => {
                     self.config.start = start;
@@ -259,7 +294,9 @@ impl App {
                 }
                 None => Some(Err(self.api.t("start home or start albums"))),
             },
+            "discover" => Some(self.discover_command(rest)),
             "skipsilent" => Some(self.skip_command(rest)),
+            "strictban" => Some(self.strict_command(rest)),
             _ => None,
         }
     }
