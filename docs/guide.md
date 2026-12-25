@@ -18,11 +18,12 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 10. [Music servers](#music-servers)
 11. [Keys](#keys)
 12. [The command line](#the-command-line)
-13. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
-14. [Problems](#problems)
-15. [Back up](#back-up)
-16. [Remove everything](#remove-everything)
-17. [With a screen reader](#with-a-screen-reader)
+13. [Music in the background](#music-in-the-background)
+14. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
+15. [Problems](#problems)
+16. [Back up](#back-up)
+17. [Remove everything](#remove-everything)
+18. [With a screen reader](#with-a-screen-reader)
 
 ## Do I need Chilpa installed?
 
@@ -266,7 +267,16 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:theme high-contrast` | the colours of the window |
 | `:start albums` | open the program on the albums, or `home` |
 | `:skipsilent on` | leave runs of silent filler tracks (`[silence]`, under ten seconds) out of playback; they are one folded line on a record's page that Enter opens; it applies only when a track is started on a record's page, not when a whole record is played |
+| `:detach` (or `:headless`) | leave the music playing in the background and give the shell its prompt back; see [Music in the background](#music-in-the-background) |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
+
+## Music in the background
+
+Type `:detach` (or `:headless`) and the window closes, the shell gets its prompt back and the music goes on without a gap: the process that plays is the same one, only its window goes. Start `chiltuipa` again and it finds the player and shows a window of it, with the queue, the place in the song and the volume as they are; no option is needed. In such a window `:q` closes the window and the music goes on, `:qa` also ends the music, and `chiltuipa player --stop` ends it from any shell. The queue and the place are saved when the player ends.
+
+`chiltuipa --keep-playing` (or `background_player = on` in the configuration) starts every window that way from the beginning, so that closing a terminal does not stop the music. If `:detach` cannot make the player (for example the private runtime folder is missing) the window says why and stays open.
+
+The player lives in the runtime folder of your login. When you log out without lingering enabled, the system removes that folder and the player with it; use `loginctl enable-linger` if the music is to outlive the login. Leaving the music in the background works on Linux only; elsewhere `:detach` says so and `--keep-playing` is the way.
 
 ## Covers in your terminal, tmux and ssh
 
