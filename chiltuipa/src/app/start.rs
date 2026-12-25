@@ -140,9 +140,10 @@ impl App {
         self.api.listen_command("play", "", "");
     }
 
-    /// Chilpa adds no songs of its own choice to the queue any more. There is no way here to turn that on.
-    pub(super) fn automix_off(&mut self) {
-        self.api.set_automix(false);
+    /// Chilpa's infinite play: more songs like the last one come in when the queue runs out. Chilpa chooses
+    /// them, keeps the switch in its settings and leaves out what its blacklist hides.
+    pub(super) fn set_infinite(&mut self, on: bool) {
+        self.api.set_infinite(on);
     }
 
     /// Pauses, or goes on with what was paused or left at the last end of the program.

@@ -131,7 +131,6 @@ impl App {
         changed |= self.follow_marks();
         changed |= self.home_tick();
         changed |= self.mix_tick();
-        changed |= self.mix_on_tick();
         changed |= self.hunt_tick();
         changed |= self.reach_tick();
         changed |= self.lyrics_tick();

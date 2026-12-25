@@ -14,7 +14,7 @@ const FORBIDDEN: &[&str] = &[
     "listen_paths_action", "listen_play", "listen_replace", "listen_row_action", "listen_split", "listen_undo", "list_play", "move_queued", "next_track", "open_media", "open_source_playlist",
     "play_album", "play_cd", "play_file", "play_folder", "play_from", "play_genre", "play_hit", "play_later", "play_later_here", "play_list",
     "play_list_or_offer", "play_next", "play_next_here", "play_playlist_file", "play_saved_playlist", "play_smart_list", "play_tracks", "play_url",
-    "previous_track", "remove_from_queue", "set_automix", "set_paused", "slop_lists_command", "slop_lists_play", "sources_command", "tags_play",
+    "previous_track", "remove_from_queue", "set_automix", "set_infinite", "set_paused", "slop_lists_command", "slop_lists_play", "sources_command", "tags_play",
 ];
 /// On the facade itself also what a later Chilpa may add under these beginnings.
 const BEGINNINGS: &[&str] = &["play_", "enqueue", "queue_and_", "resume_play"];

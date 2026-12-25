@@ -358,14 +358,13 @@ part_d() {
     key X; seen "D3 X makes another one" "Another list from the same song" 10
     key W; seen "D4 W proposes a name" "Like Harbor" 10
     key Enter; seen "D4 and saves the list" "tracks to Like Harbor" 10
-    key Home j Enter; sleep 1; typeline ":swarm on"; seen "D5 without end, said in a line" "goes on without end" 10
-    # More are on the queue page than the list has.
-    key q; sleep 1; i=$(screen | grep -cE "Harbor [1-8]|Anvil [1-8]")
-    [ "$i" -gt 4 ]; check "D5 more songs wait than the list has" $? "$(screen | head -20)"
-    key q; typeline ":swarm off"; seen "D5 and off again" "no more songs are added" 10
+    typeline ":swarm on"; seen "D5 infinite play is switched on" "Infinite play is on: Chilpa adds songs" 10
     key C-q; seen "D5 quit leaves with exit code 0" "left with 0" 10
     COLS=110 start_app "$D"; seen "D5 started again" "Blue 1" 20
     typeline ":playlists"; seen "D5 the playlist is still there" "Like Harbor" 10
+    # The switch is kept: the key turns it off now, and not on.
+    key Escape; key "/"; typeline "Harbor 3"; sleep 1; key R; seen "D5 the page again" "Songs that fit Harbor 3" 20
+    key E; seen "D5 infinite play was still on, E switches it off" "Infinite play is off" 10
     key C-q; seen "D5 quit leaves with exit code 0 again" "left with 0" 10
     terminal_clean "D5 the terminal is clean after quitting"
 }
