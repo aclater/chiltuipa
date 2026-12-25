@@ -109,6 +109,11 @@ impl App {
                 let items = self.playlist_list_items();
                 self.fill(visit, Rows::Mixed(items));
             }
+            // One of the lists of the week: Chilpa makes it (the same until Monday); a song plays it as the queue.
+            Screen::SmartPlaylist if at.id < 0 => {
+                let id = at.id;
+                self.ask(visit, move |reader| Rows::Mixed(reader.smart_list_page(id).1.into_iter().map(|row| Item::Track { row, key: String::new() }).collect()));
+            }
             Screen::Playlist => {
                 let rows = self.playlist_track_items(at.id);
                 self.fill(visit, rows);

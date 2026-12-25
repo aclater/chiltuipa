@@ -387,7 +387,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                     if track.path == playing { right = format!("{playing_word}  {right}"); }
                 }
             }
-            Item::Playlist { name, detail, .. } => {
+            Item::Playlist { name, detail, .. } | Item::Weekly { name, detail, .. } => {
                 left = name;
                 right = detail;
             }

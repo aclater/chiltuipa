@@ -200,7 +200,7 @@ impl App {
         if self.worker.is_none() {
             self.worker = self.api.query_worker();
         }
-        let taste: Vec<i64> = self.api.recently_played_albums(TASTE).into_iter().map(|a| a.id).collect();
+        let taste: Vec<i64> = self.played_albums(TASTE);
         let (tell, job) = channel();
         let sent = self.worker.as_ref().is_some_and(|worker| {
             worker.submit_checked(move |reader| {
@@ -214,9 +214,14 @@ impl App {
         }
     }
 
+    /// The ids of the records played last, newest first (Chilpa's own order "last played", records never played left out).
+    fn played_albums(&mut self, limit: usize) -> Vec<i64> {
+        self.api.albums_sorted(chilpa_api::AlbumSort::LastPlayed, limit, 0).into_iter().filter(|a| a.play_count > 0).map(|a| a.id).collect()
+    }
+
     /// The records played lately, as many as the Recently played shelf can show and more.
     fn played_lately(&mut self) -> std::collections::HashSet<i64> {
-        self.api.recently_played_albums(LATELY).into_iter().map(|a| a.id).collect()
+        self.played_albums(LATELY).into_iter().collect()
     }
 
     /// The list of today from the cache file; false when there is none.

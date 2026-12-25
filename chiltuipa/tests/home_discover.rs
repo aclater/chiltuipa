@@ -65,7 +65,7 @@ fn play(app: &mut App, title: &str) -> i64 {
     let id = app.api.albums(1000, 0).into_iter().find(|a| a.title == title).expect("a record").id;
     assert!(!app.api.play_album(id, "file:capture", false).is_empty(), "nothing to play");
     let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while !app.api.recently_played_albums(100).iter().any(|a| a.id == id) {
+    while !app.api.albums_sorted(chilpa_api::AlbumSort::LastPlayed, 100, 0).iter().any(|a| a.id == id && a.play_count > 0) {
         app.tick();
         assert!(std::time::Instant::now() < until, "the play of {title} was never counted");
         std::thread::sleep(std::time::Duration::from_millis(20));

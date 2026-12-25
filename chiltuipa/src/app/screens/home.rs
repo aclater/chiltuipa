@@ -90,8 +90,14 @@ impl App {
             let (kind, limit) = match section.request(ROWS) {
                 Request::Albums { kind, limit } => (kind, limit),
                 Request::Tracks { limit } => (section.spec.source, limit),
-                Request::Playlists { .. } => ("", 0),
+                Request::Playlists { .. } | Request::Weekly => ("", 0),
             };
+            if matches!(section.request(ROWS), Request::Weekly) {
+                // Chilpa's lists of the week are made by its query thread, so they come with a tick.
+                shelves.push(None);
+                self.weekly_ask(round, at);
+                continue;
+            }
             if matches!(section.request(ROWS), Request::Playlists { .. }) {
                 // The facade answers at once from its own list; there is no second answer to wait for.
                 let limit = section.limit(ROWS);
@@ -138,6 +144,7 @@ impl App {
             "library.recentlyPlayed" => self.api.t("Recently played albums in the library"),
             "library.recentlyAdded" => self.api.t("Recently added albums"),
             "library.mostPlayed" => self.api.t("Most played tracks"),
+            "library.weekly" => self.api.t("Playlists of the week"),
             "library.recentPlaylists" => self.api.t("Recently played playlists"),
             _ => String::new(),
         }
@@ -146,6 +153,32 @@ impl App {
     /// True when every section is turned off, so an empty page is the choice and not an empty library.
     pub fn home_all_off(&self) -> bool {
         self.home.sections.is_empty() && !self.config.home_discover
+    }
+
+    /// The lists of the week, asked of Chilpa on its query thread; the answer is a shelf with a tick.
+    fn weekly_ask(&mut self, round: u64, at: usize) {
+        if self.worker.is_none() {
+            self.worker = self.api.query_worker();
+        }
+        let tell = self.home.tell.clone();
+        let sent = self.worker.as_ref().is_some_and(|worker| {
+            worker.submit_checked(move |reader| {
+                if let Ok(reader) = reader {
+                    let _ = tell.send((round, at, HomeRows::Json(reader.weekly_lists())));
+                }
+            })
+        });
+        if !sent {
+            self.worker = None;
+        }
+    }
+
+    /// The tiles of the shelf of the week: name, how many songs, the first cover.
+    fn weekly_tiles(&mut self, text: &str) -> Vec<Item> {
+        chilpa_home::weekly(text).into_iter().map(|card| {
+            let detail = self.api.tf("{} song", "{} songs", card.count as i64, &[&card.count.to_string()]);
+            Item::Weekly { id: card.id, name: card.name, detail, cover: card.artwork_path }
+        }).collect()
     }
 
     /// The playlists of a shelf as the list of playlists draws them (the count under the name).
@@ -171,7 +204,7 @@ impl App {
             match shelf {
                 Some(HomeRows::Json(text)) => {
                     let title = self.title(section);
-                    let found = self.playlist_tiles(text);
+                    let found = if section.spec.kind == chilpa_home::Kind::Weekly { self.weekly_tiles(text) } else { self.playlist_tiles(text) };
                     if !found.is_empty() {
                         rows.push(Item::Heading(title));
                         rows.extend(found);

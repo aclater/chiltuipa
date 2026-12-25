@@ -88,6 +88,33 @@ pub fn playlists(text: &str) -> Vec<PlaylistCard> {
     }).collect()
 }
 
+/// One of the four lists of the week as the home page shows it (`Reader::weekly_lists`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WeeklyCard {
+    /// Chilpa's own id, below zero.
+    pub id: i64,
+    pub name: String,
+    pub count: usize,
+    /// The first cover of the list, empty if none.
+    pub artwork_path: String,
+}
+
+/// The lists of the week from the text `Reader::weekly_lists` gives: a row without a name or with an id of zero
+/// or above is left out, the order of the text is kept.
+pub fn weekly(text: &str) -> Vec<WeeklyCard> {
+    let Ok(Value::Array(rows)) = serde_json::from_str::<Value>(text) else { return Vec::new() };
+    rows.iter().filter_map(|row| {
+        let id = row.get("id")?.as_i64().filter(|id| *id < 0)?;
+        let name = row.get("name")?.as_str().filter(|n| !n.is_empty())?.to_string();
+        Some(WeeklyCard {
+            id,
+            name,
+            count: row.get("count").and_then(Value::as_u64).map_or(0, |n| usize::try_from(n).unwrap_or(0)),
+            artwork_path: row.get("covers").and_then(Value::as_array).and_then(|c| c.first()).and_then(Value::as_str).unwrap_or("").to_string(),
+        })
+    }).collect()
+}
+
 /// One section of the page with its rows (what one shelf shows).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SectionRows {
@@ -148,6 +175,7 @@ mod tests {
                 Request::Albums { kind: "recentlyAdded", .. } => Some(Rows::Albums(vec![album(1), album(2)])),
                 Request::Albums { kind: "recentlyPlayed", .. } => Some(Rows::Albums(Vec::new())),
                 Request::Playlists { all_sources: true, .. } => None,
+                Request::Weekly => None,
                 Request::Playlists { .. } => Some(Rows::Playlists(vec![PlaylistCard { id: "1".into(), name: "P".into(), ..PlaylistCard::default() }])),
                 _ => Some(Rows::Albums(vec![album(9)])),
             }
@@ -163,5 +191,14 @@ mod tests {
     fn nothing_at_all_is_an_empty_page() {
         assert!(compose(&order(&[]), 12, |_| None).is_empty());
         assert!(compose(&[], 12, |_| unreachable!()).is_empty());
+    }
+
+    #[test]
+    fn the_lists_of_the_week_are_read_as_chilpa_writes_them() {
+        let text = r#"[{"id":-1,"name":"Never played","count":12,"covers":["/a.jpg","/b.jpg"]},{"id":-2,"name":"","count":3,"covers":[]},{"id":4,"name":"x","count":1,"covers":[]},{"id":-3,"name":"Most played","count":5,"covers":[]}]"#;
+        let cards = weekly(text);
+        assert_eq!(cards.iter().map(|c| (c.id, c.name.as_str(), c.count, c.artwork_path.as_str())).collect::<Vec<_>>(),
+            [(-1, "Never played", 12, "/a.jpg"), (-3, "Most played", 5, "")]);
+        assert!(weekly("nonsense").is_empty() && weekly("{}").is_empty());
     }
 }

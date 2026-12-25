@@ -38,6 +38,8 @@ pub enum Item {
     Artist(Artist),
     /// One of the listener's playlists, on the list of playlists.
     Playlist { id: i64, name: String, detail: String },
+    /// One of the four lists of the week (Chilpa's own, below zero as its ids go), with the first of its covers.
+    Weekly { id: i64, name: String, detail: String, cover: String },
     Track { row: TrackRow, key: String },
     /// A song of a mix, and why it is there (already in the listener's words and cleaned).
     Pick { row: TrackRow, why: String },

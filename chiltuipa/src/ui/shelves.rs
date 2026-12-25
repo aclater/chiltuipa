@@ -59,6 +59,7 @@ fn words(item: &Item) -> (String, String, String) {
         Item::Track { row, .. } | Item::Pick { row, .. } => (row.artwork_path.clone(), row.title.clone(), row.artist.clone()),
         Item::Artist(artist) => (artist.artwork_path.clone(), artist.name.clone(), String::new()),
         Item::Playlist { name, detail, .. } => (String::new(), name.clone(), detail.clone()),
+        Item::Weekly { name, detail, cover, .. } => (cover.clone(), name.clone(), detail.clone()),
         Item::Heading(name) => (String::new(), name.clone(), String::new()),
         Item::Source { title, detail, .. } | Item::Hit { title, detail, .. } => (String::new(), title.clone(), detail.clone()),
         Item::Silent(_) | Item::Edition { .. } => (String::new(), String::new(), String::new()),
