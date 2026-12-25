@@ -427,7 +427,7 @@ pub fn untidy_covers(root: &Path) {
             "Huge" => std::fs::File::create(place.join("cover.jpg")).unwrap().set_len(42 << 20).unwrap(),
             "Locked" => {
                 png(&place.join("cover.png"), 64, 64);
-                std::fs::set_permissions(place.join("cover.png"), std::fs::Permissions::from_mode(0)).unwrap();
+                std::fs::set_permissions(place.join("cover.png"), std::fs::Permissions::from_mode(0o0)).unwrap();
             }
             _ => {}
         }

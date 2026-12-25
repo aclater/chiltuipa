@@ -144,7 +144,8 @@ fn a_held_letter_is_a_repeat_like_its_arrow_and_enters_nothing() {
             key_as(&mut app, key, KeyEventKind::Repeat);
             let after = settle(&mut app, 100, 30);
             assert_eq!(before, after, "a held {key:?} moved on the folders page");
-            by.push(after);
+            // Not the player's line: which output it plays to fills in by itself a moment after the start.
+            by.push(after.lines().filter(|l| !l.contains("volume ")).collect::<Vec<_>>().join("\n"));
         }
         assert_eq!(by[0], by[1]);
     }
@@ -163,7 +164,9 @@ fn in_a_question_that_wants_y_or_n_the_letters_do_not_answer_or_move() {
         if let Some(key) = key {
             press(&mut app, key);
         }
-        settle(&mut app, 100, 30)
+        // The line of the player (which output it plays to) fills in by itself a moment after the start.
+        let screen = settle(&mut app, 100, 30);
+        screen.lines().filter(|l| !l.contains("volume ")).collect::<Vec<_>>().join("\n")
     };
     let waiting = asked(None);
     for (letter, arrow) in [('h', KeyCode::Left), ('j', KeyCode::Down), ('k', KeyCode::Up), ('l', KeyCode::Right)] {

@@ -595,7 +595,9 @@ fn the_real_page_sends_four_pictures_once_and_a_step_costs_little() {
         assert!(Instant::now() < end, "the four pictures were not sent: {}", sent(&all));
         std::thread::sleep(Duration::from_millis(30));
     }
-    for _ in 0..3 { all += &frame(&mut app, &mut term, &wire); }
+    // Let what fills in by itself (the line of the player, the cover of the bar) come first, so that the steps below
+    // measure the steps and not the late arrivals under a loaded machine.
+    for _ in 0..10 { all += &frame(&mut app, &mut term, &wire); std::thread::sleep(Duration::from_millis(30)); }
     assert_eq!(sent(&all), 4, "the house, the radio, the png and the svg are sent once each, the broken icon not at all: {}", sent(&all));
     let step = |app: &mut chiltuipa::app::App, term: &mut Screen| -> (usize, usize) {
         let mut total = (0, 0);
