@@ -13,7 +13,7 @@ pub struct Config {
     pub mouse: bool,
     /// How soon a second click on one row is a double click, in milliseconds.
     pub double_click: u64,
-    /// The colors: terminal (the default), dark, light, high-contrast or none.
+    /// The colors: terminal (the default), dark, light, high-contrast, red or none.
     pub theme: Theme,
     /// The page that opens first: the home page, or the albums.
     pub start: Start,

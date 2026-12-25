@@ -44,6 +44,16 @@ impl App {
         self.signs.know(sources, can);
     }
 
+    /// The origin as its server knows it: one server, one name and sign on every page.
+    pub(crate) fn server_origin(&mut self, from: Origin) -> Origin {
+        if matches!(from, Origin::Library) { return from; }
+        if self.signs.servers.as_ref().is_none_or(|(at, _)| at.elapsed() > FRESH) {
+            let list = self.api.servers().into_iter().map(|s| crate::source_sign::Srv { id: s.id, provider: s.provider, name: s.name, icon: s.icon, product: s.product }).collect();
+            self.signs.servers = Some((std::time::Instant::now(), list));
+        }
+        crate::source_sign::canonical(self.signs.servers.as_ref().map_or(&[], |(_, l)| l), from)
+    }
+
     /// Where a record comes from: the listener's files if any copy is one, otherwise the server or service.
     pub(crate) fn album_from(&mut self, id: i64) -> Origin {
         if id == 0 { return Origin::Library; }
@@ -55,6 +65,7 @@ impl App {
             Some(first) if !sources.iter().any(|s| s.local) && !first.label.is_empty() => Origin::Named { name: first.label.clone(), id: first.key.clone(), icon: first.icon.clone() },
             _ => Origin::Library,
         };
+        let from = self.server_origin(from);
         if self.album_froms.len() > 2000 { self.album_froms.clear(); }
         self.album_froms.insert(id, (from.clone(), std::time::Instant::now()));
         from
@@ -75,6 +86,7 @@ impl App {
             };
             Origin::Named { name, id, icon }
         };
+        let from = self.server_origin(from);
         self.playing_from = Some((self.now.path.clone(), from.clone()));
         from
     }
