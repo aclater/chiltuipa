@@ -107,7 +107,7 @@ impl App {
     /// around it as the queue.
     /// `opens`: Right and `l`. A playlist (own, smart, of a server, a plugin or a service, the week's) plays on
     /// Enter, from its first song, and opens on Right.
-    fn open_row(&mut self, opens: bool) {
+    pub(super) fn open_row(&mut self, opens: bool) {
         let cursor = self.page().cursor;
         let Some(item) = self.item(cursor) else { return };
         if self.hold_row(&item) {
@@ -224,7 +224,7 @@ impl App {
         let (row, key) = match self.item(cursor) {
             Some(Item::Track { row, key }) => (row, key),
             Some(Item::Pick { row, .. }) => (row, String::new()),
-            _ => return,
+            other => return self.open_row_menu(other),
         };
         let entries = if key.is_empty() {
             chilpa_api::track_menu(chilpa_api::TrackMenuContext {
@@ -246,7 +246,7 @@ impl App {
         let mut entries = entries;
         entries.push(("info".to_string(), self.api.t("Information")));
         if !entries.is_empty() {
-            self.menu = Some(Menu { entries, cursor: 0, key, row });
+            self.menu = Some(Menu { entries, cursor: 0, key, row: Some(row), item: None });
         }
     }
 
@@ -262,10 +262,15 @@ impl App {
             "last" => menu.cursor = last,
             "play" => {
                 let Some(menu) = self.menu.take() else { return };
+                if let Some(item) = &menu.item {
+                    let act = menu.entries[menu.cursor].0.clone();
+                    return self.row_menu_do(item, &act);
+                }
                 let (act, _) = &menu.entries[menu.cursor];
-                let song = std::slice::from_ref(&menu.row);
+                let Some(row) = &menu.row else { return };
+                let song = std::slice::from_ref(row);
                 // What the facade names the row by: its key in a queue, else its file.
-                let path = if menu.key.is_empty() { &menu.row.path } else { &menu.key };
+                let path = if menu.key.is_empty() { &row.path } else { &menu.key };
                 match act.as_str() {
                     "play" if self.queue.is_some() => { self.queue_act(path, "play", ""); }
                     "play" => { self.start_song(song, 0); }
@@ -273,8 +278,8 @@ impl App {
                     "next" => { self.add_songs(song, Place::Next); }
                     "later" => { self.add_songs(song, Place::Later); }
                     "info" => self.open_info(Some(path.clone())),
-                    "album" => self.go(route(Screen::Album, menu.row.album_id, "")),
-                    "artist" => self.go(route(Screen::Artist, 0, &menu.row.artist)),
+                    "album" => self.go(route(Screen::Album, row.album_id, "")),
+                    "artist" => self.go(route(Screen::Artist, 0, &row.artist)),
                     "pick" => self.pick_playlist(),
                     act => {
                         self.queue_act(path, act.trim_start_matches("listen:"), "");

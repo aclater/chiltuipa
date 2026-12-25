@@ -238,6 +238,11 @@ impl App {
     /// Puts it at the end of the queue.
     pub(super) fn queue_smart(&mut self) -> Result<(), String> {
         let Some((id, name)) = self.selected_smart() else { return Err(self.no_smart()) };
+        self.queue_smart_of(id, name)
+    }
+
+    /// Puts the smart playlist `id` (or a list of the week) at the end of the queue.
+    pub(super) fn queue_smart_of(&mut self, id: i64, name: String) -> Result<(), String> {
         let paths: Vec<String> = self.smart_songs(id).into_iter().map(|row| row.path).collect();
         if paths.is_empty() {
             return Err(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&name]));

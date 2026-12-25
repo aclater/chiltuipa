@@ -273,6 +273,20 @@ Chilpa keeps a list of artists, records and genres it never shows or plays, the 
 
 ## The command line
 
+### The menu of a row (`o`)
+
+`o` opens the menu of the row under the cursor, on every list that shows it: the search, the lists of records and artists, the artist page, the shelves of the home page, the playlists. The key line says "o menu" on a row that has one, and `o` on a row that has none says so on the line at the bottom.
+
+| Row | Entries |
+|---|---|
+| song | Play now, Add to queue, Play next, Play later, Add to playlist, Go to album, Go to artist, Information |
+| record | Open, Play now, Play next, Play later, Add to queue, Add to playlist, Go to artist, Block this album (Unblock album when it is blocked) |
+| artist | Open, Play now (all songs), Song Swarm, Block |
+| playlist | Open, Play now, Add to queue, Delete (a playlist of your own; asks first); a smart playlist the same; a list of the week without Delete |
+| result of a service | what Chilpa offers for it: Play now, Play next, Play later, Add to queue, Open, and Add to favorites when the service has favorites |
+
+Each entry does what the key of the same name does, through the same checks: a banned or blocked song is left out and the line says so, a music server is asked first, and with a player in the background the songs go to the player. Not every list has every entry: what cannot work on a row is not in its menu.
+
 Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one. These ran without an error in my test:
 
 | Command | What it does |

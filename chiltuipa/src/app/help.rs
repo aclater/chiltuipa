@@ -17,6 +17,23 @@ impl App {
     /// The keys that matter on this page, for the line at the bottom. The
     /// way to leave is on every one.
     pub fn hints(&mut self) -> String {
+        let said = self.hints_of_page();
+        self.with_menu_hint(said)
+    }
+
+    /// "o menu" before "? keys" when the row under the cursor has a menu and nothing lies over the page.
+    fn with_menu_hint(&mut self, said: String) -> String {
+        let over = self.menu.is_some() || self.sheet.is_some() || self.picker.is_some() || self.confirm.is_some() || self.command.is_some() || self.finding
+            || self.outputs.is_some() || self.settings.is_some() || self.plugins.is_some() || self.servers_page.is_some() || self.folders.is_some() || self.blocklist.is_some();
+        if over || !said.contains(" · ? keys") || !self.row_has_menu() {
+            return said;
+        }
+        let key = Some(self.api.shortcut_shown("list.menu")).filter(|k| !k.is_empty()).map(|k| if k.chars().count() == 1 { k.to_lowercase() } else { k }).unwrap_or_else(|| "o".into());
+        let word = self.api.tf("{} menu", "{} menu", 1, &[&key]);
+        said.replacen(" · ? keys", &format!(" · {word} · ? keys"), 1)
+    }
+
+    fn hints_of_page(&mut self) -> String {
         let quit = format!("quit {} or :q", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
         if self.outputs.is_some() && self.sheet.is_none() {
             let quit = format!("quit {}", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
@@ -103,6 +120,8 @@ impl App {
             ("d, Delete".into(), self.api.t("Remove from queue")),
             ("t".into(), self.api.t("Play next")),
             ("u".into(), self.api.t("Undo the last change of the queue")),
+            (String::new(), self.api.t("Menu of a row")),
+            ("o".into(), self.api.t("Open the menu of the row under the cursor: a song, a record, an artist, a playlist or a result of a service")),
             (String::new(), self.api.t("Playlists")),
             ("P".into(), self.api.t("Add to playlist")),
             ("c".into(), self.api.t("Make a playlist")),

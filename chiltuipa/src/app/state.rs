@@ -110,7 +110,9 @@ pub struct Menu {
     pub cursor: usize,
     /// The row's key in a queue; empty on every other list.
     pub(super) key: String,
-    pub(super) row: TrackRow,
+    pub(super) row: Option<TrackRow>,
+    /// The row the menu is of when it is no song: a record, an artist, a playlist, a result of a service.
+    pub(super) item: Option<Item>,
 }
 
 /// A text over the page: the keys, or the help of the command line.

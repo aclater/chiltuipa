@@ -39,6 +39,7 @@ mod queue_edit;
 mod playlists;
 mod playback;
 mod remote;
+mod row_menu;
 mod rating;
 mod servers;
 mod screens;
