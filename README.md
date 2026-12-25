@@ -33,13 +33,22 @@ Fedora 44 and 45 (x86_64 only) use the COPR repository, which has every release,
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
 
-Any other x86_64 Linux (Debian, Ubuntu, Mint, RHEL, AlmaLinux, Rocky, openSUSE, Arch): the AppImage, one file of about 28 MB that needs no installation. Download `chiltuipa-0.4.0-x86_64.AppImage` and `SHA256SUMS` from the [latest release](https://github.com/chiltuipa/chiltuipa/releases/latest), then:
+Every other system has a package of its own, made for it, from the [latest release](https://github.com/chiltuipa/chiltuipa/releases/latest) (download the file and `SHA256SUMS`, then `sha256sum --ignore-missing -c SHA256SUMS`):
 
-    sha256sum --ignore-missing -c SHA256SUMS
-    chmod +x chiltuipa-0.4.0-x86_64.AppImage
-    ./chiltuipa-0.4.0-x86_64.AppImage
+| System | File | Install |
+| --- | --- | --- |
+| Debian 12, 13, Ubuntu 24.04, Linux Mint 22 | `chiltuipa_VERSION-1_amd64.deb` | `sudo apt install ./FILE` |
+| Ubuntu 22.04, Linux Mint 21 | `chiltuipa_VERSION-1_ubuntu22.04_amd64.deb` | `sudo apt install ./FILE` |
+| RHEL, AlmaLinux, Rocky 10 | `chiltuipa-VERSION-1.generic.x86_64.rpm` | `sudo dnf install ./FILE` |
+| RHEL, AlmaLinux, Rocky 9 | `chiltuipa-VERSION-1.rhel9.x86_64.rpm` | `sudo dnf install ./FILE` |
+| openSUSE Leap, Tumbleweed | `chiltuipa-VERSION-1.generic.x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./FILE` |
+| Arch Linux, Manjaro | `chiltuipa-bin-VERSION-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./FILE` |
 
-The deb, rpm, Flatpak and archive are on the same page and in [docs/install.md](docs/install.md); how each is built and what it needs is below and in [releasing](docs/releasing.md#the-oldest-system). All are x86_64 only.
+The two packages for Ubuntu 22.04 and RHEL 9 bring a SQLite (and, on Ubuntu 22.04, a PipeWire client library) of their own, because the system's is too old; they sit in `/usr/lib/chiltuipa`, are used by chiltuipa only, and replace nothing of the system. They get security fixes with our releases, not with the system's updates. Which systems were tried, and which only share a base, is in [docs/install.md](docs/install.md).
+
+If nothing above fits: an AppImage, a Flatpak file and a plain archive are on the release page and the install page, at the very end ("If nothing above fits").
+
+The archive and the other files are on the same page and in [docs/install.md](docs/install.md); how each is built and what it needs is below and in [releasing](docs/releasing.md#the-oldest-system). All are x86_64 only.
 
 If you have an earlier version, the update replaces it: `sudo dnf update` or the same `install` command. **Read "[Update](docs/guide.md#update)" in the guide first if you also use the desktop Chilpa:** 0.3.0 works on Chilpa 0.1.6's library (version 72), which raises your library once, with a copy kept; update Chilpa and chiltuipa together.
 

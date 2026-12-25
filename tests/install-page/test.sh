@@ -50,7 +50,7 @@ jq '.tag_name = "v0.3.0<script>alert(1)</script>"' "$here/release-full.json" > "
 jq '.published_at = "2026-12-25\"><img src=x onerror=alert(1)>"' "$here/release-full.json" > "$tmp/h2.json"
 "$repo/site/install/build.sh" "$tmp/h2.json" "$tmp/h2" >/dev/null 2>&1; rc=$?
 [ $rc = 2 ] && [ ! -e "$tmp/h2/index.html" ] && ok "hostile date: refused, no page" || bad "hostile date: status $rc"
-jq '(.assets[] | select(.name | endswith(".deb")) | .name) = "chiltuipa_1;rm -rf ~_amd64.deb"' "$here/release-full.json" > "$tmp/h3.json"
+jq '(.assets[] | select(.name | endswith(".AppImage")) | .name) = "chiltuipa-1;rm -rf ~-x86_64.AppImage"' "$here/release-full.json" > "$tmp/h3.json"
 "$repo/site/install/build.sh" "$tmp/h3.json" "$tmp/h3" >/dev/null 2>&1; rc=$?
 [ $rc = 3 ] && ! grep -q 'rm -rf' "$tmp/h3/index.html" && grep -q 'refused' "$tmp/h3/MISSING" && ok "hostile file name: refused, counts as missing, not in the page" || bad "hostile file name: status $rc"
 jq '(.assets[] | select(.name | endswith(".deb")) | .browser_download_url) = "https://evil.example/x.deb"' "$here/release-full.json" > "$tmp/h4.json"

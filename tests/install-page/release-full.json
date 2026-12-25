@@ -221,6 +221,30 @@
       "size": 31457280,
       "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
       "browser_download_url": "https://github.com/chiltuipa/chiltuipa/releases/download/v0.3.0/chiltuipa-0.3.0-x86_64.AppImage"
+    },
+    {
+      "name": "chiltuipa-0.3.0-1.generic.x86_64.rpm",
+      "size": 15200000,
+      "digest": "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "browser_download_url": "https://github.com/chiltuipa/chiltuipa/releases/download/v0.3.0/chiltuipa-0.3.0-1.generic.x86_64.rpm"
+    },
+    {
+      "name": "chiltuipa-0.3.0-1.rhel9.x86_64.rpm",
+      "size": 16100000,
+      "digest": "sha256:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "browser_download_url": "https://github.com/chiltuipa/chiltuipa/releases/download/v0.3.0/chiltuipa-0.3.0-1.rhel9.x86_64.rpm"
+    },
+    {
+      "name": "chiltuipa_0.3.0-1_ubuntu22.04_amd64.deb",
+      "size": 19000000,
+      "digest": "sha256:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "browser_download_url": "https://github.com/chiltuipa/chiltuipa/releases/download/v0.3.0/chiltuipa_0.3.0-1_ubuntu22.04_amd64.deb"
+    },
+    {
+      "name": "chiltuipa-bin-0.3.0-1-x86_64.pkg.tar.zst",
+      "size": 15000000,
+      "digest": "sha256:d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "browser_download_url": "https://github.com/chiltuipa/chiltuipa/releases/download/v0.3.0/chiltuipa-bin-0.3.0-1-x86_64.pkg.tar.zst"
     }
   ],
   "tarball_url": "https://api.github.com/repos/chiltuipa/chiltuipa/tarball/v0.3.0",

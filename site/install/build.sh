@@ -73,63 +73,63 @@ $(cat "$here/style.css")
 <p>Pick your system. Each block has the lines to copy. They download the file, check its checksum, and install it with your system's own tool. Nothing is piped into a shell.</p>
 HTML
 
+# Each system gets its own, native package first. AppImage, Flatpak and the archive are in one closed block at the end.
+# one file: native KEY REGEX LINES-AFTER-DOWNLOAD (the file name is a_name; %s in LINES is replaced by it)
+native() { # key regex install-command-format
+    if asset "$1" "$2"; then { download; printf "$3\n" "$a_name"; } | code; fileinfo; else gone "$1"; fi
+}
+
 block fedora "Fedora"
-printf '<p>Fedora 44 and 45. The COPR repository follows every release, so <code>sudo dnf update</code> keeps chiltuipa current.</p>\n'
+printf '<p>Tried on Fedora 44 and 45. The COPR repository follows every release, so <code>sudo dnf update</code> keeps chiltuipa current.</p>\n'
 printf 'sudo dnf copr enable %s\nsudo dnf install chiltuipa\n' "$COPR" | code
 endblock
 
 block debian "Debian, Ubuntu, Linux Mint"
-printf '<p>Tried on Debian 12, Debian 13 and Ubuntu 24.04. Linux Mint 22 is built on Ubuntu 24.04 and should work the same; it was not tried on Mint itself. Ubuntu 22.04 and Linux Mint 21: use the AppImage below, their PipeWire and SQLite are too old for the deb (apt says so and installs nothing).</p>\n'
-if asset deb '^chiltuipa_.*_amd64\.deb$'; then
-    { download; printf 'sudo apt install ./%s\n' "$a_name"; } | code; fileinfo
-else gone "deb"; fi
+printf '<p>Tried on Debian 12, Debian 13 and Ubuntu 24.04. Linux Mint 22 is built on Ubuntu 24.04 and should work the same; it was not tried on Mint itself. Debian 12 and newer, Ubuntu 24.04 and newer, Mint 22 and newer:</p>\n'
+native deb '^chiltuipa_[0-9][0-9.~+-]*_amd64\.deb$' 'sudo apt install ./%s'
+printf '<p>Ubuntu 22.04 and Linux Mint 21 have a PipeWire and an SQLite that are too old for that file (apt says so and installs nothing). This one brings its own, in a folder only chiltuipa uses, and replaces nothing of your system; those two libraries are updated with our releases, not with your system. Tried on Ubuntu 22.04; Mint 21 shares its base and was not tried on Mint itself.</p>\n'
+native deb2204 '^chiltuipa_.*_ubuntu22\.04_amd64\.deb$' 'sudo apt install ./%s'
+endblock
+
+block rhel "RHEL, AlmaLinux, Rocky Linux"
+printf '<p>Version 10: tried on AlmaLinux 10 and Rocky Linux 10. RHEL itself was not tried: AlmaLinux and Rocky are built from the same sources and stand in for it.</p>\n'
+native rpmgeneric '^chiltuipa-.*\.generic\.x86_64\.rpm$' 'sudo dnf install ./%s'
+printf '<p>Version 9 has an SQLite that is too old. This file brings its own, in a folder only chiltuipa uses, and replaces nothing of your system; that library is updated with our releases, not with your system. Tried on AlmaLinux 9 and Rocky Linux 9, not on RHEL itself.</p>\n'
+native rpmrhel9 '^chiltuipa-.*\.rhel9\.x86_64\.rpm$' 'sudo dnf install ./%s'
+endblock
+
+block opensuse "openSUSE Leap and Tumbleweed"
+printf '<p>Tried on Leap 15.6 and Tumbleweed.</p>\n'
+native rpmgeneric '^chiltuipa-.*\.generic\.x86_64\.rpm$' 'sudo zypper install --allow-unsigned-rpm ./%s'
 endblock
 
 block arch "Arch Linux, Manjaro"
 printf '<p>Tried on Arch Linux. Manjaro shares its base; it was not tried on Manjaro itself.</p>\n'
-asset appimage '^chiltuipa-.*-x86_64\.AppImage$' && have_ai=1 || have_ai=0
 if [ "$AUR" = 1 ]; then
     printf '<p>From the AUR (build from the release archive):</p>\n'
     printf 'yay -S chiltuipa-bin\n' | code
-elif [ $have_ai = 1 ]; then
-    printf '<p>The AUR package is not published yet. Until then use the AppImage; the sound libraries come from your system.</p>\n'
-    { printf 'sudo pacman -S --needed alsa-lib libpipewire libpulse bubblewrap\n'; download; printf 'chmod +x %s\n./%s\n' "$a_name" "$a_name"; } | code; fileinfo
-else gone "AppImage"; fi
+fi
+native pacman '^chiltuipa-bin-.*-x86_64\.pkg\.tar\.zst$' 'sudo pacman -U ./%s'
 endblock
 
-block opensuse "openSUSE Leap and Tumbleweed"
-printf '<p>Tried on Leap 15.6 and Tumbleweed, with the AppImage.</p>\n'
-if asset appimage '^chiltuipa-.*-x86_64\.AppImage$'; then
-    { printf 'sudo zypper install libasound2 libpipewire-0_3-0 libpulse0 libdbus-1-3 bubblewrap\n'; download; printf 'chmod +x %s\n./%s\n' "$a_name" "$a_name"; } | code; fileinfo
-else gone "AppImage"; fi
-endblock
-
-block rhel "RHEL, AlmaLinux, Rocky Linux"
-printf '<p>Tried on AlmaLinux 9 and 10 and Rocky Linux 9 and 10, with the AppImage (RHEL 9 has an SQLite too old for the archive). RHEL itself was not tried: AlmaLinux and Rocky are built from the same sources and stand in for it.</p>\n'
-if asset appimage '^chiltuipa-.*-x86_64\.AppImage$'; then
-    { printf 'sudo dnf install alsa-lib pipewire-libs pulseaudio-libs dbus-libs bubblewrap\n'; download; printf 'chmod +x %s\n./%s\n' "$a_name" "$a_name"; } | code; fileinfo
-else gone "AppImage"; fi
-endblock
-
-block appimage "Any Linux: AppImage"
-printf '<p>One file for any x86_64 Linux with glibc 2.34 or newer. It starts in the terminal you call it from. It uses your system'"'"'s sound libraries. Without FUSE, start it with <code>--appimage-extract-and-run</code>. It can update itself with AppImageUpdate.</p>\n'
+printf '<details id="lastresort" data-system="other">\n<summary>If nothing above fits</summary>\n'
+printf '<p>These are the last resort: they work on most Linux systems, but they are not made for yours, and your system does not update them. Each one is closed; open the one you want.</p>\n'
+printf '<details id="appimage"><summary>AppImage</summary>\n'
+printf '<p>One file for any x86_64 Linux with glibc 2.34 or newer. It starts in the terminal you call it from. It uses your system'"'"'s sound libraries; SQLite, and a PipeWire client library and OpenSSL where yours are too old, are inside it and get security fixes only with our releases. Without FUSE, start it with <code>--appimage-extract-and-run</code>. It can update itself with AppImageUpdate.</p>\n'
 if asset appimage '^chiltuipa-.*-x86_64\.AppImage$'; then
     { download; printf 'chmod +x %s\n./%s\n# without FUSE:\n./%s --appimage-extract-and-run\n' "$a_name" "$a_name" "$a_name"; } | code; fileinfo
 else gone "AppImage"; fi
-endblock
-
-block flatpak "Flatpak"
+printf '</details>\n<details id="flatpak"><summary>Flatpak</summary>\n'
 printf '<p>Any distribution with Flatpak. Not on Flathub yet, so you install the file.</p>\n'
 if asset flatpak '^io\.github\.chiltuipa\.Chiltuipa-.*\.x86_64\.flatpak$'; then
     { download; printf 'flatpak install --user ./%s\nflatpak run io.github.chiltuipa.Chiltuipa\n' "$a_name"; } | code; fileinfo
 else gone "Flatpak"; fi
-endblock
-
-block archive "Archive (tar.gz)"
+printf '</details>\n<details id="archive"><summary>Archive (tar.gz)</summary>\n'
 printf '<p>The program alone, for glibc 2.34 or newer. You install its libraries yourself (the list is in the <a href="https://github.com/%s#the-plain-archive">README</a>).</p>\n' "$REPO"
 if asset tar '^chiltuipa-.*-x86_64-linux\.tar\.gz$'; then
     { download; printf 'tar -xzf %s\n./%s/chiltuipa\n' "$a_name" "${a_name%.tar.gz}"; } | code; fileinfo
 else gone "archive"; fi
+printf '</details>\n'
 endblock
 
 cat <<HTML
@@ -161,10 +161,10 @@ cat <<HTML
   var ua = navigator.userAgent.toLowerCase(), want = null;
   var map = [["fedora","fedora"],["ubuntu","debian"],["debian","debian"],["mint","debian"],["arch","arch"],["manjaro","arch"],["suse","opensuse"],["rhel","rhel"],["alma","rhel"],["rocky","rhel"]];
   for (var i = 0; i < map.length; i++) { if (ua.indexOf(map[i][0]) >= 0) { want = map[i][1]; break; } }
-  if (!want && ua.indexOf("linux") >= 0) { want = "appimage"; }
+  if (!want && ua.indexOf("linux") >= 0) { want = "other"; }
   if (!want) { return; }
   var blocks = document.querySelectorAll("details[data-system]");
-  for (var j = 0; j < blocks.length; j++) { if (blocks[j].getAttribute("data-system") !== want) { blocks[j].removeAttribute("open"); } }
+  for (var j = 0; j < blocks.length; j++) { if (blocks[j].getAttribute("data-system") !== want) { blocks[j].removeAttribute("open"); } else { blocks[j].setAttribute("open", ""); } }
 })();
 </script>
 </body>
