@@ -26,6 +26,8 @@ mod pages;
 mod plugins;
 mod queue_edit;
 mod playlists;
+mod playback;
+mod remote;
 mod rating;
 mod servers;
 mod screens;
@@ -40,6 +42,7 @@ mod volume_start;
 
 pub use focus::Focus;
 pub use servers::asked_to_sync;
+pub use playback::Playback;
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use mouse::{area_of, Capture, Release};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
@@ -59,6 +62,8 @@ type Loaded = (u64, Rows);
 
 pub struct App {
     pub api: Chilpa,
+    /// Who makes the sound.
+    pub playback: Playback,
     pub terminal: Terminal,
     pub gallery: Gallery,
     pub tabs: Tabs,
@@ -110,6 +115,10 @@ pub struct App {
     pub reach: crate::reach::Reach,
     pub filter_text: String,
     pub quit: bool,
+    /// `:qa`: the player ends too, when there is one.
+    pub quit_player: bool,
+    /// `:detach`: the window goes and the music plays on, if it can.
+    pub detach: bool,
     pub config: Config,
     /// The sections of the home page and what arrived for them.
     home: screens::Home,
@@ -163,7 +172,11 @@ fn route(screen: Screen, id: i64, key: &str) -> Route {
 }
 
 impl App {
-    pub fn new(mut api: Chilpa, terminal: Terminal, every_key: bool) -> App {
+    pub fn new(api: Chilpa, terminal: Terminal, every_key: bool) -> App {
+        App::with_playback(api, terminal, every_key, Playback::Own)
+    }
+
+    pub fn with_playback(mut api: Chilpa, terminal: Terminal, every_key: bool, playback: Playback) -> App {
         // Vi unless the listener chose a keymap. Choosing one through the
         // facade also writes it down, and the desktop reads the same
         // setting; it is put back to "never chosen".
@@ -186,6 +199,7 @@ impl App {
             repeat: api.repeat(),
             art_revision: api.artwork_rev(),
             api,
+            playback,
             terminal,
             gallery,
             tabs,
@@ -220,6 +234,8 @@ impl App {
             reach: Default::default(),
             filter_text: String::new(),
             quit: false,
+            quit_player: false,
+            detach: false,
             config,
             home: screens::Home::default(),
             ctrl_c: None,

@@ -42,17 +42,26 @@ pub fn examples() -> Vec<(&'static str, Message)> {
                 outputs: vec![Output { id: "default".into(), name: "Built-in".into(), current: true }],
                 library_rev: 3,
                 queue_len: 2,
+                current: Some(41),
+                shuffle: true,
+                repeat: RepeatMode::All,
             },
         ),
         ("queue_chunk", Message::QueueChunk { items: vec![item(41), item(42)] }),
         ("snapshot_end", Message::SnapshotEnd),
         ("change_transport", Message::Change { seq: 8, change: Change::Transport(transport()) }),
+        ("change_shuffle", Message::Change { seq: 9, change: Change::Shuffle { on: true } }),
+        ("change_repeat", Message::Change { seq: 10, change: Change::Repeat { mode: RepeatMode::One } }),
         ("change_queue_insert", Message::Change { seq: 9, change: Change::QueueInsert { after: Some(41), items: vec![item(43)] } }),
         ("change_notice", Message::Change { seq: 10, change: Change::Notice { code: "output-lost".into(), args: vec!["x".into()] } }),
         ("command_next", Message::Command { req: 1, cmd: Cmd::Next { from: 41 } }),
         (
             "command_enqueue",
             Message::Command { req: 2, cmd: Cmd::Enqueue { tracks: vec!["t1".into()], at: At::After { id: 41 } } },
+        ),
+        (
+            "command_play_tracks",
+            Message::Command { req: 4, cmd: Cmd::PlayTracks { tracks: vec!["41".into(), "path:/m/a.flac".into()], start: 1 } },
         ),
         (
             "command_query",
@@ -116,6 +125,8 @@ pub fn change() -> impl Strategy<Value = Change> {
         proptest::option::of(queue_item()).prop_map(|item| Change::NowPlaying { item }),
         transport_s().prop_map(Change::Transport),
         (0u16..=1000).prop_map(|volume| Change::Volume { volume }),
+        any::<bool>().prop_map(|on| Change::Shuffle { on }),
+        prop_oneof![Just(RepeatMode::Off), Just(RepeatMode::All), Just(RepeatMode::One)].prop_map(|mode| Change::Repeat { mode }),
         (proptest::option::of(any::<u64>()), items(5)).prop_map(|(after, items)| Change::QueueInsert { after, items }),
         ids().prop_map(|ids| Change::QueueRemove { ids }),
         (any::<u64>(), proptest::option::of(any::<u64>())).prop_map(|(id, after)| Change::QueueMove { id, after }),
@@ -152,6 +163,7 @@ fn cmd() -> impl Strategy<Value = Cmd> {
     ];
     let queue = prop_oneof![
         (proptest::collection::vec(text(), 0..6), at()).prop_map(|(tracks, at)| Cmd::Enqueue { tracks, at }),
+        (proptest::collection::vec(text(), 0..6), any::<u64>()).prop_map(|(tracks, start)| Cmd::PlayTracks { tracks, start }),
         any::<u64>().prop_map(|id| Cmd::PlayFrom { id }),
         ids().prop_map(|ids| Cmd::Remove { ids }),
         (any::<u64>(), proptest::option::of(any::<u64>())).prop_map(|(id, after)| Cmd::Move { id, after }),
@@ -201,16 +213,22 @@ pub fn message() -> impl Strategy<Value = Message> {
             0u16..=1000,
             proptest::collection::vec((text(), text(), any::<bool>()).prop_map(|(id, name, current)| Output { id, name, current }), 0..4),
             any::<u64>(),
-            any::<u64>()
+            any::<u64>(),
+            proptest::option::of(any::<u64>()),
+            any::<bool>(),
+            prop_oneof![Just(RepeatMode::Off), Just(RepeatMode::All), Just(RepeatMode::One)],
         )
-            .prop_map(|(seq, now_playing, transport, volume, outputs, library_rev, queue_len)| Message::SnapshotBegin {
+            .prop_map(|(seq, now_playing, transport, volume, outputs, library_rev, queue_len, current, shuffle, repeat)| Message::SnapshotBegin {
                 seq,
                 now_playing,
                 transport,
                 volume,
                 outputs,
                 library_rev,
-                queue_len
+                queue_len,
+                current,
+                shuffle,
+                repeat
             }),
         items(8).prop_map(|items| Message::QueueChunk { items }),
         Just(Message::SnapshotEnd),

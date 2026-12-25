@@ -112,12 +112,9 @@ impl App {
             return Err(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&name]));
         }
         if id < 0 {
-            self.api.play_from(&paths, 0);
-        } else {
-            let (device, exact) = self.api.chosen_output();
-            if self.api.play_saved_playlist(id, &device, exact).is_empty() {
-                return Err(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&name]));
-            }
+            self.play_from(&paths, 0);
+        } else if !self.play_saved(id, &paths) {
+            return Err(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&name]));
         }
         self.notice = self.api.tf("Playing {}", "Playing {}", 1, &[&name]);
         Ok(())

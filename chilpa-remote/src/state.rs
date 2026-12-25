@@ -71,12 +71,28 @@ pub(crate) fn notice_ok(code: &str, args: &[String]) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ItemId(pub u64);
 
-/// One entry of the queue: its id and the library id of the track (no path).
+/// The text of an entry that is not a library track (a server song, a loose file): the player
+/// keeps it, a window cannot look it up by number. Library entries have none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemText {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: u64,
+}
+
+/// One entry of the queue: its id and the id of the track (no path). A library track is a small
+/// number; an entry that is not one has a number from [`INTERNED_FROM`] up and carries its text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueueItem {
     pub id: ItemId,
     pub track: u64,
+    pub text: Option<ItemText>,
 }
+
+/// Track numbers from here up are not library ids: the player hands them out for entries it
+/// keeps by path.
+pub const INTERNED_FROM: u64 = 1 << 63;
 
 /// What is playing: text from tags (untrusted, drawn only after stripping control characters).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,6 +133,15 @@ impl Default for Transport {
     }
 }
 
+/// Whether and how the queue repeats.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Repeat {
+    #[default]
+    Off,
+    All,
+    One,
+}
+
 /// All the state a window mirrors. The player's [`State`] and a [`Mirror`](crate::mirror::Mirror) hold
 /// one each and the tests compare them.
 ///
@@ -130,6 +155,9 @@ pub struct Model {
     pub transport: Transport,
     /// Volume in percent, 0 to 100.
     pub volume: u8,
+    /// The engine plays the queue in an order of its own (the queue shown stays in place).
+    pub shuffle: bool,
+    pub repeat: Repeat,
     pub library_rev: u64,
     pub queue: Vec<QueueItem>,
     pub current: Option<ItemId>,
@@ -143,6 +171,8 @@ impl Model {
             now_playing: None,
             transport: Transport::default(),
             volume: 100,
+            shuffle: false,
+            repeat: Repeat::Off,
             library_rev: 0,
             queue: Vec::new(),
             current: None,
@@ -221,6 +251,8 @@ pub enum Change {
     NowPlaying(Option<NowPlaying>),
     Transport(Transport),
     Volume(u8),
+    Shuffle(bool),
+    Repeat(Repeat),
     /// `items` go in, in this order, right after `after` (`None`: at the front).
     QueueInsert {
         after: Option<ItemId>,
@@ -289,8 +321,12 @@ pub struct Outcome {
 /// The player's state.
 #[derive(Clone, Debug)]
 pub struct State {
-    model: Model,
-    next_id: u64,
+    pub(crate) model: Model,
+    pub(crate) next_id: u64,
+    /// The engine's own key of an entry, where it has a stable one (see `observe`).
+    pub(crate) keys: std::collections::HashMap<ItemId, u64>,
+    /// When the transport anchor was set (see `observe`).
+    pub(crate) anchor_at: Option<std::time::Instant>,
 }
 
 impl State {
@@ -299,6 +335,8 @@ impl State {
         State {
             model: Model::empty(run),
             next_id: 1,
+            keys: Default::default(),
+            anchor_at: None,
         }
     }
 
@@ -456,6 +494,8 @@ impl Snapshot {
             now_playing: m.now_playing.clone(),
             transport: m.transport,
             volume: m.volume,
+            shuffle: m.shuffle,
+            repeat: m.repeat,
             library_rev: m.library_rev,
             current: m.current,
             queue_len: m.queue.len(),
@@ -537,7 +577,7 @@ fn enqueue(b: &mut Batch, next_id: &mut u64, tracks: Vec<u64>, at: At) -> CmdRes
         .map(|track| {
             let id = ItemId(*next_id);
             *next_id += 1;
-            QueueItem { id, track }
+            QueueItem { id, track, text: None }
         })
         .collect();
     b.model.queue.splice(pos..pos, items.iter().cloned());

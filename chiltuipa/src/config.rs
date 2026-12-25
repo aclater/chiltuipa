@@ -21,6 +21,8 @@ pub struct Config {
     pub screen_reader: crate::reader::Wanted,
     /// Leave runs of silent filler tracks out of playback; off, as the disc is meant.
     pub skip_silent: bool,
+    /// Keep the music playing when the window closes (experimental, off unless asked for).
+    pub background_player: bool,
 }
 
 /// What a double click may be set to, in milliseconds.
@@ -28,7 +30,7 @@ pub const DOUBLE_CLICK: std::ops::RangeInclusive<u64> = 100..=1500;
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false }
+        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false, background_player: false }
     }
 }
 
@@ -55,6 +57,7 @@ impl Config {
                 "keyline" => config.keyline = !is_off(value),
                 "mouse" => config.mouse = !is_off(value),
                 "skip_silent" => config.skip_silent = matches!(value.trim().to_ascii_lowercase().as_str(), "on" | "true" | "yes" | "1"),
+                "background_player" => config.background_player = matches!(value.trim().to_ascii_lowercase().as_str(), "on" | "true" | "yes" | "1"),
                 "theme" => config.theme = Theme::parse(value).unwrap_or_default(),
                 "start" => config.start = Start::parse(value).unwrap_or_default(),
                 "screen_reader" => config.screen_reader = crate::reader::Wanted::named(value).unwrap_or_default(),
@@ -67,8 +70,7 @@ impl Config {
     }
 
     pub fn write(&self) -> String {
-        let on = |on: bool| if on { "on" } else { "off" };
-        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\nskip_silent = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name(), on(self.skip_silent))
+        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\nskip_silent = {}\nbackground_player = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name(), on(self.skip_silent), on(self.background_player))
     }
 
     /// Written to a file beside the config and renamed over it, so a failed write never leaves half a file.
@@ -84,6 +86,10 @@ impl Config {
             FAILED.to_string()
         })
     }
+}
+
+fn on(v: bool) -> &'static str {
+    if v { "on" } else { "off" }
 }
 
 #[cfg(test)]
@@ -147,5 +153,14 @@ mod tests {
         for bad in ["0", "99", "1501", "-5", "fast", "", "99999999999999999999999"] {
             assert_eq!(Config::parse(&format!("double_click = {bad}")).double_click, default, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn the_player_in_the_background_is_off_unless_asked_for() {
+        let kept = Config { keyline: false, background_player: true, ..Config::default() };
+        assert_eq!(Config::parse(&kept.write()), kept);
+        assert!(!Config::parse("").background_player, "off unless asked for");
+        assert!(Config::parse("background_player = on").background_player);
+        assert!(!Config::parse("background_player = maybe").background_player);
     }
 }

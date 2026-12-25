@@ -225,6 +225,9 @@ fn rate_is_between_one_and_four_thousand_thousandths() {
         outputs: vec![],
         library_rev: 0,
         queue_len: 0,
+        current: None,
+        shuffle: false,
+        repeat: RepeatMode::Off,
     };
     for make in [&change as &dyn Fn(u32) -> Message, &snap] {
         for ok in [1, 1000, 4000] {

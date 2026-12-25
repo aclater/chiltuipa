@@ -155,7 +155,7 @@ impl App {
 
     pub(super) fn media_items(&self) -> Rows {
         let (entries, keys) = self.api.media_rows("");
-        Rows::Mixed(entries.into_iter().zip(keys).map(|(entry, key)| super::pages::item(entry, key)).collect())
+        Rows::Mixed(entries.into_iter().zip(keys).map(|(entry, key)| super::playback::item(entry, key)).collect())
     }
 
     fn link_tick(&mut self) -> bool {

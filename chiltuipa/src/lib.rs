@@ -22,5 +22,6 @@ pub mod silent;
 pub mod term;
 pub mod torn;
 pub mod typed;
+pub mod player;
 pub mod ui;
 pub mod whole;

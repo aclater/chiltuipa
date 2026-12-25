@@ -178,6 +178,16 @@ impl App {
         match word {
             "q" | "quit" | "q!" | "qa" | "qa!" | "qall" | "wq" | "wq!" | "wqa" | "x" | "xa" | "exit" if rest.is_empty() => {
                 self.quit = true;
+                self.quit_player = matches!(word, "qa" | "qa!" | "qall" | "wqa" | "xa");
+                Some(Ok(()))
+            }
+            "detach" | "headless" if rest.is_empty() => {
+                // The player has the music already: its window just goes.
+                if self.is_client() {
+                    self.quit = true;
+                } else {
+                    self.detach = true;
+                }
                 Some(Ok(()))
             }
             "tabclose" | "tabc" if rest.is_empty() => {

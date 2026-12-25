@@ -1,0 +1,230 @@
+//! Starting and stopping the player from a window. No terminal code here, so that it can be tested
+//! with real processes: [`start`] connects, or starts `chiltuipa player` and connects to it;
+//! [`stop`] ends it.
+
+use super::client::{RemotePlayer, Why};
+use chilpa_remote::unix::{connect, peer_uid, Policy, SocketPaths};
+use chilpa_remote::RefuseReason;
+use std::io::Read;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// The limits of a start; [`Limits::DEFAULT`] is what the program uses.
+#[derive(Clone, Copy)]
+pub struct Limits {
+    /// All the retries together.
+    pub total: Duration,
+    /// How long a held profile may stay held, with nobody answering, before it is a one-process window.
+    pub held: Duration,
+}
+
+impl Limits {
+    pub const DEFAULT: Limits = Limits { total: Duration::from_secs(15), held: Duration::from_secs(6) };
+}
+
+/// How a start ended.
+pub enum Outcome {
+    /// Connected to a player, ours or one that was already there.
+    Player(RemotePlayer),
+    /// The profile is held, but nobody answers: a window of one process (or a hung player).
+    Held,
+    /// The player's own words (the library gate), to be shown as they are.
+    Text(String),
+    /// A player of another protocol version holds the socket.
+    Refused(RefuseReason),
+    /// Anything else, as a sentence.
+    Failed(String),
+}
+
+/// The most of a child's words that are kept.
+const TEXT_MAX: u64 = 4096;
+/// One attempt to connect: short, so that a child that ended is noticed.
+const ATTEMPT: Duration = Duration::from_millis(300);
+
+/// Connects to the player of `paths`; nobody there: starts `exe player` and connects to it.
+pub fn start(paths: &SocketPaths, exe: &Path, env: &[(&str, &Path)], build: &str, limits: Limits) -> Outcome {
+    let begun = Instant::now();
+    let mut child: Option<Child> = None;
+    let mut held_since: Option<Instant> = None;
+    loop {
+        match RemotePlayer::connect(paths, build, ATTEMPT.max(Duration::from_secs(2))) {
+            Ok(player) => {
+                reap(child);
+                return Outcome::Player(player);
+            }
+            Err(Why::Refused(reason)) => return finish(child, Outcome::Refused(reason)),
+            // Nobody yet, a slow start, or an old player that is just ending: go on.
+            Err(Why::NoPlayer | Why::Slow | Why::Closed | Why::Shutdown { .. }) => {}
+            Err(other) => return finish(child, Outcome::Failed(other.msgid().to_string())),
+        }
+        if begun.elapsed() >= limits.total {
+            return finish(child, Outcome::Failed("The player did not start in time".into()));
+        }
+        match child.as_mut().map(Child::try_wait) {
+            None => match spawn(exe, env) {
+                Ok(c) => child = Some(c),
+                Err(why) => return Outcome::Failed(format!("The player could not be started: {why}")),
+            },
+            Some(Ok(None)) => std::thread::sleep(Duration::from_millis(50)),
+            Some(Ok(Some(status))) => {
+                let done = child.take();
+                match status.code() {
+                    // Somebody holds the profile. A player answers at the top of the loop; an old one
+                    // that is just ending frees it soon; one that does not is a window of one process.
+                    Some(super::process::EXIT_HELD) => {
+                        if held_since.get_or_insert_with(Instant::now).elapsed() >= limits.held {
+                            return Outcome::Held;
+                        }
+                        std::thread::sleep(Duration::from_millis(100));
+                    }
+                    Some(1) => return Outcome::Text(words(done)),
+                    _ => return Outcome::Failed(format!("The player ended at once ({status})")),
+                }
+            }
+            Some(Err(why)) => return finish(child, Outcome::Failed(why.to_string())),
+        }
+    }
+}
+
+fn spawn(exe: &Path, env: &[(&str, &Path)]) -> std::io::Result<Child> {
+    let mut command = Command::new(exe);
+    command.arg("player").stdin(Stdio::null()).stderr(Stdio::null()).stdout(Stdio::piped());
+    for (key, value) in env {
+        command.env(key, value);
+    }
+    // A window has settings of its own in XDG_CONFIG_HOME; the player takes the real ones.
+    if let Some(real) = crate::overlay::real_config_base() {
+        command.env("XDG_CONFIG_HOME", real);
+    }
+    command.spawn()
+}
+
+/// What a child that ended said, bounded and without control characters (but newlines).
+fn words(child: Option<Child>) -> String {
+    let mut text = String::new();
+    if let Some(mut out) = child.and_then(|mut c| c.stdout.take()) {
+        let mut bytes = Vec::new();
+        let _ = out.by_ref().take(TEXT_MAX).read_to_end(&mut bytes);
+        text = String::from_utf8_lossy(&bytes).chars().filter(|c| *c == '\n' || !c.is_control()).collect();
+    }
+    text.trim_end().to_string()
+}
+
+fn finish(child: Option<Child>, outcome: Outcome) -> Outcome {
+    reap(child);
+    outcome
+}
+
+/// A child still running is waited for by a thread of its own, so that it never stays a zombie.
+fn reap(child: Option<Child>) {
+    if let Some(mut c) = child {
+        if !matches!(c.try_wait(), Ok(Some(_))) {
+            std::thread::spawn(move || {
+                let _ = c.wait();
+            });
+        }
+    }
+}
+
+/// What `stop` did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Stopped {
+    /// There was no player.
+    Nobody,
+    /// It saved and is gone.
+    Gone,
+    /// It was asked to and is still there after the time given.
+    Still,
+    /// A player of another protocol version was ended by SIGTERM to the process that holds its socket.
+    Terminated,
+    /// The socket is somebody else's or no process could be found.
+    Failed(String),
+}
+
+/// The process on the other end of the socket (SO_PEERCRED), after the uid check.
+pub fn peer_pid(paths: &SocketPaths) -> Result<i32, String> {
+    let stream = connect(paths, Policy::current()).map_err(|e| format!("{e:?}"))?;
+    if peer_uid(&stream).map_err(|e| e.to_string())? != unsafe { libc::geteuid() } {
+        return Err("the socket belongs to another user".into());
+    }
+    use std::os::fd::AsRawFd;
+    let mut cred = libc::ucred { pid: 0, uid: 0, gid: 0 };
+    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    // SAFETY: a valid socket and a buffer of the size given.
+    let r = unsafe { libc::getsockopt(stream.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, (&mut cred as *mut libc::ucred).cast(), &mut len) };
+    if r != 0 || cred.pid <= 0 {
+        return Err("the process behind the socket is not known".into());
+    }
+    Ok(cred.pid)
+}
+
+/// Ends the player: it is asked to save and go, and waited for up to `wait`.
+pub fn stop(paths: &SocketPaths, build: &str, wait: Duration) -> Stopped {
+    match RemotePlayer::connect(paths, build, Duration::from_secs(2)) {
+        Err(Why::NoPlayer) => Stopped::Nobody,
+        Ok(player) => {
+            player.shutdown(true);
+            if wait_gone(paths, wait) { Stopped::Gone } else { Stopped::Still }
+        }
+        Err(Why::Refused(_)) => match peer_pid(paths) {
+            // SAFETY: a plain signal to the process that the kernel says holds the socket.
+            Ok(pid) if unsafe { libc::kill(pid, libc::SIGTERM) } == 0 => Stopped::Terminated,
+            Ok(_) => Stopped::Failed("it could not be ended".into()),
+            Err(why) => Stopped::Failed(why),
+        },
+        Err(other) => Stopped::Failed(other.msgid().to_string()),
+    }
+}
+
+/// Waits until nobody answers on the socket; false when the player is still there after `wait`.
+pub fn wait_gone(paths: &SocketPaths, wait: Duration) -> bool {
+    let until = Instant::now() + wait;
+    while Instant::now() < until {
+        if connect(paths, Policy::current()).is_err() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    false
+}
+
+/// Whether a player answers on the socket (it is not asked anything).
+pub fn player_runs(paths: &SocketPaths) -> bool {
+    connect(paths, Policy::current()).is_ok()
+}
+
+/// The profile of the player of this program.
+pub fn paths() -> Result<SocketPaths, String> {
+    SocketPaths::from_env(super::process::PROFILE).map_err(|why| format!("chiltuipa: no socket: {why}"))
+}
+
+/// [`start`] with this program, as the window asks for it: the answer is a player or one sentence.
+pub fn again() -> Result<RemotePlayer, String> {
+    let exe = std::env::current_exe().map_err(|why| format!("chiltuipa: {why}"))?;
+    match start(&paths()?, &exe, &[], env!("CHILTUIPA_VERSION"), Limits::DEFAULT) {
+        Outcome::Player(p) => Ok(p),
+        other => Err(sentence(other)),
+    }
+}
+
+/// The text of an outcome that is not a player.
+pub fn sentence(outcome: Outcome) -> String {
+    match outcome {
+        Outcome::Player(_) => String::new(),
+        Outcome::Held => crate::overlay::ALREADY_RUNNING.to_string(),
+        Outcome::Text(text) => text,
+        Outcome::Refused(_) => REFUSED.to_string(),
+        Outcome::Failed(why) => format!("chiltuipa: {why}"),
+    }
+}
+
+/// A player of another version holds the socket.
+pub const REFUSED: &str = "A player of another version of chiltuipa is running. chiltuipa player --stop ends it.";
+/// After the window has gone and music plays on.
+pub const PLAYS_ON: &str = "The music plays on. chiltuipa opens the window again, chiltuipa player --stop ends it.";
+/// The same when nothing plays at that moment.
+pub const STAYS: &str = "The queue waits in the background. chiltuipa opens the window again, chiltuipa player --stop ends it.";
+/// A window of the player does not choose the output at its start.
+pub const NO_OUTPUT: &str = "chiltuipa: --output cannot be used with music that plays in the background: the player has its own output.";
+pub const NOTHING_PLAYING: &str = "Nothing is playing in the background.";

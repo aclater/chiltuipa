@@ -186,9 +186,9 @@ impl App {
                 }
             }
             Act::Seek(thousandths) => {
-                let (playing, total) = { let now = self.api.now_playing(); (!self.now.path.is_empty() && !self.now.live, now.total_seconds) };
+                let (playing, total) = (!self.now.path.is_empty() && !self.now.live, self.place().1);
                 if playing && total > 0.0 {
-                    self.api.seek(total * f64::from(thousandths) / 1000.0);
+                    self.seek(total * f64::from(thousandths) / 1000.0);
                 }
             }
         }

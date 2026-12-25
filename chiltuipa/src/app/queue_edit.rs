@@ -186,7 +186,7 @@ impl App {
             return;
         };
         let (prev, next) = around(self.queue_items(), at);
-        if self.api.listen_row_action(&key, "move", &target) {
+        if self.move_row(&key, &target) {
             self.notice = if up { self.api.t("Move up") } else { self.api.t("Move down") };
             self.queue_reread(&key, at);
             self.remember(Edit { key, gone: String::new(), path, prev, next, after: Vec::new() });
@@ -199,7 +199,7 @@ impl App {
     fn queue_remove(&mut self) {
         let Some((at, key, path)) = self.queue_row() else { return };
         let (prev, next) = around(self.queue_items(), at);
-        if self.api.listen_row_action(&key, "remove", "") {
+        if self.remove_row(&key) {
             self.notice = self.api.t("Remove from queue");
             self.queue_reread("", at);
             self.remember(Edit { key: String::new(), gone: key, path, prev, next, after: Vec::new() });
@@ -220,7 +220,7 @@ impl App {
         };
         let Some(Item::Track { key: target, .. }) = items.get(first).cloned() else { return };
         let (prev, next) = around(items, at);
-        if self.api.listen_row_action(&key, "move", &target) {
+        if self.move_row(&key, &target) {
             self.notice = self.api.t("Play next");
             self.queue_reread(&key, first);
             self.remember(Edit { key, gone: String::new(), path, prev, next, after: Vec::new() });
@@ -253,8 +253,7 @@ impl App {
     fn undo_one(&mut self, edit: &Edit) -> String {
         let key = if edit.key.is_empty() {
             let before: Vec<String> = self.queue_items().iter().filter_map(|i| match i { Item::Track { key, .. } => Some(key.clone()), _ => None }).collect();
-            let id = self.api.listen_selected();
-            self.api.listen_add(id, std::slice::from_ref(&edit.path));
+            self.add_row(&edit.path);
             self.read_queue();
             let added = self.queue_items().iter().find_map(|i| match i { Item::Track { key, .. } if !before.contains(key) => Some(key.clone()), _ => None });
             let Some(added) = added else {
@@ -278,7 +277,7 @@ impl App {
             _ => edit.next.clone(),
         };
         if let Some(target) = target.filter(|t| *t != key) {
-            self.api.listen_row_action(&key, "move", &target);
+            self.move_row(&key, &target);
         }
         key
     }
@@ -290,6 +289,9 @@ impl App {
     /// facade words it ("12 songs 1 hr 3 min"); empty until it has read the
     /// rows once.
     pub fn queue_total(&self) -> String {
+        if let Some(total) = self.remote_total() {
+            return total;
+        }
         let footer: serde_json::Value = serde_json::from_str(&self.api.listen_footer()).unwrap_or_default();
         footer["summary"].as_str().unwrap_or_default().to_string()
     }

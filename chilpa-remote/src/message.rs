@@ -96,6 +96,8 @@ pub enum Change {
     NowPlaying { item: Option<QueueItem> },
     Transport(Transport),
     Volume { volume: u16 },
+    Shuffle { on: bool },
+    Repeat { mode: RepeatMode },
     QueueInsert { after: Option<u64>, items: Vec<QueueItem> },
     QueueRemove { ids: Vec<u64> },
     QueueMove { id: u64, after: Option<u64> },
@@ -107,9 +109,10 @@ pub enum Change {
     Unknown,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RepeatMode {
+    #[default]
     Off,
     All,
     One,
@@ -176,7 +179,13 @@ pub enum Cmd {
     SetOutput { id: String },
     Shuffle { on: bool },
     Repeat { mode: RepeatMode },
+    /// A track is a library id (a number), or `path:` and a path the player can read (an entry that
+    /// is not in the library: a loose file or a server song). `path:` is honoured on the local Unix
+    /// socket only; the path is at most 4096 bytes and has no NUL.
     Enqueue { tracks: Vec<String>, at: At },
+    /// Replaces the queue with these tracks (the same references as `Enqueue`) and starts the one at
+    /// `start`, as one step. The same limits as `Enqueue`; `start` is an index into `tracks`.
+    PlayTracks { tracks: Vec<String>, start: u64 },
     PlayFrom { id: u64 },
     Remove { ids: Vec<u64> },
     Move { id: u64, after: Option<u64> },
@@ -243,6 +252,15 @@ pub enum Message {
         outputs: Vec<Output>,
         library_rev: u64,
         queue_len: u64,
+        /// The id of the current entry. It can be set while nothing plays (stopped on an entry), so
+        /// `now_playing` is not enough; a 1.x addition, older readers ignore it and a missing one is `None`.
+        #[serde(default)]
+        current: Option<u64>,
+        /// 1.x additions: a missing one is off.
+        #[serde(default)]
+        shuffle: bool,
+        #[serde(default)]
+        repeat: RepeatMode,
     },
     QueueChunk { items: Vec<QueueItem> },
     SnapshotEnd,

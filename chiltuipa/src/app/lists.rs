@@ -66,7 +66,7 @@ impl App {
                     if self.hold(&paths, crate::reach::Again::Queue) {
                         return;
                     }
-                    self.api.enqueue_here(&paths);
+                    self.enqueue_here(&paths);
                     self.notice = format!("Added to the queue: {}", paths.len());
                     if self.queue.is_some() {
                         self.read_queue();
@@ -124,18 +124,15 @@ impl App {
                 let act = if matches!(&row, chilpa_api::FoundRow::Remote(r) if r.collection) { "open" } else { "play" };
                 // An album or a playlist opens its page; a song plays. Whatever else
                 // the row leads to (an artist, a source's own page) has no place here yet.
-                if let chilpa_api::Leads::Screen("album" | "playlist", id) = self.api.act_on_found(&[row], 0, act) {
+                if let chilpa_api::Leads::Screen("album" | "playlist", id) = self.act_on_found(row, act) {
                     self.go(route(Screen::Album, id, ""));
                 }
             }
             Item::Hit { at, playable, .. } => {
-                if playable {
-                    let (device, exact) = self.api.chosen_output();
-                    self.api.play_hit(at, &device, exact);
-                }
+                if playable { self.play_hit(at); }
             }
             Item::Track { key, .. } if !key.is_empty() => {
-                self.api.listen_row_action(&key, "play", "");
+                self.row_action(&key, "play");
             }
             Item::Track { .. } => {
                 let in_search = self.tabs.current().screen == Screen::Search;
@@ -165,7 +162,7 @@ impl App {
                     _ => return,
                 };
                 if let Some(start) = start {
-                    self.api.play_from(&paths, start);
+                    self.play_from(&paths, start);
                 }
             }
         }
@@ -209,7 +206,7 @@ impl App {
                 ..Default::default()
             })
         } else {
-            self.api.listen_menu(&key)
+            self.row_menu(&key)
         };
         // Only what this window can do: the rest needs its own pages.
         let can = ["play", "queue", "next", "later", "album", "artist", "pick"];
@@ -240,17 +237,17 @@ impl App {
                 let (act, _) = &menu.entries[menu.cursor];
                 let paths = [menu.path.clone()];
                 match act.as_str() {
-                    "play" if self.queue.is_some() => { self.api.listen_row_action(&menu.path, "play", ""); }
-                    "play" => self.api.play_from(&paths, 0),
-                    "queue" => self.api.enqueue_here(&paths),
-                    "next" => self.api.play_next_here(&paths),
-                    "later" => { self.api.play_later_here(&paths, ""); }
                     "info" => self.open_info(Some(menu.path.clone())),
+                    "play" if self.queue.is_some() => self.row_action(&menu.path, "play"),
+                    "play" => self.play_from(&paths, 0),
+                    "queue" => self.enqueue_here(&paths),
+                    "next" => self.play_next_here(&paths),
+                    "later" => self.play_later_here(&paths),
                     "album" => self.go(route(Screen::Album, menu.album_id, "")),
                     "artist" => self.go(route(Screen::Artist, 0, &menu.artist)),
                     "pick" => self.pick_playlist(),
                     act => {
-                        self.api.listen_row_action(&menu.path, act.trim_start_matches("listen:"), "");
+                        self.row_action(&menu.path, act.trim_start_matches("listen:"));
                         self.read_queue();
                     }
                 }

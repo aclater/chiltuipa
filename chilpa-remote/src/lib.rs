@@ -38,7 +38,9 @@
 pub mod error;
 pub mod frame;
 pub mod message;
+pub mod convert;
 pub mod mirror;
+pub mod observe;
 pub mod script;
 pub mod state;
 #[cfg(unix)]

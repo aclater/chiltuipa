@@ -1,0 +1,629 @@
+//! The window as a client of the player process ([#38](https://github.com/aclater/chiltuipa/issues/38)).
+//!
+//! [`RemotePlayer`] says `Hello`, subscribes, keeps a copy of the player's state (a snapshot, then
+//! the changes) and sends commands. The window's thread never waits for the socket after
+//! [`RemotePlayer::connect`]: one thread reads and applies, one writes from a bounded queue, and
+//! everything the window asks for is a short look at what they left (`model`, `rev`, `position`,
+//! `waiting`, `answers`, `state`). A cut line, a `Shutdown` or a frame that cannot be read is
+//! [`State::Lost`], never a panic. Dropping it closes the stream and joins both threads within a
+//! second without waiting for either.
+
+use std::collections::{HashSet, VecDeque};
+use std::os::unix::net::UnixStream;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use chilpa_remote::convert::update_from_wire;
+use chilpa_remote::frame::{encode_frame, read_frame, MAX_FRAME, MAX_LIST, MAX_STRING};
+use chilpa_remote::mirror::Mirror;
+use chilpa_remote::state::{Mode, Model};
+use chilpa_remote::unix::{connect_retry, Policy, SocketPaths, TransportError};
+use chilpa_remote::{ClientKind, Cmd, CmdResult, Code, Message, RefuseReason, Topic, CURRENT};
+
+/// Frames waiting for the writer thread; more is refused.
+pub const OUTBOX: usize = 64;
+/// Answers kept for the window to read; older ones are dropped.
+const ANSWERS_KEPT: usize = 64;
+/// Room kept in a frame for the envelope around the track list.
+const FRAME_SLACK: usize = 1024;
+/// How long [`RemotePlayer`] waits for its threads when it is dropped.
+const JOIN: Duration = Duration::from_secs(1);
+
+/// Why the player is not there (any more).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Why {
+    /// No socket, or one that nobody listens on.
+    NoPlayer,
+    /// The socket could not be used (not ours, wrong folder, path too long).
+    Transport(TransportError),
+    /// The player turned this window away.
+    Refused(RefuseReason),
+    /// The player said `Shutdown` (`save`: it saved the queue first).
+    Shutdown { save: bool },
+    /// The line was cut.
+    Closed,
+    /// The player sent something that is not the protocol.
+    Garbled,
+    /// No complete snapshot within the time given.
+    Slow,
+}
+
+impl Why {
+    /// The English text; the window passes it through `api.t`.
+    pub fn msgid(&self) -> &'static str {
+        match self {
+            Why::NoPlayer => "The player is not running",
+            Why::Transport(_) => "The player's socket cannot be used",
+            Why::Refused(_) => "The player does not accept this window",
+            Why::Shutdown { .. } => "The player has stopped",
+            Why::Closed => "The connection to the player was lost",
+            Why::Garbled => "The player sent something this window does not understand",
+            Why::Slow => "The player does not answer",
+        }
+    }
+}
+
+/// Whether the player is there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    Connected,
+    Lost(Why),
+}
+
+/// Why a command was not sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refused {
+    /// Too many commands are waiting; nothing was sent.
+    Full,
+    /// The player is gone.
+    Lost,
+    /// The command breaks a limit of the protocol; nothing was sent.
+    Invalid,
+}
+
+impl Refused {
+    pub fn msgid(&self) -> &'static str {
+        match self {
+            Refused::Full => "Too many commands are waiting for the player",
+            Refused::Lost => "The player has stopped",
+            Refused::Invalid => "The player cannot take that",
+        }
+    }
+}
+
+/// One failed command, as the window shows it: a short sentence (`msgid`), then the player's
+/// arguments with control characters taken out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    pub code: Code,
+    pub args: Vec<String>,
+}
+
+/// The sentence of a code; the window passes it through `api.t`. An unknown code has one too.
+pub fn code_msgid(code: Code) -> &'static str {
+    match code {
+        Code::Unsupported => "The player cannot do that yet",
+        Code::BadRequest => "The player did not accept that",
+        Code::NotFound => "The player does not have that",
+        Code::Busy => "The player is busy, try again",
+        Code::RateLimited => "Too many commands at once, try again",
+        Code::Internal => "The player could not do that",
+        Code::Other => "The player answered with something this version does not know",
+    }
+}
+
+/// What [`RemotePlayer::play`] could not do as asked.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Played {
+    /// Entries before the start that did not fit in the queue and were left out.
+    pub dropped_before: usize,
+    /// References that are longer than the protocol allows and were left out.
+    pub too_long: usize,
+}
+
+impl Played {
+    /// One line for the window, if something was left out; `t` is `|s| api.t(s)`.
+    pub fn note(&self, t: &dyn Fn(&str) -> String) -> Option<String> {
+        if self.dropped_before == 0 && self.too_long == 0 {
+            return None;
+        }
+        let n = self.dropped_before + self.too_long;
+        Some(t("{} tracks could not be sent to the player").replace("{}", &n.to_string()))
+    }
+}
+
+struct Inner {
+    model: Arc<Model>,
+    /// When the position of the model was true.
+    anchor: Instant,
+    state: State,
+    pending: HashSet<u64>,
+    answers: VecDeque<Failure>,
+}
+
+struct Outbox {
+    frames: VecDeque<(Vec<u8>, Option<u64>)>,
+    closed: bool,
+}
+
+struct Shared {
+    inner: Mutex<Inner>,
+    rev: AtomicU64,
+    out: Mutex<Outbox>,
+    wake: Condvar,
+    next_req: AtomicU64,
+    stop: AtomicBool,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Shared {
+    fn bump(&self) {
+        self.rev.fetch_add(1, Ordering::Release);
+    }
+
+    /// The first loss counts; later ones change nothing.
+    fn lose(&self, why: Why) {
+        {
+            let mut g = lock(&self.inner);
+            if matches!(g.state, State::Lost(_)) {
+                return;
+            }
+            g.state = State::Lost(why);
+            g.pending.clear();
+        }
+        self.bump();
+        self.close_out();
+    }
+
+    fn close_out(&self) {
+        let mut o = lock(&self.out);
+        o.closed = true;
+        o.frames.clear();
+        self.wake.notify_all();
+    }
+}
+
+/// The player, seen from a window.
+pub struct RemotePlayer {
+    shared: Arc<Shared>,
+    stream: UnixStream,
+    threads: Vec<JoinHandle<()>>,
+}
+
+impl RemotePlayer {
+    /// Connects to the player of this profile, says `Hello` and takes the first complete snapshot,
+    /// all within `wait`. The one call that may block.
+    pub fn connect(paths: &SocketPaths, build: &str, wait: Duration) -> Result<RemotePlayer, Why> {
+        let end = Instant::now() + wait;
+        let mut stream = connect_retry(paths, Policy::current(), wait, || {}).map_err(|e| match e {
+            TransportError::NoPlayer => Why::NoPlayer,
+            e => Why::Transport(e),
+        })?;
+        let left = || end.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
+        stream.set_write_timeout(Some(left())).map_err(|_| Why::Closed)?;
+        let hello = Message::Hello { protocol: CURRENT, build: build.to_owned(), client: ClientKind::Window };
+        send_now(&mut stream, &hello)?;
+        let run = loop {
+            match next(&mut stream, left(), end)? {
+                Message::Welcome { player_run, .. } => break player_run,
+                Message::Refused { reason, .. } => return Err(Why::Refused(reason)),
+                Message::Shutdown { save } => return Err(Why::Shutdown { save }),
+                _ => {}
+            }
+        };
+        let subscribe = Message::Subscribe { topics: vec![Topic::Playback, Topic::Queue, Topic::Library] };
+        send_now(&mut stream, &subscribe)?;
+        let mut mirror = Mirror::new();
+        while mirror.needs_snapshot() || mirror.is_loading() {
+            match next(&mut stream, left(), end)? {
+                Message::Shutdown { save } => return Err(Why::Shutdown { save }),
+                m => {
+                    if let Some(u) = update_from_wire(&m, run).map_err(|_| Why::Garbled)? {
+                        // A change before the first snapshot is the player's order; skip it.
+                        let _ = mirror.apply(u);
+                    }
+                }
+            }
+        }
+        let model = mirror.model().map(|m| Arc::new(m.clone())).ok_or(Why::Garbled)?;
+        let shared = Arc::new(Shared {
+            inner: Mutex::new(Inner { model, anchor: Instant::now(), state: State::Connected, pending: HashSet::new(), answers: VecDeque::new() }),
+            rev: AtomicU64::new(1),
+            out: Mutex::new(Outbox { frames: VecDeque::new(), closed: false }),
+            wake: Condvar::new(),
+            next_req: AtomicU64::new(1),
+            stop: AtomicBool::new(false),
+        });
+        stream.set_read_timeout(None).map_err(|_| Why::Closed)?;
+        stream.set_write_timeout(Some(Duration::from_secs(10))).map_err(|_| Why::Closed)?;
+        let read_half = stream.try_clone().map_err(|_| Why::Closed)?;
+        let write_half = stream.try_clone().map_err(|_| Why::Closed)?;
+        let reader = {
+            let shared = Arc::clone(&shared);
+            std::thread::Builder::new().name("player-read".into()).spawn(move || read_loop(read_half, mirror, run, shared))
+        };
+        let writer = {
+            let shared = Arc::clone(&shared);
+            std::thread::Builder::new().name("player-write".into()).spawn(move || write_loop(write_half, shared))
+        };
+        match (reader, writer) {
+            (Ok(r), Ok(w)) => Ok(RemotePlayer { shared, stream, threads: vec![r, w] }),
+            (r, w) => {
+                shared.stop.store(true, Ordering::Release);
+                shared.close_out();
+                let _ = stream.shutdown(std::net::Shutdown::Both);
+                for h in [r, w].into_iter().flatten() {
+                    let _ = h.join();
+                }
+                Err(Why::Closed)
+            }
+        }
+    }
+
+    /// The player's state as the last complete snapshot and the changes after it.
+    pub fn model(&self) -> Arc<Model> {
+        Arc::clone(&lock(&self.shared.inner).model)
+    }
+
+    /// Goes up whenever the model, the answers or the state changed. One atomic read.
+    pub fn rev(&self) -> u64 {
+        self.shared.rev.load(Ordering::Acquire)
+    }
+
+    /// Where the music is now, in milliseconds: the anchor plus the time since it came, at the
+    /// player's rate, while playing; never past the length of the track.
+    pub fn position(&self) -> u64 {
+        let g = lock(&self.shared.inner);
+        let m = &g.model;
+        let t = m.transport;
+        let mut at = t.position_ms;
+        if t.mode == Mode::Playing && matches!(g.state, State::Connected) {
+            let ms = u64::try_from(g.anchor.elapsed().as_millis()).unwrap_or(u64::MAX);
+            at = at.saturating_add(ms.saturating_mul(u64::from(t.rate_milli)) / 1000);
+        }
+        match &m.now_playing {
+            Some(n) if n.duration_ms > 0 => at.min(n.duration_ms),
+            _ => at,
+        }
+    }
+
+    pub fn state(&self) -> State {
+        lock(&self.shared.inner).state
+    }
+
+    /// How many commands have no answer yet: the window ticks fast while this is above zero.
+    pub fn waiting(&self) -> usize {
+        lock(&self.shared.inner).pending.len()
+    }
+
+    /// The failures that came since the last call, oldest first. A `Stale` answer is not one (the
+    /// newer state is already on screen). Each is a code and arguments; see [`Self::sentences`].
+    pub fn answers(&self) -> Vec<Failure> {
+        let mut g = lock(&self.shared.inner);
+        g.answers.drain(..).collect()
+    }
+
+    /// [`Self::answers`] as short sentences; `t` is `|s| api.t(s)`.
+    pub fn sentences(&self, t: &dyn Fn(&str) -> String) -> Vec<String> {
+        self.answers().into_iter().map(|f| t(code_msgid(f.code))).collect()
+    }
+
+    /// Sends one command. Refused at once, with nothing sent, when the queue of frames is full,
+    /// the player is gone or the command breaks a limit.
+    pub fn send(&self, cmd: Cmd) -> Result<(), Refused> {
+        self.send_all(vec![cmd])
+    }
+
+    /// Several commands of one user action: all queued in this order, or none.
+    pub fn send_all(&self, cmds: Vec<Cmd>) -> Result<(), Refused> {
+        let mut frames = Vec::with_capacity(cmds.len());
+        let first = self.shared.next_req.fetch_add(cmds.len() as u64, Ordering::Relaxed);
+        for (i, cmd) in cmds.into_iter().enumerate() {
+            let req = first + i as u64;
+            let bytes = encode_frame(&Message::Command { req, cmd }).map_err(|_| Refused::Invalid)?;
+            frames.push((bytes, Some(req)));
+        }
+        let mut inner = lock(&self.shared.inner);
+        if matches!(inner.state, State::Lost(_)) {
+            return Err(Refused::Lost);
+        }
+        let mut out = lock(&self.shared.out);
+        if out.closed {
+            return Err(Refused::Lost);
+        }
+        if out.frames.len() + frames.len() > OUTBOX {
+            return Err(Refused::Full);
+        }
+        for (_, req) in &frames {
+            inner.pending.extend(*req);
+        }
+        out.frames.extend(frames);
+        self.shared.wake.notify_all();
+        drop(out);
+        drop(inner);
+        self.shared.bump();
+        Ok(())
+    }
+
+    /// Asks the player to end (`save`: write the queue first). Nothing is promised: the caller waits
+    /// for the socket to go. Not sent when the player is gone.
+    pub fn shutdown(&self, save: bool) {
+        let Ok(bytes) = encode_frame(&Message::Shutdown { save }) else { return };
+        let mut out = lock(&self.shared.out);
+        if !out.closed {
+            out.frames.push_back((bytes, None));
+            self.shared.wake.notify_all();
+        }
+    }
+
+    /// Replaces the queue with `refs` and starts at `start` (a library id as digits, or
+    /// `path:` and a path). What does not fit one command (5,000 tracks, 1 MiB) goes as the part
+    /// that starts at `start` in `PlayTracks`, then `Enqueue` at the end in parts, all queued in
+    /// order or none. Entries before `start` that fit nowhere are counted in the result.
+    pub fn play(&self, refs: &[String], start: usize) -> Result<Played, Refused> {
+        let (cmds, played) = plan_play(refs, start);
+        if cmds.is_empty() {
+            return Err(Refused::Invalid);
+        }
+        self.send_all(cmds)?;
+        Ok(played)
+    }
+}
+
+impl Drop for RemotePlayer {
+    fn drop(&mut self) {
+        self.shared.stop.store(true, Ordering::Release);
+        self.shared.close_out();
+        let _ = self.stream.shutdown(std::net::Shutdown::Both);
+        let end = Instant::now() + JOIN;
+        for h in self.threads.drain(..) {
+            while !h.is_finished() && Instant::now() < end {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            if h.is_finished() {
+                let _ = h.join();
+            }
+        }
+    }
+}
+
+fn send_now(stream: &mut UnixStream, msg: &Message) -> Result<(), Why> {
+    chilpa_remote::write_frame(stream, msg).map_err(|_| Why::Closed)
+}
+
+/// The next message within the time left; a timeout is `Slow`, an end of the stream `Closed`.
+fn next(stream: &mut UnixStream, left: Duration, end: Instant) -> Result<Message, Why> {
+    if Instant::now() >= end {
+        return Err(Why::Slow);
+    }
+    stream.set_read_timeout(Some(left)).map_err(|_| Why::Closed)?;
+    match read_frame(stream) {
+        Ok(Some(m)) => Ok(m),
+        Ok(None) => Err(Why::Closed),
+        Err(chilpa_remote::Error::Io(std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut)) => Err(Why::Slow),
+        Err(chilpa_remote::Error::Io(_)) | Err(chilpa_remote::Error::Truncated) => Err(Why::Closed),
+        Err(_) => Err(Why::Garbled),
+    }
+}
+
+fn ask_snapshot(shared: &Shared) -> bool {
+    let Ok(bytes) = encode_frame(&Message::Subscribe { topics: vec![Topic::Playback, Topic::Queue, Topic::Library] }) else {
+        return false;
+    };
+    let mut o = lock(&shared.out);
+    if o.closed || o.frames.len() >= OUTBOX + 4 {
+        return false;
+    }
+    o.frames.push_back((bytes, None));
+    shared.wake.notify_all();
+    true
+}
+
+fn read_loop(mut stream: UnixStream, mut mirror: Mirror, run: u64, shared: Arc<Shared>) {
+    // True once a new snapshot is asked for and has not begun yet.
+    let mut asked = false;
+    loop {
+        let msg = match read_frame(&mut stream) {
+            Ok(Some(m)) => m,
+            Ok(None) => return shared.lose(Why::Closed),
+            Err(chilpa_remote::Error::Io(_)) | Err(chilpa_remote::Error::Truncated) => return shared.lose(Why::Closed),
+            Err(_) => return shared.lose(Why::Garbled),
+        };
+        match msg {
+            Message::Shutdown { save } => return shared.lose(Why::Shutdown { save }),
+            Message::Refused { reason, .. } => return shared.lose(Why::Refused(reason)),
+            Message::Done { req, result } => {
+                let mut g = lock(&shared.inner);
+                if g.pending.remove(&req) {
+                    if let CmdResult::Err { code, args } = result {
+                        let args = args.iter().map(|a| a.chars().filter(|c| !c.is_control()).collect()).collect();
+                        if g.answers.len() >= ANSWERS_KEPT {
+                            g.answers.pop_front();
+                        }
+                        g.answers.push_back(Failure { code, args });
+                    } else if matches!(result, CmdResult::Unknown) {
+                        if g.answers.len() >= ANSWERS_KEPT {
+                            g.answers.pop_front();
+                        }
+                        g.answers.push_back(Failure { code: Code::Other, args: Vec::new() });
+                    }
+                    drop(g);
+                    shared.bump();
+                }
+            }
+            m => {
+                let update = match update_from_wire(&m, run) {
+                    Ok(Some(u)) => u,
+                    Ok(None) => continue,
+                    Err(_) => {
+                        // A value the model cannot hold: the copy is not to be trusted any more.
+                        if !asked {
+                            asked = ask_snapshot(&shared);
+                        }
+                        continue;
+                    }
+                };
+                let re_anchor = matches!(&update, chilpa_remote::mirror::Update::End)
+                    || matches!(&update, chilpa_remote::mirror::Update::Change(e) if matches!(e.change, chilpa_remote::state::Change::Transport(_)));
+                let begins = matches!(&update, chilpa_remote::mirror::Update::Begin(_));
+                match mirror.apply(update) {
+                    Ok(()) => {
+                        if begins {
+                            asked = false;
+                        }
+                        if !mirror.is_loading() && !mirror.needs_snapshot() {
+                            let Some(model) = mirror.model().map(|m| Arc::new(m.clone())) else { continue };
+                            let mut g = lock(&shared.inner);
+                            g.model = model;
+                            if re_anchor {
+                                g.anchor = Instant::now();
+                            }
+                            drop(g);
+                            shared.bump();
+                        }
+                    }
+                    Err(_) => {
+                        // A gap, a repeat or a change that does not fit: ask once for a new
+                        // snapshot as the protocol says, and go on drawing the last good one.
+                        if !asked {
+                            asked = ask_snapshot(&shared);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn write_loop(mut stream: UnixStream, shared: Arc<Shared>) {
+    use std::io::Write;
+    loop {
+        let frame = {
+            let mut o = lock(&shared.out);
+            loop {
+                if o.closed {
+                    return;
+                }
+                if let Some(f) = o.frames.pop_front() {
+                    break f;
+                }
+                o = shared.wake.wait(o).unwrap_or_else(|e| e.into_inner());
+            }
+        };
+        if stream.write_all(&frame.0).is_err() {
+            if !shared.stop.load(Ordering::Acquire) {
+                shared.lose(Why::Closed);
+            }
+            let _ = stream.shutdown(std::net::Shutdown::Both);
+            return;
+        }
+    }
+}
+
+/// The commands of one `play`, and what was left out.
+pub fn plan_play(refs: &[String], start: usize) -> (Vec<Cmd>, Played) {
+    let mut played = Played::default();
+    // References over the protocol's string limit would close the connection: left out.
+    let mut start = start.min(refs.len().saturating_sub(1));
+    let mut kept: Vec<&String> = Vec::with_capacity(refs.len());
+    for (i, r) in refs.iter().enumerate() {
+        if r.len() > MAX_STRING || r.is_empty() {
+            played.too_long += 1;
+            if i < start {
+                start -= 1;
+            }
+            // The track at `start` itself is gone: the next one takes its place.
+        } else {
+            kept.push(r);
+        }
+    }
+    if kept.is_empty() {
+        return (Vec::new(), played);
+    }
+    let start = start.min(kept.len() - 1);
+    let budget = MAX_FRAME - FRAME_SLACK;
+    let size = |r: &String| serde_json::to_string(r).map_or(MAX_STRING, |s| s.len()) + 1;
+    // The part from `start` on: as many as fit.
+    let (mut count, mut bytes) = (0usize, 0usize);
+    while start + count < kept.len() && count < MAX_LIST && bytes + size(kept[start + count]) <= budget {
+        bytes += size(kept[start + count]);
+        count += 1;
+    }
+    // Room left: entries before `start`, the nearest first.
+    let mut before = 0usize;
+    if start + count == kept.len() {
+        while before < start && count + before < MAX_LIST && bytes + size(kept[start - before - 1]) <= budget {
+            bytes += size(kept[start - before - 1]);
+            before += 1;
+        }
+    }
+    played.dropped_before = start - before;
+    let first: Vec<String> = kept[start - before..start + count].iter().map(|s| (*s).clone()).collect();
+    let mut cmds = vec![Cmd::PlayTracks { tracks: first, start: before as u64 }];
+    let mut at = start + count;
+    while at < kept.len() {
+        let (mut n, mut b) = (0usize, 0usize);
+        while at + n < kept.len() && n < MAX_LIST && b + size(kept[at + n]) <= budget {
+            b += size(kept[at + n]);
+            n += 1;
+        }
+        cmds.push(Cmd::Enqueue { tracks: kept[at..at + n].iter().map(|s| (*s).clone()).collect(), at: chilpa_remote::At::Later });
+        at += n;
+    }
+    (cmds, played)
+}
+
+/// The most frames one `add` may use; more tracks than fit are refused, nothing sent.
+pub const MAX_ADD_FRAMES: usize = 64;
+
+/// The commands of one add of `refs` at `at`, in the order the user sees them. `Next` puts each
+/// part right after the entry that plays, so the parts go last to first; `Later` goes first to
+/// last. None when it needs more than [`MAX_ADD_FRAMES`] frames. References the protocol cannot
+/// carry are left out and counted.
+pub fn plan_add(refs: &[String], at: chilpa_remote::At) -> Option<(Vec<Cmd>, usize)> {
+    let budget = MAX_FRAME - FRAME_SLACK;
+    let size = |r: &String| serde_json::to_string(r).map_or(MAX_STRING, |s| s.len()) + 1;
+    let (mut parts, mut left_out): (Vec<Vec<String>>, usize) = (Vec::new(), 0);
+    let (mut part, mut bytes) = (Vec::<String>::new(), 0usize);
+    for r in refs {
+        if r.len() > MAX_STRING || r.is_empty() {
+            left_out += 1;
+            continue;
+        }
+        if part.len() >= MAX_LIST || bytes + size(r) > budget {
+            parts.push(std::mem::take(&mut part));
+            bytes = 0;
+        }
+        bytes += size(r);
+        part.push(r.clone());
+    }
+    if !part.is_empty() {
+        parts.push(part);
+    }
+    if parts.len() > MAX_ADD_FRAMES {
+        return None;
+    }
+    if matches!(at, chilpa_remote::At::Next) {
+        parts.reverse();
+    }
+    let cmds = parts.into_iter().map(|tracks| Cmd::Enqueue { tracks, at: at.clone() }).collect();
+    Some((cmds, left_out))
+}
+
+/// The places of a page's track rows whose library rows are read to send `paths`: a play reads
+/// `start` and at most [`MAX_LIST`] after it, one path the row under the cursor, several paths
+/// the first [`MAX_LIST`]. The rest are sent by `path:` and need no row.
+pub fn lookup_window(total: usize, cursor: usize, paths: usize, play_start: Option<usize>) -> std::ops::Range<usize> {
+    let (from, n) = match (play_start, paths) {
+        (Some(start), _) => (start, MAX_LIST + 1),
+        (None, 1) => (cursor, 1),
+        (None, _) => (0, MAX_LIST),
+    };
+    let from = from.min(total);
+    from..from.saturating_add(n).min(total)
+}
