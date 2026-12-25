@@ -2,7 +2,7 @@
 //!
 //! The score, the rules and the reasons are in `chilpa-mix`; this file reads
 //! the library into it (once, at the first list, not at the start of the
-//! program), keeps what was seen for "again", and turns the answer into a
+//! program), asks `mix_alike` who sounds alike, keeps what was seen for "again", and turns the answer into a
 //! page and a playlist.
 //!
 //! Invariants: the library is read only through `chilpa-api`, never the
@@ -18,15 +18,12 @@ use crate::reader::clean;
 use super::{route, App, Item, Rows};
 use chilpa_api::navigation::{Route, Screen};
 use chilpa_api::{Filter, TrackOrder};
-use chilpa_mix::{Context, Library, Options, Why};
+use chilpa_mix::{Context, Library, Options, Playlist, Why};
 use std::collections::HashMap;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
 /// A song of the open list: its place on the page, its path and its id.
 type Listed = (usize, String, i64);
-
-/// The first lists, by seed and length.
-type Pre = HashMap<(i64, usize), Result<chilpa_mix::Mix, chilpa_mix::MixError>>;
 
 /// Songs read from the library in one go, and how long one tick may keep reading.
 const CHUNK: usize = 250;
@@ -43,12 +40,14 @@ const MOST_GENRES: usize = 2_000;
 const GENRE_CHARS: usize = 256;
 const DEFAULT_LEN: usize = 25;
 const MOST: usize = 100;
+/// So many playlists are read, and only such as have a hand's work in them.
+const LISTS_READ: usize = 100;
+const LIST_SONGS: usize = 300;
 
-/// What the query thread brings: every song id, and the genres and the year of those that have them.
+/// What the query thread brings: every song id, and the genres of those that have them.
 struct Bulk {
     ids: Vec<i64>,
     genres: HashMap<i64, Vec<String>>,
-    years: HashMap<i64, u16>,
 }
 
 enum Phase {
@@ -57,7 +56,7 @@ enum Phase {
     /// The rows of the songs, a chunk a tick.
     Rows { bulk: Box<Bulk>, tracks: Vec<chilpa_mix::Track>, at: usize },
     /// The index of the songs is built on a thread of its own.
-    Building(Receiver<(Library, Pre)>),
+    Building(Receiver<Library>),
     Ready(Box<Library>),
 }
 
@@ -68,15 +67,16 @@ pub(super) struct MixState {
     waiting: Vec<(u64, Route)>,
     /// For each seed, the songs of the lists already shown, by variation.
     seen: HashMap<i64, HashMap<u64, Vec<i64>>>,
-    /// The first lists, made on the thread that built the index.
-    pre: Pre,
+    /// The listener's own playlists, and those still to be read.
+    playlists: Vec<Playlist>,
+    lists_left: Vec<(i64, String)>,
     /// The library changed since it was read, in a scan that still ran.
     stale: bool,
 }
 
 impl Default for MixState {
     fn default() -> Self {
-        MixState { phase: Phase::Idle, waiting: Vec::new(), seen: HashMap::new(), pre: HashMap::new(), stale: false }
+        MixState { phase: Phase::Idle, waiting: Vec::new(), seen: HashMap::new(), playlists: Vec::new(), lists_left: Vec::new(), stale: false }
     }
 }
 
@@ -98,10 +98,11 @@ impl App {
             "save" => self.mix_save(),
             "on" => self.infinite_play(true),
             "off" => self.infinite_play(false),
+            similar if similar.split_whitespace().next() == Some("similar") => self.mix_similar(similar["similar".len()..].trim()),
             number => match number.parse::<usize>() {
                 Ok(n) if (1..=MOST).contains(&n) => self.mix_from_song(n),
                 Ok(_) => Err(self.api.tf("A Song Swarm has 1 to {} songs", "A Song Swarm has 1 to {} songs", 1, &[&MOST.to_string()])),
-                Err(_) => Err(self.api.t("Use :swarm, :swarm 50, :swarm 100, :swarm again, :swarm save, :swarm on or :swarm off")),
+                Err(_) => Err(self.api.t("Use :swarm, :swarm 50, :swarm 100, :swarm again, :swarm save, :swarm on, :swarm off or :swarm similar on")),
             },
         }
     }
@@ -242,7 +243,6 @@ impl App {
         self.mix.stale = false;
         self.mix.phase = Phase::Idle;
         self.mix.waiting.clear();
-        self.mix.pre.clear();
     }
 
     /// Reads a mix page: at once when the library is in, else it waits and says so.
@@ -252,8 +252,14 @@ impl App {
         };
         match &self.mix.phase {
             Phase::Ready(_) => {
-                let rows = self.mix_rows(seed, len, variation);
-                self.fill(visit, rows);
+                match self.mix_rows(seed, len, variation) {
+                    Some(rows) => self.fill(visit, rows),
+                    None => {
+                        self.mix.waiting.push((visit, at));
+                        let heading = self.mix_progress();
+                        self.fill(visit, heading);
+                    }
+                }
             }
             Phase::Idle => {
                 self.mix.waiting.push((visit, at));
@@ -291,6 +297,11 @@ impl App {
             let why = if why.is_empty() { self.api.t("The library could not be read.") } else { why };
             return Err(why);
         }
+        // A list saved from a Song Swarm would only say again what the Swarm said.
+        let saved = self.api.tf("Like {}", "Like {}", 1, &[""]);
+        let own = |l: &chilpa_api::Playlist| l.mixed && (2..=LIST_SONGS).contains(&l.track_count) && !l.name.starts_with(saved.trim());
+        self.mix.lists_left = self.api.playlists().into_iter().filter(own).take(LISTS_READ).map(|l| (l.id, l.name)).collect();
+        self.mix.playlists.clear();
         self.mix.phase = Phase::Reading(told);
         Ok(())
     }
@@ -312,6 +323,7 @@ impl App {
             Phase::Rows { bulk, at, .. } if !bulk.ids.is_empty() => {
                 self.api.tf("Reading the library for the Song Swarm: {} %", "Reading the library for the Song Swarm: {} %", 1, &[&(at * 100 / bulk.ids.len()).min(100).to_string()])
             }
+            Phase::Ready(_) => self.api.t("Asking who sounds alike…"),
             _ => self.api.t("Reading the library for the Song Swarm…"),
         };
         Rows::Mixed(vec![Item::Heading(text)])
@@ -347,13 +359,19 @@ impl App {
                     self.mix_read(&bulk, &mut tracks, end..to);
                     end = to;
                 }
-                if end >= bulk.ids.len() {
+                if end >= bulk.ids.len() && !self.mix.lists_left.is_empty() {
+                    while let Some((id, name)) = self.mix.lists_left.pop() {
+                        let songs = self.api.playlist_rows(id).into_iter().map(|row| row.id).collect();
+                        self.mix.playlists.push(Playlist { name, songs });
+                        if began.elapsed() >= BUDGET {
+                            break;
+                        }
+                    }
+                    self.mix.phase = Phase::Rows { bulk, tracks, at: end };
+                } else if end >= bulk.ids.len() {
                     let (tell, told) = channel();
-                    let first: Vec<(i64, usize)> = self.mix.waiting.iter().filter_map(|(_, r)| parse_key(&r.key)).filter(|(_, _, v)| *v == 0).map(|(s, l, _)| (s, l)).collect();
                     std::thread::spawn(move || {
-                        let library = Library::new(&tracks);
-                        let pre: Pre = first.into_iter().map(|(s, l)| ((s, l), library.mix(s, &Context::default(), &Options { len: l, ..Options::default() }))).collect();
-                        let _ = tell.send((library, pre));
+                        let _ = tell.send(Library::new(&tracks));
                     });
                     self.mix.phase = Phase::Building(told);
                 } else {
@@ -367,14 +385,9 @@ impl App {
                 true
             }
             Phase::Building(told) => match told.try_recv() {
-                Ok((library, pre)) => {
-                    self.mix.pre = pre;
+                Ok(library) => {
                     self.mix.phase = Phase::Ready(Box::new(library));
-                    for (visit, route) in std::mem::take(&mut self.mix.waiting) {
-                        let Some((seed, len, variation)) = parse_key(&route.key) else { continue };
-                        let rows = self.mix_rows(seed, len, variation);
-                        self.fill(visit, rows);
-                    }
+                    self.mix_waiting();
                     true
                 }
                 Err(TryRecvError::Empty) => {
@@ -388,9 +401,25 @@ impl App {
             },
             other => {
                 self.mix.phase = other;
-                false
+                matches!(self.mix.phase, Phase::Ready(_)) && self.mix_waiting()
             }
         }
+    }
+
+    /// Makes the lists that wait. True when a page changed.
+    fn mix_waiting(&mut self) -> bool {
+        let mut changed = false;
+        for (visit, route) in std::mem::take(&mut self.mix.waiting) {
+            let Some((seed, len, variation)) = parse_key(&route.key) else { continue };
+            match self.mix_rows(seed, len, variation) {
+                Some(rows) => {
+                    self.fill(visit, rows);
+                    changed = true;
+                }
+                None => self.mix.waiting.push((visit, route)),
+            }
+        }
+        changed
     }
 
     fn mix_failed(&mut self, why: String) -> bool {
@@ -405,7 +434,8 @@ impl App {
 
     /// The songs `range` of the ids, as the mix reads them. What the facade
     /// has no cheap way to give stays empty: when a song was last played, the
-    /// songs played in the same sessions, the label, the album artist.
+    /// songs played in the same sessions, the label, the album artist, and the
+    /// year a song came out: Chilpa keeps only that of the release, and a reissue is not the song's time.
     fn mix_read(&mut self, bulk: &Bulk, tracks: &mut Vec<chilpa_mix::Track>, range: std::ops::Range<usize>) {
         let rows = self.api.track_rows(&bulk.ids[range]);
         self.marks_now();
@@ -419,7 +449,7 @@ impl App {
                 id: row.id,
                 kind: chilpa_mix::kind_of(&row.title, &genres, row.duration_ms),
                 composers: row.composer.split(", ").filter(|c| !c.is_empty()).map(str::to_string).collect(),
-                year: bulk.years.get(&row.id).copied().unwrap_or(0),
+                plays: row.plays.min(u32::MAX as usize) as u32,
                 title: row.title,
                 artist: row.artist,
                 album: row.album,
@@ -433,8 +463,18 @@ impl App {
 
     // --- the page -------------------------------------------------------------
 
-    /// The rows of one list: a heading, then the songs with their reasons.
-    fn mix_rows(&mut self, seed: i64, len: usize, variation: u64) -> Rows {
+    /// The rows of one list: a heading, then the songs with their reasons. `None` while it is asked who sounds alike.
+    fn mix_rows(&mut self, seed: i64, len: usize, variation: u64) -> Option<Rows> {
+        let artist = self.api.track_rows(&[seed]).into_iter().flatten().next().map(|row| chilpa_mix::main_artist(&row.artist)).unwrap_or_default();
+        // The library is taken out while Chilpa is asked, and put back at once.
+        let Phase::Ready(library) = std::mem::replace(&mut self.mix.phase, Phase::Idle) else { return Some(Rows::Loading) };
+        let alike = self.mix_alike(&artist, &|name| library.has_artist(name));
+        self.mix.phase = Phase::Ready(library);
+        let context = Context { alike: alike?, playlists: self.mix.playlists.clone(), ..Context::default() };
+        Some(self.mix_list_rows(seed, len, variation, &context))
+    }
+
+    fn mix_list_rows(&mut self, seed: i64, len: usize, variation: u64, context: &Context) -> Rows {
         let Phase::Ready(library) = &self.mix.phase else { return Rows::Loading };
         // Lists of earlier variations of this song are left out; when too few
         // are left, it starts over.
@@ -445,14 +485,11 @@ impl App {
         seen.retain(|v, _| v.saturating_add(LISTS) > variation);
         let skip: Vec<i64> = seen.iter().filter(|(v, _)| **v < variation).flat_map(|(_, ids)| ids.iter().copied()).filter(|id| *id != seed).collect();
         let options = |skip: Vec<i64>| Options { len, variation, skip, ..Options::default() };
-        let mut mix = match self.mix.pre.remove(&(seed, len)) {
-            Some(done) if variation == 0 => done,
-            _ => library.mix(seed, &Context::default(), &options(skip.clone())),
-        };
+        let mut mix = library.mix(seed, context, &options(skip.clone()));
         if let Ok(found) = &mix {
             if !skip.is_empty() && found.picks.len() < (len / 2).max(2) {
                 seen.clear();
-                mix = library.mix(seed, &Context::default(), &options(Vec::new()));
+                mix = library.mix(seed, context, &options(Vec::new()));
             }
         }
         let Ok(mix) = mix else {
@@ -471,10 +508,21 @@ impl App {
         };
         // Named after the song it started from, also when that one cannot play and is not in the list.
         let title = self.api.track_rows(&[seed]).into_iter().flatten().next().map_or_else(|| row.title.clone(), |row| row.title);
-        let heading = format!("{NAME} · {} · {}", self.api.tf("Songs that fit {}", "Songs that fit {}", 1, &[&title]), self.api.tf("{} song", "{} songs", items.len() as i64, &[&items.len().to_string()]));
+        // Shorter than asked for: it says so, and is never filled up with what does not fit.
+        let little = items.len() < len && variation == 0;
+        let mut heading = format!("{NAME} · {} · {}", self.api.tf("Songs that fit {}", "Songs that fit {}", 1, &[&title]), self.api.tf("{} song", "{} songs", items.len() as i64, &[&items.len().to_string()]));
+        if little {
+            heading = format!("{heading} · {}", self.api.t("there is little like it in this library"));
+        }
         // The name of the page and what it holds, in the line of messages, which is what a screen reader says.
         if variation == 0 {
             self.notice = format!("{NAME}: {}", self.api.tf("{} song that fits {}", "{} songs that fit {}", items.len() as i64, &[&items.len().to_string(), &title]));
+        }
+        if little {
+            self.notice = format!("{NAME}: {}", self.api.tf("{} song fits; there is little like it in this library", "{} songs fit; there is little like it in this library", items.len() as i64, &[&items.len().to_string()]));
+            if self.similar_could_help() {
+                self.notice = format!("{}. {}", self.notice, self.api.t(":swarm similar on asks who sounds alike"));
+            }
         }
         items.insert(0, Item::Heading(heading));
         Rows::Mixed(items)
@@ -485,7 +533,11 @@ impl App {
         let one = |why: &Why| match why {
             Why::Seed => self.api.t("The song you started from"),
             Why::SameArtist => self.api.t("Same artist"),
-            Why::SimilarArtist => self.api.t("Similar artist"),
+            Why::SimilarArtist { to, source } => self.api.tf("Similar to {} ({})", "Similar to {} ({})", 1, &[to, source]),
+            Why::NearArtist { via, to, source } => self.api.tf("Similar to {}, who is similar to {} ({})", "Similar to {}, who is similar to {} ({})", 1, &[via, to, source]),
+            Why::Playlist(name) => self.api.tf("Both artists are on your playlist {}", "Both artists are on your playlist {}", 1, &[name]),
+            Why::SoundsLike => self.api.t("Sounds like it"),
+            Why::AlikeGenre(genre) => self.api.tf("Similar artists play {} too", "Similar artists play {} too", 1, &[genre]),
             Why::SharedAlbum(album) => self.api.tf("Artists share an album ({})", "Artists share an album ({})", 1, &[album]),
             Why::SameComposer(name) => self.api.tf("Same composer ({})", "Same composer ({})", 1, &[name]),
             Why::SameGenre(genre) => self.api.tf("Same genre ({})", "Same genre ({})", 1, &[genre]),
@@ -493,9 +545,6 @@ impl App {
             Why::ArtistGenre(genre) => self.api.tf("Artist plays {}", "Artist plays {}", 1, &[genre]),
             Why::PlayedTogether(1) => self.api.t("Played together once"),
             Why::PlayedTogether(n) => self.api.tf("Played together {} times", "Played together {} times", 1, &[&n.to_string()]),
-            Why::SameYear(year) => self.api.tf("Same year ({})", "Same year ({})", 1, &[&year.to_string()]),
-            Why::NearYear { year, .. } => self.api.tf("From {}", "From {}", 1, &[&year.to_string()]),
-            Why::ArtistYear(year) => self.api.tf("From around {}", "From around {}", 1, &[&year.to_string()]),
             Why::SameLabel(label) => self.api.tf("Same label ({})", "Same label ({})", 1, &[label]),
             Why::Liked => self.api.t("You liked it"),
             Why::Rated(stars) => self.api.tf("You rated it {} of 5", "You rated it {} of 5", 1, &[&stars.to_string()]),
@@ -514,8 +563,8 @@ impl App {
     }
 }
 
-/// The ids of every song, with the genres and the year of each, read on the
-/// query thread: one query for each genre and each year the library has.
+/// The ids of every song, with the genres of each, read on the query thread: one query for each genre
+/// the library has.
 fn read_bulk(reader: &chilpa_api::Reader) -> Bulk {
     let all = Filter::default();
     let ids = reader.snapshot(&all, TrackOrder::Title).ids;
@@ -528,13 +577,7 @@ fn read_bulk(reader: &chilpa_api::Reader) -> Bulk {
             genres.entry(id).or_default().push(name.clone());
         }
     }
-    let mut years: HashMap<i64, u16> = HashMap::new();
-    for year in facets.years.iter().filter_map(|y| y.key.parse::<i32>().ok()).filter(|y| (1..=9999).contains(y)) {
-        for id in reader.snapshot(&Filter { years: vec![year], ..Filter::default() }, TrackOrder::Title).ids {
-            years.insert(id, year as u16);
-        }
-    }
-    Bulk { ids, genres, years }
+    Bulk { ids, genres }
 }
 
 #[cfg(test)]

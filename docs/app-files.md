@@ -32,6 +32,7 @@
 | `volume_start.rs` | looks at the stored volume once at the start: a value that is no number from 0 to 100 becomes 30 % and is said (#208) | lane 3 (outputs) |
 | `start.rs` | the one place that starts a song or puts one into the queue (Enter, the menu, playlists, results of sources, opened files, the queue page, the media keys, Infinite play on or off); `tests/one_way_in.rs` fails when another file calls a play or queue function of the facade | lane 3 |
 | `mix.rs` | Song Swarm: reads the library into `chilpa-mix` on ticks (a time budget each), keeps what was seen for "another list", turns the answer into a page and a playlist (`chilpa-mix` decides) | lane 2 |
+| `mix_alike.rs` | Song Swarm: who sounds like the artist, from what Chilpa keeps or, when switched on, asks; the switch | lane 2 |
 | `server_playlists.rs` | playlists of servers and plugins next to the library's own: their owner by the listener's own name, read only in words, playing them with the server gate, the picker's reasons | lane 2 (interface), calls into the facade by lane 3 |
 | `tick.rs` | what is collected from the facade on each tick | lane 3 (outputs, devices), lane 1 |
 | `servers.rs` | the music servers page (`:servers`): opens it, hands it the keys, carries out its requests through the facade | lane 2 (pages) |

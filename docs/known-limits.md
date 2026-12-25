@@ -44,7 +44,7 @@ What chiltuipa 0.3.0 cannot do or has not been tried on. Each line links the ope
 - Beside desktop Chilpa on one library: the media keys go to the program that started last, and if both save the queue the one that saves last wins.
 - When a music server goes away, chiltuipa says so and comes back when it does; what is still known to be wrong with an existing Chilpa setup is in [#10](https://github.com/chiltuipa/chiltuipa/issues/10).
 - There is no ban of our own: what Chilpa's blacklist hides is left out everywhere chiltuipa starts or queues music, but the list is changed only in the desktop Chilpa for now ([#215](https://github.com/chiltuipa/chiltuipa/issues/215)). Songs already in the queue stay in it.
-- Song Swarm does not leave out songs you heard a short while ago: Chilpa's interface does not pass on when a song was played. It knows only what the tags, your favorites and your ratings say, and only songs of your library. ([#143](https://github.com/chiltuipa/chiltuipa/issues/143)).
+- Song Swarm does not leave out songs you heard a short while ago: Chilpa's interface does not pass on when a song was played. It knows what the tags, your plays, favorites, ratings and playlists say, and who sounds alike when Chilpa has that answer or `:swarm similar on` lets it ask; a song whose artist is tagged "Rock" and nothing else gets a short list without it. The first year of a song and what sounds alike by Chilpa's analysis are not in Chilpa's interface. Only songs of your library come in. ([#143](https://github.com/chiltuipa/chiltuipa/issues/143)).
 
 ## Systems
 

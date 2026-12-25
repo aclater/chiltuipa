@@ -37,19 +37,75 @@ fn is_hidden(c: char) -> bool {
         | '\u{2060}'..='\u{206F}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}' | '\u{E0001}' | '\u{E0020}'..='\u{E007F}')
 }
 
-/// Like [`norm`], without a leading "The": "The Clash" and "Clash" are one.
+/// A Latin letter without its accent: "Motörhead" and "Motorhead" are one.
+fn bare(c: char) -> char {
+    match c {
+        'à'..='å' | 'ā' | 'ă' | 'ą' => 'a',
+        'ç' | 'ć' | 'č' => 'c',
+        'è'..='ë' | 'ē' | 'ę' | 'ě' => 'e',
+        'ì'..='ï' | 'ī' | 'ı' => 'i',
+        'ñ' | 'ń' | 'ň' => 'n',
+        'ò'..='ö' | 'ø' | 'ō' | 'ő' => 'o',
+        'ù'..='ü' | 'ū' | 'ů' | 'ű' => 'u',
+        'ý' | 'ÿ' => 'y',
+        'ś' | 'š' | 'ş' => 's',
+        'ź' | 'ż' | 'ž' => 'z',
+        'ł' => 'l',
+        'ř' => 'r',
+        c => c,
+    }
+}
+
+/// Like [`norm`], without "The" at either end, accents, and with "&" as "and": "The Clash", "Clash"
+/// and "Clash, The" are one.
 pub fn artist_key(s: &str) -> String {
     let s = s.trim();
+    let s = match s.len().checked_sub(5).and_then(|at| s.split_at_checked(at)) {
+        Some((front, end)) if end.eq_ignore_ascii_case(", the") => front,
+        _ => s,
+    };
     let rest = match s.get(..4) {
         Some(p) if p.eq_ignore_ascii_case("the ") => &s[4..],
         _ => s,
     };
-    let key = norm(rest);
+    let key: String = norm(&rest.replace(['&', '+'], " and ")).chars().map(bare).collect();
     if key.is_empty() {
         norm(s)
     } else {
         key
     }
+}
+
+/// Names that say that nobody knows who it is, or that it is many.
+pub fn is_nobody(name: &str) -> bool {
+    matches!(
+        norm(name).as_str(),
+        "" | "unknown"
+            | "unknownartist"
+            | "artistunknown"
+            | "noartist"
+            | "various"
+            | "variousartists"
+            | "variousartist"
+            | "va"
+            | "diverse"
+            | "verschiedene"
+            | "verschiedeneinterpreten"
+            | "unbekannt"
+            | "unbekannterinterpret"
+            | "unbekannterkünstler"
+            | "onbekend"
+            | "onbekendeartiest"
+            | "diverseartiesten"
+            | "artisteinconnu"
+            | "artistesdivers"
+            | "artistadesconocido"
+            | "variosartistas"
+            | "artistasconosciuto"
+            | "artistivari"
+            | "artistadesconhecido"
+            | "váriosartistas"
+    )
 }
 
 /// The artists of a credit, the first one first: "A feat. B" is A and B.
@@ -62,6 +118,11 @@ pub fn credits(s: &str) -> Vec<String> {
         }
     }
     names
+}
+
+/// The first artist of a credit, empty when it names nobody.
+pub fn main_artist(credit: &str) -> String {
+    credits(credit).into_iter().find(|a| !is_nobody(a)).unwrap_or_default()
 }
 
 /// The name before "& The Band", "and Friends", ", Somebody" or "Quintet", the
@@ -130,6 +191,13 @@ const EDITION: [&str; 12] = [
     "bonus",
 ];
 
+/// Whether the title says that it is not the song as it is known: live, a demo, a remix.
+pub fn is_edition(title: &str) -> bool {
+    const OTHER: [&str; 9] = ["live", "demo", "take", "remix", "bonus", "instrumental", "karaoke", "rehearsal", "outtake"];
+    let from = [title.find('('), title.find('['), title.find(" - ")].into_iter().flatten().min();
+    from.is_some_and(|i| title[i..].split(|c: char| !c.is_alphanumeric()).any(|w| OTHER.contains(&w.to_lowercase().as_str())))
+}
+
 /// The title without what names an edition: "Song (2009 Remaster)" and
 /// "Song - Live" are "song". One list wants a song once, whatever the edition.
 pub fn song_key(title: &str) -> String {
@@ -178,6 +246,22 @@ pub fn is_no_genre(key: &str) -> bool {
     )
 }
 
+/// Like [`norm`]: "Rock Music" is "Rock".
+pub fn genre_key(genre: &str) -> String {
+    let key = norm(genre);
+    match key.strip_suffix("music") {
+        Some(rest) if !rest.is_empty() => rest.to_string(),
+        _ => key,
+    }
+}
+
+/// A genre that names half of all music whatever the library.
+pub fn is_umbrella(genre: &str) -> bool {
+    const WORDS: [&str; 11] = ["rock", "pop", "alternative", "alternatif", "music", "general", "international", "world", "popular", "oldies", "contemporary"];
+    let mut words = genre.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).peekable();
+    words.peek().is_some() && words.all(|w| WORDS.contains(&w.to_lowercase().as_str()))
+}
+
 /// Music for a few weeks of the year: it fits only a seed that is the same.
 pub fn is_seasonal(title: &str, genres: &[String]) -> bool {
     const WORDS: [&str; 12] = [
@@ -215,8 +299,19 @@ pub fn kind_of(title: &str, genres: &[String], duration_ms: u64) -> Kind {
         "hörbuch",
         "luisterboek",
     ];
+    /// Whole titles of what stands between the songs of a record or a concert.
+    const BETWEEN: [&str; 14] = [
+        "intro", "outro", "introduction", "bandintroduction", "bandintroductions", "bandintros", "applause", "crowd", "crowdnoise", "announcement",
+        "stagebanter", "banter", "tuning", "dialogue",
+    ];
+    let full = title;
     let title = norm(title);
-    if genres.iter().any(|g| SPOKEN.contains(&norm(g).as_str())) || title == "interview" {
+    let first = full.split(|c: char| !c.is_alphanumeric()).find(|w| !w.is_empty()).unwrap_or_default().to_lowercase();
+    if genres.iter().any(|g| SPOKEN.contains(&norm(g).as_str())) 
+        || title == "interview"
+        || (first == "speech" || first == "interview") && duration_ms < 60_000
+        || BETWEEN.contains(&title.as_str())
+    {
         Kind::Spoken
     } else if title == "silence" || title == "silent" || title == "blank" {
         Kind::Silent

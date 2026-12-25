@@ -5,7 +5,14 @@ pub enum Why {
     /// The song the list starts from.
     Seed,
     SameArtist,
-    SimilarArtist,
+    /// Somebody outside the library calls the song's artist similar to this one, the seed's.
+    SimilarArtist { to: String, source: String },
+    /// The song's artist is called similar to `via`, and `via` to the seed's.
+    NearArtist { via: String, to: String, source: String },
+    /// The listener has both artists on this playlist of theirs.
+    Playlist(String),
+    /// The two songs sound alike.
+    SoundsLike,
     /// Both artists are on this album (a compilation, a soundtrack).
     SharedAlbum(String),
     SameComposer(String),
@@ -13,19 +20,13 @@ pub enum Why {
     SameGenre(String),
     /// A genre of the song that artists with the seed's genres also play.
     NearGenre(String),
+    /// The song or its artist has this genre, and so have several artists similar to the seed's, whose own
+    /// tags say nothing.
+    AlikeGenre(String),
     /// The song has no genre that fits; other songs of its artist have this one.
     ArtistGenre(String),
     /// Played in the same sessions as the seed, this many times.
     PlayedTogether(u32),
-    SameYear(u16),
-    /// The song's year, and how far it is from the seed's, or from the middle
-    /// year of the seed's artist when the seed has none.
-    NearYear {
-        year: u16,
-        apart: u16,
-    },
-    /// The song has no year; its artist's songs are from around then.
-    ArtistYear(u16),
     SameLabel(String),
     Liked,
     Rated(u8),
@@ -37,17 +38,18 @@ impl Why {
         match self {
             Why::Seed => "the song you started from".into(),
             Why::SameArtist => "same artist".into(),
-            Why::SimilarArtist => "similar artist".into(),
+            Why::SimilarArtist { to, source } => format!("similar to {to} ({source})"),
+            Why::NearArtist { via, to, source } => format!("similar to {via}, who is similar to {to} ({source})"),
+            Why::Playlist(name) => format!("both artists are on your playlist {name}"),
+            Why::SoundsLike => "sounds like it".into(),
             Why::SharedAlbum(a) => format!("artists share an album ({a})"),
             Why::SameComposer(c) => format!("same composer ({c})"),
             Why::SameGenre(g) => format!("same genre ({g})"),
             Why::NearGenre(g) => format!("related genre ({g})"),
+            Why::AlikeGenre(g) => format!("similar artists play {g} too"),
             Why::ArtistGenre(g) => format!("artist plays {g}"),
             Why::PlayedTogether(1) => "played together once".into(),
             Why::PlayedTogether(n) => format!("played together {n} times"),
-            Why::SameYear(y) => format!("same year ({y})"),
-            Why::NearYear { year, .. } => format!("from {year}"),
-            Why::ArtistYear(y) => format!("from around {y}"),
             Why::SameLabel(l) => format!("same label ({l})"),
             Why::Liked => "you liked it".into(),
             Why::Rated(r) => format!("you rated it {r} of 5"),

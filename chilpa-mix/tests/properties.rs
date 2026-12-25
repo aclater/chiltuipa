@@ -1,5 +1,5 @@
 //! Properties on generated libraries full of ties and copies.
-use chilpa_mix::{mix, Context, Kind, Options, Track, MAX_LEN};
+use chilpa_mix::{Alike, mix, Context, Kind, Options, Playlist, Track, MAX_LEN};
 use proptest::prelude::*;
 use std::collections::HashSet;
 
@@ -10,14 +10,13 @@ fn track() -> impl Strategy<Value = Track> {
         0usize..3,
         0usize..3,
         prop::collection::vec(0usize..4, 0..3),
-        0u16..4,
         0u8..3,
         any::<bool>(),
         0u8..6,
         prop::option::of(0u32..20),
     )
         .prop_map(
-            |(id, artist, album, title, genres, year, kind, liked, rating, hours)| Track {
+            |(id, artist, album, title, genres, kind, liked, rating, hours)| Track {
                 id,
                 title: ["", "One", "two"][title].into(),
                 artist: ["", "A", "B", "c"][artist].into(),
@@ -26,7 +25,6 @@ fn track() -> impl Strategy<Value = Track> {
                     .into_iter()
                     .map(|g| ["Jazz", "rock", "", "Pop"][g].to_string())
                     .collect(),
-                year: [0, 1970, 1972, 1990][year as usize],
                 kind: [Kind::Music, Kind::Music, Kind::Spoken][kind as usize],
                 liked,
                 rating,
@@ -72,7 +70,7 @@ fn opts() -> impl Strategy<Value = Options> {
 proptest! {
     #[test]
     fn holds_for_any_library(lib in prop::collection::vec(track(), 0..60), seed in 0i64..45, o in opts(), co in prop::collection::btree_map(0i64..40, 0u32..5, 0..5)) {
-        let ctx = Context { played_together: co, similar_artists: vec!["b".into()] };
+        let ctx = Context { played_together: co, alike: vec![Alike { artist: "a".into(), names: vec!["b".into(), "C".into()], source: "x".into() }], playlists: vec![Playlist { name: "l".into(), songs: vec![1, 2, 99] }], sounds_like: vec![2, 5] };
         let r = mix(seed, &lib, &ctx, &o);
         let Ok(m) = r else {
             prop_assert!(!lib.iter().any(|t| t.id == seed));

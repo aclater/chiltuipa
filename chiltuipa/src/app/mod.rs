@@ -20,6 +20,7 @@ mod input;
 mod lists;
 mod lyricpage;
 mod mix;
+mod mix_alike;
 mod mouse;
 mod outputs;
 mod pagemouse;
@@ -176,6 +177,7 @@ pub struct App {
     rating: rating::RatingState,
     /// What `mix.rs` keeps: the library as the mix reads it, and the lists seen.
     mix: mix::MixState,
+    mix_asked: mix_alike::Asked,
     /// What `timers.rs` last put into words.
     timers: timers::Timers,
     art_revision: i32,
@@ -294,6 +296,7 @@ impl App {
             marks: None,
             rating: Default::default(),
             mix: Default::default(),
+            mix_asked: Default::default(),
             timers: Default::default(),
             lyrics_seen: 0,
             volume_seen: u64::MAX,
