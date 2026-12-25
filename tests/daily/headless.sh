@@ -126,7 +126,8 @@ while [ $i -lt "$TIMES" ]; do
     i=$((i + 1)); window
     wait_for "Hour" 15 || { bad=$((bad + 1)); note "      round $i: no song on the screen"; snap "round-$i"; }
     case $((i % 3)) in 0) T kill-server;; 1) typeline ":detach"; wait_for "The music plays on" 10 || { bad=$((bad + 1)); note "      round $i: detach"; };; 2) typeline ":q"; wait_for "The music plays on" 10 || { bad=$((bad + 1)); note "      round $i: q"; };; esac
-    m h6-kill && [ $i = 2 ] && kill -9 "$(players)"; sleep 0.3\n    [ "$(players)" = "$PLAYER" ] || { bad=$((bad + 1)); note "      round $i: players $(players | tr '\n' ' ')"; }
+    m h6-kill && [ $i = 2 ] && kill -9 "$(players)"; sleep 0.3
+    [ "$(players)" = "$PLAYER" ] || { bad=$((bad + 1)); note "      round $i: players $(players | tr '\n' ' ')"; }
 done
 [ $bad = 0 ]; check "H6 $TIMES rounds" $? "$bad went wrong"
 sounds; check "H6 it still sounds" $?
