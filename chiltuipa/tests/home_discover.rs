@@ -487,3 +487,28 @@ fn a_reader_that_never_answers_closes_the_shelf_and_the_window_goes_on_ticking()
     let Rows::Mixed(items) = &app.page().rows else { panic!() };
     assert!(!items.iter().any(|i| matches!(i, Item::Waiting(_))), "the waiting place is still there");
 }
+
+#[test]
+fn a_page_opened_while_discover_hangs_has_its_rows_at_once() {
+    let _turn = turn_with(more);
+    config("");
+    let _ = std::fs::remove_file(cache());
+    let mut app = settled(100, 40);
+    app.discover_limit(std::time::Duration::from_secs(60));
+    app.discover_hang();
+    command(&mut app, "discover again");
+    let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 40)).unwrap();
+    for _ in 0..4 {
+        if app.tabs.current().screen != chilpa_api::navigation::Screen::Tracks {
+            press(&mut app, KeyCode::Char('g'));
+            press(&mut app, KeyCode::Char('t'));
+        }
+    }
+    assert_eq!(app.tabs.current().screen, chilpa_api::navigation::Screen::Tracks);
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while app.page().rows.len() < 2 {
+        step(&mut app, &mut screen);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        assert!(std::time::Instant::now() < until, "the page waits behind the job of Discover: {} rows", app.page().rows.len());
+    }
+}
