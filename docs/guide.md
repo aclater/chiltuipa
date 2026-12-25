@@ -268,6 +268,12 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:skipsilent on` | leave runs of silent filler tracks (`[silence]`, under ten seconds) out of playback; they are one folded line on a record's page that Enter opens; it applies only when a track is started on a record's page, not when a whole record is played |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
 
+The options of the program itself (`chiltuipa --help`) are also in the manual page, `man chiltuipa`, and bash, zsh and fish complete them with the Tab key. The rpm and the deb install both. With the plain archive print them yourself, for example for bash:
+
+    mkdir -p ~/.local/share/bash-completion/completions ~/.local/share/man/man1
+    chiltuipa --completion bash > ~/.local/share/bash-completion/completions/chiltuipa
+    chiltuipa --man > ~/.local/share/man/man1/chiltuipa.1
+
 ## Covers in your terminal, tmux and ssh
 
 chiltuipa asks your terminal what it can show and picks the best way. `chiltuipa --probe` prints what it found. `--art kitty`, `--art iterm`, `--art sixel`, `--art cells` or `--art off` forces one way.
@@ -300,7 +306,7 @@ If Chilpa's library is from an older Chilpa than this chiltuipa needs, chiltuipa
 
 ### "chiltuipa needs a terminal"
 
-Run it in a terminal window, not from a script or a pipe. `chiltuipa --outputs` and `--version` work without one.
+Run it in a terminal window, not from a script or a pipe. `chiltuipa --outputs`, `--version`, `--help`, `--man` and `--completion` work without one.
 
 ### No sound
 
