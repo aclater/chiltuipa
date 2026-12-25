@@ -15,6 +15,7 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
+mod folders;
 mod playlists;
 
 /// Under this many columns there is no room beside the list.
@@ -177,6 +178,8 @@ fn page_over(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
         let (list, lines) = chilpa_tui_serverlist::draw(frame, body, servers, &looks, fit);
         app.servers_lines = lines;
         list
+    } else if app.folders.is_some() {
+        folders::draw(frame, app, look, body)
     } else {
         return;
     };

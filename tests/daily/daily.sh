@@ -9,7 +9,7 @@
 # -p  A: the daily things (about 6 minutes). B: the server that goes away and comes back (about 5 minutes,
 #     needs podman and the public Navidrome image). C: files from
 #     outside, silent tracks, the information page, a server added on its page (about 3 minutes, needs podman).
-#     D: the sleep timer (2 minutes). Default ABCD.
+#     D: the sleep timer, the folders of the library (3 minutes). Default ABCD.
 # -m  a mutant, to see a check go red when the thing is broken (see MUTANTS below); the run then only says
 #     whether the named check turned red.
 # Needs: tmux, ffmpeg, dbus-daemon, busctl, podman and ncat (B). No sound goes to a device (Chilpa's file output),
@@ -334,7 +334,7 @@ part_c() {
 # The sleep timer: it stops what plays at its time, also what was started after the queue was emptied. One minute is the shortest.
 part_d() {
     local D=$OUT/d
-    note "== D: sleep timer"
+    note "== D: sleep timer, folders of the library"
     COLS=110 start_app "$D"
     typeline ":add $MUSIC"; seen "D1 the folder is read" "Finished reading" 30
     key r; seen "D1 the queue repeats" "repeat all" 5
@@ -345,6 +345,23 @@ part_d() {
     seen "D3 the timer ends by itself and says so" "Sleep timer ended, playback stopped" 75
     seen "D3 nothing plays any more" "■ " 3
     not_seen "D3 the timer is gone from the line" "min left" 3
+    # --- the folders of the library ---
+    find "$MUSIC" -type f -exec sha256sum {} + | sort -k2 >"$OUT/d-before.txt"
+    mkdir -p "$OUT/music-d"; tone "$OUT/music-d/New/One/01 - Fern.flac" 12 330 "New" "New" "One" "Fern" 1
+    key T; seen "D4 the folders page opens" "Library folders" 5
+    key a; T send-keys -t chilpa -l "$OUT/music-d"; key Enter; seen "D4 a folder is added from inside the program" "Finished reading" 30
+    seen "D4 and is on the list" "music-d · 1 track" 5
+    key Home; screen | grep -q '^> music-d' || key j
+    key Enter Enter Enter; seen "D5 its song is found by looking through it" "> Fern" 5
+    key Enter; seen "D5 and plays" "▶ Fern" 15; key Space
+    key Left Left Left; key d; seen "D6 taking it out asks" "Take this folder out of the library?" 5
+    key n; seen "D6 no keeps it" "Kept" 5
+    key d; seen "D6 it asks again" "Take this folder out of the library?" 5
+    key y; seen "D6 yes takes it out" "Out of the library" 5
+    not_seen "D6 and it is off the list" "music-d · 1 track" 5
+    [ -s "$OUT/music-d/New/One/01 - Fern.flac" ]; check "D6 its file is still there" $? "gone"
+    find "$MUSIC" -type f -exec sha256sum {} + | sort -k2 | cmp -s - "$OUT/d-before.txt"; check "D6 no music file was changed" $? "the sums differ"
+    key Escape
     key C-q; seen "D3 the program was still open and quits" "left with 0" 10
 }
 

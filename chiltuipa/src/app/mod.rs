@@ -13,6 +13,7 @@ mod actions;
 mod command;
 mod compilations;
 mod focus;
+mod folders;
 mod help;
 mod info;
 mod input;
@@ -42,6 +43,7 @@ mod volume_start;
 
 pub use focus::Focus;
 pub use servers::asked_to_sync;
+pub use folders::{Folders, Line as FolderLine};
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use mouse::{area_of, Capture, Release};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
@@ -68,6 +70,13 @@ pub struct App {
     pub queue: Option<Page>,
     /// The edits of the queue page that can be taken back, newest last.
     pub(super) queue_edits: Vec<queue_edit::Edit>,
+    /// The folders page, while it is open.
+    pub folders: Option<Folders>,
+    folders_seen: u64,
+    /// The whole library is being read again, asked for on the folders page.
+    rescanning: bool,
+    /// The last key began a sequence of the keymap ("g" of "gT"): the next one belongs to it.
+    chord: bool,
     pub lyrics: bool,
     /// The cover and nothing else: the immersive view.
     pub immersive: bool,
@@ -208,6 +217,10 @@ impl App {
             pages: HashMap::new(),
             queue: None,
             queue_edits: Vec::new(),
+            folders: None,
+            folders_seen: u64::MAX,
+            rescanning: false,
+            chord: false,
             lyrics: false,
             immersive: false,
             command: None,

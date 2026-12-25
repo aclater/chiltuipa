@@ -2,7 +2,7 @@
 //! answers to whatever the keymap, then the window's own double presses.
 //!
 //! Invariants: while a command line is open every key goes to it and
-//! nothing else, and then an open page (settings, outputs, plugins, servers) takes
+//! nothing else, and then an open page (settings, outputs, plugins, servers, folders) takes
 //! every key but the global ones of `page_passes`; Escape never reaches the facade's table when nothing is
 //! open (it goes back a page instead); the keys added here are never
 //! written into Chilpa's keymap.
@@ -35,6 +35,9 @@ impl App {
         if self.playlist_asks() && !self.quits(&event) {
             return if self.picker.is_some() { self.picker_key(event) } else { self.confirm_key(event) };
         }
+        if self.opens_folders(&event) {
+            return self.open_folders();
+        }
         let pending_z = std::mem::take(&mut self.pending_z);
         if self.rating_chord(&event) {
             return;
@@ -52,6 +55,7 @@ impl App {
                 pressed = self.pressed(scope, &other);
             }
         }
+        self.chord = pressed == Pressed::Taken;
         match pressed {
             Pressed::Run(action) => {
                 self.notice.clear();

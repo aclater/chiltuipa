@@ -203,6 +203,26 @@ press P; record "P on an opened file"
 spoken "why it goes into no playlist is said" 'Only tracks in the library can be added to a playlist'
 press Escape; albums
 
+section "Library folders"
+press shift+t; record "T (library folders)"
+spoken "the folders page and its first folder are spoken" 'music.*tracks'
+no_garbage "no drawing characters on the folders page"
+press Return; record "Enter on a folder"
+spoken "the first line of the folder is spoken" 'Anna Bell'
+press j; record "j on the folders page"
+spoken "j speaks the next line" 'Stone Garden|tracks'
+press Left; record "Left (one folder up)"
+spoken "going up says where one is" 'music.*tracks'
+press d; record "d (take the folder out)"
+spoken "the question is spoken with its keys" 'Take this folder out of the library\? y yes, n no'
+press n; record "n (keep it)"
+spoken "keeping it is said" 'Kept'
+press r; settle 3; collect; record "r (read again)"
+spoken "reading the library again is said" 'Reading the folders of the library again|The library was read again'
+press Escape; record "leaving the folders page"
+spoken "leaving the folders page speaks the row one is on" 'Morning Field'
+albums
+
 section "Silent tracks"
 command_line "skipsilent on"; record ":skipsilent on"
 spoken "leaving silent tracks out is said in words" 'silent tracks are left out'
