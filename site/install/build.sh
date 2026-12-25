@@ -87,9 +87,9 @@ native rpmfedora '^chiltuipa-[0-9][0-9.~-]*-1\.x86_64\.rpm$' 'sudo dnf install .
 endblock
 
 block debian "Debian, Ubuntu, Linux Mint"
-printf '<p>Tried on Debian 12, Debian 13 and Ubuntu 24.04. Linux Mint 22 is built on Ubuntu 24.04 and should work the same; it was not tried on Mint itself. Debian 12 and newer, Ubuntu 24.04 and newer, Mint 22 and newer:</p>\n'
+printf '<p>Tried on Debian 12, Debian 13, Ubuntu 24.04 and Linux Mint 22 (in the container image of each). Debian 12 and newer, Ubuntu 24.04 and newer, Mint 22 and newer:</p>\n'
 native deb '^chiltuipa_[0-9][0-9.~+-]*_amd64\.deb$' 'sudo apt install ./%s'
-printf '<p>Ubuntu 22.04 and Linux Mint 21 have a PipeWire and an SQLite that are too old for that file (apt says so and installs nothing). This one brings its own, in a folder only chiltuipa uses, and replaces nothing of your system; those two libraries are updated with our releases, not with your system. Tried on Ubuntu 22.04; Mint 21 shares its base and was not tried on Mint itself.</p>\n'
+printf '<p>Ubuntu 22.04 and Linux Mint 21 have a PipeWire and an SQLite that are too old for that file (apt says so and installs nothing). This one brings its own, in a folder only chiltuipa uses, and replaces nothing of your system; those two libraries are updated with our releases, not with your system. Tried on Ubuntu 22.04 and Linux Mint 21 (in the container image of each).</p>\n'
 native deb2204 '^chiltuipa_.*_ubuntu22\.04_amd64\.deb$' 'sudo apt install ./%s'
 endblock
 
@@ -106,7 +106,7 @@ native rpmgeneric '^chiltuipa-.*\.generic\.x86_64\.rpm$' 'sudo zypper install --
 endblock
 
 block arch "Arch Linux, Manjaro"
-printf '<p>Tried on Arch Linux. Manjaro shares its base; it was not tried on Manjaro itself.</p>\n'
+printf '<p>Tried on Arch Linux and Manjaro (in the container image of each).</p>\n'
 if [ "$AUR" = 1 ]; then
     printf '<p>From the AUR (build from the release archive):</p>\n'
     printf 'yay -S chiltuipa-bin\n' | code
