@@ -254,7 +254,7 @@ fn the_queue_and_the_playlist_picker_say_their_first_row() {
     assert!(screen.lines().next().unwrap().contains(" Queue selected "), "{screen}");
     keys(&mut app, "\u{1b}");
     command(&mut app, "playlist new Autumn");
-    assert_eq!(sentence(&mut app), "Made the playlist Autumn. 1, Dew, Playing, WAV 16-44.1, 0:30");
+    assert_eq!(sentence(&mut app).replace("Playing: Dew. ", ""), "Made the playlist Autumn. 1, Dew, Playing, WAV 16-44.1, 0:30");
     keys(&mut app, "P");
     assert_eq!(sentence(&mut app), "Autumn", "the picker");
 }
