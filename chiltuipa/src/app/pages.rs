@@ -162,6 +162,7 @@ impl App {
     /// `keep`: the library changed by itself (a sync, a scan), not by something the listener did to the list: the
     /// row under the cursor stays under it. A narrowed, sorted or banned list is drawn as it was always.
     pub(super) fn reload_as(&mut self, keep: bool) {
+        self.discover_library_changed();
         self.every_album = None;
         self.torn_old = true;
         self.hunt = None;

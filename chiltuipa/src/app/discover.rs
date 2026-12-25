@@ -130,11 +130,13 @@ pub struct Discover {
     dead: bool,
     /// For tests: the jobs sleep instead of reading.
     hang: bool,
+    /// The library changed while a list was being made: when it ends it is made again from what is there.
+    again_after: bool,
 }
 
 impl Default for Discover {
     fn default() -> Discover {
-        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0, job_since: None, limit: JOB_LIMIT, giveups: 0, fallback: false, dead: false, hang: false }
+        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0, job_since: None, limit: JOB_LIMIT, giveups: 0, fallback: false, dead: false, hang: false, again_after: false }
     }
 }
 
@@ -360,6 +362,14 @@ impl App {
             }
         }
         Arc::new(Both(vec![Arc::new(Hidden(hidden)), Arc::clone(&self.discover.allow)]))
+    }
+
+    /// The library changed (music came, a folder was read): a rest after an earlier list, made from what there was, ends
+    /// now, so the next visit of the home page makes the list from what is there (and does not wait out the rest).
+    pub(super) fn discover_library_changed(&mut self) {
+        self.discover.rest_until = None;
+        self.discover.failed = None;
+        self.discover.again_after = !matches!(self.discover.phase, Phase::Idle);
     }
 
     /// Asks for the list of the day when the setting is on: from memory, then from the cache file, else a new one.
@@ -686,6 +696,9 @@ impl App {
         // next visit makes it again with the reasons of the real taste, and that list is kept.
         if saved.is_empty() || taste.is_empty() {
             self.home.dirty = true;
+            if saved.is_empty() && std::mem::take(&mut self.discover.again_after) {
+                self.discover_want(true);
+            }
             return;
         }
         self.discover.day = Some(day);
