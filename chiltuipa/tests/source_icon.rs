@@ -28,9 +28,10 @@ fn named(id: &str, name: &str, url: &str) {
 while IFS= read -r line; do
  id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
  method=$(printf '%s' "$line" | sed -E 's/.*"method":"([^"]*)".*/\1/')
+ q=$(printf '%s' "$line" | sed -nE 's/.*"text":"([^"]*)".*/\1/p')
  case "$method" in
  initialize) result='{{"protocol":1,"capabilities":{{"search":true,"pages":true,"audio":true}},"name":"{name}"}}' ;;
- search) result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Song","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}},{{"kind":"track","ref":"track:long","title":"A Very Long Streamed Song Title That Goes On And On Past Any Sensible Width","artist":"Fixture Band With A Long Name Too","album":"Fixture Record","duration_ms":30000}}],"albums":[{{"kind":"album","ref":"album:one","title":"Fixture Record","artist":"Fixture Band"}}],"playlists":[{{"kind":"playlist","ref":"playlist:one","title":"Fixture List"}}]}}' ;;
+ search) result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Song '"$q"'","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}},{{"kind":"track","ref":"track:long","title":"A Very Long Streamed Song Title That Goes On And On Past Any Sensible Width '"$q"'","artist":"Fixture Band With A Long Name Too","album":"Fixture Record","duration_ms":30000}}],"albums":[{{"kind":"album","ref":"album:one","title":"Fixture Record '"$q"'","artist":"Fixture Band"}}],"playlists":[{{"kind":"playlist","ref":"playlist:one","title":"Fixture List '"$q"'"}}]}}' ;;
  track.resolve) result='{{"url":"{url}","format":{{"codec":"flac"}}}}' ;;
  *) result='{{}}' ;;
  esac
@@ -645,7 +646,7 @@ fn record_page(app: &mut chiltuipa::app::App, width: u16) -> Option<Buffer> {
     loop {
         let screen = redraw(app, width);
         let text = text_of(&screen);
-        if text.contains("[Fixture Record]") || text.contains("Fixture Record selected") { break; }
+        if text.contains("[Fixture Record") || text.contains("Fixture Record selected") || text.contains("Fixture Record morning selected") { break; }
         assert!(Instant::now() < end, "the record did not open\n{text}");
         std::thread::sleep(Duration::from_millis(30));
     }
