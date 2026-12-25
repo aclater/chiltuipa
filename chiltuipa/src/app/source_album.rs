@@ -61,7 +61,10 @@ impl App {
         let Some(page) = self.api.cached_album_page_with_credits(id, false) else {
             return (self.api.t("No tracks in this selection"), true);
         };
-        let name = page.versions.first().map(|v| v.source.label.clone()).unwrap_or_default();
+        let name = match page.versions.first() {
+            Some(v) => match self.server_origin(crate::source_sign::Origin::Named { name: v.source.label.clone(), id: v.source.key.clone(), icon: v.source.icon.clone() }) { crate::source_sign::Origin::Named { name, .. } => name, _ => v.source.label.clone() },
+            None => String::new(),
+        };
         let info = page.heading.info;
         if info.is_empty() {
             // Songs that exist but are not listed (hidden) are not "no songs".

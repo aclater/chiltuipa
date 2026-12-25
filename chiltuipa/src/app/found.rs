@@ -75,7 +75,7 @@ fn candidate(item: &Item, library: bool) -> Option<Candidate> {
     let make = |kind, title: &str, by: &str, album: &str, top| Some(Candidate { kind, title: cut(title), by: cut(by), album: cut(album), top, library, ..Default::default() });
     let timed = |mut c: Candidate, ms: u64, grade: u64| { c.secs = u32::try_from(ms / 1000).unwrap_or(u32::MAX); c.grade = grade; Some(c) };
     match item {
-        Item::Artist(a) => make(Kind::Artist, &a.name, "", "", false),
+        Item::Artist(a) => { let mut c = make(Kind::Artist, &a.name, "", "", false)?; c.weight = u32::try_from(a.album_count + a.track_count).unwrap_or(u32::MAX); Some(c) }
         Item::Album(a) => make(Kind::Album, &a.title, &a.artist, "", false),
         Item::Track { row, .. } => {
             // What the row holds of its file: how long it runs and how good it is.
@@ -119,6 +119,8 @@ pub(super) fn without_strangers(line: &Parsed, rows: Vec<(Item, bool)>, own: &dy
 /// The page, from rows of the library and rows of the sources: headings in Chilpa's own words.
 pub(super) fn compose(line: &Parsed, note: &str, rows: Vec<(Item, bool)>, opened: &HashSet<usize>, name: &dyn Fn(&str) -> String, all: &dyn Fn(usize, usize) -> String) -> Vec<Item> {
     let kept: Vec<(Candidate, Item)> = rows.into_iter().filter_map(|(item, library)| Some((candidate(&item, library)?, item))).collect();
+    // A word for a kind was typed: what the line finds nothing of (the word "artist" in "Various Artists") is not shown.
+    let kept: Vec<(Candidate, Item)> = if line.wanted().is_some() { kept.into_iter().filter(|(c, _)| line.worth(c) > 0).collect() } else { kept };
     let found: Vec<Candidate> = kept.iter().map(|(c, _)| c.clone()).collect();
     // A song whose whole title was typed but which is only there as a live or remastered recording is the best
     // result all the same, when no other row is.
@@ -133,7 +135,11 @@ pub(super) fn compose(line: &Parsed, note: &str, rows: Vec<(Item, bool)>, opened
         items.push(Item::Heading(name("Top result")));
         items.push(kept[best].1.clone());
     }
-    for (at, label) in ["Artists", "Songs", "Albums", "Playlists"].into_iter().enumerate() {
+    // The kind the line asked for stands first, the others follow in their usual order.
+    let asked = line.wanted().map(|k| match k { Kind::Artist => 0, Kind::Song => 1, Kind::Album => 2, Kind::Playlist => 3 });
+    let mut groups: Vec<(usize, &str)> = ["Artists", "Songs", "Albums", "Playlists"].into_iter().enumerate().collect();
+    groups.sort_by_key(|(at, _)| Some(*at) != asked);
+    for (at, label) in groups {
         let mut group = order.groups[at].clone();
         // Rows that stand in the five: the repeats of a recording (other editions, other records) wait behind "All songs".
         let mut standing: Vec<usize> = group.clone();
@@ -640,6 +646,19 @@ mod one_row {
 
     fn albums_titles(shown: &[Item]) -> Vec<String> {
         shown.iter().map(|i| match i { Item::Track { row, .. } => format!("{}#{}", row.title, row.id), Item::Album(a) => format!("album {}", a.title), Item::Heading(h) => format!("[{h}]"), Item::More { label, .. } => label.clone(), _ => String::new() }).collect()
+    }
+
+    #[test]
+    fn the_kind_the_line_asks_for_stands_first_the_best_one_on_top_and_what_was_not_asked_for_is_left_out() {
+        use chilpa_api::Tier::Lossless;
+        let album = |id, title: &str| (Item::Album(chilpa_api::Album { id, title: title.into(), artist: "Moth Band".into(), year: None, track_count: 0, artwork_path: String::new(), play_count: 0, explicit: None, ai_generated: None }), true);
+        let mut rows: Vec<(Item, bool)> = (1..=5).map(|n| file(n, &format!("Track {n}"), "Alone In Quenby Harbor", 200, Lossless, Some(16), 44_100)).collect();
+        rows.extend([album(1, "Alone In Quenby Harbor"), album(2, "Alone In Quenby Harbor Revisited")]);
+        for line in ["album alone quenby harbor", "alone quenby harbor album"] {
+            let shown = albums_titles(&compose(&chilpa_rank::parse(line, &[]), "", rows.clone(), &HashSet::new(), &|s| s.to_string(), &|_, n| format!("All songs ({n})")));
+            assert_eq!(shown, ["[Top result]", "album Alone In Quenby Harbor", "[Albums]", "album Alone In Quenby Harbor Revisited"], "{line}: {shown:?}");
+            assert!(!shown.iter().any(|s| s == "[Songs]"), "{line}: songs that only sit on the record are not what was asked: {shown:?}");
+        }
     }
 
     #[test]

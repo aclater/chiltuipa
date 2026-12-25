@@ -38,6 +38,12 @@ pub struct Parsed {
 
 const KEYWORDS: [(&str, Field); 9] = [("playlist", Field::Playlist), ("playlists", Field::Playlist), ("song", Field::Song), ("track", Field::Song), ("title", Field::Song), ("artist", Field::Artist), ("album", Field::Album), ("genre", Field::Genre), ("year", Field::Year)];
 
+/// The kinds a word at the end of a line may name: not a source, a genre or a year, which are words of a title too often.
+fn trailing(word: &str) -> Option<Field> {
+    let word = word.to_lowercase();
+    KEYWORDS.iter().find(|(k, f)| *k == word && matches!(f, Field::Song | Field::Artist | Field::Album | Field::Playlist)).map(|(_, f)| f.clone())
+}
+
 /// The keywords, for the line under the field and for Tab.
 pub const WORDS: [&str; 8] = ["song", "artist", "album", "genre", "year", "title", "track", "playlist"];
 
@@ -122,6 +128,16 @@ pub fn parse(line: &str, sources: &[String]) -> Parsed {
         }
     }
     if out.parts.is_empty() {
+        // "wyclef jean artist": a word for the kind at the END, with words before it, is the same guess.
+        if let Some((last, rest)) = tokens.split_last().filter(|(_, rest)| !rest.is_empty()) {
+            if let Some(field) = trailing(last) {
+                out.parts.push((field, rest.join(" ")));
+                out.guess = true;
+                free = Vec::new();
+            }
+        }
+    }
+    if out.parts.is_empty() {
         free = tokens;
     }
     out.free = free.join(" ");
@@ -165,6 +181,11 @@ impl Parsed {
         guessed.max(self.narrowed(c))
     }
 
+    /// The kind a word of the line asked for, if one did: its group stands first on the page.
+    pub fn wanted(&self) -> Option<Kind> {
+        self.parts.iter().find_map(|(f, _)| match f { Field::Song => Some(Kind::Song), Field::Artist => Some(Kind::Artist), Field::Album => Some(Kind::Album), Field::Playlist => Some(Kind::Playlist), _ => None })
+    }
+
     /// Whether playlists can be among the results: no keyword, or `playlist`, or only keywords that name no kind.
     pub fn wants_playlists(&self) -> bool {
         self.parts.is_empty() || self.has(&Field::Playlist) || parts_kind_free(self)
@@ -200,7 +221,10 @@ impl Parsed {
                     // The artist's top songs and records: after the artist, in the order they came.
                     return if c.kind == Kind::Song { 60 } else { 55 } + i32::from(c.library) * 3;
                 }
-                score(&text, c)
+                let worth = score(&text, c);
+                // All the words typed are in the title of the kind asked for, small words left out: a top result, below the exact title.
+                let asked = (c.kind == Kind::Album && album) || (c.kind == Kind::Song && song);
+                if asked && worth < 72 && crate::all(&words(&text), &words(&c.title)) == 2 && artist.is_none() { 72 + i32::from(c.library) * 3 } else { worth }
             }
             Kind::Playlist => if parts_kind_free(self) { score(&text, c) } else { 0 },
         }
