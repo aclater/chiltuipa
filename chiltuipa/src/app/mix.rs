@@ -487,11 +487,24 @@ impl App {
         seen.retain(|v, _| v.saturating_add(LISTS) > variation);
         let skip: Vec<i64> = seen.iter().filter(|(v, _)| **v < variation).flat_map(|(_, ids)| ids.iter().copied()).filter(|id| *id != seed).collect();
         let options = |skip: Vec<i64>| Options { len, variation, skip, ..Options::default() };
-        let mut mix = library.mix(seed, context, &options(skip.clone()));
+        // A copy that Chilpa keeps behind the preferred one is not read into the library: the copy of the same
+        // recording that is stands in for scoring, and the list starts with the copy the listener chose.
+        let stand = if library.contains(seed) {
+            None
+        } else {
+            self.api.track_rows(&[seed]).into_iter().flatten().next().and_then(|row| library.same_song(&row.title, &row.artist, ""))
+        };
+        let ask = |skip: Vec<i64>| {
+            let Some(stand) = stand else { return library.mix(seed, context, &options(skip)) };
+            let mut mix = library.mix(stand, context, &options(skip))?;
+            mix.picks.iter_mut().filter(|p| p.id == stand).for_each(|p| p.id = seed);
+            Ok(mix)
+        };
+        let mut mix = ask(skip.clone());
         if let Ok(found) = &mix {
             if !skip.is_empty() && found.picks.len() < (len / 2).max(2) {
                 seen.clear();
-                mix = library.mix(seed, context, &options(Vec::new()));
+                mix = ask(Vec::new());
             }
         }
         let Ok(mix) = mix else {

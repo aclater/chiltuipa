@@ -110,6 +110,7 @@ pub struct Library {
     pub(crate) composer_names: Names,
     pub(crate) label_names: Names,
     pub(crate) album_names: Names,
+    pub(crate) song_names: Names,
     /// The artists on each album, empty when it is not a shared one.
     pub(crate) album_artists: Vec<Vec<u32>>,
     /// What a genre says, by how few artists have it. Zero for one that much of the library carries.
@@ -285,12 +286,32 @@ impl Library {
             composer_names,
             label_names,
             album_names,
+            song_names,
             album_artists,
             rarity,
             says,
             weight,
             composer_songs,
         }
+    }
+
+    /// The id of a song of this library that is the same recording as one it does not hold: the same
+    /// artist and the same title, whatever the edition says after it. For a copy that is kept out of
+    /// the library behind a preferred one.
+    pub fn same_song(&self, title: &str, artist: &str, album_artist: &str) -> Option<i64> {
+        let credit = if is_nobody(clip(artist)) { clip(album_artist) } else { clip(artist) };
+        let first = credits(credit).into_iter().find(|a| !is_nobody(a))?;
+        let (artist, title) = (self.number(&first), song_key(clip(title)));
+        if artist == 0 || title.is_empty() {
+            return None;
+        }
+        let song = self.song_names.find(&format!("{artist}/{title}"))?;
+        self.rows.iter().find(|r| r.song == song).map(|r| r.id)
+    }
+
+    /// Whether the song with this id is in it.
+    pub fn contains(&self, id: i64) -> bool {
+        self.by_id.contains_key(&id)
     }
 
     /// Whether an artist of that name is in it, in any spelling.
