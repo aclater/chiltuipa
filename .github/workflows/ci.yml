@@ -95,7 +95,7 @@ jobs:
         run: |
           args=()
           if [ "$ALL" != true ]; then for c in $CRATES; do args+=(-p "$c"); done; fi
-          cargo test --locked "${args[@]}"
+          cargo test --locked --no-fail-fast "${args[@]}"
 
   msrv:
     name: minimum Rust version
