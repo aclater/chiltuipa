@@ -1,0 +1,70 @@
+# How far the program is from macOS and Windows: real builds, only on the branch agent/platforms.
+# Nothing is published; the artifacts are logs.
+name: platforms
+
+on:
+  push:
+    branches: [agent/platforms]
+
+concurrency:
+  group: platforms
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  RUST_STABLE: 1.100.0
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, os: macos-15 }
+          - { name: macos-x86_64, os: macos-15-intel }
+          - { name: windows-x86_64, os: windows-2025 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.longpaths true
+        if: runner.os == 'Windows'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: assembler for libjpeg-turbo
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            choco install nasm -y --no-progress
+            echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
+          else
+            brew install --quiet nasm
+          fi
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --component clippy --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: platforms-${{ matrix.name }}
+          cache-on-failure: true
+      - name: build, all errors
+        run: |
+          mkdir -p logs
+          cargo build --locked -p chiltuipa --keep-going 2>&1 | tee logs/build.log
+      - name: summary
+        if: always()
+        run: |
+          { echo "### ${{ matrix.name }}"; echo '```'
+            grep -hE -A6 '^(error|warning: unused)' logs/*.log | head -300 || echo "no errors"
+            echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: logs-${{ matrix.name }}
+          path: logs
+          retention-days: 7
