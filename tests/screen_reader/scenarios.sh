@@ -341,9 +341,8 @@ press Escape
 command_line "add /styles"; press Escape
 for _ in $(seq 60); do command_line "search Jazz song 1"; settle 1 5; caret_line_text | grep -q 'Jazz song 1' && break; press Escape; sleep 1; done
 press R; wait_said 'songs that fit' 60; collect; record "R on a song"
-said_once "the name of the page is spoken once" 'Song Swarm'
-spoken "and what it holds" 'songs that fit Jazz song 1'
-cursor_on "the cursor is on the song it started from" 'Jazz song 1 .*The song you started from'
+said_once "the name of the page and what it holds are one sentence" 'Song Swarm: [0-9]+ songs that fit Jazz song 1'
+spoken "and the row it stands on, the song it started from" 'Jazz song 1, [A-Z][a-z]+ .*The song you started from'
 for key in j Down; do
   press "$key"; record "$key on a Song Swarm"
   spoken "$key speaks title, artist and reason" 'Jazz song [2-8],? [A-Z][a-z]+ .*Same genre'
