@@ -120,6 +120,10 @@ pub fn nearest_genres(typed: &str, genres: &[String], most: usize) -> Vec<String
         .iter()
         .filter_map(|g| {
             let k: Vec<char> = key(g).chars().collect();
+            // A name of signs alone ("???") is no genre to offer.
+            if k.is_empty() {
+                return None;
+            }
             let off = distance(&wanted, &k);
             let holds = wanted.len() >= 3 && (key(g).contains(&key(typed)) || key(typed).contains(&key(g)));
             (off <= room || holds).then_some((if holds { 0 } else { off }, g))
@@ -254,6 +258,10 @@ mod tests {
         assert_eq!(nearest_genres("christmas", &genres, 3), ["Christmas Music"]);
         assert!(nearest_genres("zzzzzzzz", &genres, 3).is_empty());
         assert!(nearest_genres("", &genres, 3).is_empty());
+        // A genre of signs alone is never offered.
+        let signs: Vec<String> = ["???", "Jazz"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(nearest_genres("jaz", &signs, 3), ["Jazz"]);
+        assert!(nearest_genres("ab", &signs, 3).iter().all(|g| g != "???"));
     }
 
     #[test]

@@ -305,6 +305,7 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
     let mut media = if client { None } else { chiltuipa::media::start() };
     // The socket and what it needs, once :detach found that the music can go on alone.
     let mut alone = None;
+    let mut detach_line = None;
     let mut drawn = Vec::new();
     let mut draw = true;
     let mut first = true;
@@ -396,6 +397,7 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
                 break;
             }
             if std::mem::take(&mut app.detach) {
+                detach_line = app.play_leave();
                 match chiltuipa::player::process::prepare(plays.front.is_some(), plays.lock.clone()) {
                     Ok(ready) => {
                         alone = Some(ready);
@@ -415,6 +417,9 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
     let _ = write!(stdout(), "{}", app.gallery.kind().farewell());
     let _ = stdout().flush();
     drop(restore);
+    if let Some(line) = detach_line.filter(|_| alone.is_some()) {
+        println!("{line}");
+    }
     if let (Some(ready), Some(front)) = (alone, plays.front) {
         chiltuipa::player::process::go_on(ready, app.into_api(), media, front, &LEAVE);
     }
@@ -634,6 +639,7 @@ fn leave_client(mut app: App, restore: Restore, looped: std::io::Result<()>) -> 
     // its own would, unless the program was started to keep playing. Paused or playing, it stays.
     let idle = matches!(app.remote_mode(), Some(chilpa_remote::state::Mode::Stopped));
     let ending = (app.quit_player || idle && !app.keep_player) && app.end_player();
+    let left = if ending { None } else { app.play_leave() };
     let playing = app.remote_playing();
     let paused = matches!(app.remote_mode(), Some(chilpa_remote::state::Mode::Paused));
     let _ = write!(stdout(), "{}", app.gallery.kind().farewell());
@@ -652,7 +658,7 @@ fn leave_client(mut app: App, restore: Restore, looped: std::io::Result<()>) -> 
     } else if paused {
         let _ = writeln!(stdout(), "{}", chiltuipa::player::start::paused_waits());
     } else if playing {
-        let _ = writeln!(stdout(), "{}", chiltuipa::player::start::plays_on());
+        let _ = writeln!(stdout(), "{}", left.unwrap_or_else(chiltuipa::player::start::plays_on));
     }
     let _ = stdout().flush();
     chiltuipa::overlay::leave_window(app.into_api(), code)
