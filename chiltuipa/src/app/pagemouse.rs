@@ -31,7 +31,7 @@ impl App {
     /// Closes the open page, and the sheet above it, because what lies under it is about to change and must be seen.
     pub(super) fn leave_page(&mut self) {
         self.question_seen = false;
-        if self.settings.is_none() && self.outputs.is_none() && self.plugins.is_none() && self.servers_page.is_none() && self.folders.is_none() {
+        if self.settings.is_none() && self.outputs.is_none() && self.plugins.is_none() && self.servers_page.is_none() && self.folders.is_none() && self.blocklist.is_none() {
             return;
         }
         if self.outputs.is_some() {
@@ -43,6 +43,7 @@ impl App {
         self.settings = None;
         self.plugins = None;
         self.folders = None;
+        self.blocklist = None;
         self.sheet = None;
     }
 
@@ -58,7 +59,8 @@ impl App {
         let sign = matches!(event.code, KeyCode::F(_)) || matches!(event.code, KeyCode::Char(c) if !c.is_alphanumeric());
         let reads = self.settings.as_ref().is_some_and(|p| p.mode() != chilpa_settings::Mode::List)
             || self.servers_page.as_ref().is_some_and(|p| *p.mode() != chilpa_serverlist::Mode::List)
-            || self.folders.as_ref().is_some_and(|p| p.asking());
+            || self.folders.as_ref().is_some_and(|p| p.asking())
+            || self.blocklist.as_ref().is_some_and(|p| p.typing || p.asking());
         if !chord && (!sign || reads) {
             return false;
         }
@@ -70,13 +72,13 @@ impl App {
 
     /// Whether one of these pages is what the listener sees; a sheet (the help, the lyrics) opened from it lies above it.
     pub fn page_over(&self) -> bool {
-        self.sheet.is_none() && (self.settings.is_some() || self.outputs.is_some() || self.plugins.is_some() || self.servers_page.is_some() || self.folders.is_some())
+        self.sheet.is_none() && (self.settings.is_some() || self.outputs.is_some() || self.plugins.is_some() || self.servers_page.is_some() || self.folders.is_some() || self.blocklist.is_some())
     }
 
     /// Whether the open page waits for an answer to a question.
     pub(super) fn page_asks(&self) -> bool {
         self.settings.as_ref().is_some_and(|p| p.mode() == chilpa_settings::Mode::Ask) || self.plugins.as_ref().is_some_and(|p| p.asking())
-            || self.servers_page.as_ref().is_some_and(|p| p.asking()) || self.folders.as_ref().is_some_and(|p| p.asking())
+            || self.servers_page.as_ref().is_some_and(|p| p.asking()) || self.folders.as_ref().is_some_and(|p| p.asking()) || self.blocklist.as_ref().is_some_and(|p| p.asking())
     }
 
     /// Whether the listener is in the middle of something that takes the keys: a line being typed, a choice, a question,
@@ -85,6 +87,7 @@ impl App {
         self.command.is_some()
             || self.picker.is_some()
             || self.asks()
+            || self.blocklist.as_ref().is_some_and(|p| p.typing)
             || self.settings.as_ref().is_some_and(|p| p.mode() != chilpa_settings::Mode::List)
             || self.servers_page.as_ref().is_some_and(|p| *p.mode() != chilpa_serverlist::Mode::List)
     }
@@ -129,6 +132,8 @@ impl App {
             self.plugins_key(event);
         } else if self.folders.is_some() {
             self.folders_key(event);
+        } else if self.blocklist.is_some() {
+            self.blacklist_key(event);
         } else {
             self.servers_key(event);
         }
@@ -148,6 +153,8 @@ impl App {
             (lines.iter().map(|l| matches!(l, chilpa_plugins::Line::Row { .. })).collect(), at)
         } else if let Some(page) = &self.folders {
             (page.lines.iter().skip(page.top).take(room).map(|_| true).collect(), page.cursor.checked_sub(page.top))
+        } else if let Some(page) = &self.blocklist {
+            (page.rows.iter().skip(page.top).take(room).map(|_| true).collect(), page.cursor.checked_sub(page.top))
         } else {
             (Vec::new(), None)
         }
