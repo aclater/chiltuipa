@@ -33,6 +33,7 @@ mod servers;
 mod screens;
 mod settings;
 mod silent;
+mod source_album;
 pub mod start;
 mod server_playlists;
 mod state;
@@ -106,6 +107,12 @@ pub struct App {
     pub servers_page: Option<chilpa_serverlist::Model>,
     /// When the last key came that was typed too early for the servers page (`servers.rs`).
     servers_ahead: Option<servers::Ahead>,
+    /// Pages of a source's record that wait for its songs: (visit, record).
+    source_waits: Vec<source_album::Wait>,
+    /// How long such a page waits; a test shortens it.
+    pub source_patience: std::time::Duration,
+    source_seen: (i32, i32),
+    source_polled: Instant,
     /// How long the hands rest before typing counts again after that. A test sets it.
     pub servers_rest: std::time::Duration,
     /// Which server or choice each line of that page belongs to, as it was drawn last; for the mouse.
@@ -244,6 +251,10 @@ impl App {
             info: None,
             servers_page: None,
             servers_ahead: None,
+            source_waits: Vec::new(),
+            source_patience: source_album::PATIENCE,
+            source_seen: (0, 0),
+            source_polled: Instant::now(),
             servers_rest: servers::REST,
             servers_lines: Vec::new(),
             now: Playing::default(),
