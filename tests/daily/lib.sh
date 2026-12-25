@@ -45,7 +45,7 @@ snap() { screen >"$RESULTS/screen-$1.txt"; }
 prog() { screen | grep -Eo '(^| )[0-9]+:[0-9][0-9] [━─╸╺]' | head -1 | awk '{ split($1, a, ":"); print a[1] * 60 + a[2] }'; }
 # The title after the play triangle on the screen.
 now_playing() { screen | grep -E '^ ?[▶‖] ' | head -1 | sed -E 's/^ ?[▶‖] //; s/  .*//'; }
-# playing_moves NAME: the clock of the song moves within 4 s.
+# clock_moves NAME: the clock of the song moves within 4 s.
 clock_moves() {
     local p1 p2 t0=$(now)
     p1=$(prog); sleep 2.2; p2=$(prog)

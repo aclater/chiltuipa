@@ -340,7 +340,7 @@ part_d() {
     key r; seen "D1 the queue repeats" "repeat all" 5
     key Home Enter; sleep 1; key Enter; seen "D1 a song plays" "▶ " 20
     typeline ":sleep 1"; seen "D2 the timer shows beside the volume" "sleep 1 min left" 5
-    typeline ":queue clear"; sleep 1; key Enter; sleep 2; playing_moves "D2 and plays"
+    typeline ":queue clear"; seen "D2 the queue is emptied" "Nothing playing" 5; key Escape; sleep 0.4; key Home Enter; sleep 1; key Enter; sleep 2; clock_moves "D2 and plays"
     seen "D2 and the timer is still there" "sleep 1 min left" 3
     seen "D3 the timer ends by itself and says so" "Sleep timer ended, playback stopped" 75
     seen "D3 nothing plays any more" "■ " 3
