@@ -48,6 +48,11 @@ probe=$(grep -E "pictures|characters|no art" "$CHECK_OUT/probe.txt" | head -1)
   sleep 0.5
 done
 cell=$(echo "$probe" | sed -n 's/.*cell \([0-9]*x[0-9]*\) px.*/\1/p'); cell=${cell:-10x20}
+if ! echo "$probe" | grep -q " cell " && [ "$DISPLAY_KIND" = x11 ]; then
+  # the terminal did not tell its cell size: from the size of its window
+  eval "$(xdotool getwindowgeometry --shell "$(window_id)")"; read -r ROWS COLS < "$CHECK_OUT/size.txt"
+  cell="$((WIDTH / COLS))x$((HEIGHT / ROWS))"
+fi
 CW=${cell%x*}; CH=${cell#*x}
 read -r ROWS COLS < "$CHECK_OUT/size.txt" 2>/dev/null || { ROWS=30; COLS=120; }
 echo "probe: $probe  size ${COLS}x${ROWS}  cell $cell"
@@ -118,7 +123,10 @@ for f in F4 F5 F6; do quiet_step "key-$f" "send $f; sleep 1; send Escape"; done
 # mouse: click on the first cover, then the wheel
 shot "$CHECK_OUT/shots/mouse-find.png"
 tile=$(tc check --to "$(size)" --png "$CHECK_OUT/shots/mouse-find.png" $BLOCKS 2>/dev/null | sed -n 's/^tile 2 at \([0-9]*\),\([0-9]*\) \([0-9]*\)x\([0-9]*\).*/\1 \2 \3 \4/p')
-if [ -n "$tile" ]; then
+if [ "$DISPLAY_KIND" = wayland ]; then
+  result "mouse-click" skipped "not driven: the headless compositor did not deliver the virtual pointer to the terminal (written down, not judged)"
+  result "mouse-wheel" skipped "as above"
+elif [ -n "$tile" ]; then
   read -r tx ty tw th <<< "$tile"
   px=$(( OX + (tx + tw / 2) * CW )); py=$(( OY + (ty + th / 2) * CH ))
   changed_step "mouse-click" "click $px $py"

@@ -70,8 +70,9 @@ window_cells() { # "COLS ROWS" after a resize
 
 # What chiltuipa --probe must say (the best this terminal has; tmux hides all but kitty's pictures)
 expected_probe() {
-  # through tmux: seen with tmux 3.6, which passes sixel on and gets kitty pictures by passthrough
-  case $1 in kitty) echo "Kitty pictures";; foot|xterm) echo "Sixel pictures";; *) echo "characters";; esac
+  # through tmux only kitty keeps its pictures; the guide says the others get block characters
+  if [ "$2" = tmux ]; then case $1 in kitty) echo "Kitty pictures";; *) echo "characters";; esac; return; fi
+  case $1 in kitty) echo "Kitty pictures";; foot|xterm|konsole) echo "Sixel pictures";; *) echo "characters";; esac
 }
 
 WINCLASS=
@@ -83,3 +84,7 @@ version_vte() { xfce4-terminal --version; rpm -q vte291 2>/dev/null; }
 launch_vte() { WINCLASS=Xfce4-terminal; xfce4-terminal --disable-server --hide-menubar --hide-scrollbar --hide-borders --geometry=120x30+0+0 --font="$FONT 14" -x bash "$1"; }
 version_foot() { foot --version; }
 launch_foot() { foot -o pad=0x0 -o "font=$FONT:size=14" -o colors.background=000000 -o csd.preferred=none bash "$1"; }
+version_alacritty() { alacritty --version; }
+launch_alacritty() { WINCLASS=Alacritty; alacritty -o window.dimensions.columns=120 -o window.dimensions.lines=30 -o window.position.x=0 -o window.position.y=0 -o window.decorations=None -o window.padding.x=0 -o window.padding.y=0 -o "font.normal.family=$FONT" -o font.size=14 -e bash "$1"; }
+version_konsole() { konsole --version; }
+launch_konsole() { WINCLASS=konsole; QT_QPA_PLATFORM=xcb konsole --separate --nofork -e bash "$1"; }
