@@ -20,6 +20,7 @@
 | `pagemouse.rs` | the settings, outputs, plugins and music servers pages as one kind of thing: never two open, which keys pass an open page (every other key is the page's), when a page is closed because what lies under it changes, and what a click and the wheel do to them | lane 2 |
 | `outputs.rs` | opens the outputs page, hands it the keys, carries out its choice through the facade, and watches the devices only while it is open | lane D |
 | `folders.rs` | the folders page: looks through the folders of the library, adds one, reads again, takes one out after a question; the words when a reading stops | lane D |
+| `blacklist.rs` | the blacklist page and the keys that block: lists Chilpa's blocked artists, records and genres, takes them off, clears a list after a question, switches the blacklist; B and b block or unblock the artist or record under the cursor or on the open page | lane A (0.4.0) |
 | `timers.rs` | the sleep timer and the A-B loop in words, and the listener's own timer kept while queues change (`chilpa-timers`) | lane D |
 | `plugins.rs` | opens the plugins page, hands it the keys, carries out its steps through the facade's plugin centre | lane D |
 | `lyricpage.rs` | the lyrics page as a sheet that follows the music, `:lyrics reject` and `:lyrics source` | lane D |
@@ -36,4 +37,4 @@
 | `tick.rs` | what is collected from the facade on each tick | lane 3 (outputs, devices), lane 1 |
 | `servers.rs` | the music servers page (`:servers`): opens it, hands it the keys, carries out its requests through the facade | lane 2 (pages) |
 
-Outside `app/`: `reader.rs` (the screen reader mode: what is said after a key, for every page; a page only puts the cursor on its row) lane 2; `whole.rs` (one write for one frame) lane 2; `ui.rs` (drawing, and the one place that keeps control characters off the screen) lane 2; `ui/folders.rs` (the folders page, drawn) lane D; `ui/playlists.rs` (the choice of a playlist and the question before a delete) lane 2; `main.rs` lane 1.
+Outside `app/`: `reader.rs` (the screen reader mode: what is said after a key, for every page; a page only puts the cursor on its row) lane 2; `whole.rs` (one write for one frame) lane 2; `ui.rs` (drawing, and the one place that keeps control characters off the screen) lane 2; `ui/folders.rs` (the folders page, drawn) lane D; `ui/blacklist.rs` (the blacklist page, drawn) lane A; `ui/playlists.rs` (the choice of a playlist and the question before a delete) lane 2; `main.rs` lane 1.
