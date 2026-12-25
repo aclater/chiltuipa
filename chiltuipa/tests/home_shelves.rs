@@ -85,8 +85,6 @@ fn v_switches_to_lines_and_the_choice_is_kept_after_a_restart() {
     let mut app = shelves();
     settle(&mut app, 80, 24);
     press(&mut app, "v");
-    assert_eq!(app.notice, "Home: columns");
-    press(&mut app, "v");
     assert_eq!(app.notice, "Home: lines");
     let screen = settle(&mut app, 80, 24);
     assert!(screen.contains("2020"), "lines show the year of a record:\n{screen}");
@@ -231,4 +229,23 @@ fn the_cursor_tile_is_framed_by_marks_next_to_its_cover_without_colour() {
         assert_eq!((cells[10], cells[21]), ('▐', '▌'), "bars on both sides of the second cover, row {row}");
     }
     assert!(rows[heading + 7][10] != '▐' && rows[heading + 7][21] != '▌', "the bars are as high as the cover");
+}
+
+#[test]
+fn the_lists_of_the_week_are_a_shelf_and_open_as_chilpas_own_list() {
+    let _turn = turn();
+    let mut app = shelves();
+    let screen = settle(&mut app, 120, 40);
+    assert!(screen.contains("Playlists of the week"), "{screen}");
+    let Rows::Mixed(items) = &app.page().rows else { panic!("no rows") };
+    let first = items.iter().position(|i| matches!(i, Item::Weekly { .. })).expect("a list of the week");
+    let Item::Weekly { id, name, .. } = items[first].clone() else { unreachable!() };
+    assert!(id < 0, "Chilpa's ids of these lists are below zero");
+    assert!(screen.contains(&name), "{name}\n{screen}");
+    app.page().cursor = first;
+    press(&mut app, "\n");
+    let opened = settle(&mut app, 120, 40);
+    assert!(opened.contains("Anna Bell"), "the songs of the list\n{opened}");
+    let Rows::Mixed(songs) = &app.page().rows else { panic!("no rows") };
+    assert!(!songs.is_empty() && songs.iter().all(|i| matches!(i, Item::Track { .. })));
 }

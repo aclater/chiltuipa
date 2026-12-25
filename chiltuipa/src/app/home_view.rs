@@ -13,7 +13,8 @@
 
 use super::{App, Item, Rows};
 use chilpa_api::navigation::Screen;
-use chilpa_home::{Move, Placed, RowKind, Scroll, Tile, View};
+use crate::shelf_layout::{Move, Placed, RowKind, Scroll, Tile};
+use crate::views::View;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 
@@ -50,9 +51,9 @@ impl App {
     }
 
     /// The shelves of the rows the page has now.
-    fn shelf_list(&mut self) -> Vec<chilpa_home::Shelf> {
+    fn shelf_list(&mut self) -> Vec<crate::shelf_layout::Shelf> {
         match &self.page().rows {
-            Rows::Mixed(items) => chilpa_home::shelves(&items.iter().map(|i| if matches!(i, Item::Heading(_)) { RowKind::Heading } else { RowKind::Tile }).collect::<Vec<_>>()),
+            Rows::Mixed(items) => crate::shelf_layout::shelves(&items.iter().map(|i| if matches!(i, Item::Heading(_)) { RowKind::Heading } else { RowKind::Tile }).collect::<Vec<_>>()),
             _ => Vec::new(),
         }
     }
@@ -60,9 +61,37 @@ impl App {
     fn shelf_step(&mut self, mv: Move) {
         let shelves = self.shelf_list();
         let page = self.page();
-        let to = chilpa_home::step(&shelves, page.cursor, mv);
+        let to = crate::shelf_layout::step(&shelves, page.cursor, mv);
         page.move_to(to, 1);
         self.pointer.still = false;
+    }
+
+    /// How many shelves one screen holds, less the one that stays in view.
+    fn shelf_screen(&self) -> usize {
+        self.room.saturating_sub(1).max(1)
+    }
+
+    /// What the keymap resolved a key to (`list.down`, `list.first`, ...), moved along the shelves: so a letter
+    /// the listener bound by hand, `gg` and `G` of the vi keymap, and the half pages do here what they do on any
+    /// list. True when it was one of those.
+    pub(super) fn shelf_action(&mut self, action: &str) -> bool {
+        if !self.shelves_on() {
+            return false;
+        }
+        let mv = match action {
+            "list.up" => Move::Up,
+            "list.down" => Move::Down,
+            "list.pageUp" => Move::UpBy(self.shelf_screen()),
+            "list.pageDown" => Move::DownBy(self.shelf_screen()),
+            "list.halfUp" => Move::UpBy((self.shelf_screen() / 2).max(1)),
+            "list.halfDown" => Move::DownBy((self.shelf_screen() / 2).max(1)),
+            "list.first" => Move::Top,
+            "list.last" => Move::Bottom,
+            _ => return false,
+        };
+        self.notice.clear();
+        self.shelf_step(mv);
+        true
     }
 
     /// The keys of the shelves; true when one was taken. Enter and everything else are the list's.
@@ -79,6 +108,8 @@ impl App {
             KeyCode::BackTab => Move::PrevShelf,
             KeyCode::Home => Move::Start,
             KeyCode::End => Move::End,
+            KeyCode::PageUp => Move::UpBy(self.shelf_screen()),
+            KeyCode::PageDown => Move::DownBy(self.shelf_screen()),
             _ => return false,
         };
         self.notice.clear();
@@ -122,7 +153,7 @@ impl App {
         if self.shelf.tile.is_none() || !area.contains((pointer.x, pointer.y).into()) {
             return pointer;
         }
-        let row = self.shelf.tile.and_then(|tile| chilpa_home::tile_at(&self.shelf.placed, pointer.x - area.x, pointer.y - area.y, &tile));
+        let row = self.shelf.tile.and_then(|tile| crate::shelf_layout::tile_at(&self.shelf.placed, pointer.x - area.x, pointer.y - area.y, &tile));
         match row.and_then(|row| u16::try_from(row).ok()) {
             Some(row) => chilpa_mouse::Pointer { x: VIRTUAL_X, y: row, ..pointer },
             None => chilpa_mouse::Pointer { x: u16::MAX, y: u16::MAX, ..pointer },
@@ -142,7 +173,6 @@ impl App {
         // Literals, so that the extractor sees every text.
         self.notice = match self.home_view() {
             View::Shelves => self.api.t("Home: shelves"),
-            View::Columns => self.api.t("Home: columns"),
             View::Lines => self.api.t("Home: lines"),
         };
         if !self.reader.on {

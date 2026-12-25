@@ -145,6 +145,12 @@ pub enum Move {
     PrevShelf,
     Start,
     End,
+    /// A screen of shelves down or up (the number of shelves to go), the same column.
+    DownBy(usize),
+    UpBy(usize),
+    /// The first tile of the first shelf, the last tile of the last.
+    Top,
+    Bottom,
 }
 
 /// The shelf the cursor is in and its place in it; a heading counts as the
@@ -177,6 +183,10 @@ pub fn step(shelves: &[Shelf], cursor: usize, mv: Move) -> usize {
         Move::PrevShelf => at(n, col),
         Move::Start => at(n, 0),
         Move::End => at(n, usize::MAX),
+        Move::DownBy(by) => at((n + by).min(shelves.len() - 1), col),
+        Move::UpBy(by) => at(n.saturating_sub(by), col),
+        Move::Top => at(0, 0),
+        Move::Bottom => at(shelves.len() - 1, usize::MAX),
     }
 }
 

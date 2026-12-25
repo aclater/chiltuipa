@@ -22,8 +22,9 @@ const ASKED: usize = 64;
 
 /// About what a made cover takes in memory: its pixels as 32 bits, and a margin for the encoding.
 pub fn weight(wish: &Wish, cell: (u16, u16)) -> usize {
-    let pixels = usize::from(wish.columns) * usize::from(cell.0.max(1)) * usize::from(wish.rows) * usize::from(cell.1.max(1));
-    pixels * 4 * 7 / 5
+    // In 64 bits: a 32-bit build must not wrap on a large cell.
+    let pixels = u64::from(wish.columns) * u64::from(cell.0.max(1)) * u64::from(wish.rows) * u64::from(cell.1.max(1));
+    usize::try_from(pixels * 4 * 7 / 5).unwrap_or(usize::MAX)
 }
 
 #[derive(Clone)]
@@ -250,6 +251,8 @@ impl Gallery {
             // One passed over is asked for again if it is still wanted.
             new = true;
             if let Made::Done(picture) = picture {
+                // A cover made twice (asked again after a renewal) is in the order once.
+                self.order.retain(|w| *w != wish);
                 self.order.push_back(wish.clone());
                 self.held += weight(&wish, self.kind.cell());
                 // A cover made twice (asked again after a renewal) is held once.

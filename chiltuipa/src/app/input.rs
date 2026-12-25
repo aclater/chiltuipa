@@ -84,6 +84,7 @@ impl App {
         }
         self.chord = pressed == Pressed::Taken;
         match pressed {
+            Pressed::Run(action) if !chord && self.shelf_action(action) => {}
             Pressed::Run(action) => {
                 self.notice.clear();
                 for _ in 0..self.api.key_repeat() {

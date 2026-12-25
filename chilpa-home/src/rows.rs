@@ -184,7 +184,7 @@ mod tests {
         assert_eq!(names, ["library.recentlyAdded", "everywhere.recentlyPlayed", "library.recentPlaylists"]);
         assert_eq!(asked[0], Request::Albums { kind: "recentlyAdded", limit: 3 }, "the size chosen is asked for");
         assert!(!asked.iter().any(|r| matches!(r, Request::Tracks { .. })), "a section that is off is not asked for");
-        assert_eq!(asked.len(), 5);
+        assert_eq!(asked.len(), 6);
     }
 
     #[test]

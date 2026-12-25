@@ -34,8 +34,6 @@ pub struct Record {
     pub plays: u32,
     /// Days since the epoch.
     pub last_played_day: Option<i64>,
-    /// Days since the epoch.
-    pub added_day: Option<i64>,
 }
 
 /// Why a record is in the list, as data. The caller words it.
@@ -283,7 +281,6 @@ mod tests {
             year: Some(year),
             plays,
             last_played_day: (plays > 0).then_some(DAY - 400),
-            added_day: Some(DAY - 1000),
         }
     }
 
@@ -451,7 +448,6 @@ mod tests {
                 year: Some(1960 + (i % 60) as i32),
                 plays: (i % 7) as u32,
                 last_played_day: (i % 3 == 0).then_some(DAY - (i % 100)),
-                added_day: Some(DAY - i % 3000),
             })
             .collect()
     }

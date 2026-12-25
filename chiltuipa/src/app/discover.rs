@@ -20,6 +20,24 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 
+/// What Chilpa's own blacklist hides, as the rule `chilpa-mix` asks for.
+struct Hidden(HashSet<String>);
+
+impl Allow for Hidden {
+    fn may_be_chosen(&self, _: i64, artists: &[&str]) -> bool {
+        !artists.iter().any(|name| self.0.contains(*name))
+    }
+}
+
+/// Every rule at once: all of them must allow.
+struct Both(Vec<Arc<dyn Allow + Send + Sync>>);
+
+impl Allow for Both {
+    fn may_be_chosen(&self, id: i64, artists: &[&str]) -> bool {
+        self.0.iter().all(|rule| rule.may_be_chosen(id, artists))
+    }
+}
+
 /// Rows of the shelf.
 pub const LIMIT: usize = 20;
 /// Records of the recently played section that make the taste.
@@ -44,7 +62,9 @@ pub struct Found {
 /// What the thread read: the taste, and the candidates with their genres.
 struct Read {
     taste: Vec<i64>,
-    candidates: Vec<(i64, Vec<String>)>,
+    /// Each genre name once; the candidates point into it.
+    names: Vec<String>,
+    candidates: Vec<(i64, Vec<u16>)>,
 }
 
 enum Phase {
@@ -58,13 +78,15 @@ pub struct Discover {
     day: Option<i64>,
     found: Vec<Found>,
     phase: Phase,
+    /// When a list could not be made (the library could not be read); no new try for a minute.
+    failed: Option<std::time::Instant>,
     /// Who may be chosen; the one rule every list of ours is given.
     allow: Arc<dyn Allow + Send + Sync>,
 }
 
 impl Default for Discover {
     fn default() -> Discover {
-        Discover { day: None, found: Vec::new(), phase: Phase::Idle, allow: Arc::new(Everything) }
+        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything) }
     }
 }
 
@@ -86,8 +108,39 @@ fn cache_path() -> Option<PathBuf> {
     Some(base.join("chiltuipa/discover"))
 }
 
+/// The biggest cache file read (a list of 20 is well under 8 KiB; a bigger file is not ours).
+const CACHE_BYTES: u64 = 64 * 1024;
+
+/// Text for one field: control characters and the invisible ones that reorder or hide text (direction
+/// marks, zero-width, byte order mark) become a space, and no more than `GENRE_CHARS` characters stay.
 fn plain(text: &str) -> String {
-    text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
+    text.chars().take(GENRE_CHARS).map(|c| if c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}') { ' ' } else { c }).collect()
+}
+
+/// The text of the cache file; nothing when there is none or when it is bigger than it can be.
+fn cache_text() -> Option<String> {
+    use std::io::Read as _;
+    let mut text = String::new();
+    std::fs::File::open(cache_path()?).ok()?.take(CACHE_BYTES + 1).read_to_string(&mut text).ok()?;
+    (text.len() as u64 <= CACHE_BYTES).then_some(text)
+}
+
+/// Writes the cache file by a temporary file of its own that must not exist yet (owner only), then a rename.
+fn cache_write(day: i64, picks: &[(i64, Reason)]) -> bool {
+    use std::io::Write as _;
+    let Some(path) = cache_path() else { return false };
+    let part = path.with_extension(format!("part{}", std::process::id()));
+    let _ = std::fs::remove_file(&part);
+    let made = path.parent().is_some_and(|folder| std::fs::create_dir_all(folder).is_ok());
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let done = made && options.open(&part).and_then(|mut f| f.write_all(write(day, picks).as_bytes())).and_then(|()| std::fs::rename(&part, &path)).is_ok();
+    if !done {
+        let _ = std::fs::remove_file(&part);
+    }
+    done
 }
 
 /// The list as text: the header, the day, then one line for each record: id, kind, what the kind needs.
@@ -114,10 +167,10 @@ pub fn read(text: &str) -> Option<(i64, Vec<(i64, Reason)>)> {
     }
     let day = lines.next()?.parse().ok()?;
     let mut picks = Vec::new();
-    for line in lines {
+    for line in lines.take(LIMIT + 1) {
         let mut part = line.splitn(3, '\t');
         let id: i64 = part.next()?.parse().ok()?;
-        let (kind, arg) = (part.next()?, part.next()?.to_string());
+        let (kind, arg) = (part.next()?, plain(part.next()?));
         let reason = match kind {
             "like" => Reason::LikeRecord { title: arg },
             "genre" => Reason::SameGenre { genre: arg },
@@ -128,7 +181,7 @@ pub fn read(text: &str) -> Option<(i64, Vec<(i64, Reason)>)> {
         };
         picks.push((id, reason));
     }
-    Some((day, picks))
+    (picks.len() <= LIMIT).then_some((day, picks))
 }
 
 /// The reason in the listener's words. Literals, so that the extractor sees every text.
@@ -148,14 +201,15 @@ fn gather(reader: &chilpa_api::Reader, taste: Vec<i64>) -> Read {
     let all = Filter::default();
     let ids = reader.snapshot(&all, TrackOrder::Title).album_ids;
     let facets = reader.facets(&all);
-    let mut genres: HashMap<i64, Vec<String>> = HashMap::new();
-    for genre in facets.genres.iter().filter(|g| !g.key.trim().is_empty()).take(MOST_GENRES) {
-        let name: String = genre.key.chars().take(GENRE_CHARS).collect();
+    let mut genres: HashMap<i64, Vec<u16>> = HashMap::new();
+    let mut names: Vec<String> = Vec::new();
+    for (n, genre) in facets.genres.iter().filter(|g| !g.key.trim().is_empty()).take(MOST_GENRES).enumerate() {
+        names.push(plain(&genre.key));
         for id in reader.snapshot(&Filter { genres: vec![genre.key.clone()], ..Filter::default() }, TrackOrder::Title).album_ids {
-            genres.entry(id).or_default().push(name.clone());
+            genres.entry(id).or_default().push(n as u16);
         }
     }
-    let liked: HashSet<&String> = taste.iter().filter_map(|id| genres.get(id)).flatten().collect();
+    let liked: HashSet<&u16> = taste.iter().filter_map(|id| genres.get(id)).flatten().collect();
     let mut first: Vec<i64> = taste.clone();
     let mut rest: Vec<i64> = Vec::new();
     let known: HashSet<i64> = taste.iter().copied().collect();
@@ -172,7 +226,7 @@ fn gather(reader: &chilpa_api::Reader, taste: Vec<i64>) -> Read {
     first.extend(rest);
     first.truncate(CANDIDATES.max(taste.len()));
     let candidates = first.into_iter().map(|id| (id, genres.remove(&id).unwrap_or_default())).collect();
-    Read { taste, candidates }
+    Read { taste, names, candidates }
 }
 
 impl App {
@@ -185,9 +239,26 @@ impl App {
         self.home.dirty = true;
     }
 
+    /// The one place that says who may be in Discover: what Chilpa's blacklist hides (when it is switched on) and
+    /// the rule the window was given with `set_discover_allow` (Ban Hammer). Asked when a list is made and
+    /// again when one is read back from the cache, so a name put on the list since never appears.
+    fn discover_rule(&mut self, names: &[&str]) -> Arc<dyn Allow + Send + Sync> {
+        let on = serde_json::from_str::<serde_json::Value>(&self.api.blacklist_summary_json()).ok()
+            .and_then(|v| v.get("enabled").and_then(serde_json::Value::as_bool)).unwrap_or(true);
+        let mut hidden = HashSet::new();
+        if on {
+            for name in names.iter().copied().collect::<HashSet<_>>() {
+                if self.api.blacklist_artist_blocked(name) {
+                    hidden.insert(name.to_string());
+                }
+            }
+        }
+        Arc::new(Both(vec![Arc::new(Hidden(hidden)), Arc::clone(&self.discover.allow)]))
+    }
+
     /// Asks for the list of the day when the setting is on: from memory, then from the cache file, else a new one.
     pub(super) fn discover_want(&mut self, again: bool) {
-        if !self.config.home_discover || self.discover.busy() {
+        if !self.config.home_discover || self.discover.busy() || self.discover.failed.is_some_and(|at| at.elapsed().as_secs() < 60) {
             return;
         }
         let day = today();
@@ -226,15 +297,16 @@ impl App {
 
     /// The list of today from the cache file; false when there is none.
     fn discover_load(&mut self, day: i64) -> bool {
-        let Some((saved, picks)) = cache_path().and_then(|path| std::fs::read_to_string(path).ok()).and_then(|text| read(&text)) else { return false };
+        let Some((saved, picks)) = cache_text().and_then(|text| read(&text)) else { return false };
         if saved != day {
             return false;
         }
         let ids: Vec<i64> = picks.iter().map(|(id, _)| *id).collect();
         let mut albums: HashMap<i64, Album> = self.api.albums_by_ids(&ids).into_iter().map(|a| (a.id, a)).collect();
-        let allow = Arc::clone(&self.discover.allow);
         let lately = self.played_lately();
         albums.retain(|id, _| !lately.contains(id));
+        let artists: Vec<String> = albums.values().map(|a| a.artist.clone()).collect();
+        let allow = self.discover_rule(&artists.iter().map(String::as_str).collect::<Vec<_>>());
         let found = picks.into_iter().filter_map(|(id, reason)| albums.remove(&id).map(|album| Found { album, reason }))
             .filter(|f| allow.may_be_chosen(f.album.id, &[f.album.artist.as_str()])).collect();
         self.discover.day = Some(day);
@@ -257,7 +329,10 @@ impl App {
                     false
                 }
                 // A library that could not be read: no list today; the next visit asks again.
-                Ok(None) | Err(TryRecvError::Disconnected) => false,
+                Ok(None) | Err(TryRecvError::Disconnected) => {
+                    self.discover.failed = Some(std::time::Instant::now());
+                    false
+                }
             },
             Phase::Fetching { day, read, at, mut records } => {
                 let end = (at + CHUNK).min(read.candidates.len());
@@ -269,11 +344,10 @@ impl App {
                             id: album.id,
                             title: album.title.clone(),
                             artist: album.artist.clone(),
-                            genres: genres.clone(),
+                            genres: genres.iter().filter_map(|n| read.names.get(usize::from(*n)).cloned()).collect(),
                             year: album.year,
                             plays: u32::try_from(album.play_count).unwrap_or(u32::MAX),
                             last_played_day: None,
-                            added_day: None,
                         };
                         records.push((record, album));
                     }
@@ -289,8 +363,17 @@ impl App {
     }
 
     fn discover_finish(&mut self, day: i64, taste: &[i64], records: Vec<(Record, Album)>) {
+        // Switched off while the list was being made: nothing is shown and nothing is kept.
+        if !self.config.home_discover {
+            return;
+        }
+        // A record played lately is never chosen (the last 100 played, the taste's own among them).
+        let lately = self.played_lately();
+        let records: Vec<(Record, Album)> = records.into_iter().filter(|(record, _)| !lately.contains(&record.id)).collect();
         let plain_records: Vec<Record> = records.iter().map(|(record, _)| record.clone()).collect();
-        let picks = discover(&plain_records, taste, day, LIMIT, self.discover.allow.as_ref());
+        let artists: Vec<&str> = plain_records.iter().map(|r| r.artist.as_str()).collect();
+        let allow = self.discover_rule(&artists);
+        let picks = discover(&plain_records, taste, day, LIMIT, allow.as_ref());
         let mut albums: HashMap<i64, Album> = records.into_iter().map(|(record, album)| (record.id, album)).collect();
         let saved: Vec<(i64, Reason)> = picks.iter().map(|p| (p.id, p.reason.clone())).collect();
         self.discover.found = picks.into_iter().filter_map(|p| albums.remove(&p.id).map(|album| Found { album, reason: p.reason })).collect();
@@ -303,14 +386,7 @@ impl App {
             return;
         }
         self.discover.day = Some(day);
-        if let Some(path) = cache_path() {
-            let part = path.with_extension("part");
-            let done = path.parent().is_some_and(|folder| std::fs::create_dir_all(folder).is_ok())
-                && std::fs::write(&part, write(day, &saved)).and_then(|()| std::fs::rename(&part, &path)).is_ok();
-            if !done {
-                let _ = std::fs::remove_file(&part);
-            }
-        }
+        cache_write(day, &saved);
         self.home.dirty = true;
     }
 
@@ -343,8 +419,13 @@ impl App {
                 if !self.config.home_discover {
                     return Err(self.api.t("Discover is off; type :discover on first"));
                 }
+                if self.discover.busy() {
+                    self.notice = self.api.t("Making another list for Discover");
+                    return Ok(());
+                }
                 self.discover.found.clear();
                 self.discover.day = None;
+                self.discover.failed = None;
                 self.discover_want(true);
                 self.notice = self.api.t("Making another list for Discover");
                 Ok(())

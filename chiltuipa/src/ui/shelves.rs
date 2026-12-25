@@ -9,8 +9,7 @@
 //! The cursor tile is drawn bold in reverse video with a marker, and framed by bars in the
 //! blank cells around its cover, so it is not told by colour alone. The heading of a shelf
 //! that goes on says where the window is ("‹ 3-10 of 24 ›"); on sixel and iTerm2 the shelves
-//! move by whole pages. "Columns" is drawn as "lines" for now: the text is the
-//! lines view's, and covers with text in columns are a later step.
+//! move by whole pages.
 //!
 //! Invariants: only tiles whole inside the body are drawn (the layout
 //! guarantees it; sixel and iTerm2 pictures lie over the text and must not
@@ -20,7 +19,8 @@
 use super::{fit, focus, picture, Look};
 use crate::app::{App, Item, Rows};
 use chilpa_api::navigation::Screen;
-use chilpa_home::{Tile, View};
+use crate::shelf_layout::Tile;
+use crate::views::View;
 use ratatui::{
     layout::Rect,
     style::Modifier,
@@ -41,7 +41,7 @@ pub(super) fn wanted(app: &App, body: Rect) -> Option<Tile> {
     if !matches!(&rows.rows, Rows::Mixed(items) if items.iter().any(|i| !matches!(i, Item::Heading(_)))) {
         return None;
     }
-    chilpa_home::tile_for(body.width, body.height, app.gallery.kind().cell())
+    crate::shelf_layout::tile_for(body.width, body.height, app.gallery.kind().cell())
 }
 
 /// The reason of a Discover tile: a third small line under it.
@@ -84,8 +84,8 @@ fn frame_of(title: &str, columns: u16, rows: u16) -> Vec<Line<'static>> {
 /// The right end of a heading: where the window of the shelf is, "‹ 3-10 of 24 ›". The arrows tell
 /// that more is on that side; the numbers do it without them (and without colour). Nothing when the
 /// whole shelf is shown.
-fn where_in(app: &App, shelf: &chilpa_home::Shelf, offset: usize, across: usize) -> String {
-    let at = chilpa_home::position(shelf, offset, across);
+fn where_in(app: &App, shelf: &crate::shelf_layout::Shelf, offset: usize, across: usize) -> String {
+    let at = crate::shelf_layout::position(shelf, offset, across);
     if !at.more_left && !at.more_right {
         return String::new();
     }
@@ -122,14 +122,14 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, look: &Look, body: Rect, ti
         _ => return,
     };
     let cursor = app.page().cursor;
-    let kinds: Vec<chilpa_home::RowKind> = items.iter().map(|i| if matches!(i, Item::Heading(_)) { chilpa_home::RowKind::Heading } else { chilpa_home::RowKind::Tile }).collect();
-    let shelves = chilpa_home::shelves(&kinds);
+    let kinds: Vec<crate::shelf_layout::RowKind> = items.iter().map(|i| if matches!(i, Item::Heading(_)) { crate::shelf_layout::RowKind::Heading } else { crate::shelf_layout::RowKind::Tile }).collect();
+    let shelves = crate::shelf_layout::shelves(&kinds);
     // Sixel and iTerm2 pictures are sent again whenever the page moves: those move by whole pages.
     let paged = app.gallery.kind().lingers();
-    let placed = chilpa_home::layout(&shelves, &tile, cursor, body.width, body.height, paged, &mut app.shelf.scroll);
-    let spacer = chilpa_home::spacer_for(&tile, body.height);
+    let placed = crate::shelf_layout::layout(&shelves, &tile, cursor, body.width, body.height, paged, &mut app.shelf.scroll);
+    let spacer = crate::shelf_layout::spacer_for(&tile, body.height);
     let across = usize::from(body.width / tile.width());
-    app.room = ((usize::from(body.height) + 1) / chilpa_home::band_for(&tile, body.height)).max(1);
+    app.room = ((usize::from(body.height) + 1) / crate::shelf_layout::band_for(&tile, body.height)).max(1);
     app.shelf.tile = Some(tile);
     app.shelf.placed = placed.clone();
     app.shelf.area = body;

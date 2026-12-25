@@ -21,8 +21,8 @@ pub struct Config {
     pub screen_reader: crate::reader::Wanted,
     /// Leave runs of silent filler tracks out of playback; off, as the disc is meant.
     pub skip_silent: bool,
-    /// How the home page is drawn: shelves of covers, covers in columns or lines (`ui.home.view`). Ours alone, never Chilpa's.
-    pub home_view: chilpa_home::View,
+    /// How the home page is drawn: shelves of covers or lines (`ui.home.view`). Ours alone, never Chilpa's.
+    pub home_view: crate::views::View,
     /// Whether the home page ends with Discover, records like what was played lately (`ui.home.discover`). Ours alone.
     pub home_discover: bool,
 }
@@ -32,7 +32,7 @@ pub const DOUBLE_CLICK: std::ops::RangeInclusive<u64> = 100..=1500;
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false, home_view: chilpa_home::View::default(), home_discover: true }
+        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false, home_view: crate::views::View::default(), home_discover: true }
     }
 }
 
@@ -60,7 +60,7 @@ impl Config {
                 "mouse" => config.mouse = !is_off(value),
                 "skip_silent" => config.skip_silent = matches!(value.trim().to_ascii_lowercase().as_str(), "on" | "true" | "yes" | "1"),
                 "theme" => config.theme = Theme::parse(value).unwrap_or_default(),
-                "ui.home.view" => config.home_view = chilpa_home::View::parse(value).unwrap_or_default(),
+                "ui.home.view" => config.home_view = crate::views::View::parse(value).unwrap_or_default(),
                 "ui.home.discover" => config.home_discover = !is_off(value),
                 "start" => config.start = Start::parse(value).unwrap_or_default(),
                 "screen_reader" => config.screen_reader = crate::reader::Wanted::named(value).unwrap_or_default(),
@@ -139,11 +139,11 @@ mod tests {
 
     #[test]
     fn the_home_view_is_shelves_unless_another_was_chosen_and_is_kept() {
-        use chilpa_home::View;
+        use crate::views::View;
         assert_eq!(Config::parse("").home_view, View::Shelves);
         assert_eq!(Config::parse("ui.home.view = lines\n").home_view, View::Lines);
         assert_eq!(Config::parse("ui.home.view = nonsense\n").home_view, View::Shelves);
-        let lines = Config { home_view: View::Columns, ..Config::default() };
+        let lines = Config { home_view: View::Lines, ..Config::default() };
         assert_eq!(Config::parse(&lines.write()), lines);
     }
 
