@@ -16,7 +16,7 @@
 //! added, most played, recently played playlists); sections of a source are a later slice.
 //! Discover (`discover.rs`) is ours, not one of Chilpa's sections: it comes first.
 
-use super::super::{App, Item, Page, Rows};
+use super::super::{state::Anchor, App, Item, Page, Rows};
 use chilpa_api::navigation::Screen;
 use chilpa_api::HomeRows;
 use chilpa_home::{Request, Section};
@@ -29,6 +29,8 @@ const ROWS: usize = 10;
 pub struct Home {
     sections: Vec<Section>,
     shelves: Vec<Option<HomeRows>>,
+    /// What each section showed before it was asked again: it stays on the page until the new answer comes.
+    held: Vec<(&'static str, HomeRows)>,
     /// Counts each time the sections are asked for again; an answer of an
     /// earlier count is dropped.
     round: u64,
@@ -47,7 +49,7 @@ pub struct Home {
 impl Default for Home {
     fn default() -> Home {
         let (tell, told) = channel();
-        Home { sections: Vec::new(), shelves: Vec::new(), round: 0, revision: 0, seen: 0, dirty: false, built_for_reader: false, asked: std::time::Instant::now(), tell, told }
+        Home { sections: Vec::new(), shelves: Vec::new(), held: Vec::new(), round: 0, revision: 0, seen: 0, dirty: false, built_for_reader: false, asked: std::time::Instant::now(), tell, told }
     }
 }
 
@@ -113,6 +115,8 @@ impl App {
                 let _ = tell.send((round, at, rows));
             }));
         }
+        let before: Vec<(&'static str, HomeRows)> = std::mem::take(&mut self.home.held);
+        self.home.held = sections.iter().zip(&shelves).filter_map(|(s, new)| new.clone().or_else(|| before.iter().find(|(id, _)| *id == s.spec.id).map(|(_, rows)| rows.clone())).map(|rows| (s.spec.id, rows))).collect();
         self.home.sections = sections;
         self.home.shelves = shelves;
         self.home.asked = std::time::Instant::now();
@@ -209,13 +213,13 @@ impl App {
     /// The page's rows from the shelves as they are now.
     fn build_home(&mut self, visit: u64) {
         // Until the first answer the page says it is reading, as every page does.
-        if !self.home.shelves.is_empty() && self.home.shelves.iter().all(Option::is_none) {
+        if !self.home.shelves.is_empty() && self.home.held.is_empty() && self.home.shelves.iter().all(Option::is_none) {
             return;
         }
         self.home.built_for_reader = self.reader.on;
         // Ours, and first (owner, 25 Dec): Discover is not one of the sections Chilpa's choice names.
         let mut rows: Vec<Item> = self.discover_items();
-        let shown: Vec<(Section, Option<HomeRows>)> = self.home.sections.iter().cloned().zip(self.home.shelves.iter().cloned()).collect();
+        let shown: Vec<(Section, Option<HomeRows>)> = self.home.sections.iter().cloned().zip(self.home.shelves.iter().cloned()).map(|(s, shelf)| { let held = self.home.held.iter().find(|(id, _)| *id == s.spec.id).map(|(_, rows)| rows.clone()); (s, shelf.or(held)) }).collect();
         for (section, shelf) in &shown {
             match shelf {
                 Some(HomeRows::Json(text)) => {
@@ -272,30 +276,52 @@ fn shelf_titles(rows: &Rows) -> Vec<Option<String>> {
 /// nearest shelf when the shelf is gone. A record in two shelves is never taken from the shelf it was chosen in.
 fn keep_cursor(page: &mut Page, rows: Vec<Item>) {
     let tile = |rows: &[Item], from: usize| (from..rows.len()).find(|&n| !matches!(rows[n], Item::Heading(_) | Item::Waiting(_)));
-    let at = match &page.rows {
-        Rows::Mixed(old) if page.moved && page.cursor < old.len() => {
-            let (first_old, title) = shelf_of(old, page.cursor);
-            let place = page.cursor.saturating_sub(first_old);
-            let on = super::super::found::identity(&old[page.cursor]);
-            let first_new = match &title {
-                Some(t) => rows.iter().position(|i| matches!(i, Item::Heading(h) if h == t)).map(|n| n + 1),
-                None => (!matches!(rows.first(), Some(Item::Heading(_)))).then_some(0),
-            };
-            match first_new {
-                Some(first) => {
-                    let end = rows[first..].iter().position(|i| matches!(i, Item::Heading(_))).map_or(rows.len(), |n| first + n);
-                    (first..end).filter(|&n| super::super::found::identity(&rows[n]) == on).min_by_key(|n| (n - first).abs_diff(place))
-                        .unwrap_or_else(|| (first + place).min(end.saturating_sub(1)))
+    if page.moved && page.anchor.is_none() {
+        page.anchor = anchor_at(&page.rows, page.cursor);
+    }
+    let titles = shelf_titles_of(&rows);
+    let at = match page.anchor.as_mut().filter(|_| page.moved) {
+        Some(anchor) => match shelf_range(&rows, &anchor.shelf) {
+            Some((first, end)) => {
+                let found = (first..end).filter(|&n| super::super::found::identity(&rows[n]) == anchor.id).min_by_key(|n| (n - first).abs_diff(anchor.place));
+                if let Some(n) = found {
+                    anchor.place = n - first;
                 }
-                // The shelf is gone: the first tile of the shelf that now stands where it did.
-                None => tile(&rows, first_old.min(rows.len().saturating_sub(1))).or_else(|| tile(&rows, 0)).unwrap_or(0),
+                anchor.order = titles;
+                found.unwrap_or_else(|| (first + anchor.place).min(end - 1))
             }
-        }
-        _ => tile(&rows, 0).unwrap_or(0),
+            // The shelf is gone (or read again): the first tile of the nearest shelf that stands, the one before it in the
+            // order it had, else the one after it; its place and its tile wait for it to come back.
+            None => {
+                let at = anchor.order.iter().position(|t| *t == anchor.shelf);
+                let standing = |t: &&Option<String>| titles.contains(t);
+                let near = at.and_then(|p| anchor.order[..p].iter().rev().find(standing).or_else(|| anchor.order[p + 1..].iter().find(standing)));
+                near.and_then(|t| shelf_range(&rows, t)).map(|(first, _)| first).or_else(|| tile(&rows, 0)).unwrap_or(0)
+            }
+        },
+        None => tile(&rows, 0).unwrap_or(0),
     };
     page.rows = Rows::Mixed(rows);
     page.cursor = at.min(page.rows.len().saturating_sub(1));
     page.settle(1);
+}
+
+/// Where the choice is kept: the shelf's heading, the tile's identity and its place in the shelf, and the order the shelves had.
+pub(in crate::app) fn anchor_at(rows: &Rows, cursor: usize) -> Option<Anchor> {
+    let Rows::Mixed(old) = rows else { return None };
+    let item = old.get(cursor).filter(|i| !matches!(i, Item::Heading(_) | Item::Waiting(_)))?;
+    let (first, shelf) = shelf_of(old, cursor);
+    Some(Anchor { shelf, id: super::super::found::identity(item), place: cursor - first, order: shelf_titles_of(old) })
+}
+
+/// The tile rows of the shelf with this heading (none for tiles before any heading), if it stands with a tile.
+fn shelf_range(rows: &[Item], title: &Option<String>) -> Option<(usize, usize)> {
+    let first = match title {
+        Some(t) => rows.iter().position(|i| matches!(i, Item::Heading(h) if h == t))? + 1,
+        None => 0,
+    };
+    let end = rows[first.min(rows.len())..].iter().position(|i| matches!(i, Item::Heading(_))).map_or(rows.len(), |n| first + n);
+    (first < end && !matches!(rows[first], Item::Waiting(_))).then_some((first, end))
 }
 
 /// The first tile row of the shelf row `at` is in, and the shelf's heading (none for tiles before any heading).
@@ -358,6 +384,7 @@ mod tests {
         assert_eq!(page.cursor, 7, "the second shelf moved one down and the cursor with it");
         page.cursor = 1;
         page.moved = true;
+        page.anchor = None;
         keep_cursor(&mut page, two(&[9, 5, 1], &[2, 5]));
         assert_eq!(page.cursor, 2, "in the first shelf it stays in the first shelf");
         // Another shelf comes in above: the cursor stays on its record, on the first tile as on any other.
@@ -366,11 +393,13 @@ mod tests {
         page.rows = Rows::Mixed(two(&[9, 5, 1], &[2, 5]));
         page.cursor = 1;
         page.moved = true;
+        page.anchor = None;
         keep_cursor(&mut page, more.clone());
         assert_eq!(page.cursor, 4, "record 9 was row 1 and is row 4 now: the listener has not moved");
         page.rows = Rows::Mixed(two(&[9, 5, 1], &[2, 5]));
         page.cursor = 2;
         page.moved = true;
+        page.anchor = None;
         keep_cursor(&mut page, more);
         assert_eq!(page.cursor, 5, "any other row is kept the same way");
     }
@@ -447,6 +476,7 @@ mod start_tests {
         assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 1), "not moved: the topmost shelf");
         page.cursor += 1; // moved
         page.moved = true;
+        page.anchor = None;
         keep_cursor(&mut page, [shelf("Playlists of the week", &[100, 101]), shelf("Recently added", &[1, 2, 3])].concat());
         assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 2), "moved: the same tile");
     }
@@ -457,6 +487,7 @@ mod start_tests {
         let mut page = start(shelf("Recently added", &added));
         page.cursor = 3; // moved: record 3
         page.moved = true;
+        page.anchor = None;
         let mut rows = shelf("Discover", &[3, 20, 21]);
         rows.extend(shelf("Recently added", &added));
         keep_cursor(&mut page, rows);
@@ -468,18 +499,109 @@ mod start_tests {
         let mut page = start([shelf("Discover", &[10, 11, 12, 13]), shelf("Recently added", &[1, 2, 3])].concat());
         page.cursor = 3; // Discover, record 12
         page.moved = true;
+        page.anchor = None;
         keep_cursor(&mut page, [shelf("Discover", &[12, 40, 41, 42]), shelf("Recently added", &[1, 2, 3])].concat());
         assert_eq!((title_at(&page), id_at(&page)), ("Discover".into(), 12), "the same record, wherever it moved to");
         keep_cursor(&mut page, [shelf("Discover", &[50, 51, 52, 53]), shelf("Recently added", &[1, 2, 3])].concat());
         assert_eq!((title_at(&page), id_at(&page)), ("Discover".into(), 50), "gone: its neighbour in the same shelf, not another shelf");
         page.cursor = 7; // Recently added, record 2
         page.moved = true;
+        page.anchor = None;
         keep_cursor(&mut page, [shelf("Discover", &[50]), shelf("Recently added", &[9, 2, 3])].concat());
         assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 2));
         // A sync that makes the shelf shorter.
         page.cursor = 4; // Recently added, record 2
         page.moved = true;
+        page.anchor = None;
         keep_cursor(&mut page, [shelf("Discover", &[50]), shelf("Recently added", &[9])].concat());
         assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 9));
+    }
+
+    fn tile_ids(page: &Page) -> Vec<(String, i64)> {
+        let Rows::Mixed(rows) = &page.rows else { return Vec::new() };
+        let mut title = String::new();
+        rows.iter().filter_map(|r| match r {
+            Item::Heading(t) => { title = t.clone(); None }
+            Item::Album(a) => Some((title.clone(), a.id)),
+            _ => None,
+        }).collect()
+    }
+
+    #[test]
+    fn the_choice_comes_back_to_its_tile_after_its_shelf_was_empty_and_discover_arrived_above_it() {
+        let discover: Vec<i64> = (200..221).collect();
+        let week = [100, 101, 102];
+        let added = [1, 2, 3];
+        let mut page = start([shelf("Recently added", &added), shelf("Playlists of the week", &week)].concat());
+        page.move_to(6, 1); // "Playlists of the week", record 101
+        assert_eq!((title_at(&page), id_at(&page)), ("Playlists of the week".into(), 101));
+        // The shelf is asked again: gone for a moment. The choice goes to the shelf before it, not to a row number.
+        keep_cursor(&mut page, shelf("Recently added", &added));
+        assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 1));
+        // Discover arrives above with 21 rows: the old row number lies in Discover now.
+        keep_cursor(&mut page, [shelf("Discover", &discover), shelf("Recently added", &added)].concat());
+        assert_eq!(title_at(&page), "Recently added", "never Discover's last tile");
+        // The shelf comes back: the choice is back on its tile.
+        keep_cursor(&mut page, [shelf("Discover", &discover), shelf("Recently added", &added), shelf("Playlists of the week", &week)].concat());
+        assert_eq!((title_at(&page), id_at(&page)), ("Playlists of the week".into(), 101));
+    }
+
+    #[test]
+    fn the_shelf_that_is_gone_sends_the_choice_to_the_one_after_it_when_none_stands_before() {
+        let mut page = start([shelf("A", &[1, 2]), shelf("B", &[3, 4])].concat());
+        page.move_to(0, 1);
+        page.move_to(1, 1);
+        keep_cursor(&mut page, shelf("B", &[3, 4]));
+        assert_eq!((title_at(&page), id_at(&page)), ("B".into(), 3));
+    }
+
+    /// Small deterministic random numbers.
+    fn next(state: &mut u64) -> u64 {
+        *state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        *state >> 33
+    }
+
+    #[test]
+    fn whatever_shelves_come_go_and_change_the_choice_is_on_its_anchor_when_that_exists_and_always_in_view() {
+        use crate::shelf_layout::{layout, shelves, tile_for, RowKind, Scroll};
+        let names = ["Discover", "Recently added", "Playlists of the week", "Most played", "Recently played"];
+        for seed in 0..300u64 {
+            let mut state = seed * 7919 + 1;
+            let make = |state: &mut u64| -> Vec<Item> {
+                let mut order: Vec<usize> = (0..names.len()).collect();
+                for n in (1..order.len()).rev() { order.swap(n, next(state) as usize % (n + 1)); }
+                let mut rows = Vec::new();
+                for s in order.into_iter().take(next(state) as usize % (names.len() + 1)) {
+                    let ids: Vec<i64> = (0..(next(state) % 24) as i64).filter(|_| next(state) % 4 != 0).map(|n| s as i64 * 100 + n).collect();
+                    rows.extend(shelf(names[s], &ids));
+                }
+                rows
+            };
+            let mut page = start(make(&mut state));
+            let mut scroll = Scroll::default();
+            for step in 0..40 {
+                if next(&mut state) % 3 == 0 {
+                    let to = next(&mut state) as usize % 40;
+                    page.move_to(to, if next(&mut state) % 2 == 0 { 1 } else { -1 });
+                }
+                let rows = make(&mut state);
+                keep_cursor(&mut page, rows);
+                let Rows::Mixed(rows) = &page.rows else { unreachable!() };
+                if tile_ids(&page).is_empty() { continue; }
+                assert!(matches!(rows[page.cursor], Item::Album(_)), "seed {seed} step {step}: a tile");
+                if let Some(a) = page.anchor.as_ref().filter(|_| page.moved) {
+                    if let Some(shelf) = &a.shelf {
+                        let there = tile_ids(&page).into_iter().any(|(t, id)| &t == shelf && format!("album:{id}") == a.id);
+                        if there {
+                            assert_eq!((title_at(&page), crate::app::found::identity(&rows[page.cursor])), (shelf.clone(), a.id.clone()), "seed {seed} step {step}: on the anchor");
+                        }
+                    }
+                }
+                let kinds: Vec<RowKind> = rows.iter().map(|r| if matches!(r, Item::Heading(_)) { RowKind::Heading } else { RowKind::Tile }).collect();
+                let tile = tile_for(129, 29, (10, 20), false).unwrap();
+                let placed = layout(&shelves(&kinds), &tile, page.cursor, 129, 29, false, &mut scroll);
+                assert!(placed.iter().any(|p| !p.heading && p.row == page.cursor), "seed {seed} step {step}: in view");
+            }
+        }
     }
 }

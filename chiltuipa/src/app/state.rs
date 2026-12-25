@@ -95,6 +95,17 @@ pub struct Page {
     pub(super) keep_row: u8,
     /// A key or a click moved the choice on the home page: until then it is the first tile of the topmost shelf.
     pub(super) moved: bool,
+    /// What the choice stands on, set only by a key or a click: every rebuild of the home page looks from it, never from the last cursor.
+    pub(super) anchor: Option<Anchor>,
+}
+
+/// A chosen tile of the home page: its shelf (none before any heading), its identity, its place in the shelf, and the shelves' order.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Anchor {
+    pub(super) shelf: Option<String>,
+    pub(super) id: String,
+    pub(super) place: usize,
+    pub(super) order: Vec<Option<String>>,
 }
 
 /// The line at the bottom while a command is typed.
@@ -164,6 +175,7 @@ impl Page {
         self.moved = true;
         self.cursor = to.min(self.rows.len().saturating_sub(1));
         self.settle(direction);
+        self.anchor = super::screens::anchor_at(&self.rows, self.cursor);
     }
 
     /// Off a heading: on in that direction, or back when there is nothing.

@@ -4,4 +4,4 @@ mod album;
 mod home;
 mod search;
 
-pub(super) use home::Home;
+pub(super) use home::{anchor_at, Home};

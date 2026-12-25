@@ -792,12 +792,11 @@ impl App {
                     self.notice = self.api.t("Making another list for Discover");
                     return Ok(());
                 }
-                self.discover.found.clear();
+                // The list on the page stays until the new one is ready.
                 self.discover.day = None;
                 self.discover.dead = false;
                 self.discover.giveups = 0;
                 self.discover.failed = None;
-                self.discover.vetted = false;
                 self.discover.unkept_at = None;
                 self.discover.closed = false;
                 self.discover_want(true);
