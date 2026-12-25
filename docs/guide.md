@@ -254,6 +254,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:playlist new NAME` | make an empty playlist (`c` on the list of playlists) |
 | `:playlist add` | choose a playlist for the track or record under the cursor (`P`, or "Add to playlist" in the track menu); type to narrow the list, or type a new name to make one |
 | `:playlist play`, `:playlist delete` | play the open or selected playlist; delete it after one question (`D`, then `y`; on the page of an open playlist `D` deletes that playlist, never the track under the cursor) |
+| `:mix`, `:mix 50`, `:mix 100`, `:mix again` | a playlist of 25, 50 or 100 songs that fit the song under the cursor (or the one that plays), each with the reason it was picked; `R` does the same. On the page, `X` or `:mix again` gives another list (songs of the earlier lists are left out until too few are left), `W` saves it as a playlist named "Like TITLE" in the list's order, Enter plays from the row. The first time it reads the whole library, which takes a moment on a big one, and the keys work meanwhile. "Nothing played in the last 6 hours" is not applied yet: the facade gives no time of the last play. Songs played together, similar artists, label and album artist are not read either, so the list rests on tags, likes and ratings |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
 | `:mouse off` | leave the mouse to the terminal, to select text |

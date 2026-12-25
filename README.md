@@ -82,6 +82,7 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `Space` | play or pause |
 | `a`, `o`, `f` | for the marked track: add to the queue, menu, like |
 | `*` then `0` to `5` | rate the track (0 or the same number again clears it; Esc cancels) |
+| `R` | a playlist ("more like this") from the song under the cursor, or the one that plays; on that page `X` gives another list from the same song, `W` saves it as a playlist named "Like TITLE" |
 | `q`, `z` | show the queue, full-screen view |
 | `Alt+Up` / `Alt+Down`, `d`, `t`, `u` | in the queue: move the song, remove it, play it next, undo |
 | `?` | all keys |

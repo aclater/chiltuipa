@@ -295,6 +295,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         let row = Rect::new(area.x, area.y.saturating_add(line as u16), area.width, 1);
         let left;
         let (mut mark, mut under, mut right) = (" ", String::new(), String::new());
+        let mut explained = false;
         let mut style = Style::new();
         match item {
             Item::Heading(name) => {
@@ -309,15 +310,23 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 left = artist.name;
                 right = app.api.tf("{} album", "{} albums", artist.album_count as i64, &[&artist.album_count.to_string()]);
             }
-            Item::Track { row: track, .. } => {
+            Item::Track { .. } | Item::Pick { .. } => {
+                let (track, why) = match item {
+                    Item::Pick { row, why } => (row, why),
+                    Item::Track { row, .. } => (row, String::new()),
+                    _ => continue,
+                };
                 if track.path == playing { mark = "▶"; }
                 if !track.available { style = look.dim; }
                 left = if numbered && track.number > 0 { format!("{:>2}  {}", track.number, track.title) } else { track.title };
                 if !numbered || several { under = track.artist; }
+                // Why the song is in a Song Swarm, in words beside the artist; the format gives way to it.
+                explained = !why.is_empty();
+                if explained { under = if under.is_empty() { why } else { format!("{under} · {why}") }; }
                 let heart = if app.favorite(track.id) { if reads { "♥, " } else { "♥ " } } else { "" };
                 let stars = if reads { app.stars_said(track.id) } else { app.stars(track.id).compact() };
                 let stars = if stars.is_empty() { stars } else { format!("{stars} ") };
-                right = format!("{stars}{heart}{}  {:>5}", if width >= 44 { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
+                right = format!("{stars}{heart}{}  {:>5}", if width >= 44 && !explained { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
                 if reads {
                     right = right.replace('♥', &favorite_word);
                     if track.path == playing { right = format!("{playing_word}  {right}"); }
@@ -342,7 +351,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         }
         let room = width.saturating_sub(3 + right.width() + 1);
         // On such a page the artist keeps a third of the room (at least 10 cells) while the title is longer.
-        let kept = if several && !under.is_empty() && room >= 24 { (under.width() + 2).min((room / 3).max(10)) } else { 0 };
+        let kept = if explained && room >= 24 { (under.width() + 2).min(room / 2) } else if several && !under.is_empty() && room >= 24 { (under.width() + 2).min((room / 3).max(10)) } else { 0 };
         let name = left.width().min(room - kept);
         let rest = room.saturating_sub(name);
         let under = if rest > 6 && !under.is_empty() { format!("  {}", fit(&under, rest - 2)) } else { " ".repeat(rest) };

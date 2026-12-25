@@ -51,6 +51,9 @@ impl App {
         if self.queue.is_some() {
             return format!("{} · Esc back · ? keys · {quit}", self.api.t("Alt+↑↓ move · d remove · t next · u undo"));
         }
+        if self.is_mix_page() {
+            return format!("↑↓ move · Enter play from here · X another list · W save as a playlist · Esc back · ? keys · {quit}");
+        }
         let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
         match self.tabs.current().screen {
             Screen::PlaylistManager => format!("↑↓ move · Enter open · c new · D delete · Esc back · ? keys · {quit}"),
@@ -106,6 +109,7 @@ impl App {
             }
             lines.push((keys::spoken(&row.shown), said));
         }
+        self.mix_help(&mut lines);
         self.page_help(&mut lines);
         self.rating_help(&mut lines);
         self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0, mark: None });

@@ -1091,6 +1091,7 @@ dependencies = [
  "chilpa-i18n",
  "chilpa-lyricview",
  "chilpa-media",
+ "chilpa-mix",
  "chilpa-mouse",
  "chilpa-outputs",
  "chilpa-playlists",

@@ -17,6 +17,7 @@ mod help;
 mod input;
 mod lists;
 mod lyricpage;
+mod mix;
 mod mouse;
 mod outputs;
 mod pagemouse;
@@ -127,6 +128,8 @@ pub struct App {
     marks: Option<Marks>,
     /// What `rating.rs` keeps between keys.
     rating: rating::RatingState,
+    /// What `mix.rs` keeps: the library as the mix reads it, and the lists seen.
+    mix: mix::MixState,
     art_revision: i32,
     lyrics_seen: u64,
     volume_seen: u64,
@@ -221,6 +224,7 @@ impl App {
             told,
             marks: None,
             rating: Default::default(),
+            mix: Default::default(),
             lyrics_seen: 0,
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,
