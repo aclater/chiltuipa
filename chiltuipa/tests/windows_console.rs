@@ -25,6 +25,55 @@ struct Console {
     said: Arc<Mutex<Vec<u8>>>,
 }
 
+/// The screen after all that was written: the console sends only what changed, so a word is seldom in it whole.
+fn screen(said: &str) -> String {
+    let mut cells = vec![vec![' '; 80]; 24];
+    let (mut row, mut column) = (0usize, 0usize);
+    let mut rest = said.chars().peekable();
+    while let Some(c) = rest.next() {
+        match c {
+            '\r' => column = 0,
+            '\n' => row = (row + 1).min(23),
+            '\u{8}' => column = column.saturating_sub(1),
+            '\u{1b}' => match rest.next() {
+                Some('[') => {
+                    let mut numbers = String::new();
+                    let mut end = ' ';
+                    for c in rest.by_ref() {
+                        if c.is_ascii_alphabetic() {
+                            end = c;
+                            break;
+                        }
+                        numbers.push(c);
+                    }
+                    let number = |at: usize| numbers.split(';').nth(at).and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).max(1);
+                    match end {
+                        'H' => (row, column) = ((number(0) - 1).min(23), (number(1) - 1).min(79)),
+                        'C' => column = (column + number(0)).min(79),
+                        'A' => row = row.saturating_sub(number(0)),
+                        'B' => row = (row + number(0)).min(23),
+                        'K' => cells[row][column.min(79)..].fill(' '),
+                        'X' => (column..(column + number(0)).min(80)).for_each(|at| cells[row][at] = ' '),
+                        'J' => cells.iter_mut().for_each(|line| line.fill(' ')),
+                        _ => {}
+                    }
+                }
+                // A title: up to its end.
+                Some(']') => while rest.next().is_some_and(|c| c != '\u{7}' && c != '\\') {},
+                _ => {}
+            },
+            c if !c.is_control() => {
+                if column < 80 {
+                    cells[row][column] = c;
+                }
+                column += unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+            }
+            _ => {}
+        }
+    }
+    cells.into_iter().map(|line| line.into_iter().collect::<String>().trim_end().to_string() + "\n").collect()
+}
+
 impl Console {
     fn start(command: &str) -> Console {
         // SAFETY: every pointer is to a value that lives for its call; the handles made here are owned by
@@ -71,16 +120,15 @@ impl Console {
     }
 
     fn keys(&mut self, keys: &str) {
-        self.said.lock().unwrap().clear();
         self.keys.write_all(keys.as_bytes()).unwrap();
         self.keys.flush().unwrap();
     }
 
-    /// Waits for a word among what was written since the last keys.
+    /// Waits for a word on the screen.
     fn wait(&self, word: &str) {
         let until = Instant::now() + Duration::from_secs(60);
-        while !self.text().contains(word) {
-            assert!(Instant::now() < until, "{word:?} never came: {:?}", self.text());
+        while !screen(&self.text()).contains(word) {
+            assert!(Instant::now() < until, "{word:?} never came:\n{}", screen(&self.text()));
             std::thread::sleep(Duration::from_millis(100));
         }
     }
@@ -127,6 +175,7 @@ fn from_an_empty_profile_to_the_right_samples_and_a_clean_terminal() {
     console.keys("\r");
     console.wait("Unchanged samples");
     console.wait("0:03");
+    println!("{}", screen(&console.text()));
     // A second program on this profile is refused, and says why.
     let second = Console::start(&command);
     second.wait("already running");

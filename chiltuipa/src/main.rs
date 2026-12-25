@@ -265,7 +265,8 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
         // Every key that is waiting is taken before anything is drawn.
         // Waited for here and not in crossterm, which reads a terminal that
         // went away for ever.
-        if !keys_within(wait) {
+        // The signal of a closed terminal ends the wait early, and that terminal must not be read either.
+        if !keys_within(wait) || LEAVE.load(Ordering::Relaxed) {
             break;
         }
         if SUSPEND.swap(false, Ordering::Relaxed) {

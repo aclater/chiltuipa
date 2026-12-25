@@ -40,7 +40,10 @@ fn room(name: &str) -> Room {
         std::env::set_var(var, dir.join(folder));
     }
     // The capture is written to the temporary folder.
-    std::env::set_var("TMPDIR", &dir);
+    // Windows has two names of its own for it.
+    for name in ["TMPDIR", "TMP", "TEMP"] {
+        std::env::set_var(name, &dir);
+    }
     std::env::set_var("CHILPA_DEV", "1");
     std::env::set_var("DBUS_SESSION_BUS_ADDRESS", "unix:path=/dev/null");
     std::env::remove_var("CHILPA_CAPTURE_REALTIME");

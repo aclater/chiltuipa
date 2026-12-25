@@ -210,6 +210,15 @@ jobs:
       - name: unit tests
         if: "!cancelled()"
         run: cargo test --locked --workspace --lib --bins --no-fail-fast 2>&1 | tee logs/unit.log
+      - name: where the plugin page waits
+        if: runner.os == 'macOS' && !cancelled()
+        run: |
+          cargo test --locked --test plugins --no-run
+          cargo test --locked --test plugins the_page_lists > logs/diag-test.log 2>&1 &
+          sleep 14
+          ps -axo pid,ppid,etime,command | grep -vE 'System/Library|/usr/libexec' | tail -25 > logs/diag-ps.log
+          for p in $(pgrep -f 'out/plugins-'); do sample "$p" 2 -mayDie > "logs/diag-$p.log" 2>&1 || true; done
+          wait || true
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
         if: "!cancelled()"
         with:
