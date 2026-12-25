@@ -623,3 +623,25 @@ fn a_window_that_hangs_or_reads_nothing_does_not_stop_the_player_or_the_others()
     assert!(pong(&mut other, 1, Duration::from_secs(3)));
     assert!(!rig.host.as_ref().unwrap().has_ended(), "the player plays on");
 }
+
+#[test]
+fn a_player_whose_socket_path_is_gone_saves_and_ends_by_itself() {
+    // A logout without lingering clears the runtime directory under a player that plays: nobody can reach it
+    // any more, so it saves and ends (before, it went on for ever, out of reach).
+    let rig = Rig::start(FakeEngine::new(3, Mode::Playing), |_| {});
+    std::fs::remove_file(rig.paths.socket()).unwrap();
+    let t = Instant::now();
+    let engine = rig.engine.clone();
+    let host = rig.host.unwrap();
+    while !host.has_ended() && t.elapsed() < Duration::from_secs(15) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let ended = host.has_ended();
+    if !ended {
+        host.handle().shutdown(true);
+    }
+    let end = host.wait();
+    assert!(ended, "the player did not end within 15 s");
+    assert_eq!(end.reason, EndReason::SocketGone);
+    assert_eq!(engine.with(|f| f.saved), 1);
+}

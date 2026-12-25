@@ -119,6 +119,8 @@ pub enum EndReason {
     Requested,
     /// The quiet period ran out.
     Quiet,
+    /// The socket path is gone (a logout clears the runtime directory): nobody can reach the player any more.
+    SocketGone,
     /// The loop panicked (a bug): the engine was asked to save, the windows were told, the socket is gone.
     LoopFailed,
     /// The factory could not make the engine (it returned an error or panicked); nothing was played.
@@ -207,6 +209,7 @@ impl Host {
         let published: Published = Arc::new(Mutex::new(Arc::new(state.snapshot())));
         let waker = source.waker();
         let accept_waker = source.waker();
+        let socket = source.socket_path();
         let accept_tx = tx.clone();
         let stopping = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let accept_stop = Arc::clone(&stopping);
@@ -239,6 +242,8 @@ impl Host {
                     rx,
                     tx: loop_tx,
                     last_sync: Instant::now(),
+                    socket,
+                    socket_seen: Instant::now(),
                     fast_until: None,
                     texts: HashMap::new(),
                 };
@@ -277,6 +282,10 @@ pub trait AcceptSource: Send + 'static {
     /// may be called from any thread, never blocks and must not need the socket path (the file
     /// may be gone: a logout clears the runtime directory).
     fn waker(&self) -> Waker;
+    /// The path of the socket, when there is one: a host whose socket path is gone cannot be reached and ends.
+    fn socket_path(&self) -> Option<std::path::PathBuf> {
+        None
+    }
 }
 
 /// What [`AcceptSource::waker`] gives.
@@ -296,7 +305,14 @@ impl AcceptSource for SocketSource {
         let pipe = Arc::clone(&self.pipe);
         Arc::new(move || pipe.wake())
     }
+
+    fn socket_path(&self) -> Option<std::path::PathBuf> {
+        Some(self.listener.paths().socket().to_path_buf())
+    }
 }
+
+/// How often the host looks whether its socket path is still there.
+const SOCKET_LOOK: Duration = Duration::from_secs(2);
 
 /// How long after a command that starts playing the engine is asked every `poll_playing`.
 const START_WATCH: Duration = Duration::from_secs(3);
@@ -400,6 +416,9 @@ struct Core<E> {
     fast_until: Option<Instant>,
     /// The text of the entries that are not library tracks, by track number, so the engine is asked once.
     texts: HashMap<u64, ObservedText>,
+    /// The socket path, looked at every few seconds: when it is gone nobody can reach the player.
+    socket: Option<std::path::PathBuf>,
+    socket_seen: Instant,
 }
 
 impl<E: Engine> Core<E> {
@@ -445,6 +464,12 @@ impl<E: Engine> Core<E> {
             let busy = self.clients.len() > 0 || self.playing();
             if self.quiet.update(now, busy) {
                 break (EndReason::Quiet, true);
+            }
+            if self.socket_seen.elapsed() >= SOCKET_LOOK {
+                self.socket_seen = Instant::now();
+                if self.socket.as_ref().is_some_and(|p| std::fs::symlink_metadata(p).is_err()) {
+                    break (EndReason::SocketGone, true);
+                }
             }
         };
         (reason, save)

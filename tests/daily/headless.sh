@@ -241,5 +241,16 @@ seen "H11 yes: the window opens on a new player" "Hour" 30
 [ "$(players)" != "$NEWP" ]; check "H11 the stopped one was replaced" $? "$(players)"
 in_profile "$BIN" player --stop >/dev/null 2>&1
 
+note "== 12: the runtime folder goes while the player runs (a logout without lingering)"
+# The folder is removed under a player that plays: the player ends by itself and saves, and the next window finds the queue.
+window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; sleep 3; typeline ":detach"; seen "H12 the player runs" "The music plays on" 10
+GONE=$(players); [ -n "$GONE" ]; check "H12 one player" $? "$GONE"
+rm -rf "$P/run/chiltuipa"
+u=$(( $(now) + 20000 )); while kill -0 "$GONE" 2>/dev/null && [ "$(now)" -lt "$u" ]; do sleep 0.2; done
+! kill -0 "$GONE" 2>/dev/null; check "H12 the player ended by itself within 20 s" $? "$GONE"
+kill -0 "$GONE" 2>/dev/null && kill -9 "$GONE"  # the one noted above, so that nothing is left behind
+window --output file:capture; seen "H12 the queue is back in the next window" "Hour" 20
+in_profile "$BIN" player --stop >/dev/null 2>&1
+
 note "== $PASS good, $FAIL bad"
 [ "$FAIL" = 0 ]
