@@ -358,13 +358,13 @@ fn loose(reader: &chilpa_api::Reader, words: &[String], items_of: &dyn Fn(chilpa
     // One typed word that is two words of a name: the cut that finds the most.
     let mut w = words.to_vec();
     let mut changed = false;
-    for i in 0..w.len() {
-        if w[i].chars().count() < 4 || count(&reader.find(&w[i], 1)) > 0 {
+    for slot in w.iter_mut() {
+        if slot.chars().count() < 4 || count(&reader.find(&*slot, 1)) > 0 {
             continue;
         }
-        let best = chilpa_rank::splits(&w[i]).into_iter().map(|(a, b)| { let n = count(&reader.find(&format!("{a} {b}"), 20)); (n, format!("{a} {b}")) }).filter(|(n, _)| *n > 0).fold(None, |best: Option<(usize, String)>, c| if best.as_ref().is_none_or(|b| c.0 > b.0) { Some(c) } else { best });
+        let best = chilpa_rank::splits(&*slot).into_iter().map(|(a, b)| { let n = count(&reader.find(&format!("{a} {b}"), 20)); (n, format!("{a} {b}")) }).filter(|(n, _)| *n > 0).fold(None, |best: Option<(usize, String)>, c| if best.as_ref().is_none_or(|b| c.0 > b.0) { Some(c) } else { best });
         if let Some((_, cut)) = best {
-            w[i] = cut;
+            *slot = cut;
             changed = true;
         }
     }
