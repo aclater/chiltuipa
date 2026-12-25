@@ -33,7 +33,7 @@ fn blocked_artist_is_hidden(api: &mut Chilpa, blocked: &[String]) {
     let until = Instant::now() + Duration::from_secs(20);
     loop {
         pump(api, 100);
-        api.play_from(&blocked[..1].to_vec(), 0);
+        api.play_from(&blocked[..1], 0);
         if api.queue_paths().is_empty() {
             return;
         }
