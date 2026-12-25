@@ -13,6 +13,10 @@ fn small(root: &Path) {
         ("Hawk Singers", "Forum Night", "Life's Been Good"),
         ("Dale Walsh", "Plain Roads", "Other Song"),
         ("Dale Walsh", "Plain Roads", "Third Song"),
+        ("Mic Crew", "Turntables", "Three MC's And One DJ (Remastered 2009)"),
+        ("Djo", "Decider", "Three Hours"),
+        ("DJ Jazzy Jeff", "Mixes", "One Night"),
+        ("Three Mcs", "Rhymes", "Mic Check"),
     ] {
         let folder = root.join(artist).join(album);
         std::fs::create_dir_all(&folder).unwrap();
@@ -65,4 +69,14 @@ fn a_pasted_text_of_512_characters_is_not_cut_and_joined_in_thousands_of_reads()
         assert!(started.elapsed() < std::time::Duration::from_secs(8), "took {:?}", started.elapsed());
         assert!(screen.contains("Nothing"), "{screen}");
     }
+}
+
+#[test]
+fn a_line_that_names_a_title_with_an_apostrophe_has_that_song_on_top_and_no_artist_of_a_fragment_before_it() {
+    let _turn = turn_with(small);
+    let screen = typed("three mcs and one dj");
+    let at = |w: &str| screen.find(w);
+    assert!(screen.contains("Top result"), "{screen}");
+    assert!(at("Three MC's And One DJ").unwrap() < at("Djo").unwrap_or(usize::MAX), "{screen}");
+    assert!(at("Top result").unwrap() < at("Three MC's And One DJ").unwrap(), "{screen}");
 }
