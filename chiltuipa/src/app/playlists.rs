@@ -33,7 +33,11 @@ impl App {
             }
             Command::New(name) => self.make_playlist(&name).map(|_| ()),
             Command::Add(text) => self.pick_playlist_with(&text),
+            Command::Play if self.smart_here() => self.play_smart(),
             Command::Play => self.play_playlist(),
+            Command::Queue => self.queue_smart(),
+            Command::Freeze => self.freeze_smart(),
+            Command::Delete if self.smart_here() => self.ask_delete_smart(),
             Command::Delete => self.ask_delete(),
         })
     }
@@ -51,7 +55,7 @@ impl App {
     fn command_wrong(&self, why: &CommandError) -> String {
         match why {
             CommandError::Name(why) => self.name_wrong(why),
-            CommandError::Unknown => self.api.t("playlist: new NAME, add, play, delete, or playlists to list them"),
+            CommandError::Unknown => self.api.t("playlist: new NAME, add, play, queue, freeze, delete, or playlists to list them"),
             CommandError::NoArgument => self.api.t("That playlist word takes no argument"),
         }
     }
@@ -94,9 +98,9 @@ impl App {
 
     /// Reads the open page again when it is the list of playlists or one of them, and puts the
     /// cursor on `focus` when it is on the list.
-    fn refresh_playlists(&mut self, focus: Option<i64>) {
+    pub(super) fn refresh_playlists(&mut self, focus: Option<i64>) {
         let at = self.tabs.current();
-        if !matches!(at.screen, Screen::PlaylistManager | Screen::Playlist) {
+        if !matches!(at.screen, Screen::PlaylistManager | Screen::Playlist | Screen::SmartPlaylist) {
             return;
         }
         self.reload();
@@ -130,7 +134,7 @@ impl App {
 
     /// The key `D` on a playlist.
     pub(super) fn delete_key(&mut self) {
-        if let Err(why) = self.ask_delete() {
+        if let Err(why) = if self.smart_here() { self.ask_delete_smart() } else { self.ask_delete() } {
             self.notice = why;
         }
     }
@@ -160,6 +164,10 @@ impl App {
             }
             chilpa_playlists::confirm::Answer::Yes => {
                 self.confirm = None;
+                if ask.smart {
+                    self.delete_smart(ask.id, &ask.name);
+                    return;
+                }
                 // Asked a while ago: check again before the call, which cannot be taken back.
                 if let Some(why) = self.not_deleted_here(ask.id, &ask.name) {
                     self.notice = why;

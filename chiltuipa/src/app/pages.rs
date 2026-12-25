@@ -109,6 +109,7 @@ impl App {
                 let items = self.playlist_list_items();
                 self.fill(visit, Rows::Mixed(items));
             }
+            Screen::SmartPlaylist => self.smart_page(visit, at.id),
             Screen::Playlist => {
                 let rows = self.playlist_track_items(at.id);
                 self.fill(visit, rows);

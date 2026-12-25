@@ -120,6 +120,7 @@ impl App {
             Item::Edition { album_id, part, .. } => self.go(route(Screen::Album, album_id, &format!("ed:{album_id}:{part}"))),
             Item::Artist(artist) => self.go(route(Screen::Artist, 0, &artist.name)),
             Item::Playlist { id, .. } => self.go(route(Screen::Playlist, id, "")),
+            Item::Smart { id, .. } => self.go(route(Screen::SmartPlaylist, id, "")),
             Item::Source { row, playable, .. } => {
                 if !playable {
                     self.notice = "That source does not deliver audio".into();

@@ -22,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 
 impl App {
     /// The names the listener gave their servers, by the key their playlists carry.
-    fn origin_names(&mut self) -> HashMap<String, String> {
+    pub(super) fn origin_names(&mut self) -> HashMap<String, String> {
         let said: HashMap<String, serde_json::Value> = serde_json::from_str(&self.api.playlist_servers_json()).unwrap_or_default();
         said.into_iter().filter_map(|(key, server)| Some((key, plain(server["name"].as_str()?, MAX_ORIGIN)))).collect()
     }
@@ -33,7 +33,7 @@ impl App {
     }
 
     /// Whose a playlist is: empty for the library's own.
-    fn origin_of(playlist: &Playlist, names: &HashMap<String, String>) -> String {
+    pub(super) fn origin_of(playlist: &Playlist, names: &HashMap<String, String>) -> String {
         if playlist.mixed || playlist.source.is_empty() {
             String::new()
         } else if playlist.id < 0 {
@@ -57,9 +57,8 @@ impl App {
     /// The rows of the list of playlists: the library's own, and those of servers and plugins.
     pub(super) fn playlist_list_items(&mut self) -> Vec<Item> {
         let names = self.origin_names();
-        let mut lists = self.api.cached_playlists();
-        lists.sort_by_key(|p| (p.name.to_lowercase(), p.id));
-        lists.into_iter().map(|p| self.playlist_row(p, &names)).collect()
+        let lists = self.api.cached_playlists();
+        self.playlist_list_rows(lists, &names)
     }
 
     /// The tracks of a playlist in its order. A plugin's are read from its card.
@@ -78,10 +77,14 @@ impl App {
         };
         let names = self.origin_names();
         let origin = Self::origin_of(&playlist, &names);
-        let rows = self.playlist_rows_of(id);
+        let order = self.song_order(id);
+        let rows = if order == chilpa_playlists::SongOrder::Own { self.playlist_rows_of(id) } else { self.api.playlist_rows_sorted(id, order.key(), true) };
         let count = self.api.tf("{} track", "{} tracks", rows.len() as i64, &strs(&counted(rows.len(), &[])));
         let shown = Self::shown_name(&playlist);
         let mut heading = format!("{} · {}", shown, marked(&count, &origin));
+        if let Some(by) = self.song_order_heading(order) {
+            heading = format!("{heading} · {by}");
+        }
         if !playlist.writable {
             heading = format!("{heading} · {}", self.api.t("read only"));
         }
