@@ -110,7 +110,8 @@ pub fn main() -> ! {
     let listener = Listener::bind(&paths, Policy::current(), lock.clone()).unwrap_or_else(|why| fail(1, &format!("chiltuipa player: the socket cannot be made: {why}")));
     // Counted as a start only from here: a socket that cannot be made says nothing about the library.
     chilpa_api::startup_chain::arm();
-    let mut config = Config::new(env!("CHILTUIPA_VERSION"), run_number());
+    let mut config = Config::new(super::identity().0, run_number());
+    config.protocol = super::identity().1;
     config.quiet = quiet();
     let (ready_tx, ready) = channel::<()>();
     let host = Host::start(listener, move || {
@@ -203,7 +204,8 @@ pub fn go_on(ready: Ready, api: Chilpa, media: Option<Media>, front: super::fron
         STOP.store(true, Ordering::Relaxed);
     }
     let line = if api.now_playing().playing && !api.now_playing().paused { super::start::PLAYS_ON } else { super::start::STAYS };
-    let mut config = Config::new(env!("CHILTUIPA_VERSION"), run_number());
+    let mut config = Config::new(super::identity().0, run_number());
+    config.protocol = super::identity().1;
     config.quiet = quiet();
     let host = Host::start(ready.listener, move || ProcessEngine::with(FacadeEngine::new(api), media), config);
     front.release(&chilpa_i18n::t(line));

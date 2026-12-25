@@ -125,3 +125,46 @@ fn a_player_that_was_killed_is_started_again() {
     assert!(gone, "the killed player no longer answers");
     assert!(matches!(h.start(Limits::DEFAULT), Outcome::Player(_)), "a new one starts, the lock having gone with the old");
 }
+
+impl Home {
+    /// The same, with the environment of the player changed (the version pair works with CHILPA_DEV=1, which the home sets).
+    fn start_with(&self, extra: &[(&'static str, &'static str)], limits: Limits) -> Outcome {
+        let mut env = self.env();
+        env.extend(extra.iter().map(|(k, v)| (*k, PathBuf::from(v))));
+        let refs: Vec<(&str, &Path)> = env.iter().map(|(k, v)| (*k, v.as_path())).collect();
+        start(&self.paths(), Path::new(env!("CARGO_BIN_EXE_chiltuipa")), &refs, "test", limits)
+    }
+}
+
+#[test]
+fn a_player_of_another_build_and_the_same_major_is_joined_and_says_its_build() {
+    let h = home();
+    let Outcome::Player(old) = h.start_with(&[("CHILTUIPA_TEST_BUILD", "0.0.1-old")], Limits::DEFAULT) else { panic!("no player") };
+    assert_eq!(old.build(), "0.0.1-old");
+    // A window of this build joins it all the same.
+    let Outcome::Player(again) = h.start(Limits::DEFAULT) else { panic!("not joined") };
+    assert_eq!(again.build(), "0.0.1-old");
+}
+
+#[test]
+fn a_player_of_another_major_refuses_says_which_and_no_leaves_it_alone() {
+    let h = home();
+    assert!(matches!(h.start_with(&[("CHILTUIPA_TEST_PROTOCOL", "2.0"), ("CHILTUIPA_TEST_BUILD", "9.0.0")], Limits::DEFAULT), Outcome::Player(_) | Outcome::Refused(_)), "the first start has a player or is turned away by its own");
+    let Outcome::Refused(refusal) = h.start(Limits::DEFAULT) else { panic!("not refused") };
+    assert_eq!((refusal.protocol.major, refusal.protocol.minor, refusal.build.as_str()), (2, 0, "9.0.0"));
+    let words = chiltuipa::player::start::refusal_words(&refusal, &chiltuipa::player::identity());
+    assert!(words.contains("9.0.0") && words.contains("2.0") && words.ends_with("[y/N] "), "{words}");
+    // "no": nothing was done, the player is still there.
+    assert!(!chiltuipa::player::start::confirm(&mut "n\n".as_bytes()));
+    assert!(chiltuipa::player::start::player_runs(&h.paths()), "the music is left alone");
+}
+
+#[test]
+fn yes_ends_the_player_of_another_major_and_starts_this_ones_own() {
+    let h = home();
+    let _ = h.start_with(&[("CHILTUIPA_TEST_PROTOCOL", "2.0"), ("CHILTUIPA_TEST_BUILD", "9.0.0")], Limits::DEFAULT);
+    let env = h.env();
+    let refs: Vec<(&str, &Path)> = env.iter().map(|(k, v)| (*k, v.as_path())).collect();
+    let Outcome::Player(new) = chiltuipa::player::start::replace(&h.paths(), Path::new(env!("CARGO_BIN_EXE_chiltuipa")), &refs, "test", Limits::DEFAULT) else { panic!("no new player") };
+    assert_eq!(new.build(), chiltuipa::player::identity().0);
+}

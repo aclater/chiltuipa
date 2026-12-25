@@ -36,6 +36,8 @@ pub struct Remote {
     said_lost: bool,
     /// A start that is on its way (see `restart_player`).
     restart: Option<std::sync::mpsc::Receiver<Result<RemotePlayer, String>>>,
+    /// The restart was asked while music played: it plays again when the new player is there.
+    resume: bool,
 }
 
 impl Remote {
@@ -45,7 +47,7 @@ impl Remote {
     }
 
     pub fn new(player: RemotePlayer) -> Remote {
-        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: u64::MAX, said_lost: false, restart: None }
+        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: u64::MAX, said_lost: false, restart: None, resume: false }
     }
 }
 
@@ -359,6 +361,42 @@ impl App {
         self.api
     }
 
+    /// What the window says first: that it is connected, and when the player is of another build, that
+    /// it is and how it is started again.
+    pub fn connected_words(&self) -> String {
+        let super::Playback::Remote(r) = &self.playback else { return String::new() };
+        let ours = crate::player::identity().0;
+        match r.player.build() {
+            theirs if theirs != ours => self.api.tf(
+                "Player of another build ({}); :restart starts it again",
+                "Player of another build ({}); :restart starts it again",
+                1,
+                &[&clean(theirs)],
+            ),
+            _ => self.api.t(crate::player::start::CONNECTED),
+        }
+    }
+
+    /// `:restart`: the player is asked to save and end, this program starts its own, and the music goes on at the
+    /// same place: playing again only if it played. The window stays usable meanwhile.
+    pub(super) fn restart_command(&mut self) {
+        let playing = self.now.playing && !self.now.paused;
+        let super::Playback::Remote(r) = &mut self.playback else {
+            self.notice = self.api.t("Nothing plays in the background, so there is nothing to restart");
+            return;
+        };
+        if r.restart.is_some() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        r.restart = Some(rx);
+        r.resume = playing;
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::player::start::restart());
+        });
+        self.notice = self.api.t(STARTING);
+    }
+
     /// The player is lost and a key asked for something: it is started again, not blocking the window.
     /// Nothing starts by itself, so a player that crashes at once cannot loop.
     pub(super) fn restart_player(&mut self) {
@@ -382,11 +420,15 @@ impl App {
             Ok(Ok(player)) => {
                 r.player = player;
                 r.restart = None;
+                let resume = std::mem::take(&mut r.resume);
                 r.said_lost = false;
                 r.current = None;
                 r.seen = u64::MAX;
                 r.queue_seen = u64::MAX;
                 self.notice.clear();
+                if resume {
+                    self.tell(vec![Cmd::Play]);
+                }
             }
             Ok(Err(why)) => {
                 r.restart = None;

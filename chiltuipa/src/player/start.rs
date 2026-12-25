@@ -32,9 +32,19 @@ pub enum Outcome {
     /// The player's own words (the library gate), to be shown as they are.
     Text(String),
     /// A player of another protocol version holds the socket.
-    Refused(RefuseReason),
+    Refused(Refusal),
     /// Anything else, as a sentence.
     Failed(String),
+}
+
+/// What a player of another major version said when it turned this window away.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    pub reason: RefuseReason,
+    /// The protocol version the player speaks.
+    pub protocol: chilpa_remote::Version,
+    /// The build of the player.
+    pub build: String,
 }
 
 /// The most of a child's words that are kept.
@@ -53,7 +63,7 @@ pub fn start(paths: &SocketPaths, exe: &Path, env: &[(&str, &Path)], build: &str
                 reap(child);
                 return Outcome::Player(player);
             }
-            Err(Why::Refused { reason, .. }) => return finish(child, Outcome::Refused(reason)),
+            Err(Why::Refused { reason, protocol, build }) => return finish(child, Outcome::Refused(Refusal { reason, protocol, build })),
             // Nobody yet, a slow start, or an old player that is just ending: go on.
             Err(Why::NoPlayer | Why::Slow | Why::Closed | Why::Shutdown { .. }) => {}
             Err(other) => return finish(child, Outcome::Failed(other.msgid().to_string())),
@@ -224,7 +234,16 @@ pub fn paths() -> Result<SocketPaths, String> {
 /// [`start`] with this program, as the window asks for it: the answer is a player or one sentence.
 pub fn again() -> Result<RemotePlayer, String> {
     let exe = std::env::current_exe().map_err(|why| format!("chiltuipa: {why}"))?;
-    match start(&paths()?, &exe, &[], env!("CHILTUIPA_VERSION"), Limits::DEFAULT) {
+    match start(&paths()?, &exe, &[], &super::identity().0, Limits::DEFAULT) {
+        Outcome::Player(p) => Ok(p),
+        other => Err(sentence(other)),
+    }
+}
+
+/// `:restart`: saves and ends the player that runs, starts this program's own. The new one has the queue and the place; whether it plays is the window's to say.
+pub fn restart() -> Result<RemotePlayer, String> {
+    let exe = std::env::current_exe().map_err(|why| format!("chiltuipa: {why}"))?;
+    match replace(&paths()?, &exe, &[], &super::identity().0, Limits::DEFAULT) {
         Outcome::Player(p) => Ok(p),
         other => Err(sentence(other)),
     }
@@ -252,3 +271,57 @@ pub const NO_OUTPUT: &str = "chiltuipa: --output cannot be used with music that 
 /// The first words of a window of the player.
 pub const CONNECTED: &str = "Connected to the player in the background; :q leaves it running, :qa ends it";
 pub const NOTHING_PLAYING: &str = "Nothing is playing in the background.";
+
+/// What the plain terminal says before it asks about a player of another major version.
+pub fn refusal_words(refusal: &Refusal, ours: &(String, chilpa_remote::Version)) -> String {
+    format!(
+        "A player of another version of chiltuipa is running: version {} (protocol {}.{}); this program is version {} (protocol {}.{}).\n\
+         They cannot talk to each other. Ending the player saves its queue and its place; the music stops, and the new player has them when you start it.\n\
+         End it and start this one? [y/N] ",
+        refusal.build, refusal.protocol.major, refusal.protocol.minor, ours.0, ours.1.major, ours.1.minor
+    )
+}
+
+/// Reads the answer: only a line that begins with y or Y is yes. Nothing, an error or end of input is no.
+pub fn confirm(input: &mut impl std::io::BufRead) -> bool {
+    let mut line = String::new();
+    input.read_line(&mut line).is_ok() && matches!(line.trim_start().chars().next(), Some('y' | 'Y'))
+}
+
+/// The answer was yes: the old player is ended (it saves) and this program's own is started.
+pub fn replace(paths: &SocketPaths, exe: &Path, env: &[(&str, &Path)], build: &str, limits: Limits) -> Outcome {
+    match stop(paths, build, Duration::from_secs(8)) {
+        Stopped::Nobody | Stopped::Gone | Stopped::Terminated => start(paths, exe, env, build, limits),
+        Stopped::Still => Outcome::Failed("The player of the other version did not end in time".into()),
+        Stopped::Failed(why) => Outcome::Failed(why),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_line_that_begins_with_y_is_yes() {
+        for (text, yes) in [("y\n", true), ("Y\n", true), ("  yes\n", true), ("\n", false), ("n\n", false), ("no\n", false), ("", false), ("maybe\n", false)] {
+            assert_eq!(confirm(&mut text.as_bytes()), yes, "{text:?}");
+        }
+        struct Broken;
+        impl std::io::Read for Broken {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::other("no"))
+            }
+        }
+        assert!(!confirm(&mut std::io::BufReader::new(Broken)), "an error is no");
+    }
+
+    #[test]
+    fn the_question_names_both_versions_and_has_no_control_characters() {
+        let refusal = Refusal { reason: RefuseReason::Protocol, protocol: chilpa_remote::Version { major: 2, minor: 1 }, build: "9.0.0".into() };
+        let words = refusal_words(&refusal, &("1.0.0".to_string(), chilpa_remote::Version { major: 1, minor: 0 }));
+        for part in ["9.0.0", "2.1", "1.0.0", "1.0", "[y/N]"] {
+            assert!(words.contains(part), "{part} in {words}");
+        }
+        assert!(words.chars().all(|c| c == '\n' || !c.is_control()));
+    }
+}

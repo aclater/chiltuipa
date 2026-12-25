@@ -20,7 +20,7 @@ use chilpa_remote::frame::{encode_frame, read_frame, MAX_FRAME, MAX_LIST, MAX_ST
 use chilpa_remote::mirror::Mirror;
 use chilpa_remote::state::{Mode, Model};
 use chilpa_remote::unix::{connect_retry, Policy, SocketPaths, TransportError};
-use chilpa_remote::{ClientKind, Cmd, CmdResult, Code, Message, RefuseReason, Topic, CURRENT};
+use chilpa_remote::{ClientKind, Cmd, CmdResult, Code, Message, RefuseReason, Topic};
 
 /// Frames waiting for the writer thread; more is refused.
 pub const OUTBOX: usize = 64;
@@ -208,7 +208,7 @@ impl RemotePlayer {
         })?;
         let left = || end.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
         stream.set_write_timeout(Some(left())).map_err(|_| Why::Closed)?;
-        let hello = Message::Hello { protocol: CURRENT, build: build.to_owned(), client: ClientKind::Window };
+        let hello = Message::Hello { protocol: super::identity().1, build: build.to_owned(), client: ClientKind::Window };
         send_now(&mut stream, &hello)?;
         let (run, player_build) = loop {
             match next(&mut stream, left(), end)? {

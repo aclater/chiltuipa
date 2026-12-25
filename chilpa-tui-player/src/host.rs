@@ -79,6 +79,8 @@ const INBOX: usize = 1024;
 pub struct Config {
     /// The version of the program, for `Welcome` and `Refused`.
     pub build: String,
+    /// The protocol version the player speaks (`CURRENT`; tests of the version rule set another).
+    pub protocol: chilpa_remote::Version,
     /// A number that is different for each run of the player (`Welcome.player_run`).
     pub player_run: u64,
     /// The host ends after this long with no window and nothing playing; zero is never.
@@ -95,6 +97,7 @@ impl Config {
     pub fn new(build: impl Into<String>, player_run: u64) -> Config {
         Config {
             build: build.into(),
+            protocol: CURRENT,
             player_run,
             quiet: Duration::ZERO,
             max_clients: MAX_CLIENTS,
@@ -541,7 +544,7 @@ impl<E: Engine> Core<E> {
     /// room for one small frame, so this does not wait on the peer.
     fn refuse(&self, mut stream: UnixStream, reason: RefuseReason) {
         let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
-        let msg = Message::Refused { reason, player_protocol: CURRENT, player_build: self.cfg.build.clone() };
+        let msg = Message::Refused { reason, player_protocol: self.cfg.protocol, player_build: self.cfg.build.clone() };
         let _ = write_frame(&mut stream, &msg);
         let _ = stream.shutdown(std::net::Shutdown::Both);
     }
@@ -581,7 +584,7 @@ impl<E: Engine> Core<E> {
     }
 
     fn hello(&mut self, id: u64, theirs: chilpa_remote::Version) {
-        match CURRENT.negotiate(theirs) {
+        match self.cfg.protocol.negotiate(theirs) {
             Err(_) => {
                 if let Some(c) = self.clients.get_mut(id) {
                     if let Ok(s) = c.stream.try_clone() {

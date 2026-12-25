@@ -74,7 +74,7 @@ pub fn help() -> String {
     for o in OPTIONS {
         text.push_str(&format!("  {:width$}{}\n", left(o), o.help));
     }
-    text.push_str("\n  player          play without a window (what chiltuipa-player.service starts)\n  player --stop   end the music that plays in the background\n\nWhile music plays in the background, chiltuipa opens a window on it; :detach leaves it playing.\nIn the window, ? shows the keys and : opens the command line.\nManual: man chiltuipa");
+    text.push_str("\n  player          play without a window\n  player --stop   end the music that plays in the background\n\nWhile music plays in the background, chiltuipa opens a window on it; :detach leaves it playing.\nIn the window, ? shows the keys and : opens the command line.\nManual: man chiltuipa");
     text
 }
 

@@ -6,6 +6,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); export HERE
 BIN=; OUT=; TIMES=100; MUTANT=
+m() { case ",$MUTANT," in *",$1,"*) return 0;; esac; return 1; }
 while getopts b:o:n:m: o; do case $o in b) BIN=$OPTARG;; o) OUT=$OPTARG;; n) TIMES=$OPTARG;; m) MUTANT=$OPTARG;; *) exit 2;; esac; done
 [ -n "$BIN" ] && [ -x "$BIN" ] || { echo "-b PROGRAM is needed" >&2; exit 2; }
 BIN=$(readlink -f "$BIN")
@@ -14,12 +15,13 @@ SOCK=$OUT/tmux.sock; : >"$OUT/report.txt"
 . "$HERE/lib.sh"
 export LC_ALL=C.UTF-8
 P=$OUT/p
+note "mutants: ${MUTANT:-none}"
 note "program: $BIN ($("$BIN" --version 2>&1 | head -1)); output: $OUT; mutant: ${MUTANT:-none}"
 
 mkdir -p "$P"/{tmp,run,config/chiltuipa}; chmod 700 "$P/run"
 echo "start = albums" >"$P/config/chiltuipa/config"
 in_profile() { env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS="$BUS" CHILPA_DEV=1 CHILPA_CAPTURE_REALTIME=1 XDG_CONFIG_HOME="$P/config" XDG_DATA_HOME="$P/data" \
-    XDG_CACHE_HOME="$P/cache" XDG_STATE_HOME="$P/state" TMPDIR="$P/tmp" XDG_RUNTIME_DIR="$P/run" "$@"; }
+    XDG_CACHE_HOME="$P/cache" XDG_STATE_HOME="$P/state" TMPDIR="$P/tmp" XDG_RUNTIME_DIR="${RUNTIME:-$P/run}" "$@"; }
 export -f in_profile; export BIN P
 # The pids that listen on the player's socket, as the kernel says; one line for each player.
 players() { ss -xlpnH 2>/dev/null | grep -F "$P/run/chiltuipa/" | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u; }
@@ -86,26 +88,33 @@ mpris call "$MP" "$OBJ" org.mpris.MediaPlayer2.Player PlayPause; mp_wait_status 
 
 note "== 4: a new window finds it"
 PLAYER=$(players)
-window
+if m h4-blind; then mkdir -p "$P/run2"; chmod 700 "$P/run2"; export RUNTIME=$P/run2; window; unset RUNTIME; else window; fi
 seen "H4 the window shows the song" "Hour 1" 15
 seen "H4 it says that it is connected" "background" 5
 seen "H4 the volume came along" "volume 40%" 5
 s=$(prog); m=$(( $(mp_position) / 1000000 )); d=$((m - ${s:-9999})); [ "${d#-}" -le 2 ]; check "H4 the time is the player's" $? "window ${s:-none}, player $m"
 clock_moves "H4 the clock moves"
 one_player "H4 still one player"; [ "$(players)" = "$PLAYER" ]; check "H4 it is the same one" $?
-key Space; mp_wait_status Paused 5; check "H4 pause from the window" $? "$(mp_status)"
-key Space; mp_wait_status Playing 5; check "H4 play from the window" $? "$(mp_status)"
-key C-Right; seen "H4 the next song" "Hour 2" 5
+m h4-keys || key Space; mp_wait_status Paused 5; check "H4 pause from the window" $? "$(mp_status)"
+m h4-keys || key Space; mp_wait_status Playing 5; check "H4 play from the window" $? "$(mp_status)"
+m h4-next || key C-Right; seen "H4 the next song" "Hour 2" 5
 u=$(( $(now) + 5000 )); while [ "$(mp_title)" != "Hour 2" ] && [ "$(now)" -lt "$u" ]; do sleep 0.1; done; [ "$(mp_title)" = "Hour 2" ]; check "H4 the player went on too" $? "$(mp_title)"
-typeline ":vol 55"; seen "H4 the volume from the window" "volume 55%" 5
-typeline ":seek 300"; sleep 1; s=$(prog); [ "${s:-0}" -ge 299 ] && [ "${s:-0}" -le 305 ]; check "H4 a jump in the song" $? "$s"
-typeline ":q"; seen "H4 :q says that the music plays on" "The music plays on" 10; mp_wait_status Playing 3; check "H4 :q leaves it playing" $?
+m h4-vol || typeline ":vol 55"; seen "H4 the volume from the window" "volume 55%" 5
+m h4-seek || typeline ":seek 300"; sleep 1; s=$(prog); [ "${s:-0}" -ge 299 ] && [ "${s:-0}" -le 305 ]; check "H4 a jump in the song" $? "$s"
+if m h4-qa; then typeline ":qa"; else typeline ":q"; fi; seen "H4 :q says that the music plays on" "The music plays on" 10; mp_wait_status Playing 3; check "H4 :q leaves it playing" $?
+
+note "== 4b: a window that joins late shows the player's time"
+sleep 21
+window
+seen "H4b the late window shows the song" "Hour 2" 15; sleep 1
+s=$(prog); m=$(( $(mp_position) / 1000000 )); d=$((m - ${s:-9999})); [ "${d#-}" -le 2 ]; check "H4b the time of a window that joins 20 s after the last change is the player's" $? "window ${s:-none}, player $m"
+typeline ":q"; seen "H4b :q leaves the music" "The music plays on" 10
 
 note "== 5: two windows"
-window; wait_for "Hour 2" 15; window2; wait2 "Hour 2"; check "H5 the second window has the song" $?
-key C-Right; wait2 "Hour 3" 5; check "H5 the second window follows the first" $?
-T2 send-keys -t chilpa Space; mp_wait_status Paused 5; T2 send-keys -t chilpa Space; mp_wait_status Playing 5; check "H5 the second one steers too" $?
-wpid=$(pgrep -f -- "^$BIN --log $P/log2" | head -1)
+window; wait_for "Hour 2" 15; m h5-no2 || window2; wait2 "Hour 2"; check "H5 the second window has the song" $?
+m h5-follow || key C-Right; wait2 "Hour 3" 5; check "H5 the second window follows the first" $?
+m h5-steer || T2 send-keys -t chilpa Space; mp_wait_status Paused 5; m h5-steer || T2 send-keys -t chilpa Space; mp_wait_status Playing 5; check "H5 the second one steers too" $?
+wpid=$(pgrep -f -- "^$BIN --log $P/log2" | head -1); if m h5-killplayer; then wpid=$PLAYER; fi
 [ -n "$wpid" ] && kill -9 "$wpid" && sleep 1 && ! kill -0 "$wpid" 2>/dev/null; check "H5 the second window is killed" $? "pid ${wpid:-not found}"
 T2 kill-server 2>/dev/null
 mp_wait_status Playing 3; check "H5 a killed window does not stop the music" $? "$(mp_status)"; clock_moves "H5 the first window goes on"
@@ -117,30 +126,75 @@ while [ $i -lt "$TIMES" ]; do
     i=$((i + 1)); window
     wait_for "Hour" 15 || { bad=$((bad + 1)); note "      round $i: no song on the screen"; snap "round-$i"; }
     case $((i % 3)) in 0) T kill-server;; 1) typeline ":detach"; wait_for "The music plays on" 10 || { bad=$((bad + 1)); note "      round $i: detach"; };; 2) typeline ":q"; wait_for "The music plays on" 10 || { bad=$((bad + 1)); note "      round $i: q"; };; esac
-    [ "$(players)" = "$PLAYER" ] || { bad=$((bad + 1)); note "      round $i: players $(players | tr '\n' ' ')"; }
+    m h6-kill && [ $i = 2 ] && kill -9 "$(players)"; sleep 0.3\n    [ "$(players)" = "$PLAYER" ] || { bad=$((bad + 1)); note "      round $i: players $(players | tr '\n' ' ')"; }
 done
 [ $bad = 0 ]; check "H6 $TIMES rounds" $? "$bad went wrong"
 sounds; check "H6 it still sounds" $?
 sleep 2; fd1=$(find "/proc/$PLAYER/fd" 2>/dev/null | wc -l); rss1=$(awk '/VmRSS/{print $2}' "/proc/$PLAYER/status")
 note "      descriptors $fd0 -> $fd1, memory $rss0 -> $rss1 KiB"
-[ $((fd1 - fd0)) -le 2 ]; check "H6 no descriptor stays behind" $? "$fd0 -> $fd1"
-[ $((rss1 - rss0)) -le 20000 ]; check "H6 the memory does not grow" $? "$rss0 -> $rss1 KiB"
+m h6-fd && fd1=$((fd1 + 40)); [ $((fd1 - fd0)) -le 2 ]; check "H6 no descriptor stays behind" $? "$fd0 -> $fd1"
+m h6-rss && rss1=$((rss1 + 90000)); [ $((rss1 - rss0)) -le 20000 ]; check "H6 the memory does not grow" $? "$rss0 -> $rss1 KiB"
 
 note "== 7: the player is killed"
-window; wait_for "Hour 3" 15; typeline ":seek 600"; sleep 12
-kill -9 "$PLAYER"; seen "H7 the window says so" "The player has stopped" 10
-key Space; sleep 0.5; u=$(( $(now) + 20000 )); while [ -z "$(players)" ] && [ "$(now)" -lt "$u" ]; do sleep 0.1; done
+window; wait_for "Hour 3" 15; m h7-noseek || typeline ":seek 600"; sleep 12
+m h7-nokill || kill -9 "$PLAYER"; seen "H7 the window says so" "The player has stopped" 10
+m h7-nokey || key Space; sleep 0.5; u=$(( $(now) + 20000 )); while [ -z "$(players)" ] && [ "$(now)" -lt "$u" ]; do sleep 0.1; done
 one_player "H7 a key starts it again"; seen "H7 the song is there again" "Hour 3" 10
 mp_status | grep -q Playing; [ $? = 1 ]; check "H7 nothing plays by itself after a crash" $? "$(mp_status)"
-key Space; mp_wait_status Playing 10; check "H7 it plays again" $? "$(mp_status)"
+m h7-twospace && { key Space; sleep 1; }
+m h7-nospace || key Space; mp_wait_status Playing 10; check "H7 it plays again" $? "$(mp_status) $(screen | tail -6)"
 sleep 1; s=$(prog); [ "${s:-0}" -ge 595 ] && [ "${s:-0}" -le 625 ]; check "H7 from the same place" $? "$s, wanted about 612"
 
 note "== 8: the end"
-typeline ":qa"; seen "H8 :qa leaves" "left with 0" 10; [ -z "$(players)" ]; check "H8 :qa ended the player" $? "$(players)"
+if m h8-q; then typeline ":q"; else typeline ":qa"; fi; seen "H8 :qa leaves" "left with 0" 10; [ -z "$(players)" ]; check "H8 :qa ended the player" $? "$(players)"
 in_profile "$BIN" player --stop | grep -qF "Nothing is playing"; check "H8 --stop with nothing running says so" $?
-window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; typeline ":headless"; seen "H8 :headless is the same" "The music plays on" 10
-in_profile "$BIN" player --stop | grep -qF "The music has stopped"; check "H8 --stop ends it" $?; [ -z "$(players)" ]; check "H8 nobody is left" $? "$(players)"
+window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; if m h8-q2; then typeline ":q"; else typeline ":headless"; fi; seen "H8 :headless is the same" "The music plays on" 10
+if m h8-nostop; then true; else in_profile "$BIN" player --stop; fi | grep -qF "The music has stopped"; check "H8 --stop ends it" $?; [ -z "$(players)" ]; check "H8 nobody is left" $? "$(players)"
 [ ! -e "$P/run/chiltuipa/default/player.sock" ]; check "H8 no socket is left" $?
-[ "$(sqlite3 "file:$P/data/chilpa/library.db?mode=ro" 'pragma integrity_check')" = ok ]; check "H8 the library is whole" $?
+m h8-damage && head -c 4096 /dev/urandom >"$P/data/chilpa/library.db.bad" && cp "$P/data/chilpa/library.db" "$P/data/chilpa/library.db.good" && head -c 20000 /dev/urandom | dd of="$P/data/chilpa/library.db" bs=1 seek=8192 conv=notrunc 2>/dev/null\n[ "$(sqlite3 "file:$P/data/chilpa/library.db?mode=ro" 'pragma integrity_check' 2>&1)" = ok ]; check "H8 the library is whole" $?; m h8-damage && cp "$P/data/chilpa/library.db.good" "$P/data/chilpa/library.db"
+note "== 9: a player of another build or another major version"
+# A player that says it is of another build (CHILPA_DEV=1 allows the pair, as in_profile sets it).
+m h9-same || export CHILTUIPA_TEST_BUILD=0.0.1-old
+window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; typeline ":detach"; seen "H9 the old player runs" "The music plays on" 10
+unset CHILTUIPA_TEST_BUILD
+OLD=$(players)
+window
+seen "H9 a window of the same major joins it and says it is of another build" "another build (0.0.1-old)" 15
+seen "H9 and names :restart" ":restart" 5
+one_player "H9 still one player"
+p1=$(mp_position); typeline ":restart"
+u=$(( $(now) + 30000 )); while { [ -z "$(players)" ] || [ "$(players)" = "$OLD" ]; } && [ "$(now)" -lt "$u" ]; do sleep 0.2; done
+one_player "H9 :restart ended the old player and started a new one"; [ "$(players)" != "$OLD" ]; check "H9 it is another process" $? "$(players)"
+mp_wait_status Playing 15; check "H9 it plays again, because it played" $? "$(mp_status)"
+p2=$(mp_position); d=$(( (p2 - p1) / 1000000 )); [ "$d" -ge -1 ] && [ "$d" -le 30 ]; check "H9 at the same place" $? "$((p1 / 1000000)) s -> $((p2 / 1000000)) s"
+NEW=$(players); typeline ":q"; wait_for "The music plays on" 10
+window; seen "H9 a window of the new player" "Hour" 15; sleep 1
+! screen | grep -qF "another build"; check "H9 the new player is of this build" $? "$(screen | grep -F 'another build')"
+# Restart of a paused player: it stays paused.
+key Space; mp_wait_status Paused 5; typeline ":restart"
+u=$(( $(now) + 30000 )); while { [ -z "$(players)" ] || [ "$(players)" = "$NEW" ]; } && [ "$(now)" -lt "$u" ]; do sleep 0.2; done
+one_player "H9 a second restart"; sleep 3; [ "$(mp_status)" = Paused ]; check "H9 a restart does not make a paused player play" $? "$(mp_status)"
+typeline ":qa"; seen "H9 :qa leaves" "left with 0" 10
+in_profile "$BIN" player --stop >/dev/null; sleep 1
+
+# Another major: the question is asked on the plain terminal.
+export CHILTUIPA_TEST_PROTOCOL=2.0 CHILTUIPA_TEST_BUILD=9.0.0
+window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; typeline ":detach"; seen "H9 the player of another major runs" "The music plays on" 10
+unset CHILTUIPA_TEST_PROTOCOL CHILTUIPA_TEST_BUILD
+OLD=$(players)
+window
+seen "H9 the window says which version runs" "version 9.0.0 (protocol 2.0)" 15
+seen "H9 and asks" "[y/N]" 5
+screen | grep -qP '[^\x00-\x7f]' ; [ $? = 1 ]; check "H9 nothing but words on the screen" $? "$(screen | head -8)"
+if m h9-yes; then typeline "y"; else typeline "n"; fi; seen "H9 no leaves the music alone" "left with 1" 10
+[ "$(players)" = "$OLD" ]; check "H9 the player is the same" $? "$(players)"; mp_status | grep -q Playing; check "H9 and it plays" $? "$(mp_status)"
+window; seen "H9 asked again" "[y/N]" 15; if m h9-no; then typeline "n"; else typeline "y"; fi
+seen "H9 yes: the window opens on the new player" "Hour" 30
+one_player "H9 one player"; [ "$(players)" != "$OLD" ]; check "H9 it is another process" $? "$(players)"
+! screen | grep -qF "another build"; check "H9 and of this build" $? "$(screen | grep -F 'another build')"
+typeline ":qa"; seen "H9 :qa leaves" "left with 0" 10
+[ -z "$(players)" ]; check "H9 nobody is left" $? "$(players)"
+[ "$(sqlite3 "file:$P/data/chilpa/library.db?mode=ro" 'pragma integrity_check')" = ok ]; check "H9 the library is whole" $?
+
 note "== $PASS good, $FAIL bad"
 [ "$FAIL" = 0 ]

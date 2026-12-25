@@ -236,7 +236,7 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
     let mut app = App::with_playback(api, terminal, every_key, playback);
     app.reader = reader;
     if client && app.notice.is_empty() {
-        app.notice = app.api.t(chiltuipa::player::start::CONNECTED);
+        app.notice = app.connected_words();
     }
     if app.reader.woke() || app.reader.on {
         app.gallery.renew(chiltuipa::art::Kind::Off);
@@ -509,7 +509,20 @@ fn background() -> Result<chiltuipa::player::RemotePlayer, String> {
     use chiltuipa::player::start::{paths, sentence, start, Limits, Outcome};
     chiltuipa::overlay::check_library(false)?;
     let exe = std::env::current_exe().map_err(|why| format!("chiltuipa: {why}"))?;
-    match start(&paths()?, &exe, &[], env!("CHILTUIPA_VERSION"), Limits::DEFAULT) {
+    let ours = chiltuipa::player::identity();
+    let outcome = match start(&paths()?, &exe, &[], &ours.0, Limits::DEFAULT) {
+        // A player of another major version: say which, ask, and leave the music alone unless the answer is yes.
+        Outcome::Refused(refusal) if refusal.reason == chilpa_remote::RefuseReason::Protocol => {
+            print!("{}", chiltuipa::player::start::refusal_words(&refusal, &ours));
+            let _ = stdout().flush();
+            if !chiltuipa::player::start::confirm(&mut stdin().lock()) {
+                return Err("The music was left alone.".into());
+            }
+            chiltuipa::player::start::replace(&paths()?, &exe, &[], &ours.0, Limits::DEFAULT)
+        }
+        other => other,
+    };
+    match outcome {
         Outcome::Player(player) => {
             chiltuipa::overlay::enter_window()?;
             Ok(player)
@@ -550,7 +563,7 @@ fn stop_player() -> ! {
         println!("{why}");
         std::process::exit(1)
     });
-    let (text, code) = match stop(&paths, env!("CHILTUIPA_VERSION"), Duration::from_secs(5)) {
+    let (text, code) = match stop(&paths, &chiltuipa::player::identity().0, Duration::from_secs(5)) {
         Stopped::Nobody => (NOTHING_PLAYING.to_string(), 0),
         Stopped::Gone => ("The music has stopped.".to_string(), 0),
         Stopped::Terminated => ("The music has stopped (a player of another version was ended).".to_string(), 0),

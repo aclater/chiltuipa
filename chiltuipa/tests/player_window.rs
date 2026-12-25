@@ -49,6 +49,10 @@ struct Rig {
 
 impl Rig {
     fn start() -> Rig {
+        Rig::start_with_build("test")
+    }
+
+    fn start_with_build(build: &str) -> Rig {
         let runtime = Runtime::new();
         let paths = SocketPaths::new(Some(&runtime.0), "test").unwrap();
         let listener = Listener::bind(&paths, Policy::current(), Lock).unwrap();
@@ -56,7 +60,7 @@ impl Rig {
             let mut api = Chilpa::new();
             api.use_output("file:capture", false);
             FacadeEngine::new(api)
-        }, Config::new("test", 9)).unwrap();
+        }, Config::new(build, 9)).unwrap();
         Rig { host: Some(host), paths, _runtime: runtime }
     }
 
@@ -287,4 +291,25 @@ fn the_window_shows_the_players_sound_and_mute_and_the_output_go_to_the_player()
     // A setting of the output goes to the player and leaves the window silent.
     app.run("settings.set", &json!({"key": "audio.device", "argument": "no-such-output"}));
     silent(&app, "an output");
+}
+
+#[test]
+fn a_player_of_another_build_is_joined_and_the_window_says_so_and_names_restart() {
+    let runtime = Runtime::new();
+    let paths = SocketPaths::new(Some(&runtime.0), "test").unwrap();
+    let listener = Listener::bind(&paths, Policy::current(), Lock).unwrap();
+    let host = Host::start(listener, || {
+        let mut api = Chilpa::new();
+        api.use_output("file:capture", false);
+        FacadeEngine::new(api)
+    }, Config::new("0.0.1-older", 9)).unwrap();
+    let app = window(RemotePlayer::connect(&paths, "test", Duration::from_secs(10)).expect("connect"));
+    let words = app.connected_words();
+    assert!(words.contains("0.0.1-older") && words.contains(":restart"), "{words}");
+    host.handle().shutdown(false);
+    let _ = host.wait();
+    // The same build gets the ordinary words.
+    let rig = Rig::start_with_build(&chiltuipa::player::identity().0);
+    let app = window(rig.client());
+    assert_eq!(app.connected_words(), chilpa_i18n::t(chiltuipa::player::start::CONNECTED));
 }
