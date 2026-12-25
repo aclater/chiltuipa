@@ -50,6 +50,24 @@ wait2() { local u=$(( $(now) + ${2:-15} * 1000 )); while :; do T2 capture-pane -
 capture() { find "$P/tmp" "$P/data" "$P/cache" "$P/run" -type f -name '*captur*' 2>/dev/null | head -1; }
 size() { stat -c %s "$1" 2>/dev/null || echo 0; }
 sounds() { local a b; a=$(size "$CAP"); sleep 1; b=$(size "$CAP"); [ "$b" -gt "$a" ]; }
+# mp_stays STATUS: the desktop shows it within 5 s and it is still shown 2 s later (a one-second flip back is a fault).
+mp_stays() { mp_wait_status "$1" 5 || return 1; sleep 2; [ "$(mp_status)" = "$1" ]; }
+# cycle LABEL: Play, Pause, PlayPause, Next, Stop ten times by media keys; one check, naming the first step that failed.
+cycle() {
+    local i k bad= m=org.mpris.MediaPlayer2.Player
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        mpris call "$MP" "$OBJ" $m Play >/dev/null; mp_stays Playing || { bad="round $i Play: $(mp_status)"; break; }
+        sounds || { bad="round $i Play: the sound file does not grow"; break; }
+        mpris call "$MP" "$OBJ" $m Pause >/dev/null; mp_stays Paused || { bad="round $i Pause: $(mp_status)"; break; }
+        mpris call "$MP" "$OBJ" $m PlayPause >/dev/null; mp_stays Playing || { bad="round $i PlayPause: $(mp_status)"; break; }
+        for k in Previous Previous Next; do mpris call "$MP" "$OBJ" $m $k >/dev/null; sleep 0.5; done
+        mp_stays Playing || { bad="round $i Next: $(mp_status)"; break; }
+        # Stop shows as Paused on the desktop in a window of its own as well (Chilpa keeps the place); what counts is that the sound stops and Play brings it back.
+        mpris call "$MP" "$OBJ" $m Stop >/dev/null; mp_stays Paused || { bad="round $i Stop: $(mp_status)"; break; }
+        ! sounds || { bad="round $i Stop: the sound file still grows"; break; }
+    done
+    [ -z "$bad" ]; check "$1 Play, Pause, PlayPause, Next, Stop ten times" $? "$bad"
+}
 one_player() { local n; n=$(players | wc -l); [ "$n" = 1 ]; check "$1" $? "$n players: $(players | tr '\n' ' ')"; }
 # watch_gap FILE MS: the longest time (ms) in which the sound file did not grow, looked at every 5 ms.
 watch_gap() { perl -MTime::HiRes=time,sleep -e 'my($f,$ms)=@ARGV; my $end=time+$ms/1000; my($s,$t,$max)=(-s $f,time,0); while(time<$end){ sleep 0.005; my $n=-s $f; if($n!=$s){ my $d=time-$t; $max=$d if $d>$max; ($s,$t)=($n,time) } } my $d=time-$t; $max=$d if $d>$max; printf "%d\n",$max*1000' "$1" "$2"; }
@@ -282,20 +300,22 @@ if cc -shared -fPIC -o "$OUT/pressure.so" "$OUT/pressure.c" -ldl; then
     export PRESSURE_SO="$OUT/pressure.so" FULL_DIR="$P/data" FULL_FLAG="$OUT/full" STALL_FLAG="$OUT/stall"
     SET=$P/data/chiltuipa/profile/config/chilpa/settings.conf; QUE=$P/data/chilpa/listenlist.json
     cpu() { awk '{print $14 + $15}' "/proc/$1/stat"; }
-    window --output file:capture; wait_for "Hour" 15; sleep 1; typeline ":vol 50"; seen "H13 volume is set" "volume 50%" 5; sleep 3; typeline ":detach"; seen "H13 the player runs" "in the background" 10
+    window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; check "H13 it plays before the window goes" $? "$(mp_status)"; typeline ":vol 50"; seen "H13 volume is set" "volume 50%" 5; sleep 3; typeline ":detach"; seen "H13 the player runs" "The music plays on" 10
     FP=$(players); [ -n "$FP" ]; check "H13 one player" $? "$FP"
     T kill-server; sleep 1; CAP=$(capture)
     # The same player first on a disk with room (what it costs to play), then on a full one: no more than twice that and a little.
     sleep 5; c0=$(cpu "$FP"); sleep 5; c1=$(cpu "$FP"); room=$((c1 - c0))
     [ -n "${H13_ROOM:-}" ] || touch "$FULL_FLAG"; sleep 1; cp "$SET" "$OUT/settings.13"; cp "$QUE" "$OUT/queue.13"
     c0=$(cpu "$FP"); sleep 5; c1=$(cpu "$FP"); [ $((c1 - c0)) -le $((room * 2 + 30)) ]; check "H13 the player does not spin on a full disk ($((c1 - c0)) ticks in 5 s, $room with room)" $? ""
-    # Only said, not asserted: the player was seen Paused by itself in this script on a disk with room too (run/m5), cause not found.
-    sounds && note "see   H13 the sound file grows" || note "see   H13 the sound file did NOT grow: $(mp_status)"
-    mpris call "$MP" "$OBJ" org.mpris.MediaPlayer2.Player PlayPause >/dev/null; mp_wait_status Paused 5; check "H13 pause goes on working" $? "$(mp_status)"
-    sleep 2; mpris call "$MP" "$OBJ" org.mpris.MediaPlayer2.Player PlayPause >/dev/null; mp_wait_status Playing 10; check "H13 play goes on working" $? "$(mp_status)"
-    mpris call "$MP" "$OBJ" org.mpris.MediaPlayer2.Player Next >/dev/null; sleep 2
+    # The player starts Paused after a crash (H7), so this section presses Space first; the toggles below are then from Playing. A status is read after it settled (the desktop sees a change up to a second late).
+    mp_stays Playing; check "H13 it plays on a disk that is full" $? "$(mp_status)"; sounds; check "H13 the sound file grows" $? "$(mp_status)"
+    mpris call "$MP" "$OBJ" org.mpris.MediaPlayer2.Player PlayPause >/dev/null; mp_stays Paused; check "H13 pause goes on working" $? "$(mp_status)"
+    mpris call "$MP" "$OBJ" org.mpris.MediaPlayer2.Player PlayPause >/dev/null; mp_stays Playing; check "H13 play goes on working" $? "$(mp_status)"
+    sounds; check "H13 the music goes on after play" $? "$(mp_status)"
+    # Two Previous then Next: never a Next from the last song, which ends the queue (Stopped, by design).
+    for k in Previous Previous Next; do mpris call "$MP" "$OBJ" org.mpris.MediaPlayer2.Player $k >/dev/null; sleep 0.5; done; mp_stays Playing; check "H13 it plays after the skips" $? "$(mp_status)"
     mpris set-property "$MP" "$OBJ" org.mpris.MediaPlayer2.Player Volume d 0.3 >/dev/null; sleep 1
-    # Not asserted: after a pause and a play the status flipped back to Paused a second later in this script, also on a disk with room (run/m5); see STATE.md.
+    mp_stays Playing; check "H13 it plays after a volume change" $? "$(mp_status)"
     kill -0 "$FP" 2>/dev/null; check "H13 the player is alive" $? "$FP"
     cmp -s "$SET" "$OUT/settings.13"; check "H13 the settings file is whole and as before" $? "$(head -c 300 "$SET")"
     cmp -s "$QUE" "$OUT/queue.13"; check "H13 the saved queue is whole and as before" $? "$(head -c 300 "$QUE")"
@@ -322,6 +342,15 @@ if cc -shared -fPIC -o "$OUT/pressure.so" "$OUT/pressure.c" -ldl; then
 else
     check "H13 a C compiler is there for the disk that is full" 1 "cc did not build the library"
 fi
+
+note "== 15: media keys ten times, with a player and no window, with a window on the player, and in an ordinary window"
+in_profile "$BIN" player --stop >/dev/null 2>&1; sleep 1
+window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; typeline ":detach"; seen "H15 the player runs" "The music plays on" 10; T kill-server; sleep 1
+CAP=$(capture); cycle "H15 no window:"
+window; wait_for "Hour" 15; cycle "H15 with a window:"
+typeline ":qa"; sleep 2; in_profile "$BIN" player --stop >/dev/null 2>&1; sleep 1
+window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; CAP=$(capture); cycle "H15 ordinary window:"
+typeline ":qa"; sleep 1
 
 note "== $PASS good, $FAIL bad"
 [ "$FAIL" = 0 ]

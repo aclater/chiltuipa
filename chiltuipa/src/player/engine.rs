@@ -265,7 +265,7 @@ impl FacadeEngine {
         };
         if !sound.trouble.is_empty() && sound.trouble != self.sound.trouble {
             // The log gets the text a window gets: addresses cut to their host.
-            eprintln!("chiltuipa player: trouble with the sound: {}", sound.trouble);
+            eprintln!("{}", chilpa_i18n::t_args("chiltuipa player: trouble with the sound: {}", &[&sound.trouble]));
         }
         (self.sound, self.sound_at, self.sound_seen) = (sound.clone(), Some(Instant::now()), seen);
         sound

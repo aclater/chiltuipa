@@ -43,11 +43,15 @@ const SAVE_AFTER: Duration = Duration::from_secs(2);
 
 static STOP: AtomicBool = AtomicBool::new(false);
 
-const HELP: &str = "chiltuipa player: the music without a window (experimental).
-
-  --log FILE      where the messages go (default: player.log beside the window's)
-
-It ends on SIGTERM or SIGINT, after saving the queue.";
+/// The help, in the words of the catalogue (Chilpa's own rule: no English text in a program that is translated).
+fn help() -> String {
+    format!(
+        "{}\n\n  {}\n\n{}",
+        chilpa_i18n::t("chiltuipa player: the music without a window (experimental)."),
+        chilpa_i18n::t("--log FILE      where the messages go (default: player.log beside the window's)"),
+        chilpa_i18n::t("It ends on SIGTERM or SIGINT, after saving the queue."),
+    )
+}
 
 struct Options {
     log: Option<std::path::PathBuf>,
@@ -58,10 +62,10 @@ fn options() -> Result<Options, String> {
     let mut args = std::env::args_os().skip(2);
     while let Some(arg) = args.next() {
         match arg.to_str() {
-            Some("--log") => log = Some(args.next().ok_or("--log needs a value")?.into()),
-            Some("--upgrade-library") => return Err("the player never upgrades the library; run `chiltuipa --upgrade-library`".into()),
-            Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
-            _ => return Err(format!("unknown option {}\n\n{HELP}", arg.to_string_lossy())),
+            Some("--log") => log = Some(args.next().ok_or_else(|| chilpa_i18n::t("--log needs a value"))?.into()),
+            Some("--upgrade-library") => return Err(chilpa_i18n::t("the player never upgrades the library; run `chiltuipa --upgrade-library`")),
+            Some("--help" | "-h") => { println!("{}", help()); std::process::exit(0) }
+            _ => return Err(format!("{}\n\n{}", chilpa_i18n::t_args("unknown option {}", &[&arg.to_string_lossy()]), help())),
         }
     }
     Ok(Options { log })
@@ -167,7 +171,7 @@ pub fn main() -> ! {
         host.handle().shutdown(false);
         let _ = host.wait();
         settle_settings();
-        fail(1, "chiltuipa player: the engine could not be started (see player.log)");
+        fail(1, &chilpa_i18n::t("chiltuipa player: the engine could not be started (see player.log)"));
     }
     if engine_ready {
         chilpa_api::startup_chain::mark_healthy();
@@ -214,7 +218,7 @@ fn to_the_end(host: Host, lock: overlay::ProfileLock) -> ! {
     // The facade is gone (its Drop wrote the queue) and so is the listener: only now the lock is freed.
     let end = wait_then_release(host, lock);
     if end.save_failed || matches!(end.reason, EndReason::LoopFailed | EndReason::EngineFailed) {
-        eprintln!("chiltuipa player: ended with a fault: {end:?}");
+        eprintln!("{}", chilpa_i18n::t_args("chiltuipa player: ended with a fault: {}", &[&format!("{end:?}")]));
         std::process::exit(1);
     }
     std::process::exit(0)
