@@ -101,6 +101,7 @@ impl App {
             KeyCode::Char('D') if letter && self.sheet.is_none() => self.delete_key(),
             KeyCode::Char('R') if letter && self.sheet.is_none() => self.mix_key(),
             KeyCode::Char('X') if letter && self.sheet.is_none() && self.is_mix_page() => self.mix_again_key(),
+            KeyCode::Char('E') if letter && self.sheet.is_none() && self.is_mix_page() => self.mix_on_key(),
             KeyCode::Char('W') if letter && self.sheet.is_none() && self.is_mix_page() => self.mix_save_key(),
             KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
                 self.rate_key(digit);

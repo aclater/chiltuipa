@@ -254,3 +254,85 @@ fn the_screen_reader_mode_says_the_row_with_its_reason_and_the_name_of_the_page(
     press(&mut app, "X");
     shows(&said(&mut app), &["Another list from the same song"]);
 }
+
+fn queue(app: &App) -> usize {
+    app.api.queue_paths().len()
+}
+
+/// Ticks until `done`, for at most ten seconds; says what it waited for.
+fn until(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !done(app) {
+        assert!(std::time::Instant::now() < end, "not within 10 s: {what}; the line says {:?}", app.notice);
+        app.tick();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn without_end_it_adds_songs_while_few_are_left_and_stops_with_the_same_key() {
+    let _turn = turn_with(common::styles);
+    let mut app = app(true, false);
+    start(&mut app, 3);
+    let first = titles(&mut app);
+    press(&mut app, "E");
+    shows(&settle(&mut app, 100, 24), &["goes on without end"]);
+    assert!(app.mix_is_on());
+    until(&mut app, "more songs than the list has", |app| queue(app) > first.len());
+    assert!(app.now.playing && app.now.title == first[0], "it plays from the start of the list: {}", app.now.title);
+    // 40 songs on, more than the library has: it never runs out, and the queue stays short.
+    for n in 0..40 {
+        let index = app.now.index;
+        app.api.next_track();
+        until(&mut app, &format!("song {n} after the first"), |app| app.now.index != index && app.now.playing);
+        until(&mut app, &format!("songs after song {n}"), |app| app.api.queue_order().len() > 5);
+        assert!(app.api.queue_order().len() < 40, "{} songs wait", app.api.queue_order().len());
+    }
+    assert!(!app.notice.contains("Added"), "songs come quietly: {:?}", app.notice);
+    // Off: nothing more is added, and what plays goes on.
+    press(&mut app, "E");
+    shows(&settle(&mut app, 100, 24), &["no more songs are added"]);
+    let long = queue(&app);
+    for _ in 0..3 {
+        let index = app.now.index;
+        app.api.next_track();
+        until(&mut app, "the next song", |app| app.now.index != index);
+    }
+    assert_eq!((queue(&app), app.now.playing), (long, true));
+}
+
+#[test]
+fn without_end_it_ends_by_itself_when_something_else_is_played() {
+    let _turn = turn_with(common::styles);
+    let mut app = app(true, false);
+    press(&mut app, ":swarm off\n");
+    shows(&settle(&mut app, 100, 24), &["No Song Swarm goes on"]);
+    press(&mut app, "\u{1b}");
+    start(&mut app, 3);
+    press(&mut app, ":swarm on\n");
+    until(&mut app, "more songs", |app| queue(app) > 3);
+    // A record takes the place of the queue.
+    go(&mut app, "albums");
+    press(&mut app, "g");
+    let paths = app.api.queue_paths().to_vec();
+    app.api.play_from(&paths[..1], 0);
+    until(&mut app, "its end", |app| !app.mix_is_on());
+    assert!(app.notice.contains("another queue plays now"), "{:?}", app.notice);
+    settle(&mut app, 100, 24);
+    assert_eq!(queue(&app), 1, "nothing was added to the other queue");
+}
+
+#[test]
+fn without_end_it_never_starts_the_music_by_itself() {
+    let _turn = turn_with(common::styles);
+    let mut app = app(true, false);
+    start(&mut app, 3);
+    press(&mut app, "E");
+    until(&mut app, "more songs", |app| queue(app) > 3);
+    app.api.clear_queue();
+    for _ in 0..100 {
+        app.tick();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(!app.now.playing && queue(&app) == 0 && !app.mix_is_on());
+}

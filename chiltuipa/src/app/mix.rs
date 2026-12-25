@@ -20,7 +20,11 @@ use chilpa_api::navigation::{Route, Screen};
 use chilpa_api::{Filter, TrackOrder};
 use chilpa_mix::{Context, Library, Options, Why};
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
+
+/// A song of the open list: its place on the page, its path and its id.
+type Listed = (usize, String, i64);
 
 /// The first lists, by seed and length.
 type Pre = HashMap<(i64, usize), Result<chilpa_mix::Mix, chilpa_mix::MixError>>;
@@ -49,7 +53,7 @@ enum Phase {
     Rows { bulk: Box<Bulk>, tracks: Vec<chilpa_mix::Track>, at: usize },
     /// The index of the songs is built on a thread of its own.
     Building(Receiver<(Library, Pre)>),
-    Ready(Box<Library>),
+    Ready(Arc<Library>),
     Failed(String),
 }
 
@@ -86,10 +90,12 @@ impl App {
             "" => self.mix_from_song(DEFAULT_LEN),
             "again" => self.mix_again(),
             "save" => self.mix_save(),
+            "on" => self.mix_goes_on(),
+            "off" => self.mix_off(),
             number => match number.parse::<usize>() {
                 Ok(n) if (1..=MOST).contains(&n) => self.mix_from_song(n),
                 Ok(_) => Err(self.api.tf("A Song Swarm has 1 to {} songs", "A Song Swarm has 1 to {} songs", 1, &[&MOST.to_string()])),
-                Err(_) => Err(self.api.t("Use :swarm, :swarm 50, :swarm 100, :swarm again or :swarm save")),
+                Err(_) => Err(self.api.t("Use :swarm, :swarm 50, :swarm 100, :swarm again, :swarm save, :swarm on or :swarm off")),
             },
         }
     }
@@ -118,6 +124,7 @@ impl App {
         lines.push((String::new(), NAME.to_string()));
         lines.push(("R".into(), self.api.t("Songs that fit the one under the cursor, or the one that plays")));
         lines.push(("X".into(), self.api.t("On its page: another list from the same song")));
+        lines.push(("E".into(), self.api.t("On its page: go on without end, or no longer")));
         lines.push(("W".into(), self.api.t("On its page: save it as a playlist")));
     }
 
@@ -217,7 +224,13 @@ impl App {
                 self.fill(visit, Rows::Failed(why));
             }
             Phase::Idle => {
-                self.mix_start(visit, at);
+                self.mix.waiting.push((visit, at));
+                if let Err(why) = self.mix_start() {
+                    self.mix.waiting.clear();
+                    return self.fill(visit, Rows::Failed(why));
+                }
+                let heading = self.mix_progress();
+                self.fill(visit, heading);
             }
             Phase::Reading(_) | Phase::Rows { .. } | Phase::Building(_) => {
                 self.mix.waiting.push((visit, at));
@@ -227,7 +240,7 @@ impl App {
         }
     }
 
-    fn mix_start(&mut self, visit: u64, at: Route) {
+    fn mix_start(&mut self) -> Result<(), String> {
         if self.worker.is_none() {
             self.worker = self.api.query_worker();
         }
@@ -244,12 +257,31 @@ impl App {
             self.worker = None;
             let why = self.api.now_playing().error.clone();
             let why = if why.is_empty() { self.api.t("The library could not be read.") } else { why };
-            return self.fill(visit, Rows::Failed(why));
+            return Err(why);
         }
         self.mix.phase = Phase::Reading(told);
-        self.mix.waiting.push((visit, at));
-        let heading = self.mix_progress();
-        self.fill(visit, heading);
+        Ok(())
+    }
+
+    /// The library as the mix reads it, for a list that goes on: `None` while it is read.
+    pub(super) fn mix_library(&mut self) -> Result<Option<Arc<Library>>, String> {
+        match &self.mix.phase {
+            Phase::Ready(library) => Ok(Some(Arc::clone(library))),
+            Phase::Failed(why) => Err(why.clone()),
+            Phase::Idle => self.mix_start().map(|()| None),
+            Phase::Reading(_) | Phase::Rows { .. } | Phase::Building(_) => Ok(None),
+        }
+    }
+
+    /// The song the open list started from, and its songs.
+    pub(super) fn mix_list(&mut self) -> Option<(i64, Vec<Listed>)> {
+        if !self.is_mix_page() {
+            return None;
+        }
+        let (seed, _, _) = parse_key(&self.tabs.current().key)?;
+        let Rows::Mixed(items) = &self.page().rows else { return None };
+        let list: Vec<_> = items.iter().enumerate().filter_map(|(at, i)| if let Item::Pick { row, .. } = i { Some((at, row.path.clone(), row.id)) } else { None }).collect();
+        (!list.is_empty()).then_some((seed, list))
     }
 
     /// What a page says while the library is read: one line, no row to act on.
@@ -312,7 +344,7 @@ impl App {
             Phase::Building(told) => match told.try_recv() {
                 Ok((library, pre)) => {
                     self.mix.pre = pre;
-                    self.mix.phase = Phase::Ready(Box::new(library));
+                    self.mix.phase = Phase::Ready(Arc::new(library));
                     for (visit, route) in std::mem::take(&mut self.mix.waiting) {
                         let Some((seed, len, variation)) = parse_key(&route.key) else { continue };
                         let rows = self.mix_rows(seed, len, variation);
@@ -435,6 +467,7 @@ impl App {
             Why::ArtistYear(year) => self.api.tf("From around {}", "From around {}", 1, &[&year.to_string()]),
             Why::SameLabel(label) => self.api.tf("Same label ({})", "Same label ({})", 1, &[label]),
             Why::Liked => self.api.t("You liked it"),
+            Why::FurtherAway => self.api.t("Further away, nothing closer is left"),
             Why::Rated(stars) => self.api.tf("You rated it {} of 5", "You rated it {} of 5", 1, &[&stars.to_string()]),
         };
         why.iter().map(one).collect::<Vec<_>>().join(", ")
