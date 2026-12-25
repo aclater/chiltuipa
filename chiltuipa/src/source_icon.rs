@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 use std::path::PathBuf;
 
-const PLACEHOLDER: char = crate::ui::PLACEHOLDER;
+use crate::shield::{Held, PLACEHOLDER};
 
 /// Most bytes of an icon file that are read.
 pub const MOST_BYTES: u64 = 256 * 1024;
@@ -106,14 +106,12 @@ impl Icons {
 
     /// After a frame, overlays and all: each icon not yet sent travels in the first of its cells that is
     /// still on screen. An icon covered by a menu waits, and goes with the frame that shows it.
-    pub fn finish(&mut self, buffer: &mut Buffer) {
+    pub fn finish(&mut self, buffer: &Buffer, held: &mut Held) {
         for (key, at) in std::mem::take(&mut self.used) {
             if self.sent.contains(&key) { continue; }
             let Some(Some(made)) = self.made.get(&key) else { continue };
-            let cell = &mut buffer[(at.x, at.y)];
-            if !cell.symbol().starts_with(PLACEHOLDER) { continue; }
-            let symbol = format!("{}{}", made.transmit, cell.symbol());
-            cell.set_symbol(&symbol);
+            if !buffer[(at.x, at.y)].symbol().starts_with(PLACEHOLDER) { continue; }
+            held.add(at.x, at.y, made.transmit.clone());
             self.sent.insert(key);
         }
     }

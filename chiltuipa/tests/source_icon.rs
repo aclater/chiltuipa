@@ -256,7 +256,7 @@ fn each_icon_is_sent_once_whatever_the_rows_scrolled() {
         for row in 0..40u16 {
             assert!(icons.draw(&kind, &urls[((row + step) % 3) as usize], [200, 200, 200], [0, 0, 0], Rect::new(2, row, 2, 1), &mut buffer), "row {row} has no picture");
         }
-        icons.finish(&mut buffer);
+        finish(&mut icons, &mut buffer);
         sent += uploads(&buffer);
     }
     assert_eq!(icons.uploads, 3, "pictures made");
@@ -324,7 +324,7 @@ fn payload(address: &str) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, 10, 2));
     icons.begin(Rect::new(0, 0, 10, 2), 0);
     assert!(icons.draw(&kitty(), address, [1, 2, 3], [0, 0, 0], Rect::new(0, 0, 2, 1), &mut buffer), "{address} gave no picture");
-    icons.finish(&mut buffer);
+    finish(&mut icons, &mut buffer);
     let text = buffer[(0, 0)].symbol().split(PLACEHOLDER).next().unwrap_or_default().to_string();
     let mut out = String::new();
     let mut rest = text.as_str();
@@ -501,7 +501,7 @@ fn an_icon_whose_cell_is_covered_waits_and_is_sent_with_the_frame_that_shows_it(
         let mut buffer = Buffer::empty(area);
         assert!(icons.draw(&kind, chiltuipa::source_icon::LIBRARY, [200, 200, 200], [0, 0, 0], Rect::new(2, 1, 2, 1), &mut buffer));
         if cover { for x in 0..10 { buffer[(x, 1)].set_symbol("x"); } }
-        icons.finish(&mut buffer);
+        finish(icons, &mut buffer);
         uploads(&buffer)
     };
     assert_eq!(covered(&mut icons, true), 0, "sent into a cell that a menu covered");
@@ -700,7 +700,7 @@ fn a_one_colour_icon_is_drawn_in_the_colour_it_is_given() {
         let mut buffer = Buffer::empty(Rect::new(0, 0, 4, 1));
         icons.begin(buffer.area, 0);
         assert!(icons.draw(&kitty(), address, colour, [0, 0, 0], Rect::new(0, 0, 2, 1), &mut buffer));
-        icons.finish(&mut buffer);
+        finish(&mut icons, &mut buffer);
         let symbol = buffer[(0, 0)].symbol().to_string();
         symbol.split_once(';').unwrap().1.split('\x1b').next().unwrap().to_string()
     };
@@ -709,4 +709,102 @@ fn a_one_colour_icon_is_drawn_in_the_colour_it_is_given() {
         assert_ne!(drawn(&address, green), drawn(&address, blue), "{address} did not take the colour");
     }
     assert_eq!(drawn(&address(&own, ""), green), drawn(&address(&own, ""), blue), "an icon with a colour of its own was painted over");
+}
+
+// ---- a song in the player bar: its small cover is a picture on the same page (#263, found in a real kitty) ----
+
+/// One frame as `frame`, with a song loaded in the player (its small cover at the bottom left).
+fn frame_with_song(app: &mut chiltuipa::app::App, term: &mut Screen, wire: &Wire, cover: &str) -> String {
+    app.tick();
+    app.now.path = "/music/song.flac".into();
+    app.now.title = "Loaded Song".into();
+    app.now.artist = "Loaded Artist".into();
+    app.now.artwork = cover.into();
+    term.draw(|f| chiltuipa::ui::draw(f, app)).unwrap();
+    let bytes = wire.take();
+    well_formed(&bytes);
+    bytes
+}
+
+#[test]
+fn a_search_page_with_a_song_and_its_cover_in_the_player_keeps_every_picture_command_whole() {
+    let _turn = turn();
+    fixtures();
+    let dir = std::env::temp_dir().join(format!("chiltuipa-cover-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let cover = dir.join("cover.png");
+    image::RgbaImage::from_fn(300, 300, |x, y| image::Rgba([(x % 256) as u8, (y % 256) as u8, ((x * y) % 256) as u8, 255])).save(&cover).unwrap();
+    for (width, height) in [(129u16, 29u16), (80, 24)] {
+        let wire = Wire::default();
+        let mut term = screen(&wire, width, height);
+        let mut app = kitty_app();
+        type_text(&mut app, "/morning\n");
+        let end = Instant::now() + Duration::from_secs(20);
+        let mut all = String::new();
+        loop {
+            all += &frame_with_song(&mut app, &mut term, &wire, cover.to_str().unwrap());
+            if all.contains(PLACEHOLDER) && all.matches("a=T").count() >= 2 { break; }
+            assert!(Instant::now() < end, "no icon and cover on the page at {width}x{height}");
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        for _ in 0..30 {
+            all += &frame_with_song(&mut app, &mut term, &wire, cover.to_str().unwrap());
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        well_formed(&all);
+    }
+}
+
+/// The guard (#263): every page that can hold pictures, with a song and its cover in the player and the icons of
+/// several services, drawn frame after frame through menus, sheets, themes, resizes and the `:source` switch. On
+/// every frame each graphics command has its escape before it and its end after it, and no picture data is text.
+#[test]
+fn no_page_with_pictures_ever_cuts_a_graphics_command() {
+    let _turn = turn();
+    fixtures();
+    plugin_icons();
+    let dir = std::env::temp_dir().join(format!("chiltuipa-cover-all-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let cover = dir.join("cover.png");
+    image::RgbaImage::from_fn(300, 300, |x, y| image::Rgba([(x % 256) as u8, (y % 256) as u8, ((x * y) % 256) as u8, 255])).save(&cover).unwrap();
+    let cover = cover.to_str().unwrap().to_string();
+    for (width, height) in [(129u16, 29u16), (80, 24)] {
+        let wire = Wire::default();
+        let mut term = screen(&wire, width, height);
+        let mut app = kitty_app();
+        app.api.load_plugins();
+        for id in [ID, PNG, SVG, WIDE[0].0, WIDE[1].0] { app.api.approve_plugin(id); }
+        let mut all = String::new();
+        let mut steps = |app: &mut chiltuipa::app::App, term: &mut Screen, keys: &str, frames: usize| {
+            type_text(app, keys);
+            for _ in 0..frames {
+                all += &frame_with_song(app, term, &wire, &cover);
+                std::thread::sleep(Duration::from_millis(25));
+            }
+        };
+        steps(&mut app, &mut term, "", 3);
+        steps(&mut app, &mut term, "/morning\n", 60);
+        steps(&mut app, &mut term, "o", 4);
+        steps(&mut app, &mut term, "\x1b", 3);
+        steps(&mut app, &mut term, "?", 3);
+        steps(&mut app, &mut term, "\x1b", 3);
+        for theme in ["light", "dark", "high-contrast", "terminal"] { steps(&mut app, &mut term, &format!(":theme {theme}\n"), 3); }
+        for word in ["word", "off", "icon"] { steps(&mut app, &mut term, &format!(":source {word}\n"), 3); }
+        for _ in 0..8 { steps(&mut app, &mut term, "", 1); app.key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)); }
+        let mut other = screen(&wire, width - 9, height - 3);
+        for _ in 0..4 { all += &frame_with_song(&mut app, &mut other, &wire, &cover); }
+        let mut back = screen(&wire, width, height);
+        for _ in 0..4 { all += &frame_with_song(&mut app, &mut back, &wire, &cover); }
+        app.key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        for _ in 0..4 { all += &frame_with_song(&mut app, &mut back, &wire, &cover); }
+        well_formed(&all);
+        assert!(all.contains(PLACEHOLDER) && all.contains("a=T"), "nothing was drawn at {width}x{height}");
+    }
+}
+
+/// What the page does after the cleaning: the pictures' commands go back to their cells.
+fn finish(icons: &mut Icons, buffer: &mut Buffer) {
+    let mut held = chiltuipa::shield::Held::default();
+    icons.finish(buffer, &mut held);
+    chiltuipa::shield::give(held, buffer);
 }

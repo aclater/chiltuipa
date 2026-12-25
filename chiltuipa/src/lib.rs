@@ -19,6 +19,7 @@ pub mod overlay;
 pub mod reach;
 pub mod reader;
 pub mod scale;
+pub mod shield;
 pub mod source_icon;
 pub mod source_sign;
 pub mod shelf_layout;

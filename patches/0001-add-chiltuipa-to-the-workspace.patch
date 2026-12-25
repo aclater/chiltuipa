@@ -46,7 +46,7 @@ index cae5d4e..dc790cf 100644
 +[profile.release.package.crossterm]
 +overflow-checks = false
 diff --git a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
-index aaa40fd..db886a7 100644
+index aaa40fd..aa00403 100644
 --- a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -539,7 +539,7 @@ index aaa40fd..db886a7 100644
  msgstr "Datei wählen…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "Lege fest, wie ein Suchergebnis zeigt, woher es kommt: ein kleines Symbol vor dem Titel, ein Wort rechts oder nichts"
 +
  msgid "Choose image"
  msgstr "Bild wählen"
@@ -1024,18 +1024,16 @@ index aaa40fd..db886a7 100644
  msgid "No setting says that"
  msgstr "Keine passende Einstellung"
  
-@@ -6282,7 +6693,10 @@ msgstr "Normalisierung"
+@@ -6282,6 +6693,9 @@ msgstr "Normalisierung"
  msgid "Normalization to {} LUFS: {}"
  msgstr "Normalisierung auf {} LUFS: {}"
  
--msgid "Not a list"
 +msgid "Not a favorite"
 +msgstr ""
 +
-+msgid "Not a list"
+ msgid "Not a list"
  msgstr "Keine Liste"
  
- msgid "Not answering"
 @@ -6348,6 +6762,12 @@ msgstr "Nicht aufgeführt? Manuell hinzufügen…"
  msgid "Not now"
  msgstr "Jetzt nicht"
@@ -1710,7 +1708,7 @@ index aaa40fd..db886a7 100644
  msgstr ""
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "Zeichen vor dem Titel"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "Melde dich unter „Konto“ an, um deine Käufe zu sehen."
@@ -1827,7 +1825,7 @@ index aaa40fd..db886a7 100644
  msgstr "Quelle"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "Quelle eines Ergebnisses"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -1927,13 +1925,17 @@ index aaa40fd..db886a7 100644
  msgid "Target"
  msgstr "Modul"
  
-@@ -9619,9 +10440,45 @@ msgstr "Diese Datei ist kein JPEG-, PNG- oder WebP-Bild"
+@@ -9619,11 +10440,47 @@ msgstr "Diese Datei ist kein JPEG-, PNG- oder WebP-Bild"
  msgid "That file is not a tags file."
  msgstr "Diese Datei ist keine Tag-Datei."
  
+-msgid "That saved query no longer exists."
+-msgstr "Diese gespeicherte Abfrage existiert nicht mehr."
 +msgid "That is not a Song Swarm"
 +msgstr ""
-+
+ 
+-msgid "The 50 best pop songs of all time"
+-msgstr "Die 50 besten Pop-Songs aller Zeiten"
 +msgid "That is not a genre"
 +msgstr ""
 +
@@ -1958,9 +1960,9 @@ index aaa40fd..db886a7 100644
 +msgid "That playlist's server cannot take changes now"
 +msgstr ""
 +
- msgid "That saved query no longer exists."
- msgstr "Diese gespeicherte Abfrage existiert nicht mehr."
- 
++msgid "That saved query no longer exists."
++msgstr "Diese gespeicherte Abfrage existiert nicht mehr."
++
 +msgid "That setting cannot be changed in a window of the player yet: the change would be lost. End the player with :qa, change it and start chiltuipa again"
 +msgstr ""
 +
@@ -1970,9 +1972,11 @@ index aaa40fd..db886a7 100644
 +msgid "That song is not in the library any more"
 +msgstr ""
 +
- msgid "The 50 best pop songs of all time"
- msgstr "Die 50 besten Pop-Songs aller Zeiten"
++msgid "The 50 best pop songs of all time"
++msgstr "Die 50 besten Pop-Songs aller Zeiten"
  
+ msgid "The API key the server knows Chilpa by."
+ msgstr "Der API-Schlüssel, unter dem der Server Chilpa kennt."
 @@ -9682,6 +10539,12 @@ msgstr "Die Adresse deines Koito-Servers, etwa https://koito.example.com."
  msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
  msgstr "Die Adresse, unter der du den Server im Browser öffnest, mit Port, und der Benutzer, mit dem Chilpa sich anmeldet."
@@ -2341,7 +2345,7 @@ index aaa40fd..db886a7 100644
  msgstr "Die Einstellungen konnten nicht gespeichert werden."
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "Das Zeichen sagt, woher das Ergebnis kommt; die Zeile unter dem Cursor nennt es; :source word zeigt die Wörter"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -3090,7 +3094,7 @@ index aaa40fd..db886a7 100644
  msgstr "Titel"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon, source word oder source off"
 +
 +msgid "start chiltuipa with --keep-playing for that"
 +msgstr ""
@@ -6879,7 +6883,7 @@ index a4c439c..a92aaa7 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
-index c0a0ccc..eb81f4e 100644
+index c0a0ccc..c6e2136 100644
 --- a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -7372,7 +7376,7 @@ index c0a0ccc..eb81f4e 100644
  msgstr "Elegir archivo…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "Elige cómo muestra un resultado de búsqueda de dónde viene: un icono pequeño antes del título, una palabra a la derecha o nada"
 +
  msgid "Choose image"
  msgstr "Elegir imagen"
@@ -7857,18 +7861,16 @@ index c0a0ccc..eb81f4e 100644
  msgid "No setting says that"
  msgstr "Ningún ajuste dice eso"
  
-@@ -6282,7 +6693,10 @@ msgstr "Normalización"
+@@ -6282,6 +6693,9 @@ msgstr "Normalización"
  msgid "Normalization to {} LUFS: {}"
  msgstr "Normalización a {} LUFS: {}"
  
--msgid "Not a list"
 +msgid "Not a favorite"
 +msgstr ""
 +
-+msgid "Not a list"
+ msgid "Not a list"
  msgstr "No es una lista"
  
- msgid "Not answering"
 @@ -6348,6 +6762,12 @@ msgstr "¿No aparece? Agrégalo a mano…"
  msgid "Not now"
  msgstr "Ahora no"
@@ -8543,7 +8545,7 @@ index c0a0ccc..eb81f4e 100644
  msgstr "Pasaaltos del detector"
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "Signo antes del título"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "Inicia sesión en Cuenta para ver tus compras."
@@ -8660,7 +8662,7 @@ index c0a0ccc..eb81f4e 100644
  msgstr "Fuente"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "Origen de un resultado"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -8760,13 +8762,17 @@ index c0a0ccc..eb81f4e 100644
  msgid "Target"
  msgstr "Módulo"
  
-@@ -9619,9 +10440,45 @@ msgstr "Ese archivo no es una imagen JPEG, PNG o WebP"
+@@ -9619,11 +10440,47 @@ msgstr "Ese archivo no es una imagen JPEG, PNG o WebP"
  msgid "That file is not a tags file."
  msgstr "Ese archivo no es de etiquetas."
  
+-msgid "That saved query no longer exists."
+-msgstr "Esa consulta guardada ya no existe."
 +msgid "That is not a Song Swarm"
 +msgstr ""
-+
+ 
+-msgid "The 50 best pop songs of all time"
+-msgstr "Las 50 mejores canciones de pop de todos los tiempos"
 +msgid "That is not a genre"
 +msgstr ""
 +
@@ -8791,9 +8797,9 @@ index c0a0ccc..eb81f4e 100644
 +msgid "That playlist's server cannot take changes now"
 +msgstr ""
 +
- msgid "That saved query no longer exists."
- msgstr "Esa consulta guardada ya no existe."
- 
++msgid "That saved query no longer exists."
++msgstr "Esa consulta guardada ya no existe."
++
 +msgid "That setting cannot be changed in a window of the player yet: the change would be lost. End the player with :qa, change it and start chiltuipa again"
 +msgstr ""
 +
@@ -8803,9 +8809,11 @@ index c0a0ccc..eb81f4e 100644
 +msgid "That song is not in the library any more"
 +msgstr ""
 +
- msgid "The 50 best pop songs of all time"
- msgstr "Las 50 mejores canciones de pop de todos los tiempos"
++msgid "The 50 best pop songs of all time"
++msgstr "Las 50 mejores canciones de pop de todos los tiempos"
  
+ msgid "The API key the server knows Chilpa by."
+ msgstr "La clave de API con la que el servidor reconoce a Chilpa."
 @@ -9682,6 +10539,12 @@ msgstr "La dirección de tu servidor de Koito, como https://koito.example.com."
  msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
  msgstr "La dirección con la que abres el servidor en un navegador, con su puerto, y el usuario con el que Chilpa inicia sesión."
@@ -9174,7 +9182,7 @@ index c0a0ccc..eb81f4e 100644
  msgstr "No se pudieron guardar los ajustes."
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "El signo dice de dónde viene el resultado; la línea de la fila bajo el cursor lo nombra; :source word muestra las palabras"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -9923,7 +9931,7 @@ index c0a0ccc..eb81f4e 100644
  msgstr "canciones"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon, source word o source off"
 +
 +msgid "start chiltuipa with --keep-playing for that"
 +msgstr ""
@@ -10295,7 +10303,7 @@ index c0a0ccc..eb81f4e 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
-index 12d2b47..13c2ff9 100644
+index 12d2b47..398213d 100644
 --- a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -10788,7 +10796,7 @@ index 12d2b47..13c2ff9 100644
  msgstr "Choisir un fichier…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "Choisissez comment un résultat de recherche montre d'où il vient : une petite icône avant le titre, un mot à droite, ou rien"
 +
  msgid "Choose image"
  msgstr "Choisir une image"
@@ -11273,18 +11281,16 @@ index 12d2b47..13c2ff9 100644
  msgid "No setting says that"
  msgstr "Aucun paramètre ne correspond"
  
-@@ -6282,7 +6693,10 @@ msgstr "Normalisation"
+@@ -6282,6 +6693,9 @@ msgstr "Normalisation"
  msgid "Normalization to {} LUFS: {}"
  msgstr "Normalisation à {} LUFS : {}"
  
--msgid "Not a list"
 +msgid "Not a favorite"
 +msgstr ""
 +
-+msgid "Not a list"
+ msgid "Not a list"
  msgstr "Pas une liste"
  
- msgid "Not answering"
 @@ -6348,6 +6762,12 @@ msgstr "Absent de la liste ? Ajoutez-le manuellement…"
  msgid "Not now"
  msgstr "Pas maintenant"
@@ -11959,7 +11965,7 @@ index 12d2b47..13c2ff9 100644
  msgstr ""
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "Signe avant le titre"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "Connectez-vous depuis Compte pour voir vos achats."
@@ -12076,7 +12082,7 @@ index 12d2b47..13c2ff9 100644
  msgstr "Source"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "Source d'un résultat"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -12176,13 +12182,17 @@ index 12d2b47..13c2ff9 100644
  msgid "Target"
  msgstr "Module"
  
-@@ -9619,9 +10440,45 @@ msgstr "Ce fichier n'est pas une image JPEG, PNG ou WebP"
+@@ -9619,11 +10440,47 @@ msgstr "Ce fichier n'est pas une image JPEG, PNG ou WebP"
  msgid "That file is not a tags file."
  msgstr "Ce fichier n’est pas un fichier de tags."
  
+-msgid "That saved query no longer exists."
+-msgstr "Cette requête enregistrée n’existe plus."
 +msgid "That is not a Song Swarm"
 +msgstr ""
-+
+ 
+-msgid "The 50 best pop songs of all time"
+-msgstr "Les 50 meilleurs morceaux pop de tous les temps"
 +msgid "That is not a genre"
 +msgstr ""
 +
@@ -12207,9 +12217,9 @@ index 12d2b47..13c2ff9 100644
 +msgid "That playlist's server cannot take changes now"
 +msgstr ""
 +
- msgid "That saved query no longer exists."
- msgstr "Cette requête enregistrée n’existe plus."
- 
++msgid "That saved query no longer exists."
++msgstr "Cette requête enregistrée n’existe plus."
++
 +msgid "That setting cannot be changed in a window of the player yet: the change would be lost. End the player with :qa, change it and start chiltuipa again"
 +msgstr ""
 +
@@ -12219,9 +12229,11 @@ index 12d2b47..13c2ff9 100644
 +msgid "That song is not in the library any more"
 +msgstr ""
 +
- msgid "The 50 best pop songs of all time"
- msgstr "Les 50 meilleurs morceaux pop de tous les temps"
++msgid "The 50 best pop songs of all time"
++msgstr "Les 50 meilleurs morceaux pop de tous les temps"
  
+ msgid "The API key the server knows Chilpa by."
+ msgstr "La clé d'API par laquelle le serveur reconnaît Chilpa."
 @@ -9682,6 +10539,12 @@ msgstr "L'adresse de votre serveur Koito, par exemple https://koito.example.com.
  msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
  msgstr "L'adresse où vous ouvrez le serveur dans un navigateur, avec son port, et l'utilisateur avec lequel Chilpa se connecte."
@@ -12590,7 +12602,7 @@ index 12d2b47..13c2ff9 100644
  msgstr "Les réglages n’ont pas pu être enregistrés."
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "Le signe dit d'où vient le résultat ; la ligne de la rangée sous le curseur le nomme ; :source word affiche les mots"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -13339,7 +13351,7 @@ index 12d2b47..13c2ff9 100644
  msgstr "morceaux"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon, source word ou source off"
 +
 +msgid "start chiltuipa with --keep-playing for that"
 +msgstr ""
@@ -13711,7 +13723,7 @@ index 12d2b47..13c2ff9 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
-index f2e1169..bfb578d 100644
+index f2e1169..bd4a29f 100644
 --- a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -14193,7 +14205,7 @@ index f2e1169..bfb578d 100644
  msgstr "ファイルを選択…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "検索結果の出どころの示し方を選びます。タイトルの前の小さなアイコン、右側の言葉、または何も表示しない"
 +
  msgid "Choose image"
  msgstr "画像を選択"
@@ -14734,11 +14746,10 @@ index f2e1169..bfb578d 100644
  msgid "Nothing here."
  msgstr "ここには何もありません。"
  
--msgid "Nothing in these days."
 +msgid "Nothing in the library fits this song"
 +msgstr ""
 +
-+msgid "Nothing in these days."
+ msgid "Nothing in these days."
  msgstr "この期間には何もありません。"
  
  msgid "Nothing in this period."
@@ -15341,7 +15352,7 @@ index f2e1169..bfb578d 100644
  msgstr ""
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "タイトルの前の印"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "購入を確認するには、アカウントからログインしてください。"
@@ -15452,7 +15463,7 @@ index f2e1169..bfb578d 100644
  msgstr "ソース"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "結果の出どころ"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -15610,12 +15621,10 @@ index f2e1169..bfb578d 100644
  msgid "The beets installer could not be downloaded. Try again."
  msgstr ""
  
-@@ -9682,8 +10505,20 @@ msgstr ""
+@@ -9682,6 +10505,18 @@ msgstr ""
  msgid "The biography could not be saved."
  msgstr "バイオグラフィーを保存できませんでした。"
  
--msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
--msgstr "内蔵テストは、ビット深度とサンプルレートが異なる4つのトラック（16/44.1、24/44.1、24/96、24/192）を再生し、DACの切り替わりを確認できます。各トラックは、ライブラリでそのフォーマットの最も再生回数が多いトラックで、ない場合は生成したテスト信号です。自分のキューを使いたい場合は、すべてのレートが試されるように、先に各種類のトラックを1つずつ追加してください。"
 +msgid "The blacklist could not be changed"
 +msgstr ""
 +
@@ -15628,11 +15637,9 @@ index f2e1169..bfb578d 100644
 +msgid "The blacklist is on: what it lists is hidden. s turns it off again, the list stays"
 +msgstr ""
 +
-+msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
-+msgstr "内蔵テストは、ビット深度とサンプルレートが異なる4つのトラック（16/44.1、24/44.1、24/96、24/192）を再生し、DACの切り替わりを確認できます。各トラックは、ライブラリでそのフォーマットの最も再生回数が多いトラックで、ない場合は生成したテスト信号です。自分のキューを使いたい場合は、すべてのレートが試されるように、先に各種類のトラックを1つずつ追加してください。"
+ msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
+ msgstr "内蔵テストは、ビット深度とサンプルレートが異なる4つのトラック（16/44.1、24/44.1、24/96、24/192）を再生し、DACの切り替わりを確認できます。各トラックは、ライブラリでそのフォーマットの最も再生回数が多いトラックで、ない場合は生成したテスト信号です。自分のキューを使いたい場合は、すべてのレートが試されるように、先に各種類のトラックを1つずつ追加してください。"
  
- msgid "The candidate belongs to another metadata group."
- msgstr ""
 @@ -9697,6 +10532,9 @@ msgstr "チェックは完了しましたが、以前の物理フォーマット
  msgid "The check finished, but the previous sample rate could not be restored."
  msgstr "チェックは完了しましたが、以前のサンプルレートを復元できませんでした。"
@@ -15968,7 +15975,7 @@ index f2e1169..bfb578d 100644
  msgstr "設定を保存できませんでした。"
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "印は結果の出どころを示します。カーソルのある行では出どころを言葉で示します。:source word で言葉を表示します"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -16709,7 +16716,7 @@ index f2e1169..bfb578d 100644
  msgstr "曲"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon、source word、または source off"
 +
 +msgid "start chiltuipa with --keep-playing for that"
 +msgstr ""
@@ -17067,7 +17074,7 @@ index f2e1169..bfb578d 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
-index fb29878..da6bbdb 100644
+index fb29878..76f501e 100644
 --- a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -17560,7 +17567,7 @@ index fb29878..da6bbdb 100644
  msgstr "Bestand kiezen…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "Kies hoe een zoekresultaat laat zien waar het vandaan komt: een klein pictogram voor de titel, een woord rechts, of niets"
 +
  msgid "Choose image"
  msgstr "Afbeelding kiezen"
@@ -18045,18 +18052,16 @@ index fb29878..da6bbdb 100644
  msgid "No setting says that"
  msgstr "Geen instelling zegt dat"
  
-@@ -6282,7 +6693,10 @@ msgstr "Normalisatie"
+@@ -6282,6 +6693,9 @@ msgstr "Normalisatie"
  msgid "Normalization to {} LUFS: {}"
  msgstr "Normalisatie naar {} LUFS: {}"
  
--msgid "Not a list"
 +msgid "Not a favorite"
 +msgstr ""
 +
-+msgid "Not a list"
+ msgid "Not a list"
  msgstr "Geen lijst"
  
- msgid "Not answering"
 @@ -6348,6 +6762,12 @@ msgstr "Niet in de lijst? Voeg handmatig toe…"
  msgid "Not now"
  msgstr "Niet nu"
@@ -18731,7 +18736,7 @@ index fb29878..da6bbdb 100644
  msgstr ""
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "Teken voor een titel"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "Log in via Account om je aankopen te zien."
@@ -18848,7 +18853,7 @@ index fb29878..da6bbdb 100644
  msgstr "Bron"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "Bron van een resultaat"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -18948,13 +18953,17 @@ index fb29878..da6bbdb 100644
  msgid "Target"
  msgstr "Module"
  
-@@ -9619,9 +10440,45 @@ msgstr "Dat bestand is geen JPEG-, PNG- of WebP-afbeelding"
+@@ -9619,11 +10440,47 @@ msgstr "Dat bestand is geen JPEG-, PNG- of WebP-afbeelding"
  msgid "That file is not a tags file."
  msgstr "Dat bestand is geen tagbestand."
  
+-msgid "That saved query no longer exists."
+-msgstr "Die opgeslagen zoekopdracht bestaat niet meer."
 +msgid "That is not a Song Swarm"
 +msgstr ""
-+
+ 
+-msgid "The 50 best pop songs of all time"
+-msgstr "De 50 beste popnummers aller tijden"
 +msgid "That is not a genre"
 +msgstr ""
 +
@@ -18979,9 +18988,9 @@ index fb29878..da6bbdb 100644
 +msgid "That playlist's server cannot take changes now"
 +msgstr ""
 +
- msgid "That saved query no longer exists."
- msgstr "Die opgeslagen zoekopdracht bestaat niet meer."
- 
++msgid "That saved query no longer exists."
++msgstr "Die opgeslagen zoekopdracht bestaat niet meer."
++
 +msgid "That setting cannot be changed in a window of the player yet: the change would be lost. End the player with :qa, change it and start chiltuipa again"
 +msgstr ""
 +
@@ -18991,9 +19000,11 @@ index fb29878..da6bbdb 100644
 +msgid "That song is not in the library any more"
 +msgstr ""
 +
- msgid "The 50 best pop songs of all time"
- msgstr "De 50 beste popnummers aller tijden"
++msgid "The 50 best pop songs of all time"
++msgstr "De 50 beste popnummers aller tijden"
  
+ msgid "The API key the server knows Chilpa by."
+ msgstr "De API-sleutel waaraan de server Chilpa herkent."
 @@ -9682,6 +10539,12 @@ msgstr "Het adres van je Koito-server, zoals https://koito.example.com."
  msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
  msgstr "Het adres waarop je de server in een browser opent, met de poort, en de gebruiker waarmee Chilpa zich aanmeldt."
@@ -19362,7 +19373,7 @@ index fb29878..da6bbdb 100644
  msgstr "De instellingen konden niet worden opgeslagen."
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "Het teken zegt waar het resultaat vandaan komt; de regel van de rij onder de cursor noemt het; :source word toont de woorden"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -20111,7 +20122,7 @@ index fb29878..da6bbdb 100644
  msgstr "nummers"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon, source word of source off"
 +
 +msgid "start chiltuipa with --keep-playing for that"
 +msgstr ""
@@ -20483,7 +20494,7 @@ index fb29878..da6bbdb 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
-index 2a72526..fb40dcc 100644
+index 2a72526..ce2ea26 100644
 --- a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -20976,7 +20987,7 @@ index 2a72526..fb40dcc 100644
  msgstr "Escolher arquivo…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "Escolha como um resultado de busca mostra de onde vem: um ícone pequeno antes do título, uma palavra à direita ou nada"
 +
  msgid "Choose image"
  msgstr "Escolher imagem"
@@ -21461,18 +21472,16 @@ index 2a72526..fb40dcc 100644
  msgid "No setting says that"
  msgstr "Nenhuma configuração diz isso"
  
-@@ -6282,7 +6693,10 @@ msgstr "Normalização"
+@@ -6282,6 +6693,9 @@ msgstr "Normalização"
  msgid "Normalization to {} LUFS: {}"
  msgstr "Normalização para {} LUFS: {}"
  
--msgid "Not a list"
 +msgid "Not a favorite"
 +msgstr ""
 +
-+msgid "Not a list"
+ msgid "Not a list"
  msgstr "Não é uma lista"
  
- msgid "Not answering"
 @@ -6348,6 +6762,12 @@ msgstr "Não está na lista? Adicione manualmente…"
  msgid "Not now"
  msgstr "Agora não"
@@ -22147,7 +22156,7 @@ index 2a72526..fb40dcc 100644
  msgstr ""
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "Sinal antes do título"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "Faça login em Conta para ver suas compras."
@@ -22264,7 +22273,7 @@ index 2a72526..fb40dcc 100644
  msgstr "Fonte"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "Origem de um resultado"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -22364,13 +22373,17 @@ index 2a72526..fb40dcc 100644
  msgid "Target"
  msgstr "Módulo"
  
-@@ -9619,9 +10440,45 @@ msgstr "Esse arquivo não é uma imagem JPEG, PNG ou WebP"
+@@ -9619,11 +10440,47 @@ msgstr "Esse arquivo não é uma imagem JPEG, PNG ou WebP"
  msgid "That file is not a tags file."
  msgstr "Esse arquivo não é um arquivo de tags."
  
+-msgid "That saved query no longer exists."
+-msgstr "Essa consulta salva não existe mais."
 +msgid "That is not a Song Swarm"
 +msgstr ""
-+
+ 
+-msgid "The 50 best pop songs of all time"
+-msgstr "As 50 melhores músicas pop de todos os tempos"
 +msgid "That is not a genre"
 +msgstr ""
 +
@@ -22395,9 +22408,9 @@ index 2a72526..fb40dcc 100644
 +msgid "That playlist's server cannot take changes now"
 +msgstr ""
 +
- msgid "That saved query no longer exists."
- msgstr "Essa consulta salva não existe mais."
- 
++msgid "That saved query no longer exists."
++msgstr "Essa consulta salva não existe mais."
++
 +msgid "That setting cannot be changed in a window of the player yet: the change would be lost. End the player with :qa, change it and start chiltuipa again"
 +msgstr ""
 +
@@ -22407,9 +22420,11 @@ index 2a72526..fb40dcc 100644
 +msgid "That song is not in the library any more"
 +msgstr ""
 +
- msgid "The 50 best pop songs of all time"
- msgstr "As 50 melhores músicas pop de todos os tempos"
++msgid "The 50 best pop songs of all time"
++msgstr "As 50 melhores músicas pop de todos os tempos"
  
+ msgid "The API key the server knows Chilpa by."
+ msgstr "A chave de API pela qual o servidor reconhece o Chilpa."
 @@ -9682,6 +10539,12 @@ msgstr "O endereço do seu servidor do Koito, como https://koito.example.com."
  msgid "The address you open the server at in a browser, with its port, and the user Chilpa signs in as."
  msgstr "O endereço em que você abre o servidor num navegador, com a porta, e o usuário com que o Chilpa entra."
@@ -22778,7 +22793,7 @@ index 2a72526..fb40dcc 100644
  msgstr "Não foi possível salvar as configurações."
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "O sinal diz de onde vem o resultado; a linha da fileira sob o cursor o nomeia; :source word mostra as palavras"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -23527,7 +23542,7 @@ index 2a72526..fb40dcc 100644
  msgstr "músicas"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon, source word ou source off"
 +
 +msgid "start chiltuipa with --keep-playing for that"
 +msgstr ""
@@ -23899,7 +23914,7 @@ index 2a72526..fb40dcc 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
-index a100af0..0596cee 100644
+index a100af0..c5552a2 100644
 --- a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -24403,7 +24418,7 @@ index a100af0..0596cee 100644
  msgstr "Выбрать файл…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "Выберите, как результат поиска показывает, откуда он: маленький значок перед названием, слово справа или ничего"
 +
  msgid "Choose image"
  msgstr "Выбрать изображение"
@@ -24837,18 +24852,16 @@ index a100af0..0596cee 100644
  msgid "More genres"
  msgstr ""
  
-@@ -6061,7 +6469,10 @@ msgstr "В локальной библиотеке пока нет папок."
+@@ -6061,6 +6469,9 @@ msgstr "В локальной библиотеке пока нет папок."
  msgid "No folders match your search."
  msgstr "Нет папок по вашему запросу."
  
--msgid "No genre"
 +msgid "No folders yet. Press a to add one."
 +msgstr ""
 +
-+msgid "No genre"
+ msgid "No genre"
  msgstr "Без жанра"
  
- msgid "No genres in this period."
 @@ -6124,6 +6535,9 @@ msgstr "Ни один медиасервер не ответил на поиск
  msgid "No music has been synced with Chilpa to this storage yet."
  msgstr "На этот накопитель ещё не синхронизирована музыка с помощью Chilpa."
@@ -25596,7 +25609,7 @@ index a100af0..0596cee 100644
  msgstr ""
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "Знак перед названием"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "Войдите в разделе «Учётная запись», чтобы увидеть свои покупки."
@@ -25680,60 +25693,46 @@ index a100af0..0596cee 100644
  msgid "Song counts include the tracks loaded into your library. Albums can appear before their track lists are loaded."
  msgstr ""
  
-@@ -9244,16 +10036,40 @@ msgstr "Вокальный цикл"
+@@ -9244,9 +10036,33 @@ msgstr "Вокальный цикл"
  msgid "Songs"
  msgstr "Песни"
  
--msgid "Songs that sound like early Portishead"
--msgstr "Песни, похожие на ранних Portishead"
 +msgid "Songs and records of {} at {}, found by a search"
 +msgid_plural "Songs and records of {} at {}, found by a search"
 +msgstr[0] "Песни и альбомы {} в {}, найденные поиском"
 +msgstr[1] "Песни и альбомы {} в {}, найденные поиском"
 +msgstr[2] "Песни и альбомы {} в {}, найденные поиском"
- 
--msgid "Sounds like the tracks you gave it"
--msgstr "Звучит как треки, у которых он уже есть"
++
 +msgid "Songs by {}"
 +msgid_plural "Songs by {}"
 +msgstr[0] ""
 +msgstr[1] ""
 +msgstr[2] ""
- 
--msgid "Sounds like your {}"
--msgstr "Звучит как ваши «{}»"
++
 +msgid "Songs that fit the one under the cursor, or the one that plays"
 +msgstr ""
- 
--msgid "Soundtrack"
++
 +msgid "Songs that fit {}"
 +msgid_plural "Songs that fit {}"
 +msgstr[0] ""
 +msgstr[1] ""
 +msgstr[2] ""
 +
-+msgid "Songs that sound like early Portishead"
-+msgstr "Песни, похожие на ранних Portishead"
-+
+ msgid "Songs that sound like early Portishead"
+ msgstr "Песни, похожие на ранних Portishead"
+ 
 +msgid "Sounds like it"
 +msgstr "Звучит похоже"
 +
-+msgid "Sounds like the tracks you gave it"
-+msgstr "Звучит как треки, у которых он уже есть"
-+
-+msgid "Sounds like your {}"
-+msgstr "Звучит как ваши «{}»"
-+
-+msgid "Soundtrack"
- msgstr "Саундтрек"
+ msgid "Sounds like the tracks you gave it"
+ msgstr "Звучит как треки, у которых он уже есть"
  
- msgid "Soundtracks"
 @@ -9262,6 +10078,12 @@ msgstr "Саундтреки"
  msgid "Source"
  msgstr "Источник"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "Источник результата"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -26249,7 +26248,7 @@ index a100af0..0596cee 100644
  msgstr "Не удалось сохранить настройки."
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "Знак показывает, откуда результат; строка под курсором называет источник словами; :source word показывает слова"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -27006,7 +27005,7 @@ index a100af0..0596cee 100644
  msgstr "песен"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon, source word или source off"
 +
 +msgid "start chiltuipa with --keep-playing for that"
 +msgstr ""
@@ -27392,7 +27391,7 @@ index a100af0..0596cee 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
-index b7bf183..10e104c 100644
+index b7bf183..317e31d 100644
 --- a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 @@ -15,6 +15,15 @@ msgstr ""
@@ -27874,7 +27873,7 @@ index b7bf183..10e104c 100644
  msgstr "選擇檔案…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "選擇搜尋結果如何顯示來源：標題前的小圖示、右側的文字，或不顯示"
 +
  msgid "Choose image"
  msgstr "選擇圖片"
@@ -28415,11 +28414,10 @@ index b7bf183..10e104c 100644
  msgid "Nothing here."
  msgstr "這裡什麼都沒有。"
  
--msgid "Nothing in these days."
 +msgid "Nothing in the library fits this song"
 +msgstr ""
 +
-+msgid "Nothing in these days."
+ msgid "Nothing in these days."
  msgstr "這些日子沒有內容。"
  
  msgid "Nothing in this period."
@@ -29022,7 +29020,7 @@ index b7bf183..10e104c 100644
  msgstr "側鏈高通濾波"
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "標題前的標誌"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "請從「帳號」登入以檢視您的購買項目。"
@@ -29133,7 +29131,7 @@ index b7bf183..10e104c 100644
  msgstr "來源"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "結果的來源"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -29291,12 +29289,10 @@ index b7bf183..10e104c 100644
  msgid "The beets installer could not be downloaded. Try again."
  msgstr "無法下載 beets 安裝程式，請再試一次。"
  
-@@ -9690,8 +10513,20 @@ msgstr "beets 任務已取消。"
+@@ -9690,6 +10513,18 @@ msgstr "beets 任務已取消。"
  msgid "The biography could not be saved."
  msgstr "無法儲存簡介。"
  
--msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
--msgstr "內建測試會播放四首涵蓋不同位元深度與取樣率（16/44.1、24/44.1、24/96、24/192）的曲目，方便你觀察 DAC 的切換狀態。每首皆為音樂庫中該格式最常播放的曲目，若無對應檔案則改用產生的測試訊號。若您想使用自己的佇列測試，請先加入每種格式各一首曲目，以確保測試所有取樣率。"
 +msgid "The blacklist could not be changed"
 +msgstr ""
 +
@@ -29309,11 +29305,9 @@ index b7bf183..10e104c 100644
 +msgid "The blacklist is on: what it lists is hidden. s turns it off again, the list stays"
 +msgstr ""
 +
-+msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
-+msgstr "內建測試會播放四首涵蓋不同位元深度與取樣率（16/44.1、24/44.1、24/96、24/192）的曲目，方便你觀察 DAC 的切換狀態。每首皆為音樂庫中該格式最常播放的曲目，若無對應檔案則改用產生的測試訊號。若您想使用自己的佇列測試，請先加入每種格式各一首曲目，以確保測試所有取樣率。"
+ msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
+ msgstr "內建測試會播放四首涵蓋不同位元深度與取樣率（16/44.1、24/44.1、24/96、24/192）的曲目，方便你觀察 DAC 的切換狀態。每首皆為音樂庫中該格式最常播放的曲目，若無對應檔案則改用產生的測試訊號。若您想使用自己的佇列測試，請先加入每種格式各一首曲目，以確保測試所有取樣率。"
  
- msgid "The candidate belongs to another metadata group."
- msgstr "此候選項目屬於另一個中繼資料群組。"
 @@ -9705,6 +10540,9 @@ msgstr "檢查已完成，但無法還原先前的實體格式。"
  msgid "The check finished, but the previous sample rate could not be restored."
  msgstr "檢查已完成，但無法還原先前的取樣率。"
@@ -29649,7 +29643,7 @@ index b7bf183..10e104c 100644
  msgstr "無法儲存設定。"
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "標誌表示結果的來源；游標所在列的那一行會用文字說出來源；:source word 會顯示文字"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -30390,7 +30384,7 @@ index b7bf183..10e104c 100644
  msgstr "歌曲"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon、source word 或 source off"
 +
 +msgid "start chiltuipa with --keep-playing for that"
 +msgstr ""
