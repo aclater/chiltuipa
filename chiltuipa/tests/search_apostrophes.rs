@@ -52,3 +52,17 @@ fn the_three_lines_find_their_songs_and_the_last_ends_with_the_artist_and_not_an
     let d = typed("day tripper");
     assert!(d.contains("Day Tripper"), "{d}");
 }
+
+#[test]
+fn a_pasted_text_of_512_characters_is_not_cut_and_joined_in_thousands_of_reads() {
+    let _turn = turn_with(small);
+    let words: String = (0..100).map(|n| format!("wor{}", n % 10)).collect::<Vec<_>>().join(" ");
+    let one: String = "daytripperlifesbeengoodonesforblanton".repeat(13);
+    for line in [words, one] {
+        assert!(line.chars().count() >= 450 && line.chars().count() <= 512, "{}", line.chars().count());
+        let started = std::time::Instant::now();
+        let screen = typed(&line);
+        assert!(started.elapsed() < std::time::Duration::from_secs(8), "took {:?}", started.elapsed());
+        assert!(screen.contains("Nothing"), "{screen}");
+    }
+}

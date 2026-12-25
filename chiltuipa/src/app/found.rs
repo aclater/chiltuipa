@@ -333,6 +333,10 @@ fn loose(reader: &chilpa_api::Reader, words: &[String], items_of: &dyn Fn(chilpa
     if count(&plain) > 0 {
         return items_of(plain);
     }
+    // A pasted text is not a title: more than 8 words or a word of more than 24 letters is searched as it is.
+    if words.len() > 8 || words.iter().any(|w| w.chars().count() > 24) {
+        return Vec::new();
+    }
     let tails = ["s", "t", "d", "m", "ll", "re", "ve"];
     // The index's own cut first: "lifes" as "life s".
     for (i, word) in words.iter().enumerate() {
