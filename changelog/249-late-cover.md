@@ -1,2 +1,2 @@
 type: Fixed
-A cover that arrives late for a record or list of a streaming source is drawn by itself, without a key, at most four times a second; the search page shows the new cover of a streaming record beside the list as well (#249). `:Q` quits like `:q` and `:QA` like `:qa` (#222).
+A cover that arrives late for a record of a streaming source is drawn again by itself, without a key, at most four times a second, on the album page of the record and in the big cover beside a search or list (the record's card, and a song of a source by its record) (#249). Home cards, music servers and the small covers elsewhere are not covered yet. `:Q` quits like `:q` and `:QA` like `:qa` (#222).

@@ -116,6 +116,8 @@ pub struct App {
     /// The pictures of the sources as last drawn, and when that was (`pictures_tick`).
     pictures_seen: i32,
     pictures_drawn: Instant,
+    /// The least time between two redraws for pictures that keep arriving. A test sets it.
+    pub pictures_every: std::time::Duration,
     /// How long the hands rest before typing counts again after that. A test sets it.
     pub servers_rest: std::time::Duration,
     /// Which server or choice each line of that page belongs to, as it was drawn last; for the mouse.
@@ -229,6 +231,7 @@ impl App {
             art_revision: api.artwork_rev(),
             pictures_seen: api.source_revisions().1,
             pictures_drawn: Instant::now(),
+            pictures_every: source_album::PICTURES_EVERY,
             api,
             terminal,
             gallery,

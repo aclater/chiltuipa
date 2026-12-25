@@ -17,7 +17,7 @@ pub(super) const PATIENCE: Duration = Duration::from_secs(45);
 const FLOOR: Duration = Duration::from_millis(250);
 const AT_LEAST: Duration = Duration::from_secs(1);
 /// The least time between two redraws for pictures that keep arriving: four a second.
-const PICTURES_EVERY: Duration = Duration::from_millis(250);
+pub(super) const PICTURES_EVERY: Duration = Duration::from_millis(250);
 
 /// A page that waits for the songs of a record.
 #[derive(Clone, Copy)]
@@ -108,7 +108,7 @@ impl App {
     /// tick on; a revision held back is noticed by the next ordinary tick.
     pub fn pictures_tick(&mut self) -> bool {
         let revision = self.api.source_revisions().1;
-        if revision == self.pictures_seen || self.pictures_drawn.elapsed() < PICTURES_EVERY {
+        if revision == self.pictures_seen || self.pictures_drawn.elapsed() < self.pictures_every {
             return false;
         }
         self.pictures_seen = revision;
