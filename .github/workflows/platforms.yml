@@ -244,7 +244,8 @@ jobs:
             choco install nasm -y --no-progress
             echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
           else
-            brew install --quiet nasm tmux
+            # Homebrew has no ready packages for Intel any more, and tmux would be compiled for half an hour.
+            brew install --quiet nasm $([ "$(uname -m)" = x86_64 ] || echo tmux)
           fi
       - run: rustup toolchain install "$RUST_STABLE" --profile minimal --component clippy --no-self-update && rustup default "$RUST_STABLE"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
@@ -281,11 +282,33 @@ jobs:
             export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup} HOME=$RUNNER_TEMP/home
             mkdir -p "$HOME"
           fi
-          cargo nextest run --locked --no-fail-fast --config-file "$RUNNER_TEMP/nextest.toml" 2>&1 | tee logs/test.log
+          command -v tmux || [ "$RUNNER_OS" = Windows ] || without="not binary(end_to_end) and not binary(mouse_pty) and not binary(ratings_terminal) and not test(in_the_program_a_playlist)"
+          cargo nextest run --locked --no-fail-fast --config-file "$RUNNER_TEMP/nextest.toml" ${without:+-E "$without"} 2>&1 | tee logs/test.log
       - name: sound path
         if: "!cancelled()"
         env: { CHILTUIPA_KEEP_SOUND: "${{ github.workspace }}/logs/dsd.raw" }
         run: cargo test --locked --test sound_path -- --ignored --test-threads=1 --nocapture 2>&1 | tee logs/sound.log
+      - name: start in a pseudo-terminal without tmux
+        if: "!cancelled() && runner.os == 'macOS'"
+        run: |
+          export R=$RUNNER_TEMP/start TERM=xterm-256color CHILPA_DEV=1 CHILPA_CAPTURE_REALTIME=1
+          cargo run --locked --example library "$R/music"
+          export XDG_CONFIG_HOME=$R/config XDG_DATA_HOME=$R/data XDG_CACHE_HOME=$R/cache TMPDIR=$R
+          expect -c '
+            set timeout 60
+            set stty_init "rows 24 columns 80"
+            spawn target/debug/chiltuipa --add $env(R)/music --output file:capture --log $env(R)/log
+            expect "Field" {} timeout { exit 3 }
+            sleep 2; send "\r"; sleep 2; send "\r"
+            expect "Unchanged" {} timeout { exit 4 }
+            sleep 3; send ":q\r"
+            expect "\033\\\[?1049l" {} timeout { exit 5 }
+            expect eof
+            exit [lindex [wait] 3]' > logs/start.log
+          # The sound starts after a header of 44 bytes.
+          dd if="$R/music/Anna Bell/Morning Field/1 Dew.wav" of="$R/a" bs=4 skip=11 count=88200
+          dd if="$R/chilpa-capture.raw" of="$R/b" bs=4 count=88200
+          cmp "$R/a" "$R/b" && echo "two seconds are the sound of the file, bit for bit"
       - name: clippy
         if: "!cancelled()"
         run: cargo clippy --locked --all-targets -- -D warnings 2>&1 | tee logs/clippy.log
