@@ -52,6 +52,7 @@ impl App {
                 let albums = self.api.artist_albums(&at.key);
                 self.fill(visit, Rows::Albums(albums.iter().map(|a| a.id).collect()));
             }
+            Screen::Album if at.id < 0 && at.key.is_empty() => self.read_source_album(visit, at.id),
             Screen::Album => {
                 let items = self.album_items(at.id, &at.key);
                 self.fill(visit, Rows::Mixed(items));
