@@ -165,7 +165,7 @@ pub fn write(day: i64, picks: &[(i64, Reason)]) -> String {
     out
 }
 
-/// The list of a text written by [`write`]; `None` when it is not one.
+/// The list of a text written by [`write()`]; `None` when it is not one.
 pub fn read(text: &str) -> Option<(i64, Vec<(i64, Reason)>)> {
     let mut lines = text.lines();
     if lines.next()? != HEADER {

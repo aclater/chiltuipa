@@ -135,8 +135,9 @@ fn main() {
     // 200 frames, the cursor along every shelf and down to the next.
     let rss_before = rss_mb();
     let keys = [KeyCode::Right, KeyCode::Right, KeyCode::Right, KeyCode::Right, KeyCode::Right, KeyCode::Tab, KeyCode::Down, KeyCode::Left];
-    let (mut scroll_tick, mut scroll_draw) = (Duration::ZERO, Duration::ZERO);
+    let (mut scroll_tick, mut scroll_draw, mut key) = (Duration::ZERO, Duration::ZERO, Duration::ZERO);
     for n in 0..200 {
+        let whole = Instant::now();
         press(&mut app, keys[n % keys.len()]);
         let t = Instant::now();
         app.tick();
@@ -144,10 +145,12 @@ fn main() {
         let t = Instant::now();
         screen.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
         scroll_draw = scroll_draw.max(t.elapsed());
+        key = key.max(whole.elapsed());
     }
     let rss_after = rss_mb();
+    println!("a key, from the press to the end of its frame: longest {:.1} ms", key.as_secs_f64() * 1e3);
     println!("200 frames with scrolling: longest tick {:.1} ms, longest frame {:.1} ms", scroll_tick.as_secs_f64() * 1e3, scroll_draw.as_secs_f64() * 1e3);
     println!("memory VmRSS: before the page {before_start:.0} MB, page up and idle {rss_before:.0} MB, after 200 frames {rss_after:.0} MB");
     assert!(first - base < 0.5, "the shelves are {:.3} s slower to the first frame", first - base);
-    assert!(tick_max < Duration::from_millis(50) && scroll_tick < Duration::from_millis(50), "a tick took more than 50 ms");
+    assert!(tick_max < Duration::from_millis(50) && scroll_tick < Duration::from_millis(50) && key < Duration::from_millis(50), "a tick or a key took more than 50 ms");
 }

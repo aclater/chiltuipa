@@ -50,8 +50,8 @@ fn shelves_show_headings_and_titles_at_two_sizes() {
             assert!(screen.contains(word), "{word:?} is not on {width}x{height}\n{screen}");
         }
         assert!(screen.contains("▸Morning"), "the cursor tile has a marker\n{screen}");
-        // A record is not a line with its year any more.
-        assert!(!screen.contains("2020"), "{screen}");
+        // A record is not a line with its year any more: that is in the one line for the tile under the cursor.
+        assert_eq!(screen.matches("2020").count(), 1, "{screen}");
     }
 }
 
@@ -96,7 +96,7 @@ fn v_switches_to_lines_and_the_choice_is_kept_after_a_restart() {
     assert!(screen.contains("2020") && !screen.contains("▸"), "the lines again after a restart:\n{screen}");
     press(&mut app, "v");
     assert_eq!(app.notice, "Home: shelves");
-    assert!(!settle(&mut app, 80, 24).contains("2020"));
+    assert!(settle(&mut app, 80, 24).contains("▸Morning"));
 }
 
 #[test]
@@ -198,6 +198,10 @@ fn the_covers_follow_their_heading_and_the_text_stops_short_of_the_next_tile() {
     let screen = settle(&mut app, 120, 40);
     let (first, _) = line_of(&screen, "▸Morning");
     assert!(screen.lines().nth(first + 1).expect("a line").contains("Anna"), "{screen}");
+    // The line at the bottom brings what the tile does not show, and the keys name all four directions.
+    let (_, note) = line_of(&screen, "2020 ·");
+    assert!(note.contains("song") && !note.contains("Morning") && !note.contains("Anna"), "{note:?}");
+    assert!(screen.contains("←→↑↓ hjkl move"), "{screen}");
     // A title that does not fit goes on in a second line, the artist stands under it, cut; the last column of the gap stays blank.
     one_shelf(&mut app, 5, true);
     let screen = settle(&mut app, 120, 40);
@@ -208,9 +212,36 @@ fn the_covers_follow_their_heading_and_the_text_stops_short_of_the_next_tile() {
     assert!(title.contains("▸A record with"), "{title:?}");
     let rest = cells(screen.lines().nth(first + 1).expect("a second line"));
     assert!(rest[left..left + step].iter().collect::<String>().starts_with("very long"), "{rest:?}");
+    assert!(screen.contains("An artist with a very long name · 2020 ·"), "the artist was cut, so the line has it whole\n{screen}");
     let artist = cells(screen.lines().nth(first + 2).expect("a third line"));
     assert_eq!(artist[left + step - 2], '…', "{artist:?}");
     assert_eq!(artist[left + step - 1], ' ', "a blank column before the next tile: {artist:?}");
+}
+
+#[test]
+fn a_record_without_a_title_or_a_cover_says_so_and_wide_letters_stay_in_their_tile() {
+    let _turn = turn();
+    let mut app = shelves();
+    settle(&mut app, 129, 29);
+    one_shelf(&mut app, 3, false);
+    let Rows::Mixed(rows) = &mut app.page().rows else { panic!("no rows") };
+    let mut change = |at: usize, title: &str, artist: &str, cover: &str| {
+        let Item::Album(album) = &mut rows[at] else { panic!("no record") };
+        (album.title, album.artist, album.artwork_path) = (title.into(), artist.into(), cover.into());
+    };
+    change(1, "", "", "");
+    change(2, "海辺の静かな午後と長い散歩", "架空の四重奏団", "/nowhere/cover.jpg");
+    let screen = settle(&mut app, 129, 29);
+    assert!(screen.contains("Unknown album") && screen.contains("Unknown artist"), "{screen}");
+    assert!(screen.contains("┌─") && screen.contains("─┘") && screen.contains("海"), "{screen}");
+    let tile = app.shelf.tile.expect("shelves");
+    let mut test = ratatui::Terminal::new(ratatui::backend::TestBackend::new(129, 29)).unwrap();
+    test.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
+    // The column before the next tile is blank in both text lines, though the letters are two cells wide.
+    let (x, y) = (tile.left + 2 * tile.width() - 1, 1 + 1 + tile.cover_rows);
+    for line in 0..tile.text {
+        assert_eq!(test.backend().buffer()[(x, y + line)].symbol(), " ", "{screen}");
+    }
 }
 
 #[test]
@@ -249,7 +280,6 @@ fn the_lists_of_the_week_are_a_shelf_and_open_as_chilpas_own_list() {
     app.page().cursor = first;
     let screen = settle(&mut app, 120, 40);
     assert!(screen.contains(&name), "the list is in view with the cursor on it: {name}\n{screen}");
-    assert!(screen.contains(&format!("Playlists of the week. {name}")), "the cursor's line says the shelf and the list\n{screen}");
     press(&mut app, "\n");
     let opened = settle(&mut app, 120, 40);
     assert!(opened.contains("Anna Bell"), "the songs of the list\n{opened}");
