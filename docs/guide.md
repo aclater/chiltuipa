@@ -80,17 +80,17 @@ or inside the program, type `:` and then:
 
 The folder is remembered and read. Albums appear as they are found. Flatpak: `flatpak run io.github.chiltuipa.Chiltuipa --add ~/Music`; the Flatpak may read only your Music folder, other folders need `flatpak override --user --filesystem=/path/to/folder:ro io.github.chiltuipa.Chiltuipa` (from the packaging notes, **not tried**).
 
-**Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/chiltuipa/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works.
+**Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/chiltuipa/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works. The same works on the folders page (`T`): `a` adds a folder.
 
 A folder that does not exist, or a file instead of a folder, gives an error at the bottom and nothing is added.
 
 ## Scan again, remove a folder, network shares
 
-**Scan again:** run `:add` with the same folder. New files appear; files you deleted from the disk disappear from the library. chiltuipa does not look for changes by itself when it starts: a new album is not there until you add the folder again.
+**Scan again:** press `T` for the folders of the library and then `r`: all of them are read again. For one folder run `:add` with it once more. New files appear; files you deleted from the disk disappear from the library. chiltuipa does not look for changes by itself when it starts: a new album is not there until you add the folder again.
 
-**Remove a folder from the library:** not from chiltuipa yet ([#13](https://github.com/chiltuipa/chiltuipa/issues/13)). In desktop Chilpa it is Settings, Library, Library folders. Chilpa's code says this forgets the folder and keeps your files and your listening history; **not tried**.
+**Remove a folder from the library:** press `T`, go to the folder and press `d`; chiltuipa asks, `y` takes it out. Your files are not touched, and Chilpa keeps your ratings and plays of its songs: they are back when you add the folder again.
 
-**Network shares (NFS, SMB, a NAS):** mount the share first, with your system's own tools, and add the mounted folder. If the share is away when you start, the albums stay listed and nothing is deleted (tried: a folder was moved away, the albums were still there). Adding a path that is not there gives "No such file or directory". Playing a track whose share is away: **not tried**. Flatpak: the share's mount point needs the folder override above.
+**Network shares (NFS, SMB, a NAS):** mount the share first, with your system's own tools, and add the mounted folder. If the share is away when you start, the albums stay listed and nothing is deleted (tried: a folder was moved away, the albums were still there). Do not read the library again while a share is not mounted but its empty mount point is there: the songs then leave the lists until it is mounted and read again. Adding a path that is not there gives "No such file or directory". Playing a track whose share is away: **not tried**. Flatpak: the share's mount point needs the folder override above.
 
 ## Change a setting
 
