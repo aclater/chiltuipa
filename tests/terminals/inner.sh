@@ -7,7 +7,7 @@ last=; same=0
 for _ in $(seq 40); do now=$(stty size); [ "$now" = "$last" ] && same=$((same + 1)) || same=0; last=$now; [ $same -ge 4 ] && break; sleep 0.25; done
 echo "$last" > size.txt
 stty -g > stty-before.txt
-script -q -f -E never --log-out probe.log -c "$CHILTUIPA_BIN --probe"
+script -q -f -E never --log-out probe.log -c "${PROBE_COMMAND:-$CHILTUIPA_BIN --probe}"
 date +%s.%N > start-time.txt
 script -q -f -E never --log-out stream.log -c "$MAIN_COMMAND"
 echo "$?" > exit-code.txt

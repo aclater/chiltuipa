@@ -8,6 +8,10 @@ name: terminals
 on:
   schedule:
     - cron: "47 2 * * *"
+  # A branch named agent/terminals-ci-old... runs the check against the program of the commit before the calm
+  # sixel drawing (9a7615b): foot and xterm must be red on the count of pictures and screen clears.
+  push:
+    branches: ["agent/terminals-ci-old*"]
   workflow_dispatch:
     inputs:
       old_ref:
@@ -42,6 +46,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  OLD_REF: ${{ inputs.old_ref || (startsWith(github.ref_name, 'agent/terminals-ci-old') && '9a7615bc114082ef7fa079e6f70eac2f1394da9c' || '') }}
   RUST_STABLE: 1.100.0
   CARGO_INCREMENTAL: "0"
 
@@ -60,9 +65,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        if: inputs.old_ref != ''
+        if: env.OLD_REF != ''
         with:
-          ref: ${{ inputs.old_ref }}
+          ref: ${{ env.OLD_REF }}
           path: old
           persist-credentials: false
       - run: rustc --version && cargo --version
@@ -70,7 +75,7 @@ jobs:
         env:
           CARGO_PROFILE_DEV_DEBUG: "0"
       - name: The program of the old commit (the library and the analyser stay from this commit)
-        if: inputs.old_ref != ''
+        if: env.OLD_REF != ''
         working-directory: old
         run: cargo build --locked -p chiltuipa --bin chiltuipa
         env:
@@ -79,9 +84,9 @@ jobs:
       - name: Collect
         run: |
           mkdir -p bundle
-          if [ -n "${{ inputs.old_ref }}" ]; then cp old/target/debug/chiltuipa bundle/chiltuipa; else cp target/debug/chiltuipa bundle/chiltuipa; fi
+          if [ -n "$OLD_REF" ]; then cp old/target/debug/chiltuipa bundle/chiltuipa; else cp target/debug/chiltuipa bundle/chiltuipa; fi
           cp target/debug/examples/terminal_library tools/terminals/target/release/termcheck bundle/
-          echo "program from: ${{ inputs.old_ref || github.sha }}" > bundle/built-from.txt
+          echo "program from: ${OLD_REF:-$GITHUB_SHA}" > bundle/built-from.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: terminal-check-bundle
@@ -102,10 +107,10 @@ jobs:
           - { name: kitty, terminal: kitty, via: direct, packages: "kitty mesa-dri-drivers mesa-libEGL mesa-libGL xorg-x11-server-Xvfb xdotool ImageMagick" }
           - { name: xterm, terminal: xterm, via: direct, packages: "xterm xorg-x11-server-Xvfb xdotool ImageMagick" }
           - { name: vte, terminal: vte, via: direct, packages: "xfce4-terminal mesa-dri-drivers xorg-x11-server-Xvfb xdotool ImageMagick" }
-          - { name: foot, terminal: foot, via: direct, packages: "foot sway grim wtype jq mesa-dri-drivers" }
+          - { name: foot, terminal: foot, via: direct, packages: "foot sway grim wtype wlrctl jq mesa-dri-drivers" }
           - { name: kitty-tmux, terminal: kitty, via: tmux, packages: "kitty mesa-dri-drivers mesa-libEGL mesa-libGL xorg-x11-server-Xvfb xdotool ImageMagick" }
           - { name: xterm-tmux, terminal: xterm, via: tmux, packages: "xterm xorg-x11-server-Xvfb xdotool ImageMagick" }
-          - { name: foot-tmux, terminal: foot, via: tmux, packages: "foot sway grim wtype jq mesa-dri-drivers" }
+          - { name: foot-tmux, terminal: foot, via: tmux, packages: "foot sway grim wtype wlrctl jq mesa-dri-drivers" }
     steps:
       - name: Install the terminal and what it needs
         run: |

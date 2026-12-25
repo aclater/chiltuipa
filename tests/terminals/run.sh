@@ -26,6 +26,7 @@ export MAIN_COMMAND="$CHILTUIPA_BIN --add $CHECK_OUT/music --log $CHECK_OUT/prog
 if [ "$via" = tmux ]; then
   printf 'set -g status off\n' > "$CHECK_OUT/tmux.conf"   # the green status line is a colour of a cover
   export MAIN_COMMAND="tmux -f $CHECK_OUT/tmux.conf -L check new-session '$MAIN_COMMAND'"
+  export PROBE_COMMAND="tmux -f $CHECK_OUT/tmux.conf -L probe new-session '$CHILTUIPA_BIN --probe; sleep 1'"
 fi
 TC=$TERMCHECK
 : > "$CHECK_OUT/results.tsv"
@@ -39,9 +40,13 @@ pids+=($!)
 
 # 1. starts: the probe answer, and the first frame
 t0=$(date +%s)
-for _ in $(seq 60); do [ -s "$CHECK_OUT/probe.log" ] && grep -q . "$CHECK_OUT/probe.log" 2>/dev/null && break; sleep 0.5; done
+for _ in $(seq 60); do
+  [ -f "$CHECK_OUT/probe.log" ] && {
 sed -e 's/\x1b\[[0-9;?<>=]*[A-Za-z]//g' -e 's/\x1b[]_P][^\x1b\a]*\(\x1b\\\|\a\)//g' -e 's/\r//g' "$CHECK_OUT/probe.log" | tr -cd '[:print:]\n' > "$CHECK_OUT/probe.txt"
 probe=$(grep -E "pictures|characters|no art" "$CHECK_OUT/probe.txt" | head -1)
+    [ -n "$probe" ] && break; }
+  sleep 0.5
+done
 cell=$(echo "$probe" | sed -n 's/.*cell \([0-9]*x[0-9]*\) px.*/\1/p'); cell=${cell:-10x20}
 CW=${cell%x*}; CH=${cell#*x}
 read -r ROWS COLS < "$CHECK_OUT/size.txt" 2>/dev/null || { ROWS=30; COLS=120; }
@@ -112,7 +117,7 @@ changed_step "key-arrows-after-question" "send Down Down Up"
 for f in F4 F5 F6; do quiet_step "key-$f" "send $f; sleep 1; send Escape"; done
 # mouse: click on the first cover, then the wheel
 shot "$CHECK_OUT/shots/mouse-find.png"
-tile=$(tc check --to "$(size)" --png "$CHECK_OUT/shots/mouse-find.png" $BLOCKS 2>/dev/null | sed -n 's/^tile 0 at \([0-9]*\),\([0-9]*\) \([0-9]*\)x\([0-9]*\).*/\1 \2 \3 \4/p')
+tile=$(tc check --to "$(size)" --png "$CHECK_OUT/shots/mouse-find.png" $BLOCKS 2>/dev/null | sed -n 's/^tile 2 at \([0-9]*\),\([0-9]*\) \([0-9]*\)x\([0-9]*\).*/\1 \2 \3 \4/p')
 if [ -n "$tile" ]; then
   read -r tx ty tw th <<< "$tile"
   px=$(( OX + (tx + tw / 2) * CW )); py=$(( OY + (ty + th / 2) * CH ))

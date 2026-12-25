@@ -38,7 +38,7 @@ send() {
       w:*) sleep "${k#w:}"; continue;;
       t:*) if [ "$DISPLAY_KIND" = x11 ]; then xdotool type --delay 60 "${k#t:}"; else wtype -s 300 -d 60 "${k#t:}"; fi;;
       ctrl+*) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key --clearmodifiers "$k"; else wtype -s 150 -M ctrl -k "${k#ctrl+}" -m ctrl; fi;;
-      colon) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key colon; else wtype -s 150 -M shift -k semicolon -m shift; fi;;
+      colon) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key colon; else wtype -s 200 ":"; fi;;
       slash) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key slash; else wtype -s 150 -k slash; fi;;
       *) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key --clearmodifiers "$k"; else wtype -s 150 -k "$k"; fi;;
     esac
@@ -47,11 +47,11 @@ send() {
 }
 click() {
   if [ "$DISPLAY_KIND" = x11 ]; then xdotool mousemove "$1" "$2" click 1
-  else swaymsg seat seat0 cursor set "$1" "$2" >/dev/null; swaymsg seat seat0 cursor press button1 >/dev/null; swaymsg seat seat0 cursor release button1 >/dev/null; fi
+  else wlrctl pointer move -5000 -5000; wlrctl pointer move "$1" "$2"; sleep 0.3; wlrctl pointer click left; fi
 }
 wheel() {
   if [ "$DISPLAY_KIND" = x11 ]; then xdotool mousemove "$1" "$2" click --repeat 3 --delay 80 5
-  else swaymsg seat seat0 cursor set "$1" "$2" >/dev/null; for _ in 1 2 3; do swaymsg seat seat0 cursor press button5 >/dev/null; swaymsg seat seat0 cursor release button5 >/dev/null; done; fi
+  else wlrctl pointer move -5000 -5000; wlrctl pointer move "$1" "$2"; sleep 0.3; for _ in 1 2 3; do wlrctl pointer scroll 10 0; sleep 0.2; done; fi
 }
 
 # resizing: X11 windows without a window manager can be resized directly; sway changes the size of its output
@@ -70,7 +70,7 @@ window_cells() { # "COLS ROWS" after a resize
 
 # What chiltuipa --probe must say (the best this terminal has; tmux hides all but kitty's pictures)
 expected_probe() {
-  if [ "$2" = tmux ]; then case $1 in kitty) echo "Kitty pictures";; *) echo "characters";; esac; return; fi
+  # through tmux: seen with tmux 3.6, which passes sixel on and gets kitty pictures by passthrough
   case $1 in kitty) echo "Kitty pictures";; foot|xterm) echo "Sixel pictures";; *) echo "characters";; esac
 }
 
