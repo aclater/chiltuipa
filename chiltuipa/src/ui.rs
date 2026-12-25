@@ -737,6 +737,8 @@ fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
     let mut spans = vec![Span::styled(":", look.accent), Span::raw(line.text.clone())];
     if !line.error.is_empty() {
         spans.push(Span::styled(format!("  {}", line.error), look.bad));
+    } else if !line.hint.is_empty() {
+        spans.push(Span::styled(format!("  {}", line.hint), look.dim));
     }
     frame.render_widget(Line::from(spans), area);
     frame.set_cursor_position((area.x + 1 + before.min(area.width.saturating_sub(2)), area.y));

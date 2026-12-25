@@ -6,6 +6,7 @@
 //! the window does not own is handed to the facade, which says what action
 //! it is; the action is then run by `App::run`.
 
+use super::short_command::{self, Short};
 use super::{App, CommandLine, Sheet};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
@@ -27,6 +28,7 @@ impl App {
     fn complete(&mut self) {
         let Some(line) = &mut self.command else { return };
         line.error.clear();
+        line.hint.clear();
         line.choice = None;
         let mut choices: Vec<String> = serde_json::from_str(&self.api.command_complete_json(&line.text)).unwrap_or_default();
         // The window's own words: Chilpa's :q closes a tab and :qa leaves.
@@ -123,9 +125,33 @@ impl App {
 
     fn submit(&mut self) {
         let Some(line) = &mut self.command else { return };
-        let typed = line.text.trim().trim_start_matches(':').trim().to_string();
+        let mut typed = line.text.trim().trim_start_matches(':').trim().to_string();
+        // A shortened word runs when only one command begins so, and the notice says which one ran (#315).
+        let mut ran = None;
+        match short_command::expand(&typed, &line.choices) {
+            Short::As => {}
+            Short::One(word) if short_command::cautious(&word) => {
+                // Completed in the line; the next Enter runs it.
+                line.text.clone_from(&word);
+                line.at = word.len();
+                self.complete();
+                return;
+            }
+            Short::One(word) => {
+                line.text.clone_from(&word);
+                line.at = word.len();
+                ran = Some(format!(":{word}"));
+                typed = word;
+            }
+            Short::Several(names) => {
+                line.hint = names.join(", ");
+                self.notice = names.join(", ");
+                return;
+            }
+        }
         match self.own_command(&typed) {
             Some(Ok(())) => {
+                if let Some(ran) = ran.filter(|_| self.notice.is_empty()) { self.notice = ran; }
                 self.command = None;
                 return;
             }
@@ -193,6 +219,7 @@ impl App {
         }
         self.notice.clear();
         self.run(&action, &args);
+        if let Some(ran) = ran.filter(|_| self.notice.is_empty()) { self.notice = ran; }
     }
 
     /// What this window answers to itself, before the line goes to Chilpa.
