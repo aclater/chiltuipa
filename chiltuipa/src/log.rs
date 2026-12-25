@@ -116,7 +116,7 @@ mod unix {
 
         #[test]
         fn a_file_of_another_owner_is_refused_and_a_pipe_too() {
-            let file = File::open("/proc/self/exe").unwrap();
+            let file = File::open(std::env::current_exe().unwrap()).unwrap();
             let owner = file.metadata().unwrap().uid();
             assert!(check(&file, owner).is_ok());
             assert!(check(&file, owner.wrapping_add(1)).unwrap_err().to_string().contains("somebody else"));
@@ -134,6 +134,7 @@ mod tests {
         Some(text.into())
     }
 
+    #[cfg(unix)]
     #[test]
     fn it_prefers_the_state_folder_then_home_then_the_runtime_folder() {
         assert_eq!(default_path(os("/s"), os("/h"), os("/r")), Some("/s/chiltuipa/chiltuipa.log".into()));

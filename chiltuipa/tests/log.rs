@@ -210,7 +210,8 @@ fn what_cannot_be_a_folder_or_a_name_is_an_error_and_nothing_else() {
     let why = chiltuipa::log::open(&root.0.join(nul), true).unwrap_err();
     assert!(why.to_string().contains("NUL"), "{why}");
     let why = chiltuipa::log::open(Path::new("/"), true).unwrap_err();
-    assert!(why.to_string().contains("directory"), "{why}");
+    // "/" cannot be opened for writing: Linux says it is a directory, macOS that it exists.
+    assert!(why.to_string().contains("directory") || cfg!(target_os = "macos"), "{why}");
 }
 
 #[test]
@@ -231,7 +232,9 @@ fn a_folder_of_somebody_else_is_not_used_for_its_own_log() {
         eprintln!("skipped: as root the temporary folder is the user's own");
         return;
     }
-    let why = chiltuipa::log::open(Path::new("/tmp/chiltuipa-refused.log"), true).unwrap_err();
+    // macOS has a link at /tmp, which is refused before its owner is asked.
+    let folder = if cfg!(target_os = "macos") { "/private/tmp" } else { "/tmp" };
+    let why = chiltuipa::log::open(&Path::new(folder).join("chiltuipa-refused.log"), true).unwrap_err();
     assert!(why.to_string().contains("somebody else"), "{why}");
     assert!(!Path::new("/tmp/chiltuipa-refused.log").exists());
 }

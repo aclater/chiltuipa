@@ -16,7 +16,8 @@ fn plugin(url: &str) {
     let folder = chilpa_api::Chilpa::plugins_dir().join(ID);
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("manifest.json"), format!(r#"{{"id":"{ID}","name":"Search fixture","version":"0.1.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{{"type":"register_source"}},{{"type":"register_panel"}}]}}"#)).unwrap();
-    let script = format!(r##"#!/usr/bin/bash
+    let shell = if cfg!(target_os = "macos") { "/bin/bash" } else { "/usr/bin/bash" };
+    let script = format!(r##"#!{shell}
 while IFS= read -r line; do
  id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
  method=$(printf '%s' "$line" | sed -E 's/.*"method":"([^"]*)".*/\1/')

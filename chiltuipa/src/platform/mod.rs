@@ -48,6 +48,21 @@ pub fn log_file() -> Option<PathBuf> {
     }
 }
 
+/// The path a folder really has, spelled as Chilpa's library spells it: Windows puts `\\?\` before a
+/// resolved path, and the same folder added in Chilpa would be a second one.
+pub fn real_path(path: &Path) -> io::Result<PathBuf> {
+    let real = path.canonicalize()?;
+    Ok(if cfg!(windows) { real.to_str().map_or_else(|| real.clone(), plain) } else { real })
+}
+
+fn plain(real: &str) -> PathBuf {
+    match real.strip_prefix(r"\\?\") {
+        Some(share) if share.starts_with(r"UNC\") => format!(r"\\{}", &share[4..]).into(),
+        Some(drive) if drive.as_bytes().get(1) == Some(&b':') => drive.into(),
+        _ => real.into(),
+    }
+}
+
 /// Folders only the user can read. On Windows they inherit that from the user's profile.
 pub fn private_dirs(path: &Path) -> io::Result<()> {
     let mut builder = std::fs::DirBuilder::new();
@@ -110,6 +125,14 @@ mod tests {
     fn the_names_of_both_lists_are_read() {
         assert_eq!(names("launchd\nchilpa-qt\n"), ["launchd", "chilpa-qt"]);
         assert_eq!(names("\"chilpa-qt.exe\",\"4242\",\"Console\",\"1\",\"80,000 K\"\r\n"), ["chilpa-qt"]);
+    }
+
+    #[test]
+    fn a_resolved_windows_path_is_spelled_as_the_user_does() {
+        assert_eq!(plain(r"\\?\C:\Music\A"), PathBuf::from(r"C:\Music\A"));
+        assert_eq!(plain(r"\\?\UNC\nas\music"), PathBuf::from(r"\\nas\music"));
+        assert_eq!(plain(r"\\?\Volume{1}\a"), PathBuf::from(r"\\?\Volume{1}\a"));
+        assert_eq!(plain("/music"), PathBuf::from("/music"));
     }
 
     #[test]

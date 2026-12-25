@@ -321,6 +321,15 @@ fn keys_within(wait: Duration) -> bool {
     let mut keys = libc::pollfd { fd: 0, events: libc::POLLIN, revents: 0 };
     // SAFETY: one pollfd, alive for the call. A signal ends the wait early.
     let ready = unsafe { libc::poll(&mut keys, 1, wait.as_millis() as i32) };
+    #[cfg(target_os = "macos")]
+    if ready > 0 {
+        // macOS says that a terminal that went away can be read, and there is nothing in it.
+        let mut waiting: libc::c_int = 0;
+        // SAFETY: the answer is one int, alive for the call.
+        if unsafe { libc::ioctl(0, libc::FIONREAD, &mut waiting) } < 0 || waiting == 0 {
+            return false;
+        }
+    }
     ready <= 0 || keys.revents & (libc::POLLHUP | libc::POLLERR | libc::POLLNVAL) == 0
 }
 

@@ -220,7 +220,12 @@ fn what_each_page_says_when_it_opens_and_closes_is_a_fixed_sentence() {
     keys(&mut app, "\u{1b}");
     assert_eq!(sentence(&mut app), FIRST_ROW, "closing them says the row one is on");
     command(&mut app, "outputs");
-    assert_eq!(sentence(&mut app), "Write to a file, /tmp/chilpa-capture.raw [exact], in use");
+    // Where the temporary folder has a longer name than on Linux, the path is cut.
+    let said = sentence(&mut app);
+    assert!(said.starts_with("Write to a file, ") && said.ends_with(", in use"), "{said}");
+    if cfg!(target_os = "linux") {
+        assert_eq!(said, "Write to a file, /tmp/chilpa-capture.raw [exact], in use");
+    }
     keys(&mut app, "\u{1b}");
     assert_eq!(sentence(&mut app), FIRST_ROW);
     command(&mut app, "lyrics");

@@ -26,7 +26,7 @@ class Chiltuipa < Formula
   def install
     ENV["CHILTUIPA_VERSION"] = version.to_s
     ENV["CHILTUIPA_COMMIT"] = "COMMIT"
-    ENV["LIBCLANG_PATH"] = Formula["llvm"].opt_lib if OS.linux?
+    ENV["LIBCLANG_PATH"] = formula_opt_lib("llvm") if OS.linux?
     system "cargo", "install", *std_cargo_args(path: "chiltuipa")
   end
 
@@ -34,7 +34,8 @@ class Chiltuipa < Formula
     assert_match version.to_s, shell_output("#{bin}/chiltuipa --version")
 
     # Five seconds of a tone, played to a file in a pseudo-terminal and compared sample for sample.
-    samples = (0...(44_100 * 5)).flat_map { |i| [(Math.sin(i * 0.0627) * 3000).to_i] * 2 }.pack("s<*")
+    tone = (0...(44_100 * 5)).flat_map { |i| [(Math.sin(i * 0.0627) * 3000).to_i] * 2 }
+    samples = tone.pack("s<*")
     header = ["RIFF", samples.bytesize + 36, "WAVE", "fmt ", 16, 1, 2, 44_100, 176_400, 4, 16, "data", samples.bytesize]
     (testpath/"music/Tone").mkpath
     (testpath/"music/Tone/Tone.wav").binwrite(header.pack("a4Va4a4VvvVVvva4V") + samples)

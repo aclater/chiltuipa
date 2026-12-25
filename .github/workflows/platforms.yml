@@ -43,6 +43,7 @@ jobs:
         run: cargo test --locked --no-fail-fast 2>&1 | tee logs/test.log
       - name: sound path
         if: "!cancelled()"
+        env: { CHILTUIPA_KEEP_SOUND: "${{ github.workspace }}/logs/dsd.raw" }
         run: cargo test --locked --test sound_path -- --ignored --test-threads=1 --nocapture 2>&1 | tee logs/sound.log
       - name: library safety
         if: "!cancelled()"
@@ -53,7 +54,7 @@ jobs:
         if: always()
         run: |
           { echo "### linux-arm64"; echo '```'
-            grep -hE -A6 '^(error|warning: unused|failures:|test result)|panicked at|FAILED' logs/*.log | head -300 || echo "no errors"
+            grep -hE -A6 '^(error|warning: unused|failures:|test result)|panicked at|^ +(FAIL|TIMEOUT|SIGABRT)|FAILED' logs/*.log | head -300 || echo "no errors"
             echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
@@ -209,9 +210,22 @@ jobs:
       - name: unit tests
         if: "!cancelled()"
         run: cargo test --locked --workspace --lib --bins --no-fail-fast 2>&1 | tee logs/unit.log
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        if: "!cancelled()"
+        with:
+          tool: cargo-nextest
+      # A test that hangs is ended after two minutes and named. macOS has a link in the way to its
+      # temporary folder, which is not what the tests are about.
       - name: all tests, with the start in a pseudo-terminal
         if: "!cancelled()"
-        run: cargo test --locked --no-fail-fast 2>&1 | tee logs/test.log
+        run: |
+          printf "[profile.default]\nslow-timeout = { period = '60s', terminate-after = 2 }\n" > "$RUNNER_TEMP/nextest.toml"
+          [ "$RUNNER_OS" != macOS ] || export TMPDIR=$(cd "$TMPDIR" && pwd -P)
+          cargo nextest run --locked --no-fail-fast --config-file "$RUNNER_TEMP/nextest.toml" 2>&1 | tee logs/test.log
+      - name: sound path
+        if: "!cancelled()"
+        env: { CHILTUIPA_KEEP_SOUND: "${{ github.workspace }}/logs/dsd.raw" }
+        run: cargo test --locked --test sound_path -- --ignored --test-threads=1 --nocapture 2>&1 | tee logs/sound.log
       - name: clippy
         if: "!cancelled()"
         run: cargo clippy --locked --all-targets -- -D warnings 2>&1 | tee logs/clippy.log
@@ -219,7 +233,7 @@ jobs:
         if: always()
         run: |
           { echo "### ${{ matrix.name }}"; echo '```'
-            grep -hE -A6 '^(error|warning: unused|failures:|test result)|panicked at|FAILED' logs/*.log | head -300 || echo "no errors"
+            grep -hE -A6 '^(error|warning: unused|failures:|test result)|panicked at|^ +(FAIL|TIMEOUT|SIGABRT)|FAILED' logs/*.log | head -300 || echo "no errors"
             echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()

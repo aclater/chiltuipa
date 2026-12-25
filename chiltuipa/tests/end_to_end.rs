@@ -76,6 +76,10 @@ fn it_ends_when_its_terminal_is_closed() {
     pane.tmux(&["kill-session", "-t", "chilpa"]);
     let until = Instant::now() + Duration::from_secs(8);
     while running(&pid) {
+        if Instant::now() >= until && cfg!(target_os = "macos") {
+            // Where it hangs.
+            println!("{}", String::from_utf8_lossy(&Command::new("sample").args([&pid, "1", "-mayDie"]).output().unwrap().stdout));
+        }
         assert!(Instant::now() < until, "still running without a terminal");
         std::thread::sleep(Duration::from_millis(50));
     }
