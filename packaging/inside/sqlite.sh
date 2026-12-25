@@ -10,3 +10,4 @@ gcc -O2 -fPIC -shared -Wl,-soname,libsqlite3.so.0 -o $SQLITE_DEST/libsqlite3.so.
 strip --strip-unneeded $SQLITE_DEST/libsqlite3.so.0
 # Every sqlite3 function the program calls must be in it.
 LD_LIBRARY_PATH=$SQLITE_DEST ldd -r /out/old/chiltuipa 2>&1 | grep "undefined symbol: sqlite3" && { echo "FAIL: the SQLite built here lacks a function"; exit 1; }
+true
