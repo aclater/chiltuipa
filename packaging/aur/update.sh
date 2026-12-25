@@ -8,6 +8,7 @@ repo=${REPO:-chiltuipa/chiltuipa}
 tag=${1:-$(gh api "repos/$repo/releases/latest" --jq .tag_name)}
 ver=${tag#v}
 case $ver in *-rc*|*~*) echo "a release candidate is not for the AUR" >&2; exit 1;; esac
+[[ $ver =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "the version '$ver' is not digits and dots; nothing was written" >&2; exit 1; }
 sum=$(gh api "repos/$repo/releases/tags/$tag" --jq ".assets[] | select(.name == \"chiltuipa-$ver-x86_64-linux.tar.gz\") | .digest" | sed 's/^sha256://')
 [[ $sum =~ ^[0-9a-f]{64}$ ]] || { echo "the release $tag has no archive with a checksum" >&2; exit 1; }
 sed -i -e "s/^pkgver=.*/pkgver=$ver/" -e "s/^pkgrel=.*/pkgrel=1/" -e "s/^sha256sums=.*/sha256sums=('$sum')/" "$here/PKGBUILD"
