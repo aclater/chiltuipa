@@ -1,0 +1,70 @@
+//! Where a search result comes from stands in a column of its own at the right, never cut off (#244).
+
+mod common;
+
+use common::{app, settle, turn};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::os::unix::fs::PermissionsExt;
+use std::time::{Duration, Instant};
+
+const ID: &str = "com.test.search";
+
+fn plugin(url: &str) {
+    let folder = chilpa_api::Chilpa::plugins_dir().join(ID);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("manifest.json"), format!(r#"{{"id":"{ID}","name":"Search fixture","version":"0.1.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{{"type":"register_source"}},{{"type":"register_panel"}}]}}"#)).unwrap();
+    let script = format!(r##"#!/usr/bin/bash
+while IFS= read -r line; do
+ id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
+ method=$(printf '%s' "$line" | sed -E 's/.*"method":"([^"]*)".*/\1/')
+ case "$method" in
+ initialize) result='{{"protocol":1,"capabilities":{{"search":true,"pages":true,"audio":true}},"name":"Search fixture"}}' ;;
+ search) result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Song","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}}],"albums":[{{"kind":"album","ref":"album:one","title":"Fixture Record","artist":"Fixture Band"}}],"playlists":[{{"kind":"playlist","ref":"playlist:one","title":"Fixture List"}}]}}' ;;
+ track.resolve) result='{{"url":"{url}","format":{{"codec":"flac"}}}}' ;;
+ *) result='{{}}' ;;
+ esac
+ printf '{{"jsonrpc":"2.0","id":%s,"result":%s}}\n' "$id" "$result"
+done
+"##);
+    std::fs::write(folder.join("plugin"), script).unwrap();
+    std::fs::set_permissions(folder.join("plugin"), std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+
+fn search(app: &mut chiltuipa::app::App, text: &str, width: u16) -> String {
+    app.api.load_plugins();
+    app.api.approve_plugin(ID);
+    if app.api.plugins().iter().any(|p| p.id == ID && p.state == "unavailable") {
+        assert!(std::env::var_os("CI").is_none(), "the plugin sandbox is not available in CI");
+        eprintln!("skipped: the plugin sandbox is not available here");
+        return String::new();
+    }
+    for c in format!("/{text}\n").chars() {
+        app.key(KeyEvent::new(if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) }, KeyModifiers::NONE));
+    }
+    let end = Instant::now() + Duration::from_secs(15);
+    loop {
+        let screen = settle(app, width, 30);
+        if screen.contains("Streamed Song") { return screen; }
+        assert!(Instant::now() < end, "no result\n{screen}");
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+#[test]
+fn every_row_of_a_search_names_its_source_at_the_right_also_in_a_narrow_window() {
+    let _turn = turn();
+    plugin("http://127.0.0.1:9/none");
+    for width in [80, 120] {
+        let mut app = app(false, false);
+        let screen = search(&mut app, "morning", width);
+        if screen.is_empty() { return; }
+        for title in ["Streamed Song", "Fixture Record", "Fixture List"] {
+            let line = screen.lines().find(|l| l.contains(title)).unwrap_or_else(|| panic!("{title} is missing\n{screen}"));
+            assert!(line.trim_end().ends_with("Search fixture"), "the source is not at the right of {title} at {width}: {line:?}");
+            assert_eq!(line.matches("Search fixture").count(), 1, "said twice: {line:?}");
+        }
+        let line = screen.lines().find(|l| l.contains("Morning Field")).unwrap_or_else(|| panic!("no library row\n{screen}"));
+        assert!(line.trim_end().ends_with("library"), "{line:?}");
+    }
+}

@@ -53,3 +53,5 @@ What chiltuipa 0.3.0 cannot do or has not been tried on. Each line links the ope
 - Packages are not signed yet; check them against `SHA256SUMS`.
 - Since Chilpa 0.1.6 a setting is in force at once and written to its file a moment later by a thread of Chilpa's own. A program killed within that moment (`kill -9`, power cut) can lose the last change; the test waits for the file.
 - The library of Chilpa 0.1.6 and newer is version 72. This chiltuipa needs exactly that: an older library is not opened (start the desktop Chilpa once, or `chiltuipa --upgrade-library`), a newer one is never written (update chiltuipa). After an upgrade an older desktop Chilpa refuses the library and says to update it; it does not write into it (read in the code of Chilpa 0.1.5, not tried with the real window).
+
+- Forward in the history: `Alt + Right` and `Ctrl + I`. A terminal without a keyboard protocol sends the same byte for `Ctrl + I` as for Tab, so there the key moves between the groups of a page; `Alt + Right` works everywhere ([#243](https://github.com/chiltuipa/chiltuipa/issues/243)).

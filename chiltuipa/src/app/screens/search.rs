@@ -22,13 +22,13 @@ impl App {
                 return None;
             }
             let kind = match r.entity.as_str() { "album" => "Album", "playlist" => "Playlist", _ => "" };
-            let detail = [kind, r.detail.as_str(), r.name.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
-            let (title, playable) = (r.title.clone(), !r.no_audio);
-            Some(Item::Source { title, detail, playable, row })
+            let detail = [kind, r.detail.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+            let (title, playable, source) = (r.title.clone(), !r.no_audio, r.name.clone());
+            Some(Item::Source { title, detail, source, playable, row })
         }).collect();
         let natives: Vec<&str> = native.iter().filter_map(|i| match i { Item::Source { row: chilpa_api::FoundRow::Remote(r), .. } => Some(r.source.as_str()), _ => None }).collect();
         let mut hits: Vec<Item> = self.api.found().iter().enumerate().filter(|(_, hit)| hit.source != "local" && !natives.contains(&hit.source.as_str()))
-            .map(|(at, hit)| Item::Hit { at, title: hit.title.clone(), detail: format!("{} · {}", hit.artist, hit.source_name), playable: hit.playable })
+            .map(|(at, hit)| Item::Hit { at, title: hit.title.clone(), detail: hit.artist.clone(), source: hit.source_name.clone(), playable: hit.playable })
             .collect();
         hits.extend(native);
         if let Some(Page { rows: Rows::Mixed(items), .. }) = self.pages.get_mut(&self.tabs.visit()) {
