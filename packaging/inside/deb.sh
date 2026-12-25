@@ -35,7 +35,7 @@ EOT
 cd /tmp/shl
 # Written by hand, not by dpkg-shlibdeps: the program is built on another system, and the names differ between
 # releases (the t64 libraries of Debian 13 and Ubuntu 24.04, the plain names before). Each is an alternative.
-deps="libc6 (>= 2.34), libasound2t64 | libasound2, libdbus-1-3, libpipewire-0.3-0t64 | libpipewire-0.3-0 (>= 0.3.50), libpulse0, libsqlite3-0, libssl3t64 | libssl3, libgcc-s1"
+deps="libc6 (>= 2.34), libasound2t64 | libasound2, libdbus-1-3, libpipewire-0.3-0t64 | libpipewire-0.3-0 (>= 0.3.50), libpulse0, libsqlite3-0 (>= 3.38), libssl3t64 | libssl3, libgcc-s1"
 echo "Depends: $deps"
 size=$(du -sk --exclude=DEBIAN $root | cut -f1)
 cat > $root/DEBIAN/control <<EOT

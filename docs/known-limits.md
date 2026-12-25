@@ -48,7 +48,7 @@ What chiltuipa 0.3.0 cannot do or has not been tried on. Each line links the ope
 
 ## Systems
 
-- Linux on x86_64 only: Fedora 44 and 45, Debian 13, Ubuntu 24.04, Flatpak and the plain archive. Other distributions, ARM and macOS are not supported yet ([#29](https://github.com/chiltuipa/chiltuipa/issues/29)).
+- Linux on x86_64 only: Fedora 44 and 45, Debian 12 and 13, Ubuntu 24.04, the Flatpak and the plain archive (glibc 2.34, PipeWire 0.3.50 and SQLite 3.38 or newer; not the deb or the archive on Ubuntu 22.04, Mint 21 and RHEL 9). Other distributions, ARM and macOS are not supported yet ([#29](https://github.com/chiltuipa/chiltuipa/issues/29)).
 - The zip library (version 8.6.0, also in Chilpa 0.1.6) that Chilpa unpacks plugin packages, program updates and the package of the beets runtime with has published security advisories; it waits for a newer Chilpa, and chiltuipa itself does not call it. If automatic plugin updates are on in Chilpa's settings, they also run in chiltuipa once the plugins page has been opened.
 - Packages are not signed yet; check them against `SHA256SUMS`.
 - Since Chilpa 0.1.6 a setting is in force at once and written to its file a moment later by a thread of Chilpa's own. A program killed within that moment (`kill -9`, power cut) can lose the last change; the test waits for the file.

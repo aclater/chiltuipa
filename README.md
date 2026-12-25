@@ -36,9 +36,9 @@ On other systems, download the file of your system from the [latest release](htt
 | System | Command |
 | --- | --- |
 | Fedora 45 only (without COPR; on Fedora 44 use the COPR line above) | `sudo dnf install ./chiltuipa-0.3.0-1.x86_64.rpm` |
-| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.3.0-1_amd64.deb` |
+| Debian 12 and 13, Ubuntu 24.04 (not Ubuntu 22.04 or Mint 21: their PipeWire 0.3.48 and SQLite 3.37 are too old, see below) | `sudo apt install ./chiltuipa_0.3.0-1_amd64.deb` |
 | Flatpak (any distribution) | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.3.0.x86_64.flatpak` |
-| Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.3.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
+| Any Linux with glibc 2.34 or newer and PipeWire 0.3.50 and SQLite 3.38 or newer | unpack `chiltuipa-0.3.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
 
 If you have an earlier version, the update replaces it: `sudo dnf update` or the same `install` command. **Read "[Update](docs/guide.md#update)" in the guide first if you also use the desktop Chilpa:** 0.3.0 works on Chilpa 0.1.6's library (version 72), which raises your library once, with a copy kept; update Chilpa and chiltuipa together.
 
@@ -48,7 +48,7 @@ The Flatpak is started with `flatpak run io.github.chiltuipa.Chiltuipa`. It has 
 
 ### The plain archive
 
-`chiltuipa-0.3.0-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
+`chiltuipa-0.3.0-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on AlmaLinux 9 (the same file as in the deb), so it needs glibc 2.34 or newer (RHEL, AlmaLinux and Rocky 9 and 10, Debian 12 and 13, Ubuntu 24.04, openSUSE Leap 15.6 and Tumbleweed, Arch), PipeWire 0.3.50 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. The packages that hold them: Fedora 45 `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`; Fedora 44, RHEL, AlmaLinux and Rocky `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl-libs`; Debian 12 and Ubuntu 22.04 `sudo apt install libasound2 libdbus-1-3 libpipewire-0.3-0 libpulse0 libsqlite3-0 libssl3`; Debian 13 and Ubuntu 24.04 the same with `libasound2t64`, `libpipewire-0.3-0t64` and `libssl3t64`; openSUSE `sudo zypper install libasound2 libdbus-1-3 libpipewire-0_3-0 libpulse0 libsqlite3-0 libopenssl3`; Arch `sudo pacman -S alsa-lib dbus libpipewire libpulse sqlite openssl`. **Ubuntu 22.04 and Linux Mint 21 have PipeWire 0.3.48**, which lacks `pw_stream_get_time_n`: the archive stops with `undefined symbol`, and the deb refuses to install. Use the Flatpak or the AppImage there. RHEL, AlmaLinux and Rocky 9 have SQLite 3.34: the program starts but shows an empty library, so use the AppImage there. Which systems it was tried on is in [releasing](docs/releasing.md#the-oldest-system).
 
 Flatpak permissions, each with its reason:
 
@@ -193,7 +193,7 @@ To build all three packages from a clean clone of this repository, with podman a
 
     packaging/build.sh
 
-The deb is built on Ubuntu 24.04 so that its glibc is the oldest it has to run on. The Flatpak build fetches the Rust crates at build time, as `Cargo.lock` names them. `packaging/proof/prove.sh` is the install, run and remove check used for the release.
+The deb and the archive are built on AlmaLinux 9 so that their glibc (2.34) is the oldest of the systems they have to run on. The Flatpak build fetches the Rust crates at build time, as `Cargo.lock` names them. `packaging/proof/prove.sh` is the install, run and remove check used for the release.
 
 ## Licences
 

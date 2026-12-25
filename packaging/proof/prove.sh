@@ -27,7 +27,7 @@ pick() { for p in "$@"; do apt-cache show "$p" >/dev/null 2>&1 && { echo "$p"; r
 case $fam in
   apt) apt-get update -qq >/dev/null 2>&1; export DEBIAN_FRONTEND=noninteractive; apt-get -y -qq install tmux diffutils ca-certificates >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
   dnf) extra=; [ "$kind" = flatpak ] && extra=flatpak; dnf -y -q install tmux diffutils $extra >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
-  zypper) zypper -q --non-interactive install tmux diffutils >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
+  zypper) zypper -q --non-interactive install tmux diffutils tar gzip >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
   pacman) pacman -Sy --noconfirm --needed tmux diffutils >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
 esac
 # The sound and D-Bus libraries a tar or an AppImage finds on the system (the packages bring them by themselves).
@@ -39,7 +39,7 @@ libs() { # with-ssl-and-sqlite or audio-only
          # Fedora 45 keeps OpenSSL 3 in openssl3-libs (its own is 4); everywhere else openssl-libs is OpenSSL 3.
          [ "$a" = all ] && { dnf -y -q install openssl3-libs >/dev/null 2>&1 || dnf -y -q install openssl-libs >/dev/null 2>&1; } ;;
     zypper) set -- libasound2 libpipewire-0_3-0 libpulse0 libdbus-1-3 $([ "$1" = all ] && echo libsqlite3-0 libopenssl3); zypper -q --non-interactive install "$@" >/dev/null 2>&1 ;;
-    pacman) set -- alsa-lib libpipewire libpulse dbus $([ "$1" = all ] && echo sqlite openssl); pacman -S --noconfirm --needed "$@" >/dev/null 2>&1 ;;
+    pacman) set -- alsa-lib libpipewire libpulse dbus $([ "$1" = all ] && echo sqlite openssl); pacman -Sy --noconfirm --needed "$@" >/dev/null 2>&1 ;;
   esac
 }
 rm -rf "$root"; mkdir -p "$root"
@@ -56,7 +56,8 @@ case $kind in
           echo "-- libraries missing before:"; ldd $run | grep "not found"
           libs all; echo "-- libraries missing after installing them:"; ldd $run | grep "not found" || ok "all libraries found" ;;
   appimage) cp "/pkg/$APPIMAGE_FILE" /opt/; chmod +x "/opt/$APPIMAGE_FILE"; run=/opt/$APPIMAGE_FILE; ls -l $run
-          libs audio; export APPIMAGE_EXTRACT_AND_RUN=1; [ -n "${AI_FUSE:-}" ] && unset APPIMAGE_EXTRACT_AND_RUN
+          libs audio; export APPIMAGE_EXTRACT_AND_RUN=1
+          if [ -n "${AI_FUSE:-}" ]; then unset APPIMAGE_EXTRACT_AND_RUN; case $fam in apt) apt-get -y -qq install fuse3 >/dev/null 2>&1;; dnf) dnf -y -q install fuse3 >/dev/null 2>&1;; zypper) zypper -q --non-interactive install fuse3 >/dev/null 2>&1;; pacman) pacman -S --noconfirm --needed fuse3 >/dev/null 2>&1;; esac; ls -l /dev/fuse; fi
           ok "AppImage in place (${AI_FUSE:+FUSE}${AI_FUSE:-extract-and-run})" ;;
   flatpak) flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
        flatpak install --user -y --noninteractive --bundle /pkg/$FLATPAK_FILE 2>&1 | tail -15
@@ -124,7 +125,7 @@ fi
 T="tmux -S $root/tmux -f /dev/null"
 $T new-session -d -s chilpa -x 80 -y 24 "$cmd"
 waitfor() { i=0; while ! $T capture-pane -p -t chilpa | grep -q -- "$1" && [ $i -lt 400 ]; do sleep 0.2; i=$((i+1)); done
-  $T capture-pane -p -t chilpa | grep -q -- "$1" && ok "screen shows: $1" || { bad "never saw: $1"; $T capture-pane -p -t chilpa; }; }
+  $T capture-pane -p -t chilpa | grep -q -- "$1" && ok "screen shows: $1" || { bad "never saw: $1"; $T capture-pane -p -t chilpa; echo "-- log:"; tail -n 15 $root/log 2>&1; }; }
 waitfor "Morning Field"
 $T send-keys -t chilpa Enter; waitfor "1  Dew"
 $T send-keys -t chilpa Enter; waitfor "Dew"; waitfor "0:03"
@@ -154,7 +155,7 @@ case $kind in
 esac
 snapshot /tmp/after.txt
 say "leftovers (files only in the after list, outside package manager and cache folders)"
-left=$(comm -13 /tmp/before.txt /tmp/after.txt | grep -Ev '(/__pycache__/|\.pyc$)|^/(var/(cache|log|lib/(dnf|rpm|apt|dpkg|flatpak|systemd))|root/\.(cache|local/share/flatpak)|run|etc/ld\.so\.cache|etc/[a-z]+-$|etc/rc[0-9S]\.d/|var/lib/dbus/machine-id|usr/lib/sysimage|etc/systemd/)')
+left=$(comm -13 /tmp/before.txt /tmp/after.txt | grep -Ev '(/__pycache__/|\.pyc$|gschemas\.compiled$|icon-theme\.cache$|/ld\.so\.cache$)|^/(var/(cache|log|lib/(dnf|rpm|apt|dpkg|flatpak|systemd))|root/\.(cache|local/share/flatpak)|run|etc/ld\.so\.cache|etc/[a-z]+-$|etc/rc[0-9S]\.d/|var/lib/dbus/machine-id|usr/lib/sysimage|etc/systemd/)')
 leftfiles=$(printf "%s\n" "$left" | while IFS= read -r p; do [ -d "$p" ] || echo "$p"; done)
 leftdirs=$(printf "%s\n" "$left" | while IFS= read -r p; do [ -d "$p" ] && echo "$p"; done)
 # Files that another installed package owns are that package's, not ours.
