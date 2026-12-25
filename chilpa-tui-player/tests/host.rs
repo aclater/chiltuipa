@@ -695,3 +695,27 @@ fn a_player_whose_login_is_over_saves_and_ends_and_one_without_the_flag_does_not
     assert_eq!(end.reason, EndReason::LoginEnded);
     assert_eq!(engine.with(|f| f.saved), 1);
 }
+
+#[test]
+fn found_takes_up_to_a_hundred_rows_and_refuses_the_rest_with_nothing_changed() {
+    let rig = Rig::start(FakeEngine::new(2, Mode::Paused), |_| {});
+    let mut w = rig.window();
+    let row = |id: &str| FoundCard { source: "plugin".into(), id: id.into(), title: "t".into(), ..Default::default() };
+    let rows = |n: usize| (0..n).map(|i| row(&i.to_string())).collect::<Vec<_>>();
+    // A fake engine does no services: a good command reaches it and is answered "unsupported", not "bad".
+    assert_ne!(w.call(Cmd::Found { act: "play".into(), rows: rows(100) }), bad());
+    assert_eq!(w.call(Cmd::Found { act: "play".into(), rows: rows(101) }), bad());
+    assert_eq!(w.call(Cmd::Found { act: "play".into(), rows: vec![] }), bad());
+    for act in ["favorite", "blacklist:block", "pick", ""] {
+        assert_eq!(w.call(Cmd::Found { act: act.into(), rows: rows(1) }), bad(), "{act}");
+    }
+    let mut odd = row("a");
+    odd.entity = "radio".into();
+    assert_eq!(w.call(Cmd::Found { act: "play".into(), rows: vec![odd] }), bad());
+    let mut escape = row("a\u{1b}[31m");
+    assert_eq!(w.call(Cmd::Found { act: "queue".into(), rows: vec![escape.clone()] }), bad());
+    escape.id = "a".into();
+    escape.source = String::new();
+    assert_eq!(w.call(Cmd::Found { act: "queue".into(), rows: vec![escape] }), bad());
+    assert_eq!(rig.engine.with(|f| f.queue.len()), 2);
+}

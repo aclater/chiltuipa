@@ -243,7 +243,7 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, look: &Look, body: Rect, ti
         let width = room_of(tile, body, p.x);
         // The title in as many lines as there are for it, the artist right under it; the reason is in the line at the bottom.
         let (first, rest) = if tile.text > 2 { split_title(&title, width) } else { (title.clone(), String::new()) };
-        let (bold, dim) = if chosen { (look.chosen.add_modifier(Modifier::BOLD | Modifier::REVERSED), look.chosen) } else { (ratatui::style::Style::new().add_modifier(Modifier::BOLD), look.dim) };
+        let (bold, dim) = if chosen { (look.chosen.add_modifier(Modifier::BOLD), look.chosen) } else { (ratatui::style::Style::new().add_modifier(Modifier::BOLD), look.dim) };
         let texts = [(first, bold), (rest, bold), (under, dim)];
         let left = p.lines.saturating_sub(tile.cover_rows).min(tile.text);
         let texts: Vec<_> = texts.into_iter().filter(|(text, _)| !text.is_empty()).map(|(text, style)| (fit(&text, width).trim_end().to_string(), style)).collect();

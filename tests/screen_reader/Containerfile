@@ -5,3 +5,6 @@ RUN dnf -y install --setopt=install_weak_deps=False orca speech-dispatcher at-sp
  dejavu-sans-mono-fonts ImageMagick ncurses bubblewrap && dnf clean all
 RUN dnf -y install --setopt=install_weak_deps=False gobject-introspection alsa-lib && dnf clean all
 RUN dnf -y install --setopt=install_weak_deps=False openssl-libs pipewire-libs util-linux-script && dnf clean all
+# B4 (the output goes away) needs a sound server with a sink that can be removed: PipeWire with a null sink, started by
+# session.sh when BENCH_PIPEWIRE is set (only then; the outputs page scenario needs a container without any sound device).
+RUN dnf -y install --setopt=install_weak_deps=False pipewire pipewire-pulseaudio pipewire-utils pipewire-alsa wireplumber pulseaudio-utils && dnf clean all

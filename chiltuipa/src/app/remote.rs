@@ -159,20 +159,26 @@ impl App {
         r.player.model().current.map(|id| id.0)
     }
 
+    /// The rows of the page that the paths of one action stand for: those the cursor and `play_start` point at, and the
+    /// rows a mixed page lists.
+    pub(super) fn page_rows(&mut self, paths: usize, play_start: Option<usize>) -> Vec<TrackRow> {
+        let cursor = self.page().cursor;
+        let wanted: Vec<i64> = match &self.page().rows {
+            super::Rows::Tracks(ids) => ids[lookup_window(ids.len(), cursor, paths, play_start)].to_vec(),
+            _ => Vec::new(),
+        };
+        let mut rows: Vec<TrackRow> = self.api.track_rows(&wanted).into_iter().flatten().collect();
+        if let super::Rows::Mixed(items) = &self.page().rows {
+            rows.extend(items.iter().filter_map(|i| if let Item::Track { row, .. } = i { Some(row.clone()) } else { None }));
+        }
+        rows
+    }
+
     /// How the player is told of tracks: a library track by its number, anything else by `path:`.
     pub(super) fn refs(&mut self, paths: &[String], play_start: Option<usize>) -> Vec<String> {
         let mut known: HashMap<String, i64> = HashMap::new();
-        let cursor = self.page().cursor;
-        let wanted: Vec<i64> = match &self.page().rows {
-            super::Rows::Tracks(ids) => ids[lookup_window(ids.len(), cursor, paths.len(), play_start)].to_vec(),
-            _ => Vec::new(),
-        };
-        let rows: Vec<TrackRow> = self.api.track_rows(&wanted).into_iter().flatten().collect();
-        let page: Vec<TrackRow> = match &self.page().rows {
-            super::Rows::Mixed(items) => items.iter().filter_map(|i| if let Item::Track { row, .. } = i { Some(row.clone()) } else { None }).collect(),
-            _ => Vec::new(),
-        };
-        for row in rows.iter().chain(page.iter()).filter(|r| r.id > 0) {
+        let rows = self.page_rows(paths.len(), play_start);
+        for row in rows.iter().filter(|r| r.id > 0) {
             known.insert(row.path.clone(), row.id);
         }
         paths.iter().map(|p| known.get(p).map_or_else(|| format!("path:{p}"), |id| id.to_string())).collect()
@@ -180,6 +186,10 @@ impl App {
 
     pub(super) fn remote_play(&mut self, paths: &[String], start: usize) {
         if start >= paths.len() {
+            return;
+        }
+        if let Some(cards) = self.service_cards(paths, Some(start)) {
+            self.send_found("play", cards[start..].to_vec());
             return;
         }
         let refs = self.refs(paths, Some(start));
@@ -200,6 +210,10 @@ impl App {
     }
 
     pub(super) fn remote_add(&mut self, paths: &[String], at: At) {
+        if let Some(cards) = self.service_cards(paths, None) {
+            self.send_found(if matches!(at, At::Next) { "next" } else { "queue" }, cards);
+            return;
+        }
         let refs = self.refs(paths, None);
         match plan_add(&refs, at) {
             Some((cmds, _)) if cmds.is_empty() => {}
@@ -536,6 +550,79 @@ fn resume_after(resume: bool, cmds: &[Cmd]) -> bool {
         Cmd::Toggle => !on,
         _ => on,
     })
+}
+
+/// What the window knows of a hit of a service, as the player takes it (`Cmd::Found`).
+pub fn card_of_hit(hit: &chilpa_api::Hit) -> chilpa_remote::FoundCard {
+    chilpa_remote::FoundCard {
+        source: hit.source.clone(), id: hit.id.clone(), title: hit.title.clone(), detail: hit.artist.clone(),
+        duration_ms: hit.duration_ms, entity: "track".into(), ..Default::default()
+    }
+}
+
+/// The same for a row of the results that a service found.
+pub fn card_of_row(row: &chilpa_api::FoundRow) -> Option<chilpa_remote::FoundCard> {
+    let chilpa_api::FoundRow::Remote(r) = row else { return None };
+    // The hit's own JSON helps the player (cover, album); one that would not fit a frame is left out.
+    let item = r.item.as_ref().map(|v| v.to_string()).filter(|s| s.len() <= chilpa_remote::MAX_STRING / 2).unwrap_or_default();
+    Some(chilpa_remote::FoundCard {
+        source: r.source.clone(), id: r.id.clone(), title: r.title.clone(), detail: r.detail.clone(), art: r.art.clone(),
+        duration_ms: r.duration_ms, collection: r.collection, entity: r.entity.clone(), item,
+    })
+}
+
+/// The service and the id of a queue entry of a plugin (`remote:plugin/<plugin>/<id>`, each part percent-encoded).
+pub fn service_of_entry(entry: &str) -> Option<(String, String)> {
+    let rest = entry.strip_prefix("remote:plugin/")?;
+    let (plugin, id) = rest.split_once('/')?;
+    let (plugin, id) = (unescape(plugin)?, unescape(id)?);
+    (!plugin.is_empty() && !id.is_empty()).then_some((plugin, id))
+}
+
+fn unescape(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let (mut out, mut i) = (Vec::with_capacity(bytes.len()), 0);
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            out.push(u8::from_str_radix(text.get(i + 1..i + 3)?, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+impl App {
+    /// Sends songs, records or stations of services to the player: the first part as `act`, the rest after it.
+    /// For `next` the parts go last to first, as the player puts each right after the song that plays.
+    pub(super) fn send_found(&mut self, act: &str, cards: Vec<chilpa_remote::FoundCard>) {
+        if cards.is_empty() {
+            return;
+        }
+        let parts: Vec<Vec<chilpa_remote::FoundCard>> = cards.chunks(chilpa_remote::MAX_FOUND).map(<[_]>::to_vec).collect();
+        let cmds: Vec<Cmd> = match act {
+            "play" => parts.into_iter().enumerate().map(|(i, rows)| Cmd::Found { act: if i == 0 { "play" } else { "queue" }.into(), rows }).collect(),
+            "next" => parts.into_iter().rev().map(|rows| Cmd::Found { act: "next".into(), rows }).collect(),
+            _ => parts.into_iter().map(|rows| Cmd::Found { act: "queue".into(), rows }).collect(),
+        };
+        self.tell(cmds);
+    }
+
+    /// Cards for these queue entries when every one of them is a song of a service the page lists, `None` otherwise.
+    pub(super) fn service_cards(&mut self, paths: &[String], play_start: Option<usize>) -> Option<Vec<chilpa_remote::FoundCard>> {
+        if paths.is_empty() || !paths.iter().all(|p| service_of_entry(p).is_some()) {
+            return None;
+        }
+        let rows = self.page_rows(paths.len(), play_start);
+        let by_path: HashMap<&str, &TrackRow> = rows.iter().map(|r| (r.path.as_str(), r)).collect();
+        paths.iter().map(|p| {
+            let (source, id) = service_of_entry(p)?;
+            let row = by_path.get(p.as_str())?;
+            Some(chilpa_remote::FoundCard { source, id, title: row.title.clone(), detail: row.artist.clone(), art: String::new(), duration_ms: row.duration_ms, collection: false, entity: "track".into(), item: String::new() })
+        }).collect()
+    }
 }
 
 #[cfg(test)]

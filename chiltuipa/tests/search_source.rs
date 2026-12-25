@@ -130,7 +130,7 @@ fn wide_and_emoji_source_names_stand_in_one_column() {
             app.tick();
             screen.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
             let text = common::text(screen.backend());
-            if ["Search fixture", "日", "Radio"].iter().all(|w| text.replace(' ', "").contains(&w.replace(' ', ""))) && text.matches("Streamed Song").count() >= 3 { break; }
+            if ["Search fixture", "日", "Radio"].iter().all(|w| text.replace(' ', "").contains(&w.replace(' ', ""))) && text.matches("Fixture Record").count() >= 3 { break; }
             assert!(Instant::now() < end, "no result at {width}\n{text}");
             std::thread::sleep(Duration::from_millis(30));
         }
@@ -139,7 +139,7 @@ fn wide_and_emoji_source_names_stand_in_one_column() {
         for y in 0..buffer.area.height {
             let cells = row_cells(&buffer, y);
             let line: String = cells.concat();
-            if !line.contains("Streamed Song") { continue; }
+            if !["Streamed Song", "Fixture Record", "Fixture List"].iter().any(|w| line.contains(w)) { continue; }
             // The word is the tail of the row: the first cell from which what is left, without blanks, is a name.
             let at = ["Search fixture", "日本語ソース", "🎵 Radio"].iter().find_map(|name| {
                 let want: String = name.split_whitespace().collect();
