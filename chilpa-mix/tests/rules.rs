@@ -582,3 +582,16 @@ fn what_the_listener_puts_together_belongs_together() {
     let at = |id: i64| ids(&m).iter().position(|&x| x == id).unwrap();
     assert!((100..140).all(|id| !ids(&m).contains(&id) || at(3) < at(id)), "the one that is played most comes first");
 }
+
+#[test]
+fn spellings_that_differ_by_an_apostrophe_or_a_dot_are_one_artist_for_the_limit() {
+    let mut lib = vec![t(1, "Seed Band", "s", "seed", "Garage Rock")];
+    let spellings = ["Jane's Addiction", "Jane\u{2019}s Addiction", "Jane\u{2019}s Addiction.", "JANES ADDICTION"];
+    for (n, name) in spellings.iter().cycle().take(12).enumerate() {
+        lib.push(t(10 + n as i64, name, &format!("a{n}"), &format!("song {n}"), "Garage Rock"));
+    }
+    lib.push(t(100, "Other Band", "o", "other", "Garage Rock"));
+    let m = mix(1, &lib, &Context::default(), &Options { max_per_artist: 3, loosen: false, ..Options::default() }).unwrap();
+    let janes = m.picks.iter().filter(|p| (10..22).contains(&p.id)).count();
+    assert_eq!(janes, 3, "{:?}", ids(&m));
+}

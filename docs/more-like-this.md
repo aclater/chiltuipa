@@ -43,7 +43,9 @@ Chilpa asks who sounds alike for its artist pages: first the music server that h
 3. "Again": the caller passes another variation number. It moves every song by up to 150 points, so other songs that fit as well come in. The same number gives the same list.
 4. Left out: spoken and silent tracks, those under 40 seconds, and intros, applause and announcements by their title; songs of nobody; songs played in the last 6 hours (changeable, 0 keeps all); songs the caller names to skip; the same song again, whatever the album or edition ("Song", "Song (2009 Remaster)", "Song - Live"); Christmas music, known by genre or title, unless the seed is Christmas music, and then nothing else; and more than 2 songs of one artist or more than 1 of one album, the seed's own counted. Both limits can be changed or switched off.
 5. When too few songs fit, one more song of each artist and album is allowed (can be switched off): 3 of an artist, 2 of an album.
-6. The list ends at the length asked for (25 by default, 1000 at most) or when nothing more fits. It is never filled up: a short list says that there is little like it in this library.
+6. The list ends at the length asked for (25 by default, 1000 at most) or when nothing more fits. It is never filled up: a short list says that there is little like it in this library. Looser kinship was tried as a way to fill up (the bar of fit halved, then a quarter): with half the bar, "Joy Division" gained 6 songs that do not fit and the song tagged only "Rock Music" gained none, so nothing is filled up from the disk; such a list stays short and says so, and `:swarm similar on` is the way out.
+
+"Same genre (G)" says that G is a tag the seed or its artist carries; the song of the list has G on its own tags. When the seed carries G only through its artist's other songs (a seed tagged "Fusion" whose artist plays Jazz), the genre named is still the artist's, not the seed song's own.
 
 ## What was measured
 

@@ -33,6 +33,8 @@ fn table(name: &str, context: &Context) -> Figures {
 fn by_what_is_on_the_disk() {
     let f = table("From the disk alone", &Context::default());
     // The program of 25 December 2026 had 481 of 625 that fit, 38 that surely do not, 384 untrue reasons.
+    // Not only no misfits: lists must not shrink to pass. 556 of 625 places are filled today; 85 % is the least.
+    assert!(f.places * 100 >= 625 * 85, "only {} of 625 places are filled", f.places);
     assert!(f.untrue == 0 && f.misfit * 200 <= f.places && f.fit * 100 >= f.places * 88);
 }
 
