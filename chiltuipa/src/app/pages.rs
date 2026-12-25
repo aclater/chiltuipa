@@ -174,7 +174,7 @@ impl App {
         let at = self.tabs.current();
         let fills = keep && matches!(at.screen, Screen::Albums | Screen::Library | Screen::Artists | Screen::Tracks | Screen::Artist | Screen::OpenMedia | Screen::PlaylistManager | Screen::Playlist) || (at.screen == Screen::Album && !(at.id < 0 && at.key.is_empty()));
         let page = self.pages.entry(active).or_default();
-        page.keep_row = if fills { page.keep_row + 1 } else { 0 };
+        page.keep_row = if fills { page.keep_row.saturating_add(1) } else { 0 };
         self.read_page_as(active, self.tabs.current(), keep);
     }
 
