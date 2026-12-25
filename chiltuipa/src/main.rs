@@ -14,10 +14,10 @@ use std::time::{Duration, Instant};
 
 const HELP: &str = "Chilpa in a terminal.
 
-  FILE-OR-FOLDER...  play files or folders without adding them (or one https music link)
 With a screen reader: chiltuipa turns its screen reader mode on by itself when the desktop reports one.
 Over ssh or on a text console start it with --screen-reader on (or set CHILTUIPA_SCREEN_READER=on).
 
+  FILE-OR-FOLDER...  play files or folders without adding them (or one https music link)
   --add FOLDER    add a folder to the library and read it
   --output ID     play to this output from now on
   --outputs       list the outputs and leave

@@ -44,7 +44,8 @@ fn on_top(app: &App) -> &'static str {
         (Some(_), _) => "a sheet",
         (None, [true, _, _, _]) => "Settings",
         (None, [_, true, _, _]) => "Outputs",
-        (None, [_, _, true, _]) => "Plugins",        (None, [_, _, _, true]) => "Music servers",
+        (None, [_, _, true, _]) => "Plugins",
+        (None, [_, _, _, true]) => "Music servers",
         _ => "",
     }
 }

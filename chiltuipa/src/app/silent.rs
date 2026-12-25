@@ -52,10 +52,10 @@ pub(super) fn unfold(items: &mut Vec<Item>, at: usize) {
     items.splice(at..at, rows.into_iter().map(|row| Item::Track { row, key: String::new() }));
 }
 
-/// The paths a record's page queues, and where the track at `cursor` is among
+/// The songs a record's page queues, and where the track at `cursor` is among
 /// them. The fold plays like the tracks it holds. With `skip` the tracks of a
 /// run of filler are left out, except the one the listener chose.
-pub(super) fn queue(items: &[Item], cursor: usize, skip: bool) -> (Vec<String>, Option<usize>) {
+pub(super) fn queue(items: &[Item], cursor: usize, skip: bool) -> (Vec<TrackRow>, Option<usize>) {
     let mut flat: Vec<Option<(usize, &TrackRow)>> = Vec::new();
     for (at, item) in items.iter().enumerate() {
         match item {
@@ -66,7 +66,7 @@ pub(super) fn queue(items: &[Item], cursor: usize, skip: bool) -> (Vec<String>, 
     }
     let lengths: Vec<(&str, u64)> = flat.iter().map(|entry| entry.map_or(("", u64::MAX), |(_, row)| (row.title.as_str(), row.duration_ms))).collect();
     let left_out: HashSet<usize> = if skip { crate::silent::runs(&lengths).into_iter().flatten().collect() } else { HashSet::new() };
-    let mut paths = Vec::new();
+    let mut songs: Vec<TrackRow> = Vec::new();
     let mut start = None;
     for (index, entry) in flat.iter().enumerate() {
         let Some((at, row)) = entry else { continue };
@@ -74,16 +74,17 @@ pub(super) fn queue(items: &[Item], cursor: usize, skip: bool) -> (Vec<String>, 
             continue;
         }
         if *at == cursor && start.is_none() {
-            start = Some(paths.len());
+            start = Some(songs.len());
         }
-        paths.push(row.path.clone());
+        songs.push((*row).clone());
     }
-    (paths, start)
+    (songs, start)
 }
 
-/// Whether a start on this screen leaves filler runs out: only on a record's page, where they are folded.
-pub(super) fn skips_here(setting: bool, screen: Screen) -> bool {
-    setting && screen == Screen::Album
+/// Whether a start on this screen leaves filler runs out: only on a record's page, where they are folded;
+/// the joined page of a compilation (key `comp`) shows every track and so plays every track.
+pub(super) fn skips_here(setting: bool, screen: Screen, key: &str) -> bool {
+    setting && screen == Screen::Album && key != "comp"
 }
 
 /// `:skipsilent` applied to the settings; the caller saves them.
@@ -129,6 +130,12 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The files of the queue, which is what the checks look at.
+    fn queue(items: &[Item], cursor: usize, skip: bool) -> (Vec<String>, Option<usize>) {
+        let (songs, start) = super::queue(items, cursor, skip);
+        (songs.into_iter().map(|row| row.path).collect(), start)
+    }
 
     fn song(title: &str, ms: u64) -> Item {
         Item::Track { row: TrackRow { id: 0, path: format!("/{title}-{ms}"), title: title.into(), artist: String::new(), album: String::new(), album_id: 0, disc: 1, number: 1, duration_ms: ms, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(), available: true, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(), groups: None, explicit: None, ai_generated: None, credits: None }, key: String::new() }
@@ -232,10 +239,11 @@ mod tests {
 
     #[test]
     fn only_a_records_page_skips() {
-        assert!(skips_here(true, Screen::Album));
-        assert!(!skips_here(true, Screen::Search));
-        assert!(!skips_here(true, Screen::Albums));
-        assert!(!skips_here(false, Screen::Album));
+        assert!(skips_here(true, Screen::Album, ""));
+        assert!(!skips_here(true, Screen::Search, ""));
+        assert!(!skips_here(true, Screen::Albums, ""));
+        assert!(!skips_here(false, Screen::Album, ""));
+        assert!(!skips_here(true, Screen::Album, "comp"), "the joined page of a compilation has no fold");
     }
 
     #[test]

@@ -98,6 +98,16 @@ pub fn many(root: &Path, count: u32) {
     }
 }
 
+/// One record, "Record 00", with four silent tracks of a second before its last song.
+pub fn silent(root: &Path) {
+    let folder = root.join("Zed/Record 00");
+    std::fs::create_dir_all(&folder).unwrap();
+    for (n, title) in ["Door", "[silence]", "[silence]", "[silence]", "[silence]", "Attic"].iter().enumerate() {
+        let track = (n + 1).to_string();
+        wav(&folder.join(format!("{track} Track.wav")), 1, &[("TIT2", title), ("TPE1", "Zed"), ("TPE2", "Zed"), ("TALB", "Record 00"), ("TYER", "2001"), ("TRCK", &track)]);
+    }
+}
+
 fn wav(path: &Path, seconds: u32, tags: &[(&str, &str)]) {
     wav_as(path, seconds, 44_100, 16, tags);
 }

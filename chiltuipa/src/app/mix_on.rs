@@ -10,9 +10,10 @@
 //! so a new start of the program does not go on by itself; no thread is waited for.
 
 use super::mix::NAME;
+use super::start::Place;
 use super::App;
 use chilpa_mix::{Context, Endless, Everything, Library};
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 
@@ -90,8 +91,9 @@ impl App {
             return Err(self.api.t("Open a Song Swarm first: R on a song"));
         };
         let first = list.first().map_or(0, |(at, _, _)| *at);
-        let same = |app: &App| app.now.playing && app.api.queue_paths().iter().eq(list.iter().map(|(_, path, _)| path));
-        if !same(self) {
+        // Songs that may not play are not in the queue, so it may be shorter than the list.
+        let listed: HashSet<&String> = list.iter().map(|(_, path, _)| path).collect();
+        if !self.now.playing || !self.api.queue_paths().iter().all(|path| listed.contains(path)) {
             let cursor = self.page().cursor.max(first);
             self.play_mix_from(cursor);
         }
@@ -204,8 +206,11 @@ impl App {
         if rows.is_empty() || !self.api.now_playing().playing {
             return false;
         }
-        let paths: Vec<String> = rows.iter().map(|row| row.path.clone()).collect();
-        self.api.enqueue_here(&paths);
+        let line = std::mem::take(&mut self.notice);
+        self.add_songs(&rows, Place::End);
+        // Nobody asked for these, so nothing is said about them.
+        self.notice = line;
+        let Some(on) = &mut self.mix_on else { return false };
         on.ids.extend(rows.into_iter().map(|row| (row.path, row.id)));
         while on.ids.len() > chilpa_mix::NO_REPEAT {
             on.ids.pop_front();

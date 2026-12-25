@@ -107,6 +107,8 @@ impl App {
             line.text.insert_str(line.at, &text);
             line.at += text.len();
             self.complete();
+        } else if self.page_over() {
+            self.servers_paste(text);
         }
     }
 

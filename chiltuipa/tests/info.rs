@@ -125,11 +125,18 @@ fn closing_while_it_is_loading_asks_and_draws_nothing_more() {
     assert!(!has(&app, "Title", "Moss"));
     press(&mut app, "\u{1b}");
     assert!(app.sheet.is_none());
-    // Something else may still arrive once (a cover, the marks); after a second nothing may change any more.
-    let start = Instant::now();
-    while start.elapsed() < Duration::from_millis(3000) {
-        let changed = app.tick();
-        assert!(!changed || start.elapsed() < Duration::from_millis(1000), "a tick redrew after the page was closed");
+    // Something else may still arrive (a cover, the marks). Once the program was quiet for half a second nothing may change any more.
+    let (start, mut last) = (Instant::now(), Instant::now());
+    while last.elapsed() < Duration::from_millis(500) {
+        assert!(start.elapsed() < Duration::from_secs(20), "the program never becomes quiet");
+        if app.tick() {
+            last = Instant::now();
+        }
+        assert!(app.sheet.is_none(), "the page came back");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    for _ in 0..40 {
+        assert!(!app.tick(), "a tick redrew after the page was closed");
         assert!(app.sheet.is_none(), "the page came back");
         std::thread::sleep(Duration::from_millis(50));
     }

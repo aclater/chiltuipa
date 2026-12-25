@@ -194,10 +194,10 @@ impl App {
     pub(super) fn play_mix_from(&mut self, cursor: usize) {
         let page = self.page();
         let Rows::Mixed(items) = &page.rows else { return };
-        let picks: Vec<(usize, String)> = items.iter().enumerate().filter_map(|(at, i)| if let Item::Pick { row, .. } = i { Some((at, row.path.clone())) } else { None }).collect();
+        let picks: Vec<_> = items.iter().enumerate().filter_map(|(at, i)| if let Item::Pick { row, .. } = i { Some((at, row.clone())) } else { None }).collect();
         let Some(start) = picks.iter().position(|(at, _)| *at == cursor) else { return };
-        let paths: Vec<String> = picks.into_iter().map(|(_, path)| path).collect();
-        self.api.play_from(&paths, start);
+        let rows: Vec<_> = picks.into_iter().map(|(_, row)| row).collect();
+        self.start_song(&rows, start);
     }
 
     // --- reading the library ------------------------------------------------
