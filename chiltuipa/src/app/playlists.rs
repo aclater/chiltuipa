@@ -70,6 +70,11 @@ impl App {
         if !self.config.enter_plays || self.shelf.tile.is_some() {
             return false;
         }
+        self.play_row_now(item)
+    }
+
+    /// Plays the playlist, record or result of a service the cursor is on, from its first song (Enter, and the row's menu).
+    pub(super) fn play_row_now(&mut self, item: &Item) -> bool {
         let said = match item {
             Item::Playlist { .. } => self.play_playlist(),
             Item::Smart { id, name, .. } | Item::Weekly { id, name, .. } => self.play_smart_of(*id, name),
@@ -87,9 +92,9 @@ impl App {
                 let rows = self.chosen_rows();
                 let went = self.start_all(&rows);
                 if went.songs == 0 {
-                    self.notice = self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&album.title]);
+                    self.notice = went.and(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&album.title]));
                 } else {
-                    self.notice = self.api.tf("Playing {}", "Playing {}", 1, &[&album.title]);
+                    self.notice = went.and(self.api.tf("Playing {}", "Playing {}", 1, &[&album.title]));
                 }
                 return true;
             }

@@ -59,6 +59,8 @@ pub enum Again {
     Queue,
     /// The playlist that is open or under the cursor, from its start.
     Playlist,
+    /// The same playlist, at the end of the queue.
+    QueuePlaylist,
 }
 
 /// The question to one server, and the action that waits for its answer.
@@ -172,7 +174,7 @@ impl App {
         let now = match pending.again {
             Again::Play => self.item(cursor).as_ref().and_then(track_path).into_iter().collect(),
             Again::Queue => self.chosen_paths(),
-            Again::Playlist => self.playlist_paths_now(),
+            Again::Playlist | Again::QueuePlaylist => self.playlist_paths_now(),
         };
         // The user may have moved on while it was asked: then it is not what they meant.
         if pending.still_wanted(&self.tabs.current(), cursor, &now) {
@@ -181,6 +183,7 @@ impl App {
                 Again::Play => self.list("play"),
                 Again::Queue => self.list("queue"),
                 Again::Playlist => self.play_playlist_again(),
+                Again::QueuePlaylist => self.queue_playlist_again(),
             }
             self.reach.passed = false;
         }
