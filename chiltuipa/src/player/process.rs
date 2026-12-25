@@ -166,6 +166,7 @@ pub fn main() -> ! {
         hard_limit();
         host.handle().shutdown(false);
         let _ = host.wait();
+        settle_settings();
         fail(1, "chiltuipa player: the engine could not be started (see player.log)");
     }
     if engine_ready {
@@ -177,7 +178,20 @@ pub fn main() -> ! {
 }
 
 /// Leaves the process, whatever hangs, once the end has begun for this long.
+/// When the end began: what is left of the hard limit is what the last settings may still use.
+static END_BEGAN: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+/// The most the last settings may wait for their writer.
+const SETTLE_AT_MOST: Duration = Duration::from_secs(2);
+
+/// Chilpa writes settings from a thread of its own: a value set just before the end waits here, for what is
+/// left of the hard limit and 2 s at the most (the hard end itself does not wait).
+pub fn settle_settings() {
+    let left = END_BEGAN.get().map_or(SETTLE_AT_MOST, |t| HARD_LIMIT.saturating_sub(t.elapsed()));
+    chilpa_api::settle_preferences(left.min(SETTLE_AT_MOST));
+}
+
 fn hard_limit() {
+    let _ = END_BEGAN.set(Instant::now());
     std::thread::spawn(|| {
         std::thread::sleep(HARD_LIMIT);
         eprintln!("chiltuipa player: did not end in time, leaving");
@@ -321,6 +335,7 @@ pub fn media_command(name: &str, args: &Value) -> Option<PlayerCmd> {
 /// take the profile in between.
 pub fn wait_then_release(host: Host, lock: overlay::ProfileLock) -> chilpa_tui_player::HostEnd {
     let end = host.wait();
+    settle_settings();
     drop(lock);
     end
 }

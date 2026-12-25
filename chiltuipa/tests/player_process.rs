@@ -455,3 +455,43 @@ fn sigterm_during_a_start_that_hangs_ends_it_within_a_few_seconds() {
     p.signal(libc::SIGTERM);
     assert!(p.wait_within(Duration::from_secs(8)).is_some(), "SIGTERM is heard while the engine is not ready");
 }
+
+/// The last setting before an end: the volume set over the socket, then the end at once, by `how`; a new
+/// player on the same folders has that volume. Chilpa writes settings from a thread of its own, and the end waits for it.
+fn the_volume_set_just_before_the_end_is_there_after_it(how: &str) {
+    for round in 0..8u16 {
+        let home = home();
+        let mut p = home.start();
+        let mut w = home.window();
+        let volume = 20 + 6 * round;
+        // Not waiting for the answer: the end follows the command at once.
+        write_frame(&mut w.stream, &Message::Command { req: 99, cmd: Cmd::SetVolume { volume: volume * 10 } }).unwrap();
+        match how {
+            "sigterm" => p.signal(libc::SIGTERM),
+            "stop" => {
+                let out = home.command(None).args(["--stop"]).output().unwrap();
+                assert!(out.status.success(), "player --stop: {out:?}");
+            }
+            _ => write_frame(&mut w.stream, &Message::Shutdown { save: true }).unwrap(),
+        }
+        assert_eq!(p.wait_within(Duration::from_secs(6)).and_then(|s| s.code()), Some(0), "gone in time ({how}, round {round})");
+        let _again = home.start();
+        let w = home.window();
+        assert_eq!(u16::from(w.mirror.model().unwrap().volume), volume, "the volume set just before the end ({how}, round {round})");
+    }
+}
+
+#[test]
+fn a_volume_set_and_at_once_sigterm_is_not_lost() {
+    the_volume_set_just_before_the_end_is_there_after_it("sigterm");
+}
+
+#[test]
+fn a_volume_set_and_at_once_player_stop_is_not_lost() {
+    the_volume_set_just_before_the_end_is_there_after_it("stop");
+}
+
+#[test]
+fn a_volume_set_and_at_once_shutdown_over_the_socket_is_not_lost() {
+    the_volume_set_just_before_the_end_is_there_after_it("shutdown");
+}

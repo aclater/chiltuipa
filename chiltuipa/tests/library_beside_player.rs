@@ -211,3 +211,33 @@ fn upgrade_library_with_yes_ends_the_player_first() {
         std::thread::sleep(Duration::from_millis(100));
     }
 }
+
+/// The paths of the files under `dir` that say `word`.
+fn files_saying(dir: &Path, word: &str, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            files_saying(&path, word, found);
+        } else if std::fs::read(&path).is_ok_and(|bytes| String::from_utf8_lossy(&bytes).contains(word)) {
+            found.push(path);
+        }
+    }
+}
+
+/// A setting of the window itself, then `:q` at once: Chilpa writes settings from a thread of its own, and the
+/// window waits for it before it leaves (it forgets the facade and exits).
+#[test]
+fn a_setting_of_a_window_of_the_player_and_at_once_q_is_not_lost() {
+    for round in 0..4 {
+        let h = home();
+        let Outcome::Player(_) = h.start(&[], Limits::DEFAULT) else { panic!("no player") };
+        let pane = Pane::run(&h, "", "");
+        pane.wait("Connected to the player");
+        pane.type_line(":set appearance.density rich");
+        pane.type_line(":q");
+        pane.wait("left with 0");
+        let mut found = Vec::new();
+        files_saying(&h.0.join("data/chiltuipa/profile"), "appearance.density", &mut found);
+        assert!(!found.is_empty(), "round {round}: the setting of the window is nowhere on the disk\n{}", pane.screen());
+    }
+}
