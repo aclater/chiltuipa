@@ -66,7 +66,7 @@ impl App {
             return None;
         }
         let missing = DAY.min(MOST).saturating_sub(ahead);
-        let before = self.play.theme.as_ref()?.given.len();
+        let before = self.play.sent;
         let mut deck_added = 0;
         if missing > 0 {
             if self.play.theme.as_ref()?.swarm.is_some() {
@@ -74,8 +74,10 @@ impl App {
                 let mut turns = 0;
                 while started.elapsed() < BUDGET && turns < 40 {
                     turns += 1;
-                    let Some(theme) = &self.play.theme else { break };
-                    if theme.given.len() - before >= missing {
+                    if self.play.theme.is_none() {
+                        break;
+                    }
+                    if self.play.sent - before >= missing {
                         break;
                     }
                     self.swarm_refill();
@@ -89,7 +91,7 @@ impl App {
             }
         }
         let theme = self.play.theme.as_ref()?;
-        let grown = if deck_added > 0 { deck_added } else { theme.given.len().saturating_sub(before) };
+        let grown = if deck_added > 0 { deck_added } else { self.play.sent - before };
         let queued = ahead + grown;
         let given: Vec<String> = theme.given.iter().cloned().collect();
         let skip = given.len().saturating_sub(KEPT);

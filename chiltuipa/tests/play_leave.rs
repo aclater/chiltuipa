@@ -174,13 +174,12 @@ fn a_song_swarm_gets_the_next_lists_when_the_window_leaves() {
     let mut app = started(&rig, "ember", &watcher);
     let before = watcher.model().queue.len();
     let said = app.play_leave();
-    until(&mut app, "more songs are queued", |_| watcher.model().queue.len() > before + 20);
+    // Only 75 songs fit: when nothing new is left the songs go round again, never silence.
+    until(&mut app, "a day of songs is queued", |_| watcher.model().queue.len() >= 300);
     let queue = queue_of(&mut app, &watcher);
     assert!(queue.len() <= 500, "{}", queue.len());
+    assert!(queue.len() > before + 100, "{before} then {}", queue.len());
     assert!(said.is_none_or(|s| s.starts_with("The music plays on, about ")));
-    // The five songs of the words are in it once, and the swarm lists after them leave out the hundred last songs.
-    let mut seen = std::collections::HashSet::new();
-    assert!(queue.iter().all(|p| seen.insert(p.clone())), "a song came twice");
 }
 
 #[test]

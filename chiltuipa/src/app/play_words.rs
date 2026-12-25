@@ -132,6 +132,8 @@ impl Theme {
 pub struct PlayWords {
     theme: Option<Theme>,
     asking: Option<Vec<Choice>>,
+    /// Songs given to the queue by Song Swarm lists, counted (the deck-given set cannot count a song that comes again).
+    sent: usize,
     /// A window that came back looked at what was left for it (once).
     looked: bool,
 }
@@ -431,13 +433,20 @@ pub fn understand(api: &mut Chilpa, typed: &str) -> Outcome {
     }
 }
 
-/// A music server that is still reading its playlists is waited for, five seconds at most, before the words are matched
+/// Whether a server's lists are not known yet: it is reading them, or never has (nothing of it is in the library from an
+/// earlier run). What an earlier run left in the library is used at once; the flag `syncing` may not be set yet at the
+/// first look, so it is not what is waited for alone.
+pub fn must_wait(servers: &[chilpa_api::ServerRow]) -> bool {
+    servers.iter().any(|server| server.enabled && (server.syncing || server.tracks == 0))
+}
+
+/// A music server that is still reading its playlists is waited for, eight seconds at most, before the words are matched
 /// (its playlists count as well as Chilpa's own): `say` is told once, in a line, that it waits. Nothing is waited for when
 /// no server reads.
 pub fn wait_for_servers(api: &mut Chilpa, say: impl Fn(&str)) {
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(8);
     let mut said = false;
-    while api.servers().iter().any(|server| server.enabled && server.syncing) && std::time::Instant::now() < until {
+    while must_wait(&api.servers()) && std::time::Instant::now() < until {
         if !said {
             said = true;
             say(&api.t("Waiting for the music server's playlists…"));
@@ -671,16 +680,31 @@ impl App {
         let Some(theme) = &mut self.play.theme else { return };
         let Some(swarm) = &mut theme.swarm else { return };
         swarm.variation += 1;
-        let new: Vec<String> = songs.into_iter().map(|(path, _)| path).filter(|path| !swarm.recent.contains(path)).collect();
+        let mut new: Vec<String> = songs.into_iter().map(|(path, _)| path).filter(|path| !swarm.recent.contains(path)).collect();
         if new.is_empty() {
             swarm.empty += 1;
-            if swarm.empty >= 4 {
+            if swarm.empty < 2 {
+                return;
+            }
+            // Nothing new fits: the words' own songs go round (the deck, a new order), and a Song Swarm from one song goes
+            // back to the songs it played longest ago. Never silence.
+            swarm.empty = 0;
+            new = if theme.deck.is_empty() { swarm.recent.iter().take(SWARM_LEN).cloned().collect() } else { theme.deck.take(SWARM_LEN) };
+            if new.is_empty() {
                 self.play.theme = None;
                 if self.play.asking.is_none() {
                     self.notice = self.api.t("The Song Swarm has no more songs that fit");
                 }
+                return;
             }
-            return;
+            for song in &new {
+                if let Some(at) = swarm.recent.iter().position(|r| r == song) {
+                    swarm.recent.remove(at);
+                }
+            }
+            if self.play.asking.is_none() {
+                self.notice = self.api.t("No new songs fit: the songs come round again");
+            }
         }
         swarm.empty = 0;
         let fresh = std::mem::replace(&mut swarm.fresh, false);
@@ -688,6 +712,7 @@ impl App {
         while swarm.recent.len() > RECENT {
             swarm.recent.pop_front();
         }
+        self.play.sent += new.len();
         theme.given.extend(new.iter().cloned());
         if fresh {
             self.start_paths(&new);
@@ -713,5 +738,41 @@ mod tests {
         // The name that stands twice (the words alone) is cut at both places.
         let twice = fit(long, "", |n, _| format!("Nothing is both Rock and {n}. Playing {n}: 4 songs"));
         assert!(twice.width() <= LINE && twice.ends_with(": 4 songs"), "{twice}");
+    }
+}
+
+#[cfg(test)]
+mod wait_tests {
+    use super::must_wait;
+    use chilpa_api::ServerRow;
+
+    fn server(enabled: bool, syncing: bool, tracks: usize) -> ServerRow {
+        ServerRow {
+            id: 1,
+            provider: "subsonic".into(),
+            name: "s".into(),
+            product: String::new(),
+            address: String::new(),
+            icon: String::new(),
+            reachable: true,
+            enabled,
+            syncing,
+            tracks,
+            albums: 0,
+            orphans: 0,
+            state: String::new(),
+            unencrypted: false,
+        }
+    }
+
+    #[test]
+    fn a_server_is_waited_for_while_it_reads_or_before_its_lists_were_ever_known() {
+        assert!(!must_wait(&[]));
+        // Known from the last run: used at once, even if the flag is not set yet.
+        assert!(!must_wait(&[server(true, false, 900)]));
+        assert!(must_wait(&[server(true, true, 900)]));
+        // Never read: the flag may not be set at the first look, the server is waited for anyway.
+        assert!(must_wait(&[server(true, false, 0)]));
+        assert!(!must_wait(&[server(false, true, 0)]));
     }
 }
