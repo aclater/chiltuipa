@@ -10,19 +10,9 @@ name: drop-in
 # changes: the crates, the patches, setup.sh, the manifests and itself. It is advisory
 # and not a required check (a required check that a paths filter skips blocks the merge).
 on:
+  # No paths filter here: the check "drop-in" is required, so it must report on every pull request.
+  # The job "list the crates" decides whether the crates are built (see "relevant").
   pull_request:
-    paths:
-      - "crates/**"
-      - "chiltuipa/**"
-      - "chilpa-*/**"
-      - "patches/**"
-      - "setup.sh"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - ".github/drop-in-known.txt"
-      - ".github/scripts/drop-in.sh"
-      - ".github/scripts/drop-in-lock.sh"
-      - ".github/workflows/drop-in.yml"
   push:
     branches: [main, pre-launch]
   schedule:
@@ -49,10 +39,26 @@ jobs:
     timeout-minutes: 5
     outputs:
       crates: ${{ steps.list.outputs.crates }}
+      relevant: ${{ steps.relevant.outputs.relevant }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2  # the merge commit of a pull request and its first parent, the base
+      # A pull request that changes none of these files cannot change the result: the crates are not
+      # built, and "drop-in" still reports (green). Everything else (push, schedule, manual) builds.
+      - id: relevant
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -eu
+          if [ "$EVENT" != pull_request ]; then echo "relevant=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --name-only HEAD^1 HEAD | grep -Eq '^(crates/|chiltuipa/|chilpa-|patches/|setup\.sh$|Cargo\.toml$|Cargo\.lock$|\.github/drop-in-known\.txt$|\.github/scripts/drop-in(-lock)?\.sh$|\.github/workflows/drop-in\.yml$)'; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+            echo "No file that the drop-in build uses is changed: the crates are not built."
+          fi
       # The list of known faults may only get shorter.
       - name: known faults do not grow
         if: github.event_name == 'pull_request'
@@ -77,22 +83,27 @@ jobs:
           # "all" is every crate together, as setup.sh puts them; then each one on its own.
           echo "crates=$(.github/scripts/drop-in.sh --list | jq -R . | jq -sc '["all"] + .')" >> "$GITHUB_OUTPUT"
 
-  # One result for all variants: green only when every variant is. Advisory, not a required
-  # check: on a pull request the paths filter above may skip it.
+  # One result for all variants: green only when every variant is, or when none was needed
+  # (skipped). It runs on every pull request, so it can be a required check.
   drop-in:
     name: drop-in
-    needs: crate
+    needs: [crates, crate]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
+          LISTED: ${{ needs.crates.result }}
+          RELEVANT: ${{ needs.crates.outputs.relevant }}
           RESULT: ${{ needs.crate.result }}
-        run: test "$RESULT" = success
+        run: |
+          test "$LISTED" = success
+          if [ "$RELEVANT" = true ]; then test "$RESULT" = success; else test "$RESULT" = skipped; fi
 
   crate:
     name: drop-in (${{ matrix.crate }})
     needs: crates
+    if: needs.crates.outputs.relevant == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
