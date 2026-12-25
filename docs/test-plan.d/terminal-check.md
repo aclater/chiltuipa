@@ -2,7 +2,7 @@ order: 211
 risk: A terminal shows the covers wrongly (missing, left behind, sent again and again), or the program leaves it in a bad state
 test: chiltuipa runs in real terminals (kitty, foot, xterm with sixel, a VTE terminal, each also in tmux) with a generated library of covers of plain colours; a picture of the window and the bytes the program sent are checked
 where: workflow terminals (nightly, by hand, and for pull requests that touch drawing code); tests/terminals, tools/terminals
-state: first four terminals; not required until it has been steady for a week
+state: partial: kitty, foot, xterm, Xfce Terminal (VTE) and tmux seen by the check (nightly); the rest not tried
 What is checked, per terminal, in a Fedora 45 container, with eight generated albums (eight plain colours, one without a cover) and no real music:
 
 1. The program starts and the first page with albums is on the screen within seconds; the answer of `chiltuipa --probe` is kept as text.
