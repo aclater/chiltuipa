@@ -451,7 +451,7 @@ pub fn state(app: &App) -> String {
 /// What is spoken is text from outside (tags, names, errors): control characters and the invisible ones that
 /// reorder or hide text must not reach the terminal (a control becomes a space).
 pub fn clean(text: &str) -> String {
-    text.chars().filter(|c| !crate::ui::is_format(*c)).map(|c| if c.is_control() { ' ' } else { c }).collect()
+    text.chars().filter(|c| !crate::ui::is_format(*c) && !crate::ui::is_placeholder(*c)).map(|c| if c.is_control() { ' ' } else { c }).collect()
 }
 
 /// Signs in a line of keys, as words.
@@ -596,6 +596,14 @@ mod tests {
         reader.reported = Some(Arc::new(AtomicBool::new(true)));
         assert!(reader.woke() && reader.on && reader.waiting, "the first look after the report turns it on");
         assert!(!reader.woke(), "and says so once");
+    }
+
+    #[test]
+    fn kitty_s_picture_character_in_a_text_from_outside_is_dropped_everywhere() {
+        let title = "Song \u{10EEEE}\u{305}\u{305} name";
+        assert_eq!(clean(title), "Song \u{305}\u{305} name");
+        assert!(!crate::ui::fit(title, 30).contains('\u{10EEEE}'), "a title can make the terminal draw a picture of ours in its text");
+        assert!(!crate::ui::pieces(title).iter().any(|(piece, _)| piece.contains('\u{10EEEE}')));
     }
 
     #[test]

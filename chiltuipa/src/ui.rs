@@ -81,10 +81,16 @@ pub fn fit(text: &str, width: usize) -> String {
     out
 }
 
+/// Kitty's placeholder for a picture: only our own picture code may put it in a cell, so text from outside never holds it
+/// (it would make the terminal draw one of our pictures in a place of the text's choosing).
+pub(crate) fn is_placeholder(c: char) -> bool {
+    c == '\u{10EEEE}'
+}
+
 /// The graphemes of `text` without what must not reach the terminal, each with the columns it takes there.
 /// A joiner at the end of one joins nothing here, but a terminal could join the next one to it and shift the row.
 pub(crate) fn pieces(text: &str) -> Vec<(String, usize)> {
-    let text: String = text.chars().filter(|c| !c.is_control() && !is_format(*c)).collect();
+    let text: String = text.chars().filter(|c| !c.is_control() && !is_format(*c) && !is_placeholder(*c)).collect();
     let span = Span::raw(text);
     let pieces = span
         .styled_graphemes(Style::default())
@@ -100,8 +106,11 @@ pub(crate) fn pieces(text: &str) -> Vec<(String, usize)> {
 pub fn draw(frame: &mut Frame, app: &mut App) {
     app.icons.begin(frame.area(), app.gallery.generation);
     if app.reader.on { crate::reader::draw(frame, app) } else { paint(frame, app) }
+    // The commands that send pictures leave the page for the cleaning and come back after it (`shield`).
+    let mut held = crate::shield::take(frame.buffer_mut());
     clean(frame.buffer_mut(), &app.drawn);
-    app.icons.finish(frame.buffer_mut());
+    app.icons.finish(&*frame.buffer_mut(), &mut held);
+    crate::shield::give(held, frame.buffer_mut());
     app.question_seen = app.asks();
 }
 
@@ -118,6 +127,11 @@ fn clean(cells: &mut ratatui::buffer::Buffer, pictures: &[(String, Rect)]) {
             cell.set_symbol(if kept.is_empty() { " " } else { &kept });
         }
     }
+}
+
+#[cfg(test)]
+pub(crate) fn clean_for_tests(cells: &mut ratatui::buffer::Buffer) {
+    clean(cells, &[]);
 }
 
 /// The page as it is drawn; in the screen reader mode `reader::draw` takes it from here.

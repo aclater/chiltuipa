@@ -422,7 +422,7 @@ index aaa40fd67..8e982e6a6 100644
  msgstr "Datei wählen…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "Lege fest, wie ein Suchergebnis zeigt, woher es kommt: ein kleines Symbol vor dem Titel, ein Wort rechts oder nichts"
 +
  msgid "Choose image"
  msgstr "Bild wählen"
@@ -1436,7 +1436,7 @@ index aaa40fd67..8e982e6a6 100644
  msgstr ""
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "Zeichen vor dem Titel"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "Melde dich unter „Konto“ an, um deine Käufe zu sehen."
@@ -1513,7 +1513,7 @@ index aaa40fd67..8e982e6a6 100644
  msgstr "Quelle"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "Quelle eines Ergebnisses"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -1888,7 +1888,7 @@ index aaa40fd67..8e982e6a6 100644
  msgstr "Die Einstellungen konnten nicht gespeichert werden."
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "Das Zeichen sagt, woher das Ergebnis kommt; die Zeile unter dem Cursor nennt es; :source word zeigt die Wörter"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -2451,7 +2451,7 @@ index aaa40fd67..8e982e6a6 100644
  msgstr "Titel"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon, source word oder source off"
 +
 +msgid "start home or start albums"
 +msgstr ""
@@ -5750,7 +5750,7 @@ index c0a0ccc36..97e6edbea 100644
  msgstr "Elegir archivo…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "Elige cómo muestra un resultado de búsqueda de dónde viene: un icono pequeño antes del título, una palabra a la derecha o nada"
 +
  msgid "Choose image"
  msgstr "Elegir imagen"
@@ -6760,7 +6760,7 @@ index c0a0ccc36..97e6edbea 100644
  msgstr "Pasaaltos del detector"
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "Signo antes del título"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "Inicia sesión en Cuenta para ver tus compras."
@@ -6837,7 +6837,7 @@ index c0a0ccc36..97e6edbea 100644
  msgstr "Fuente"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "Origen de un resultado"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -7212,7 +7212,7 @@ index c0a0ccc36..97e6edbea 100644
  msgstr "No se pudieron guardar los ajustes."
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "El signo dice de dónde viene el resultado; la línea de la fila bajo el cursor lo nombra; :source word muestra las palabras"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -7775,7 +7775,7 @@ index c0a0ccc36..97e6edbea 100644
  msgstr "canciones"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon, source word o source off"
 +
 +msgid "start home or start albums"
 +msgstr ""
@@ -8409,7 +8409,7 @@ index 12d2b4707..2480b1c88 100644
  msgstr "Choisir un fichier…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "Choisissez comment un résultat de recherche montre d'où il vient : une petite icône avant le titre, un mot à droite, ou rien"
 +
  msgid "Choose image"
  msgstr "Choisir une image"
@@ -9423,7 +9423,7 @@ index 12d2b4707..2480b1c88 100644
  msgstr ""
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "Signe avant le titre"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "Connectez-vous depuis Compte pour voir vos achats."
@@ -9500,7 +9500,7 @@ index 12d2b4707..2480b1c88 100644
  msgstr "Source"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "Source d'un résultat"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -9875,7 +9875,7 @@ index 12d2b4707..2480b1c88 100644
  msgstr "Les réglages n’ont pas pu être enregistrés."
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "Le signe dit d'où vient le résultat ; la ligne de la rangée sous le curseur le nomme ; :source word affiche les mots"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -10438,7 +10438,7 @@ index 12d2b4707..2480b1c88 100644
  msgstr "morceaux"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon, source word ou source off"
 +
 +msgid "start home or start albums"
 +msgstr ""
@@ -11067,7 +11067,7 @@ index f2e1169bf..5231fbc82 100644
  msgstr "ファイルを選択…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "検索結果の出どころの示し方を選びます。タイトルの前の小さなアイコン、右側の言葉、または何も表示しない"
 +
  msgid "Choose image"
  msgstr "画像を選択"
@@ -12054,7 +12054,7 @@ index f2e1169bf..5231fbc82 100644
  msgstr ""
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "タイトルの前の印"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "購入を確認するには、アカウントからログインしてください。"
@@ -12130,7 +12130,7 @@ index f2e1169bf..5231fbc82 100644
  msgstr "ソース"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "結果の出どころ"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -12503,7 +12503,7 @@ index f2e1169bf..5231fbc82 100644
  msgstr "設定を保存できませんでした。"
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "印は結果の出どころを示します。カーソルのある行では出どころを言葉で示します。:source word で言葉を表示します"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -13060,7 +13060,7 @@ index f2e1169bf..5231fbc82 100644
  msgstr "曲"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon、source word、または source off"
 +
 +msgid "start home or start albums"
 +msgstr ""
@@ -13684,7 +13684,7 @@ index fb298781c..5258739a0 100644
  msgstr "Bestand kiezen…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "Kies hoe een zoekresultaat laat zien waar het vandaan komt: een klein pictogram voor de titel, een woord rechts, of niets"
 +
  msgid "Choose image"
  msgstr "Afbeelding kiezen"
@@ -14698,7 +14698,7 @@ index fb298781c..5258739a0 100644
  msgstr ""
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "Teken voor een titel"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "Log in via Account om je aankopen te zien."
@@ -14775,7 +14775,7 @@ index fb298781c..5258739a0 100644
  msgstr "Bron"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "Bron van een resultaat"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -15150,7 +15150,7 @@ index fb298781c..5258739a0 100644
  msgstr "De instellingen konden niet worden opgeslagen."
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "Het teken zegt waar het resultaat vandaan komt; de regel van de rij onder de cursor noemt het; :source word toont de woorden"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -15713,7 +15713,7 @@ index fb298781c..5258739a0 100644
  msgstr "nummers"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon, source word of source off"
 +
 +msgid "start home or start albums"
 +msgstr ""
@@ -16347,7 +16347,7 @@ index 2a72526af..b48382d3d 100644
  msgstr "Escolher arquivo…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "Escolha como um resultado de busca mostra de onde vem: um ícone pequeno antes do título, uma palavra à direita ou nada"
 +
  msgid "Choose image"
  msgstr "Escolher imagem"
@@ -17361,7 +17361,7 @@ index 2a72526af..b48382d3d 100644
  msgstr ""
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "Sinal antes do título"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "Faça login em Conta para ver suas compras."
@@ -17438,7 +17438,7 @@ index 2a72526af..b48382d3d 100644
  msgstr "Fonte"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "Origem de um resultado"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -17813,7 +17813,7 @@ index 2a72526af..b48382d3d 100644
  msgstr "Não foi possível salvar as configurações."
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "O sinal diz de onde vem o resultado; a linha da fileira sob o cursor o nomeia; :source word mostra as palavras"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -18376,7 +18376,7 @@ index 2a72526af..b48382d3d 100644
  msgstr "músicas"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon, source word ou source off"
 +
 +msgid "start home or start albums"
 +msgstr ""
@@ -19015,7 +19015,7 @@ index a100af0dc..46a04fc64 100644
  msgstr "Выбрать файл…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "Выберите, как результат поиска показывает, откуда он: маленький значок перед названием, слово справа или ничего"
 +
  msgid "Choose image"
  msgstr "Выбрать изображение"
@@ -20040,7 +20040,7 @@ index a100af0dc..46a04fc64 100644
  msgstr ""
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "Знак перед названием"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "Войдите в разделе «Учётная запись», чтобы увидеть свои покупки."
@@ -20118,7 +20118,7 @@ index a100af0dc..46a04fc64 100644
  msgstr "Источник"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "Источник результата"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -20495,7 +20495,7 @@ index a100af0dc..46a04fc64 100644
  msgstr "Не удалось сохранить настройки."
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "Знак показывает, откуда результат; строка под курсором называет источник словами; :source word показывает слова"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -21064,7 +21064,7 @@ index a100af0dc..46a04fc64 100644
  msgstr "песен"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon, source word или source off"
 +
 +msgid "start home or start albums"
 +msgstr ""
@@ -21703,7 +21703,7 @@ index b7bf18337..0a3fafdd0 100644
  msgstr "選擇檔案…"
  
 +msgid "Choose how a search result shows where it comes from: a small icon before the title, a word at the right, or nothing"
-+msgstr ""
++msgstr "選擇搜尋結果如何顯示來源：標題前的小圖示、右側的文字，或不顯示"
 +
  msgid "Choose image"
  msgstr "選擇圖片"
@@ -22690,7 +22690,7 @@ index b7bf18337..0a3fafdd0 100644
  msgstr "側鏈高通濾波"
  
 +msgid "Sign before a title"
-+msgstr ""
++msgstr "標題前的標誌"
 +
  msgid "Sign in from Account to see your purchases."
  msgstr "請從「帳號」登入以檢視您的購買項目。"
@@ -22766,7 +22766,7 @@ index b7bf18337..0a3fafdd0 100644
  msgstr "來源"
  
 +msgid "Source of a result"
-+msgstr ""
++msgstr "結果的來源"
 +
 +msgid "Source of the text"
 +msgstr ""
@@ -23139,7 +23139,7 @@ index b7bf18337..0a3fafdd0 100644
  msgstr "無法儲存設定。"
  
 +msgid "The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words"
-+msgstr ""
++msgstr "標誌表示結果的來源；游標所在列的那一行會用文字說出來源；:source word 會顯示文字"
 +
 +msgid "The song you started from"
 +msgstr ""
@@ -23696,7 +23696,7 @@ index b7bf18337..0a3fafdd0 100644
  msgstr "歌曲"
  
 +msgid "source icon, source word or source off"
-+msgstr ""
++msgstr "source icon、source word 或 source off"
 +
 +msgid "start home or start albums"
 +msgstr ""
