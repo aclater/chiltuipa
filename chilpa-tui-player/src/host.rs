@@ -87,6 +87,8 @@ pub struct Config {
     pub commands_per_second: u32,
     pub poll_playing: Duration,
     pub poll_idle: Duration,
+    /// How long a connection may be silent before it says `Hello` (tests shorten it).
+    pub hello_within: Duration,
 }
 
 impl Config {
@@ -99,6 +101,7 @@ impl Config {
             commands_per_second: COMMANDS_PER_SECOND,
             poll_playing: POLL_PLAYING,
             poll_idle: POLL_IDLE,
+            hello_within: crate::clients::HELLO_TIMEOUT,
         }
     }
 }
@@ -529,7 +532,7 @@ impl<E: Engine> Core<E> {
     }
 
     fn accept(&mut self, stream: UnixStream) {
-        if let Err(stream) = self.clients.add(stream, self.cfg.commands_per_second, self.tx.clone()) {
+        if let Err(stream) = self.clients.add(stream, self.cfg.commands_per_second, self.cfg.hello_within, self.tx.clone()) {
             self.refuse(stream, RefuseReason::Other);
         }
     }

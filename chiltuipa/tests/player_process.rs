@@ -355,7 +355,7 @@ impl chilpa_tui_player::Engine for Slow {
     fn observe(&mut self) -> chilpa_remote::observe::Observed {
         chilpa_remote::observe::Observed {
             queue: Vec::new(), current: None, mode: chilpa_remote::state::Mode::Stopped, position_ms: 0, rate_milli: 1000, volume: 50,
-            shuffle: false, repeat: chilpa_remote::state::Repeat::Off, now_playing: None, texts: Default::default(),
+            shuffle: false, repeat: chilpa_remote::state::Repeat::Off, now_playing: None, texts: Default::default(), sound: Default::default(),
         }
     }
     fn player(&mut self, _: chilpa_tui_player::PlayerCmd) -> std::result::Result<(), chilpa_tui_player::EngineError> { Ok(()) }

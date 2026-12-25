@@ -32,14 +32,14 @@ const FRAME_SLACK: usize = 1024;
 const JOIN: Duration = Duration::from_secs(1);
 
 /// Why the player is not there (any more).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Why {
     /// No socket, or one that nobody listens on.
     NoPlayer,
     /// The socket could not be used (not ours, wrong folder, path too long).
     Transport(TransportError),
-    /// The player turned this window away.
-    Refused(RefuseReason),
+    /// The player turned this window away; it says which version and build it is.
+    Refused { reason: RefuseReason, protocol: chilpa_remote::Version, build: String },
     /// The player said `Shutdown` (`save`: it saved the queue first).
     Shutdown { save: bool },
     /// The line was cut.
@@ -56,7 +56,7 @@ impl Why {
         match self {
             Why::NoPlayer => "The player is not running",
             Why::Transport(_) => "The player's socket cannot be used",
-            Why::Refused(_) => "The player does not accept this window",
+            Why::Refused { .. } => "The player does not accept this window",
             Why::Shutdown { .. } => "The player has stopped",
             Why::Closed => "The connection to the player was lost",
             Why::Garbled => "The player sent something this window does not understand",
@@ -66,7 +66,7 @@ impl Why {
 }
 
 /// Whether the player is there.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
     Connected,
     Lost(Why),
@@ -193,6 +193,8 @@ pub struct RemotePlayer {
     shared: Arc<Shared>,
     stream: UnixStream,
     threads: Vec<JoinHandle<()>>,
+    /// The player's own build, from `Welcome`.
+    build: String,
 }
 
 impl RemotePlayer {
@@ -208,10 +210,10 @@ impl RemotePlayer {
         stream.set_write_timeout(Some(left())).map_err(|_| Why::Closed)?;
         let hello = Message::Hello { protocol: CURRENT, build: build.to_owned(), client: ClientKind::Window };
         send_now(&mut stream, &hello)?;
-        let run = loop {
+        let (run, player_build) = loop {
             match next(&mut stream, left(), end)? {
-                Message::Welcome { player_run, .. } => break player_run,
-                Message::Refused { reason, .. } => return Err(Why::Refused(reason)),
+                Message::Welcome { player_run, build, .. } => break (player_run, build),
+                Message::Refused { reason, player_protocol, player_build } => return Err(Why::Refused { reason, protocol: player_protocol, build: player_build }),
                 Message::Shutdown { save } => return Err(Why::Shutdown { save }),
                 _ => {}
             }
@@ -252,7 +254,7 @@ impl RemotePlayer {
             std::thread::Builder::new().name("player-write".into()).spawn(move || write_loop(write_half, shared))
         };
         match (reader, writer) {
-            (Ok(r), Ok(w)) => Ok(RemotePlayer { shared, stream, threads: vec![r, w] }),
+            (Ok(r), Ok(w)) => Ok(RemotePlayer { shared, stream, threads: vec![r, w], build: player_build }),
             (r, w) => {
                 shared.stop.store(true, Ordering::Release);
                 shared.close_out();
@@ -263,6 +265,11 @@ impl RemotePlayer {
                 Err(Why::Closed)
             }
         }
+    }
+
+    /// The build of the player this window is connected to (it may not be this window's own).
+    pub fn build(&self) -> &str {
+        &self.build
     }
 
     /// The player's state as the last complete snapshot and the changes after it.
@@ -293,7 +300,7 @@ impl RemotePlayer {
     }
 
     pub fn state(&self) -> State {
-        lock(&self.shared.inner).state
+        lock(&self.shared.inner).state.clone()
     }
 
     /// How many commands have no answer yet: the window ticks fast while this is above zero.
@@ -436,7 +443,7 @@ fn read_loop(mut stream: UnixStream, mut mirror: Mirror, run: u64, shared: Arc<S
         };
         match msg {
             Message::Shutdown { save } => return shared.lose(Why::Shutdown { save }),
-            Message::Refused { reason, .. } => return shared.lose(Why::Refused(reason)),
+            Message::Refused { reason, player_protocol, player_build } => return shared.lose(Why::Refused { reason, protocol: player_protocol, build: player_build }),
             Message::Done { req, result } => {
                 let mut g = lock(&shared.inner);
                 if g.pending.remove(&req) {

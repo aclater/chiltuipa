@@ -3,7 +3,7 @@
 //! [`stop`] ends it.
 
 use super::client::{RemotePlayer, Why};
-use chilpa_remote::unix::{connect, peer_uid, Policy, SocketPaths};
+use chilpa_remote::unix::{connect, Policy, SocketPaths, TransportError};
 use chilpa_remote::RefuseReason;
 use std::io::Read;
 use std::path::Path;
@@ -53,7 +53,7 @@ pub fn start(paths: &SocketPaths, exe: &Path, env: &[(&str, &Path)], build: &str
                 reap(child);
                 return Outcome::Player(player);
             }
-            Err(Why::Refused(reason)) => return finish(child, Outcome::Refused(reason)),
+            Err(Why::Refused { reason, .. }) => return finish(child, Outcome::Refused(reason)),
             // Nobody yet, a slow start, or an old player that is just ending: go on.
             Err(Why::NoPlayer | Why::Slow | Why::Closed | Why::Shutdown { .. }) => {}
             Err(other) => return finish(child, Outcome::Failed(other.msgid().to_string())),
@@ -136,16 +136,19 @@ pub enum Stopped {
     Gone,
     /// It was asked to and is still there after the time given.
     Still,
-    /// A player of another protocol version was ended by SIGTERM to the process that holds its socket.
+    /// It did not answer `Shutdown` in half of the time and was ended by SIGTERM to the process that holds its socket.
     Terminated,
     /// The socket is somebody else's or no process could be found.
     Failed(String),
 }
 
-/// The process on the other end of the socket (SO_PEERCRED), after the uid check.
+/// The process on the other end of the socket (SO_PEERCRED), after the uid check. Linux only: the
+/// other systems have other calls for it (and no `ucred`), so there it is an error and `stop` has
+/// only the socket to go by.
+#[cfg(target_os = "linux")]
 pub fn peer_pid(paths: &SocketPaths) -> Result<i32, String> {
     let stream = connect(paths, Policy::current()).map_err(|e| format!("{e:?}"))?;
-    if peer_uid(&stream).map_err(|e| e.to_string())? != unsafe { libc::geteuid() } {
+    if chilpa_remote::unix::peer_uid(&stream).map_err(|e| e.to_string())? != unsafe { libc::geteuid() } {
         return Err("the socket belongs to another user".into());
     }
     use std::os::fd::AsRawFd;
@@ -159,21 +162,40 @@ pub fn peer_pid(paths: &SocketPaths) -> Result<i32, String> {
     Ok(cred.pid)
 }
 
-/// Ends the player: it is asked to save and go, and waited for up to `wait`.
-pub fn stop(paths: &SocketPaths, build: &str, wait: Duration) -> Stopped {
-    match RemotePlayer::connect(paths, build, Duration::from_secs(2)) {
-        Err(Why::NoPlayer) => Stopped::Nobody,
-        Ok(player) => {
-            player.shutdown(true);
-            if wait_gone(paths, wait) { Stopped::Gone } else { Stopped::Still }
-        }
-        Err(Why::Refused(_)) => match peer_pid(paths) {
+/// The process behind the socket is not known on this system.
+#[cfg(not(target_os = "linux"))]
+pub fn peer_pid(_paths: &SocketPaths) -> Result<i32, String> {
+    Err("the process behind the socket cannot be found on this system".into())
+}
+
+/// Ends the player and waits for it up to `wait`. It is sent `Shutdown` as the first message of a
+/// connection, with no `Hello`: every version of the protocol takes that, so any version of this
+/// window can end any version of the player, and the player always saves. If the socket is still
+/// there after half of `wait`, the process behind it gets SIGTERM, which it also answers by saving.
+pub fn stop(paths: &SocketPaths, _build: &str, wait: Duration) -> Stopped {
+    let mut stream = match connect(paths, Policy::current()) {
+        Ok(stream) => stream,
+        Err(TransportError::NoPlayer) => return Stopped::Nobody,
+        Err(other) => return Stopped::Failed(format!("{other:?}")),
+    };
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+    let sent = chilpa_remote::write_frame(&mut stream, &chilpa_remote::Message::Shutdown { save: true }).is_ok();
+    drop(stream);
+    let half = wait / 2;
+    if sent && wait_gone(paths, half) {
+        return Stopped::Gone;
+    }
+    match peer_pid(paths) {
+        Ok(pid) => {
             // SAFETY: a plain signal to the process that the kernel says holds the socket.
-            Ok(pid) if unsafe { libc::kill(pid, libc::SIGTERM) } == 0 => Stopped::Terminated,
-            Ok(_) => Stopped::Failed("it could not be ended".into()),
-            Err(why) => Stopped::Failed(why),
-        },
-        Err(other) => Stopped::Failed(other.msgid().to_string()),
+            if unsafe { libc::kill(pid, libc::SIGTERM) } != 0 {
+                return Stopped::Failed("it could not be ended".into());
+            }
+            if wait_gone(paths, wait.saturating_sub(half)) { Stopped::Terminated } else { Stopped::Still }
+        }
+        // Gone while we looked: it was just slow.
+        Err(_) if !player_runs(paths) => Stopped::Gone,
+        Err(why) => if sent { Stopped::Still } else { Stopped::Failed(why) },
     }
 }
 

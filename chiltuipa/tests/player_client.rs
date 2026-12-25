@@ -270,7 +270,7 @@ impl Script {
 fn snapshot(s: &mut UnixStream, seq: u64) {
     let item = |id: u64| QueueItem { id, track: id.to_string(), title: String::new(), artist: String::new(), album: String::new(), duration_ms: None };
     let transport = Transport { playing: true, paused: false, position_ms: 1_000, rate_milli: 1000 };
-    write_frame(s, &Message::SnapshotBegin { seq, now_playing: Some(item(1)), transport, volume: 500, outputs: vec![], library_rev: 1, queue_len: 2, current: Some(1), shuffle: false, repeat: RepeatMode::Off }).unwrap();
+    write_frame(s, &Message::SnapshotBegin { seq, now_playing: Some(item(1)), transport, volume: 500, outputs: vec![], library_rev: 1, queue_len: 2, current: Some(1), shuffle: false, repeat: RepeatMode::Off, sound: Default::default() }).unwrap();
     write_frame(s, &Message::QueueChunk { items: vec![item(1), item(2)] }).unwrap();
     write_frame(s, &Message::SnapshotEnd).unwrap();
 }
@@ -441,4 +441,42 @@ fn a_large_add_is_split_in_order_and_next_keeps_the_order() {
     // Nothing to add: no command; a reference that cannot be carried is counted.
     assert!(plan_add(&[], At::Later).unwrap().0.is_empty());
     assert_eq!(plan_add(&["1".into(), String::new()], At::Later).unwrap().1, 1);
+}
+
+#[test]
+fn the_window_keeps_the_players_build_also_when_it_is_refused() {
+    let _turn = common::turn();
+    let script = Script::new();
+    let (p, _s) = script.join();
+    // `join` greets with the build "t".
+    assert_eq!(p.build(), "t");
+    let paths = script.paths.clone();
+    let c = std::thread::spawn(move || RemotePlayer::connect(&paths, "test", Duration::from_secs(10)));
+    let mut s = script.listener.accept().unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Hello { .. })));
+    write_frame(&mut s, &Message::Refused { reason: RefuseReason::Protocol, player_protocol: Version { major: 2, minor: 0 }, player_build: "9.9.9".into() }).unwrap();
+    match c.join().unwrap() {
+        Err(Why::Refused { reason, protocol, build }) => {
+            assert_eq!((reason, protocol, build.as_str()), (RefuseReason::Protocol, Version { major: 2, minor: 0 }, "9.9.9"));
+        }
+        other => panic!("{:?}", other.err()),
+    }
+}
+
+#[test]
+fn stop_sends_shutdown_as_the_first_message_without_a_hello() {
+    use chiltuipa::player::start::{stop, Stopped};
+    let _turn = common::turn();
+    let script = Script::new();
+    let paths = script.paths.clone();
+    let t = std::thread::spawn(move || stop(&paths, "test", Duration::from_secs(10)));
+    let mut s = script.listener.accept().unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    // Whatever `save` says, the player saves; the window says `true`.
+    assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Shutdown { save: true })));
+    // The player goes: the socket goes with its listener.
+    drop(s);
+    drop(script);
+    assert_eq!(t.join().unwrap(), Stopped::Gone);
 }

@@ -117,14 +117,14 @@ impl Clients {
 
     /// Takes a new connection in, or gives it back when the limit is reached. The reader thread
     /// is started; it ends by itself when the connection is closed.
-    pub fn add(&mut self, stream: UnixStream, per_second: u32, tx: SyncSender<Event>) -> Result<u64, UnixStream> {
+    pub fn add(&mut self, stream: UnixStream, per_second: u32, hello_within: Duration, tx: SyncSender<Event>) -> Result<u64, UnixStream> {
         if self.map.len() >= self.max {
             return Err(stream);
         }
         let Ok(read_half) = stream.try_clone() else { return Err(stream) };
         let id = self.next_id;
         self.next_id += 1;
-        let spawned = std::thread::Builder::new().name("player-reader".into()).spawn(move || read_loop(id, read_half, &tx));
+        let spawned = std::thread::Builder::new().name("player-reader".into()).spawn(move || read_loop(id, read_half, hello_within, &tx));
         if spawned.is_err() {
             return Err(stream);
         }
@@ -163,9 +163,9 @@ impl std::io::Read for Until<'_> {
     }
 }
 
-/// Reads frames and passes them on. The first must be `Hello` (or `Shutdown`, which ends the player from any version) and come within [`HELLO_TIMEOUT`].
-fn read_loop(id: u64, mut stream: UnixStream, tx: &SyncSender<Event>) {
-    let by = Instant::now() + HELLO_TIMEOUT;
+/// Reads frames and passes them on. The first must be `Hello` (or `Shutdown`, which ends the player from any version) and come within [`HELLO_TIMEOUT`] (or the host's own limit).
+fn read_loop(id: u64, mut stream: UnixStream, hello_within: Duration, tx: &SyncSender<Event>) {
+    let by = Instant::now() + hello_within;
     let mut greeted = false;
     let end = loop {
         let read = if greeted { read_frame(&mut stream) } else { read_frame(&mut Until { stream: &stream, by }) };
