@@ -61,6 +61,7 @@ impl Inbox {
         self.used.fetch_sub(n, Ordering::AcqRel);
     }
 
+    #[cfg(test)]
     pub fn used(&self) -> usize {
         self.used.load(Ordering::Acquire)
     }
@@ -167,6 +168,7 @@ impl Clients {
         self.inbox.release(bytes);
     }
 
+    #[cfg(test)]
     pub fn inbox_used(&self) -> usize {
         self.inbox.used()
     }
