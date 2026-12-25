@@ -59,6 +59,8 @@ impl Rig {
         let host = Host::start(listener, || {
             let mut api = Chilpa::new();
             api.use_output("file:capture", false);
+            // The player of the real program loads its plugins itself.
+            api.load_plugins();
             FacadeEngine::new(api)
         }, Config::new(build, 9)).unwrap();
         Rig { host: Some(host), paths, _runtime: runtime }
@@ -795,6 +797,12 @@ done
     fn a_record_a_source_found_opens_in_a_window_of_a_player_and_a_song_of_it_plays_or_says_why_not() {
         let _turn = common::turn();
         plugin();
+        // The plugin is approved before the player starts, as it is for a player that was started afterwards.
+        {
+            let mut api = Chilpa::new();
+            api.load_plugins();
+            api.approve_plugin(ID);
+        }
         let rig = Rig::start();
         let watcher = rig.client();
         let mut app = window(rig.client());

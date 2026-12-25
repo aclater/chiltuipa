@@ -12,9 +12,8 @@ use chiltuipa::app::{App, Playback};
 use chiltuipa::player::client::RemotePlayer;
 use chiltuipa::player::FacadeEngine;
 use chilpa_tui_player::{Config, Host};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -254,7 +253,7 @@ fn a_record_of_a_service_plays_from_its_page_and_the_list_follows() {
     drop(app);
     wait_for("the next song follows", || {
         let m = watcher.model();
-        m.current.and_then(|c| m.queue.iter().position(|q| q.id == c)).is_some_and(|i| i + 1 == m.queue.len()) && m.queue.len() >= 1
+        m.current.and_then(|c| m.queue.iter().position(|q| q.id == c)).is_some_and(|i| i + 1 == m.queue.len())
     });
 }
 
@@ -291,26 +290,37 @@ fn a_station_of_a_service_without_a_length_plays_with_its_title() {
 fn a_record_sent_to_the_player_plays_its_songs_and_what_is_not_allowed_is_refused() {
     let _turn = common::turn();
     let Some((_rig, app, watcher)) = searched(false) else { return };
-    // Refused, nothing taken: an act that writes to an account, a plugin the player does not know, a row that is no service's.
-    for (act, source) in [("favorite", ID), ("play", "com.test.unknown"), ("play", "")] {
-        let mut row = card("track:one", false);
-        row.source = source.into();
-        let _ = watcher.send_all(vec![Cmd::Found { act: act.into(), rows: vec![row] }]);
-    }
-    // An id with an escape sequence in it is refused; one in the text is taken out.
-    let mut row = card("track:\u{1b}[31mone", false);
-    row.title = "Bad\u{1b}[31m".into();
-    let _ = watcher.send_all(vec![Cmd::Found { act: "play".into(), rows: vec![row] }]);
+    // Refused with an answer, nothing taken: an act that writes to an account, a plugin the player does not know, a row that
+    // is no service's, an id with an escape sequence in it.
+    let mut answers = Vec::new();
+    let mut ask = |act: &str, row: FoundCard| {
+        watcher.send_all(vec![Cmd::Found { act: act.into(), rows: vec![row] }]).unwrap();
+        let end = Instant::now() + Duration::from_secs(10);
+        loop {
+            let got = watcher.answers();
+            if let Some(f) = got.first() {
+                return f.code;
+            }
+            assert!(Instant::now() < end, "no answer to {act}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    let with = |source: &str, id: &str| FoundCard { source: source.into(), id: id.into(), ..card("track:one", false) };
+    answers.push(ask("favorite", with(ID, "track:one")));
+    answers.push(ask("play", with("com.test.unknown", "track:one")));
+    answers.push(ask("play", with("", "track:one")));
+    answers.push(ask("play", with(ID, "track:\u{1b}[31mone")));
+    assert_eq!(answers, [Code::BadRequest, Code::NotFound, Code::BadRequest, Code::BadRequest]);
+    assert!(watcher.model().queue.is_empty(), "{:?}", titles(&watcher.model()));
+    // Text the service wrote has no control characters when it arrives.
     let mut row = card("track:one", false);
     row.title = "Red\u{1b}[31mText".into();
     row.item = r#"{"kind":"track","ref":"track:one","title":"Red\u001b[31mText","artist":"A\u001b]0;x\u0007"}"#.into();
-    let _ = watcher.send_all(vec![Cmd::Found { act: "queue".into(), rows: vec![row] }]);
-    std::thread::sleep(Duration::from_millis(800));
+    watcher.send_all(vec![Cmd::Found { act: "queue".into(), rows: vec![row] }]).unwrap();
+    wait_for("queued", || !watcher.model().queue.is_empty());
     assert!(titles(&watcher.model()).iter().all(|t| !t.chars().any(char::is_control)), "{:?}", titles(&watcher.model()));
-    assert!(titles(&watcher.model()).len() <= 1, "{:?}", titles(&watcher.model()));
     watcher.send_all(vec![Cmd::Clear]).unwrap();
     wait_for("cleared", || watcher.model().queue.is_empty());
-    assert!(watcher.model().queue.is_empty(), "{:?}", titles(&watcher.model()));
     watcher.send_all(vec![Cmd::Found { act: "play".into(), rows: vec![card("album:one", true)] }]).unwrap();
     wait_for("the songs of the record are in the queue", || titles(&watcher.model()).iter().any(|t| t == "Service Song Two"));
     wait_for("it plays", || watcher.model().transport.mode == Mode::Playing);

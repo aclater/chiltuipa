@@ -537,7 +537,7 @@ fn found_of(card: chilpa_remote::FoundCard) -> chilpa_api::FoundRow {
         let plain = |t: String| t.chars().filter(|c| !c.is_control()).collect::<String>();
         f.title = plain(card.title);
         f.detail = plain(card.detail);
-        f.art = card.art.starts_with("https://").then_some(card.art).unwrap_or_default();
+        f.art = if card.art.starts_with("https://") { card.art } else { String::new() };
         f.duration_ms = card.duration_ms;
         f.collection = card.collection;
         f.entity = card.entity;

@@ -552,22 +552,6 @@ fn resume_after(resume: bool, cmds: &[Cmd]) -> bool {
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keys_pressed_while_the_player_starts_again_say_whether_it_plays() {
-        assert!(resume_after(false, &[Cmd::Toggle]), "Space asks for the music");
-        assert!(!resume_after(true, &[Cmd::Toggle]), "Space again takes it back");
-        assert!(resume_after(false, &[Cmd::Play]));
-        assert!(!resume_after(true, &[Cmd::Pause]));
-        assert!(resume_after(true, &[Cmd::Next { from: 1 }]), "other keys change nothing");
-        assert!(!resume_after(false, &[Cmd::Stop]));
-        assert!(!resume_after(false, &[Cmd::Toggle, Cmd::Toggle]));
-    }
-}
-
 /// What the window knows of a hit of a service, as the player takes it (`Cmd::Found`).
 pub fn card_of_hit(hit: &chilpa_api::Hit) -> chilpa_remote::FoundCard {
     chilpa_remote::FoundCard {
@@ -638,5 +622,21 @@ impl App {
             let row = by_path.get(p.as_str())?;
             Some(chilpa_remote::FoundCard { source, id, title: row.title.clone(), detail: row.artist.clone(), art: String::new(), duration_ms: row.duration_ms, collection: false, entity: "track".into(), item: String::new() })
         }).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_pressed_while_the_player_starts_again_say_whether_it_plays() {
+        assert!(resume_after(false, &[Cmd::Toggle]), "Space asks for the music");
+        assert!(!resume_after(true, &[Cmd::Toggle]), "Space again takes it back");
+        assert!(resume_after(false, &[Cmd::Play]));
+        assert!(!resume_after(true, &[Cmd::Pause]));
+        assert!(resume_after(true, &[Cmd::Next { from: 1 }]), "other keys change nothing");
+        assert!(!resume_after(false, &[Cmd::Stop]));
+        assert!(!resume_after(false, &[Cmd::Toggle, Cmd::Toggle]));
     }
 }
