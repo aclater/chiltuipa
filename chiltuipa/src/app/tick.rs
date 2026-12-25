@@ -147,6 +147,6 @@ impl App {
 
     /// Whether something is on its way that should not wait for a slow tick.
     pub fn busy(&self) -> bool {
-        self.gallery.waiting() || self.mix_busy() || self.hunt.is_some() || !self.source_waits.is_empty() || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
+        self.gallery.waiting() || self.mix_busy() || self.hunt.is_some() || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
     }
 }

@@ -1,54 +1,103 @@
 //! The page of a record or playlist that a source found. Chilpa takes the record into its catalog at
 //! once, but asks the source for the songs afterwards; the page says that it waits, shows the songs when
-//! they come, and says in words when the source failed or has none.
+//! they come, and says in words when the source failed, has none or did not answer in time.
 //!
 //! Invariants: only the page (visit) that asked is filled, so a listener who has gone elsewhere is not
-//! disturbed; a page waits only while Chilpa itself says that it is still reading; the cursor ends on
-//! the first song.
+//! disturbed; the page is told to Chilpa as Chilpa's own window tells it (`protect_tabs`,
+//! `set_browse_route`), which keeps the record and wakes its source; a wait is read again only when
+//! Chilpa's revisions moved (or once a second), never faster than four times a second, and ends after
+//! `source_patience`; the cursor ends on the first song.
 
 use super::{App, Item, Rows};
+use std::time::{Duration, Instant};
+
+/// How long a page waits for a source: longer than the 30 seconds Chilpa itself waits for an answer.
+pub(super) const PATIENCE: Duration = Duration::from_secs(45);
+const FLOOR: Duration = Duration::from_millis(250);
+const AT_LEAST: Duration = Duration::from_secs(1);
+
+/// A page that waits for the songs of a record.
+#[derive(Clone, Copy)]
+pub(super) struct Wait {
+    visit: u64,
+    id: i64,
+    since: Instant,
+}
 
 impl App {
-    /// Reads the page of the source record `id` for `visit`: its songs, or what is the matter.
+    /// Reads the page of the source record `id` for `visit`, when the listener opens it.
     pub(super) fn read_source_album(&mut self, visit: u64, id: i64) {
-        self.source_waits.retain(|wait| *wait != (visit, id));
-        let items = self.album_items(id, "");
-        if items.iter().any(|item| matches!(item, Item::Track { .. })) {
-            return self.fill(visit, Rows::Mixed(items));
-        }
-        let (said, over) = self.source_words(id);
-        if !over {
-            self.source_waits.push((visit, id));
-        }
-        self.fill(visit, Rows::Failed(said));
+        // The record is kept and its source asked as when Chilpa's window shows a page.
+        self.api.protect_tabs(&self.tabs);
+        let route = self.tabs.current();
+        self.api.set_browse_route(&route);
+        self.read_source(Wait { visit, id, since: Instant::now() }, false);
     }
 
-    /// What to say of a record whose songs are not there: and whether that is final.
-    fn source_words(&mut self, id: i64) -> (String, bool) {
+    /// `came` is true when the songs may be arriving after a wait.
+    fn read_source(&mut self, wait: Wait, came: bool) {
+        self.source_waits.retain(|w| (w.visit, w.id) != (wait.visit, wait.id));
+        let items = self.album_items(wait.id, "");
+        if !items.is_empty() {
+            let songs: usize = items.iter().map(|item| match item { Item::Track { .. } => 1, Item::Silent(rows) => rows.len(), _ => 0 }).sum();
+            self.fill(wait.visit, Rows::Mixed(items));
+            // Said once, for a listener who hears the screen: the page the songs came to is the one in use.
+            if came && self.reader.on && wait.visit == self.tabs.visit() {
+                self.notice = self.api.tf("{} song", "{} songs", songs as i64, &[&songs.to_string()]);
+            }
+            return;
+        }
+        let late = wait.since.elapsed() >= self.source_patience;
+        let (said, over) = self.source_words(wait.id, late);
+        if !over {
+            self.source_waits.push(wait);
+        }
+        self.fill(wait.visit, Rows::Failed(said));
+    }
+
+    /// What to say of a record whose songs are not there, and whether that is final.
+    fn source_words(&mut self, id: i64, late: bool) -> (String, bool) {
         let Some(page) = self.api.cached_album_page_with_credits(id, false) else {
-            return ("That record is not in the catalog any more".to_string(), true);
+            return (self.api.t("No tracks in this selection"), true);
         };
-        let name = page.versions.first().map(|v| v.source.label.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| "The source".to_string());
+        let name = page.versions.first().map(|v| v.source.label.clone()).unwrap_or_default();
         let info = page.heading.info;
         if info.is_empty() {
-            return (format!("{name} has no songs on this record"), true);
+            // Songs that exist but are not listed (hidden) are not "no songs".
+            if !self.api.album_track_rows(id).is_empty() {
+                return (self.api.t("No tracks in this selection"), true);
+            }
+            return (format!("{name}: {}", self.api.t("No songs in it: it is empty")), true);
         }
         if info == chilpa_i18n::t_args("Reading it from {}…", &[&name]) {
-            return (format!("Reading the songs from {name}…"), false);
+            if late {
+                return (format!("{name}: {}", self.api.t("It does not answer now; try again when it is back")), true);
+            }
+            return (info, false);
         }
-        (format!("{name} could not give the songs: {info}"), true)
+        (format!("{name}: {info}"), true)
     }
 
     /// Fills the pages that wait for a source. True when one of them changed.
     pub(super) fn source_albums_tick(&mut self) -> bool {
-        let waits = std::mem::take(&mut self.source_waits);
+        if self.source_waits.is_empty() {
+            return false;
+        }
+        let late = self.source_waits.iter().any(|w| w.since.elapsed() >= self.source_patience);
+        let revisions = self.api.source_revisions();
+        let moved = revisions != self.source_seen || self.source_polled.elapsed() >= AT_LEAST;
+        if !late && (!moved || self.source_polled.elapsed() < FLOOR) {
+            return false;
+        }
+        self.source_seen = revisions;
+        self.source_polled = Instant::now();
         let mut changed = false;
-        for (visit, id) in waits {
-            if !self.pages.contains_key(&visit) {
+        for wait in std::mem::take(&mut self.source_waits) {
+            if !self.pages.contains_key(&wait.visit) {
                 continue;
             }
-            self.read_source_album(visit, id);
-            changed |= !self.source_waits.contains(&(visit, id));
+            self.read_source(wait, true);
+            changed |= !self.source_waits.iter().any(|w| (w.visit, w.id) == (wait.visit, wait.id));
         }
         changed
     }
