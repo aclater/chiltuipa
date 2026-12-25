@@ -154,6 +154,7 @@ fn what_is_typed_ahead_is_dropped_to_its_end() {
     let mut app = app(true, false);
     open(&mut app);
     type_in(&mut app, "a1");
+    app.servers_rest = std::time::Duration::from_secs(3600);
     app.servers_page.as_mut().unwrap().step.busy = true;
     type_in(&mut app, "alice");
     press(&mut app, KeyCode::Tab);
@@ -165,9 +166,49 @@ fn what_is_typed_ahead_is_dropped_to_its_end() {
     press(&mut app, KeyCode::Enter);
     let page = app.servers_page.as_ref().unwrap();
     assert_eq!((page.user.as_str(), page.secret_len(), page.field.as_str()), ("", 0, ""));
-    std::thread::sleep(std::time::Duration::from_millis(800));
-    type_in(&mut app, "b");
-    assert_eq!(app.servers_page.as_ref().unwrap().user, "b", "after a rest typing counts again");
+    assert_eq!(page.notice, "Typed too early: that was not used. Type it again.");
+    // After a rest typing counts again. The Tab was among what was dropped, so what comes next is the password: it
+    // goes behind the dots, and a slow typist's password is not read out of the user field.
+    app.servers_rest = std::time::Duration::ZERO;
+    app.paste("p");
+    let page = app.servers_page.as_ref().unwrap();
+    assert_eq!((page.user.as_str(), page.secret_len(), page.focus, page.notice.as_str()), ("", 1, 1, ""));
+}
+
+/// Without a Tab among the dropped keys the user is still to be typed.
+#[test]
+fn after_a_rest_the_user_is_typed_again() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    open(&mut app);
+    type_in(&mut app, "a1");
+    app.servers_page.as_mut().unwrap().step.busy = true;
+    type_in(&mut app, "ali");
+    let page = app.servers_page.as_mut().unwrap();
+    page.step.busy = false;
+    page.step.name = "signin".into();
+    app.servers_rest = std::time::Duration::ZERO;
+    app.paste("bob");
+    let page = app.servers_page.as_ref().unwrap();
+    assert_eq!((page.user.as_str(), page.secret_len()), ("bob", 0));
+}
+
+/// A request to open something takes the place of a result that still waits behind a typed line.
+#[test]
+fn a_newer_file_takes_the_place_of_one_that_waits() {
+    let turn = turn();
+    let mut app = app(false, false);
+    let folder = turn.join("music/Anna Bell/Morning Field");
+    app.open_paths(&[folder.join("1 Dew.wav")]);
+    app.run("commands.open", &serde_json::Value::Null);
+    // The reader answers while the line is open; its answer waits.
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    app.tick();
+    assert_ne!(app.notice, "Opened Dew, one track");
+    type_in(&mut app, &format!(":open {}", folder.join("2 Gate.wav").display()));
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.notice, "Reading what was opened");
+    common::wait(&mut app, "the newer file opens", |app| app.notice == "Opened Gate, one track");
 }
 
 /// A click on a tab while the user or the password is typed would close the page, and the next letters would be keys of the list.

@@ -299,6 +299,10 @@ fn without_end_it_adds_songs_while_few_are_left_and_stops_with_the_same_key() {
         until(&mut app, "the next song", |app| app.now.index != index);
     }
     assert_eq!((queue(&app), app.now.playing), (long, true));
+    // Off once more is refused, and forgets nothing.
+    press(&mut app, ":swarm off\n");
+    shows(&settle(&mut app, 100, 24), &["No Song Swarm goes on"]);
+    press(&mut app, "\u{1b}");
     // And on again, in the same queue, which holds more than the list by now.
     let title = app.now.title.clone();
     press(&mut app, "E");

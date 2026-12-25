@@ -18,7 +18,15 @@ use crossterm::event::{KeyEvent, KeyEventKind};
 use std::time::{Duration, Instant};
 
 /// Keys typed while the server is being asked are dropped, and so is what follows them until the hands rest this long.
-const REST: Duration = Duration::from_millis(700);
+pub(super) const REST: Duration = Duration::from_millis(700);
+
+/// Keys that were dropped because they came too early.
+#[derive(Clone, Copy, Debug)]
+pub struct Ahead {
+    last: Instant,
+    /// The user was among them, up to the key that goes on to the password.
+    past_user: bool,
+}
 
 /// What the notice says after `s`: the facade was asked, nothing is claimed about the outcome.
 pub fn asked_to_sync(name: &str) -> String {
@@ -43,9 +51,10 @@ impl App {
         let Some(input) = chilpa_tui_serverlist::input(event) else { return };
         let Some(page) = &self.servers_page else { return };
         let held = if page.typing() { matches!(input, Input::Char(_) | Input::Backspace) } else { matches!(input, Input::Up | Input::Down | Input::Char('j' | 'k')) };
-        if event.kind == KeyEventKind::Repeat && !held || input != Input::Esc && self.typed_ahead() {
+        if event.kind == KeyEventKind::Repeat && !held || input != Input::Esc && self.typed_ahead(matches!(input, Input::Tab | Input::Down)) {
             return;
         }
+        self.past_the_user();
         let Some(mut page) = self.servers_page.take() else { return };
         let said = match page.input(input) {
             Request::Nothing => None,
@@ -111,16 +120,34 @@ impl App {
     }
 
     /// Whether what was just typed or pasted came while the server was being asked, or right behind such keys.
-    fn typed_ahead(&mut self) -> bool {
-        let busy = self.servers_page.as_ref().is_some_and(|page| *page.mode() == Mode::Setup && page.step.busy);
-        let ahead = busy || self.servers_ahead.is_some_and(|at| at.elapsed() < REST);
-        self.servers_ahead = ahead.then(Instant::now);
-        ahead
+    /// The page says that it was not used.
+    fn typed_ahead(&mut self, goes_on: bool) -> bool {
+        let Some(page) = &mut self.servers_page else { return false };
+        let busy = *page.mode() == Mode::Setup && page.step.busy;
+        let before = self.servers_ahead.filter(|ahead| busy || ahead.last.elapsed() < self.servers_rest);
+        if !busy && before.is_none() {
+            if self.servers_ahead.take().is_some() { page.notice.clear(); }
+            return false;
+        }
+        page.notice = chilpa_i18n::t("Typed too early: that was not used. Type it again.");
+        self.servers_ahead = Some(Ahead { last: Instant::now(), past_user: goes_on || before.is_some_and(|ahead| ahead.past_user) });
+        true
+    }
+
+    /// Whoever typed ahead without looking and has left the user field behind types the password next: the cursor
+    /// waits in the field that shows dots, not in the one that can be read.
+    fn past_the_user(&mut self) {
+        let (Some(page), Some(ahead)) = (&mut self.servers_page, &mut self.servers_ahead) else { return };
+        if ahead.past_user && page.step.name == "signin" && !page.step.busy {
+            ahead.past_user = false;
+            page.focus = 1;
+        }
     }
 
     /// Pasted text goes into the field that is being typed, up to its first line break, and nowhere else.
     pub(super) fn servers_paste(&mut self, text: &str) {
-        if !self.servers_page.as_ref().is_some_and(Model::typing) || self.typed_ahead() {
+        self.past_the_user();
+        if !self.servers_page.as_ref().is_some_and(Model::typing) || self.typed_ahead(false) {
             return;
         }
         let Some(page) = &mut self.servers_page else { return };
@@ -138,6 +165,8 @@ impl App {
         let setup = self.api.server_setup().clone();
         let Some(page) = &mut self.servers_page else { return false };
         let rows = page.update(&servers);
-        page.follow(&setup) | rows
+        let changed = page.follow(&setup) | rows;
+        self.past_the_user();
+        changed
     }
 }

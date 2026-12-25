@@ -96,7 +96,9 @@ pub struct App {
     /// The music servers page while it is open; it takes every key.
     pub servers_page: Option<chilpa_serverlist::Model>,
     /// When the last key came that was typed too early for the servers page (`servers.rs`).
-    servers_ahead: Option<std::time::Instant>,
+    servers_ahead: Option<servers::Ahead>,
+    /// How long the hands rest before typing counts again after that. A test sets it.
+    pub servers_rest: std::time::Duration,
     /// Which server or choice each line of that page belongs to, as it was drawn last; for the mouse.
     pub(crate) servers_lines: Vec<Option<usize>>,
     pub now: Playing,
@@ -219,6 +221,7 @@ impl App {
             info: None,
             servers_page: None,
             servers_ahead: None,
+            servers_rest: servers::REST,
             servers_lines: Vec::new(),
             now: Playing::default(),
             verdict: Verdict::default(),

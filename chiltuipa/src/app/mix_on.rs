@@ -86,10 +86,11 @@ impl App {
     }
 
     pub(super) fn mix_off(&mut self) -> Result<(), String> {
-        self.mix_rests = self.mix_on.take();
-        if self.mix_rests.is_none() {
+        // A second "off" must not forget the one that rests.
+        let Some(on) = self.mix_on.take() else {
             return Err(self.api.t("No Song Swarm goes on by itself now"));
-        }
+        };
+        self.mix_rests = Some(on);
         self.notice = self.api.t("Song Swarm: no more songs are added; the queue plays to its end");
         Ok(())
     }
@@ -129,7 +130,7 @@ impl App {
         let tail = (paths.len() - 1, last.clone());
         let automix = self.api.automix_on();
         if automix {
-            self.api.set_automix(false);
+            self.automix_off();
         }
         let ids: Vec<i64> = list.iter().map(|(_, _, id)| *id).collect();
         self.mix_on = Some(On {
