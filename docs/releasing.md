@@ -177,3 +177,4 @@ the source rpm). Only release tags are built, and only commits of `main`:
   a tag `v0.1.N` whose N is not the commit count of the tagged commit, and a tag `v0.M.P` or
   `v0.M.P-rcN` that is not the tag the version came from (`v0.2.0-rc1` is built as `0.2.0~rc1`, `v0.2.0` as `0.2.0`).
 - A build takes 16 to 26 minutes (cargo-about and the program are built in the COPR builder, the chroots in parallel).
+- Open point for 0.4.0: a candidate tag (`v0.M.P-rcN`) is built into the same COPR as the final release, and `0.M.P~rcN` is newer than the last final version, so everyone who follows the COPR is offered the candidate by `dnf update` (this happened with 0.3.0-rc1, accepted that time because the candidate and the final are the same code). Decide before 0.4.0 whether candidates get their own COPR project or no COPR build.
