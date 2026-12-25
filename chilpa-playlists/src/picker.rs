@@ -171,7 +171,7 @@ mod tests {
         assert_eq!(picker.rows(), vec![Row::Target(target(1, "Road", true))]);
         assert_eq!(picker.choice(), Ok(Choice::Existing(1)));
         let picker = Picker::new(vec![target(2, "Road", false)], "road");
-        assert_eq!(picker.choice(), Err(PickError::NotAccepted("Road".into())));
+        assert_eq!(picker.choice(), Err(PickError::NotAccepted("Road".into(), Why::ReadOnly)));
     }
 
     #[test]
