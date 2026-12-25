@@ -1,7 +1,7 @@
 #!/bin/bash
 # Music without a window (#38), with the real program: play, :detach, close the terminal, come back,
 # control it, leave a hundred times, kill the window, kill the player, two windows, media keys, stop.
-# headless.sh -b PROGRAM [-o OUTDIR] [-n TIMES] [-m MUTANT] (section 11 mutants: h11-nostop, h11-nocont, h11-yes); sound goes to a file, the session bus is private.
+# headless.sh -b PROGRAM [-o OUTDIR] [-n TIMES] [-m MUTANT] (section 10 mutant: h10-novol; section 11 mutants: h11-nostop, h11-nocont, h11-yes); sound goes to a file, the session bus is private.
 # shellcheck disable=SC2155,SC1091
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); export HERE
@@ -201,7 +201,7 @@ typeline ":qa"; seen "H9 :qa leaves" "left with 0" 10
 note "== 10: the last setting before the end of the player is on the disk"
 # A volume set in a window of the player and :qa at once: the new player has it (the player waits for the writer of the settings).
 window --output file:capture; wait_for "Hour" 15; sleep 1; typeline ":detach"; seen "H10 the player runs" "in the background" 10
-window; wait_for "Hour" 15; sleep 1; typeline ":vol 20"; typeline ":qa"; seen "H10 :qa leaves" "left with 0" 10
+window; wait_for "Hour" 15; sleep 1; m h10-novol || typeline ":vol 20"; typeline ":qa"; seen "H10 :qa leaves" "left with 0" 10
 u=$(( $(now) + 10000 )); while [ -n "$(players)" ] && [ "$(now)" -lt "$u" ]; do sleep 0.2; done
 [ -z "$(players)" ]; check "H10 the player ended" $? "$(players)"
 window --output file:capture; seen "H10 the next player has the volume" "volume 20%" 20
