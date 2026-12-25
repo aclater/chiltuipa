@@ -18,7 +18,6 @@ const SHOWN: usize = 5;
 /// What the page was made from.
 #[derive(Default)]
 pub(super) struct View {
-    pub text: String,
     /// What the library found, as rows without headings; none until it answered.
     pub library: Option<Vec<Item>>,
     /// The groups opened in place.
@@ -146,8 +145,8 @@ pub fn place(items: &[Item], at: usize) -> Option<(String, usize, usize)> {
 impl App {
     /// A new search page: nothing is known of what the library finds yet. Each page keeps its own.
     pub(super) fn begin_search(&mut self, visit: u64, parsed: Parsed, target: &str, mended: Arc<Mutex<Option<String>>>, library: bool) {
-        let (text, sent) = (parsed.whole.clone(), parsed.text());
-        self.searched.insert(visit, View { text, library: (!library).then(Vec::new), parsed: parsed.clone(), ranked: parsed, target: target.to_string(), sent, asked_at: Some(Instant::now()), mended, ..Default::default() });
+        let sent = parsed.text();
+        self.searched.insert(visit, View { library: (!library).then(Vec::new), parsed: parsed.clone(), ranked: parsed, target: target.to_string(), sent, asked_at: Some(Instant::now()), mended, ..Default::default() });
         self.asked_last = visit;
     }
 
@@ -362,10 +361,10 @@ mod tests {
     #[test]
     fn the_rows_of_a_closed_search_tab_are_freed_and_the_open_one_keeps_its_own() {
         let mut searched = std::collections::HashMap::new();
-        for visit in [1, 2, 3] { searched.insert(visit, View { text: format!("search {visit}"), library: Some(vec![artist("a")]), ..Default::default() }); }
+        for visit in [1, 2, 3] { searched.insert(visit, View { target: format!("search {visit}"), library: Some(vec![artist("a")]), ..Default::default() }); }
         forget_closed(&mut searched, |visit| visit == 2);
         assert_eq!(searched.len(), 1, "two tabs were closed");
-        assert_eq!(searched[&2].text, "search 2");
+        assert_eq!(searched[&2].target, "search 2");
         assert!(searched[&2].library.is_some(), "the open tab keeps what it found");
     }
 

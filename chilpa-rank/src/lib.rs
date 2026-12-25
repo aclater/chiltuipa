@@ -185,7 +185,7 @@ pub fn crowd(query: &str, found: &[Candidate]) -> Vec<i32> {
     bonus
 }
 
-/// What names one recording whatever record it is on: the artist and the title without "(Live)" or "[Remastered]".
+/// What names one recording whatever record it is on: the artist and the title without "(Live)" or "Remastered" in brackets.
 pub fn recording(c: &Candidate) -> String {
     format!("{}|{}", words(&c.by).join(" "), words(core(&c.title)).join(" "))
 }

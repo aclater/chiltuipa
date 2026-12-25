@@ -176,7 +176,8 @@ impl Parsed {
             Kind::Artist => match (&artist, more) {
                 (Some(_), false) => score(&text, c),
                 // The whole text is the artist's name: "artist:led zeppelin".
-                (Some(_), true) => if score(&text, c) >= 100 { score(&text, c) } else { 0 },
+                (Some(_), true) if score(&text, c) >= 100 => score(&text, c),
+                (Some(_), true) => 0,
                 _ => 0,
             },
             Kind::Song | Kind::Album => {

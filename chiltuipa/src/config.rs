@@ -121,10 +121,6 @@ impl Config {
     }
 }
 
-fn on(v: bool) -> &'static str {
-    if v { "on" } else { "off" }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
