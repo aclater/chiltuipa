@@ -76,6 +76,7 @@ fn from_an_empty_profile_to_the_right_samples() {
     let root = std::env::temp_dir().join(format!("chiltuipa-e2e-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     common::library(&root.join("music"));
+    common::discover_off(&root);
     let socket = root.join("tmux");
     let pane = Pane { socket: &socket };
     let command = format!(

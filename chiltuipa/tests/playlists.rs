@@ -167,6 +167,7 @@ fn in_the_program_a_playlist_is_made_played_and_deleted() {
     let root = std::env::temp_dir().join(format!("chiltuipa-playlists-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     common::library(&root.join("music"));
+    common::discover_off(&root);
     let socket = root.join("tmux");
     let tmux = |args: &[&str]| Command::new("tmux").arg("-S").arg(&socket).args(args).output().expect("tmux is needed for this test");
     let keys = |keys: &[&str]| {

@@ -365,3 +365,10 @@ int fdatasync(int fd) { static int (*real)(int); if (!real) real = dlsym(RTLD_NE
         let _ = std::fs::remove_file(&self.flag);
     }
 }
+
+/// A profile whose home page is the same at every moment: Discover is made a moment after the other shelves on the
+/// first start of a day, and a key pressed meanwhile would meet a page that is still being put together.
+pub fn discover_off(root: &Path) {
+    std::fs::create_dir_all(root.join("config/chiltuipa")).unwrap();
+    std::fs::write(root.join("config/chiltuipa/config"), "ui.home.discover = off\n").unwrap();
+}

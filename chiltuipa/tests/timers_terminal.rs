@@ -68,6 +68,7 @@ fn a_listener_sets_a_sleep_timer_and_a_loop() {
     let _ = std::fs::remove_dir_all(&root);
     let _cleanup = Cleanup(root.clone());
     common::library(&root.join("music"));
+    common::discover_off(&root);
     let socket = root.join("tmux");
     let pane = Pane { socket: &socket };
     let command = format!(
