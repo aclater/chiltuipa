@@ -93,6 +93,24 @@ fn candidate(item: &Item, library: bool) -> Option<Candidate> {
     }
 }
 
+/// The rows of a service (not the library, not an own server, not a station) that fit none of the typed words are
+/// left out as soon as some row fits well: a service fills up with "similar" sounds. Records of "Various
+/// Artists" stay. With nothing fitting at all, everything stays.
+pub(super) fn without_strangers(line: &Parsed, rows: Vec<(Item, bool)>, own: &dyn Fn(&Item) -> bool) -> Vec<(Item, bool)> {
+    if !rows.iter().filter_map(|(i, l)| candidate(i, *l)).any(|c| shown_for(line, &c)) {
+        return rows;
+    }
+    let text = line.ranked();
+    rows.into_iter().filter(|(item, library)| {
+        let service = !*library && !own(item) && match item {
+            Item::Hit { .. } => true,
+            Item::Source { row: chilpa_api::FoundRow::Remote(r), .. } => matches!(r.entity.as_str(), "track" | "song" | "album" | "artist" | "playlist"),
+            _ => false,
+        };
+        !service || candidate(item, false).is_none_or(|c| chilpa_rank::fits_any(&text, &c) || c.by.to_lowercase().contains("various"))
+    }).collect()
+}
+
 /// The page, from rows of the library and rows of the sources: headings in Chilpa's own words.
 pub(super) fn compose(line: &Parsed, note: &str, rows: Vec<(Item, bool)>, opened: &HashSet<usize>, name: &dyn Fn(&str) -> String, all: &dyn Fn(usize, usize) -> String) -> Vec<Item> {
     let kept: Vec<(Candidate, Item)> = rows.into_iter().filter_map(|(item, library)| Some((candidate(&item, library)?, item))).collect();
@@ -202,6 +220,7 @@ impl App {
             let found = self.source_rows();
             if let Some(view) = self.searched.get_mut(&visit) { view.sources = found; }
         }
+        let _ = self.server_origin(crate::source_sign::Origin::Named { name: String::new(), id: String::new(), icon: String::new() });
         let Some(view) = self.searched.get(&visit) else { return };
         let Some(library) = view.library.clone() else { return };
         let rows: Vec<(Item, bool)> = library.into_iter().map(|i| (i, true)).chain(view.stash.iter().cloned().map(|i| (i, false))).chain(view.sources.iter().cloned().map(|i| (i, false)))
@@ -209,6 +228,11 @@ impl App {
             .chain(view.playlists.iter().cloned().map(|i| (i, false)))
             .collect();
         let rows = dedupe(rows);
+        let own: Vec<(i64, String, String)> = self.signs.servers.as_ref().map(|(_, l)| l.iter().map(|s| (s.id, s.provider.clone(), s.name.clone())).collect()).unwrap_or_default();
+        let rows = without_strangers(&view.ranked, rows, &|item| match item {
+            Item::Source { source, id, .. } | Item::Hit { source, id, .. } => own.iter().any(|(n, p, name)| *id == format!("{p}:{n}") || (!source.is_empty() && name == source)),
+            _ => false,
+        });
         let api = &self.api;
         let items = compose(&view.ranked, &view.note, rows, &view.opened, &|label| api.t(label), &|group, count| Self::all_of(api, group, count));
         let Some(page) = self.pages.get_mut(&visit) else { return };
@@ -567,6 +591,18 @@ mod found_something {
 #[cfg(test)]
 mod one_row {
     use super::*;
+
+    #[test]
+    fn rows_of_a_service_that_fit_nothing_typed_are_left_out_when_others_fit_and_the_rest_is_kept() {
+        let rows = |extra: Vec<(Item, bool)>| { let mut r = vec![(hit(9, "Zebra Song", "Zebra Brothers").0, true), hit(0, "Zebra Song", "Zebra Brothers"), hit(1, "Quiet Stuff", "Piemaster"), hit(2, "Other", "Chamber Choir"), hit(3, "Zebra Rarities", "Various Artists")]; r.extend(extra); r };
+        let shown = |line: &str, rows: Vec<(Item, bool)>| without_strangers(&chilpa_rank::parse(line, &[]), rows, &|_| false).into_iter().filter_map(|(i, _)| if let Item::Hit { title, .. } = i { Some(title) } else { None }).collect::<Vec<_>>();
+        let kept = shown("zebra song", rows(vec![hit(4, "Zebra Beatels", "Beatels")]));
+        assert_eq!(kept, ["Zebra Song", "Zebra Song", "Zebra Rarities", "Zebra Beatels"], "{kept:?}");
+        let own = without_strangers(&chilpa_rank::parse("zebra song", &[]), rows(vec![]), &|_| true);
+        assert_eq!(own.len(), 5, "an own server is never touched");
+        let none = shown("xylophone quartet", rows(vec![]));
+        assert_eq!(none.len(), 5, "nothing fits: everything stays {none:?}");
+    }
 
     fn hit(at: usize, title: &str, by: &str) -> (Item, bool) {
         (Item::Hit { at, title: title.into(), detail: by.into(), source: "Fixture".into(), id: "fixture".into(), icon: String::new(), playable: true }, false)

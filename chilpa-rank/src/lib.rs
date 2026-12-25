@@ -245,6 +245,14 @@ pub fn is_title(query: &str, title: &str) -> bool {
     !base.is_empty() && same(&typed, &base) == 2
 }
 
+/// Whether at least one typed word fits a word of the title, the artist or the album: the same, the beginning
+/// of it, or one slip away. A row that fits none is not what was asked for.
+pub fn fits_any(query: &str, c: &Candidate) -> bool {
+    let pool: Vec<String> = words(&c.title).into_iter().chain(words(&c.by)).chain(words(&c.album)).collect();
+    let typed = align(&words(query), &[&pool[..]]);
+    typed.iter().any(|t| pool.iter().any(|p| p == t || p.starts_with(t.as_str()) || near(t, p)))
+}
+
 /// What a result is worth for the words typed: 0 nothing, 100 a source's best, 120 the artist and the title
 /// typed together.
 pub fn score(query: &str, c: &Candidate) -> i32 {
