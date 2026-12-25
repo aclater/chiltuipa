@@ -351,7 +351,7 @@ command_line "swarm again"; record ":swarm again without a list"
 spoken "another list where none is open is an error in words" 'Open a Song Swarm first'
 press Escape
 command_line "add /styles"; press Escape
-for _ in $(seq 60); do command_line "search Jazz song 1"; settle 1 5; caret_line_text | grep -q 'Jazz song 1' && break; press Escape; sleep 1; done
+for _ in $(seq 20); do command_line "search Jazz song 1"; settle 1 5; caret_line_text | grep -q 'Jazz song 1' && break; press Escape; sleep 1; done
 press R; wait_said 'songs that fit' 60; collect; record "R on a song"
 said_once "the name of the page and what it holds are one sentence" 'Song Swarm: [0-9]+ songs that fit Jazz song 1'
 spoken "and the row it stands on, the song it started from" 'Jazz song 1, [A-Z][a-z]+ .*The song you started from'
