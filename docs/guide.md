@@ -366,9 +366,9 @@ One line says what was understood and how much there is, for example `Hip-Hop + 
 
 If a music server is still reading its playlists when the shell starts `--play`, it waits for them for five seconds at most and says so in one line, because its playlists count as well as Chilpa's own.
 
-A long name in the line is shortened to fit 80 columns, never the end of the sentence. The Song Swarm goes on in lists of 25, each another variation, without the last hundred songs again. It is refilled by the window: with the window closed and the music kept playing, what the window queued first stays and the refill goes on when a window is open again (the player itself does not refill yet).
+A long name in the line is shortened to fit 80 columns, never the end of the sentence. The Song Swarm goes on in lists of 25, each another variation, without the last hundred songs again. It is refilled by the window. When the window leaves and the music stays (`:q` or `:detach` in a window of the player, Ctrl+Q, a closed terminal), it queues about 24 hours at once, at most 500 songs, by the same rules (a Song Swarm gets its next lists, as many as fit), and says so: "The music plays on, about 24 hours." A window that comes back finds the theme again and goes on from there; nothing is doubled and nothing starts anew. The player itself does not refill: after the queued day the music ends, until a window is open again.
 
-Playing stops being endless when you play a song of your own: the next song that is not from the theme ends it. A file whose name looks like an option stays a file: write `chiltuipa -- --play`. Loudness is not changed by it; the even loudness for mixes needs a call Chilpa does not offer yet. Playing in the background, with the window closed, comes later.
+Playing stops being endless when you play a song of your own: the next song that is not from the theme ends it. A file whose name looks like an option stays a file: write `chiltuipa -- --play`. Loudness is not changed by it; the even loudness for mixes needs a call Chilpa does not offer yet. 
 
 ## Music in the background
 

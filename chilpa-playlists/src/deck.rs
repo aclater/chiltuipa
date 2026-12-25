@@ -84,6 +84,19 @@ impl Deck {
         out
     }
 
+    /// A window came back to music that was queued before it left: these songs were given already, so the order goes
+    /// on with the others and none of them comes before all were played. When all were given, a new round starts.
+    pub fn mark_given(&mut self, given: &HashSet<String>) {
+        let mut rest: Vec<String> = self.pool.iter().filter(|s| !given.contains(*s)).cloned().collect();
+        for i in (1..rest.len()).rev() {
+            let j = self.mixer.below(i + 1);
+            rest.swap(i, j);
+        }
+        self.played = self.pool.iter().filter(|s| given.contains(*s)).cloned().collect();
+        self.order = rest;
+        self.next = 0;
+    }
+
     /// The rules answered again: songs that are gone leave the round, songs that came in are put in it
     /// at places of their own, and what was played in this round stays played.
     pub fn refresh(&mut self, pool: Vec<String>) {

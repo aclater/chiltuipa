@@ -303,6 +303,7 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
     let mut media = if client { None } else { chiltuipa::media::start() };
     // The socket and what it needs, once :detach found that the music can go on alone.
     let mut alone = None;
+    let mut detach_line = None;
     let mut drawn = Vec::new();
     let mut draw = true;
     let mut first = true;
@@ -394,6 +395,7 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
                 break;
             }
             if std::mem::take(&mut app.detach) {
+                detach_line = app.play_leave();
                 match chiltuipa::player::process::prepare(plays.front.is_some(), plays.lock.clone()) {
                     Ok(ready) => {
                         alone = Some(ready);
@@ -413,6 +415,9 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
     let _ = write!(stdout(), "{}", app.gallery.kind().farewell());
     let _ = stdout().flush();
     drop(restore);
+    if let Some(line) = detach_line.filter(|_| alone.is_some()) {
+        println!("{line}");
+    }
     if let (Some(ready), Some(front)) = (alone, plays.front) {
         chiltuipa::player::process::go_on(ready, app.into_api(), media, front, &LEAVE);
     }
@@ -626,8 +631,9 @@ fn silent_player(exe: &std::path::Path, ours: &(String, chilpa_remote::Version),
 
 /// The end of a window that is a client: the screen is given back, one line says that the music
 /// goes on, and the program leaves without dropping its facade. `:qa` ends the player first.
-fn leave_client(app: App, restore: Restore, looped: std::io::Result<()>) -> std::io::Result<()> {
+fn leave_client(mut app: App, restore: Restore, looped: std::io::Result<()>) -> std::io::Result<()> {
     let ending = app.quit_player && app.end_player();
+    let left = if ending { None } else { app.play_leave() };
     let playing = app.remote_playing();
     let _ = write!(stdout(), "{}", app.gallery.kind().farewell());
     let _ = stdout().flush();
@@ -643,7 +649,7 @@ fn leave_client(app: App, restore: Restore, looped: std::io::Result<()>) -> std:
             let _ = writeln!(stdout(), "{}", chilpa_i18n::t("chiltuipa: the player did not end within 5 seconds."));
         }
     } else if playing {
-        let _ = writeln!(stdout(), "{}", chiltuipa::player::start::plays_on());
+        let _ = writeln!(stdout(), "{}", left.unwrap_or_else(chiltuipa::player::start::plays_on));
     }
     let _ = stdout().flush();
     chiltuipa::overlay::leave_window(app.into_api(), code)

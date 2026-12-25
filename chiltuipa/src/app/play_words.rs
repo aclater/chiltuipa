@@ -43,6 +43,8 @@ const REFILL: usize = 1;
 const OFFERED: usize = 4;
 const NEAREST: usize = 3;
 
+mod leave;
+
 /// One song, one album or one artist that is the seed of a Song Swarm.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Seed {
@@ -130,6 +132,8 @@ impl Theme {
 pub struct PlayWords {
     theme: Option<Theme>,
     asking: Option<Vec<Choice>>,
+    /// A window that came back looked at what was left for it (once).
+    looked: bool,
 }
 
 fn time(api: &Chilpa, ms: u64) -> String {
@@ -605,6 +609,9 @@ impl App {
 
     /// Keeps the queue filled from the deck, and ends the endless play when the listener went elsewhere.
     pub fn play_tick(&mut self) -> bool {
+        if !self.play.looked {
+            self.play_resume();
+        }
         let Some(theme) = &mut self.play.theme else { return false };
         if theme.swarm.as_ref().is_some_and(|swarm| swarm.fresh) {
             self.swarm_refill();
