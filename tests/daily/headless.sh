@@ -105,9 +105,10 @@ note "== 5: two windows"
 window; wait_for "Hour 2" 15; window2; wait2 "Hour 2"; check "H5 the second window has the song" $?
 key C-Right; wait2 "Hour 3" 5; check "H5 the second window follows the first" $?
 T2 send-keys -t chilpa Space; mp_wait_status Paused 5; T2 send-keys -t chilpa Space; mp_wait_status Playing 5; check "H5 the second one steers too" $?
-wpid=$(T2 list-panes -t chilpa -F '#{pane_pid}'); wpid=$(pgrep -P "$(pgrep -P "$wpid" | head -1)" 2>/dev/null | head -1 || true)
-[ -n "$wpid" ] && kill -9 "$wpid"; sleep 1; T2 kill-server 2>/dev/null
-mp_wait_status Playing 3 && clock_moves "H5 a killed window changes nothing"
+wpid=$(pgrep -f -- "^$BIN --log $P/log2" | head -1)
+[ -n "$wpid" ] && kill -9 "$wpid" && sleep 1 && ! kill -0 "$wpid" 2>/dev/null; check "H5 the second window is killed" $? "pid ${wpid:-not found}"
+T2 kill-server 2>/dev/null
+mp_wait_status Playing 3; check "H5 a killed window does not stop the music" $? "$(mp_status)"; clock_moves "H5 the first window goes on"
 one_player "H5 one player"
 
 note "== 6: $TIMES times leaving and coming back"

@@ -37,7 +37,7 @@ impl App {
                     self.set_paused(true);
                 }
             }
-            "playback.toggle" => self.set_paused(self.now.playing && !self.now.paused),
+            "playback.toggle" => self.toggle(),
             "playback.seek" => {
                 let from = if args["relative"] == true { self.place().0 } else { 0.0 };
                 self.seek((from + args["value"].as_f64().unwrap_or(0.0)).max(0.0));

@@ -95,6 +95,16 @@ impl App {
         self.api.set_paused(paused);
     }
 
+    /// Pause or play. The player decides which: this window's picture of it may be a moment old, and
+    /// two quick presses must not both mean the same.
+    pub fn toggle(&mut self) {
+        if self.is_remote() {
+            self.tell(vec![Cmd::Toggle]);
+            return;
+        }
+        self.api.set_paused(self.now.playing && !self.now.paused);
+    }
+
     /// The place and the length of what plays, in seconds.
     pub fn place(&self) -> (f64, f64) {
         if let Playback::Remote(r) = &self.playback {
