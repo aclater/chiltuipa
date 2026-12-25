@@ -100,7 +100,11 @@ touch the same lines. `.github/scripts/changelog.sh` (tests: `.github/scripts/te
 | File | For |
 | --- | --- |
 | `chiltuipa-VERSION-1.x86_64.rpm` | Fedora |
-| `chiltuipa_VERSION-1_amd64.deb` | Debian, Ubuntu, Linux Mint (the program is built on AlmaLinux 9, glibc 2.34; see "The oldest system" below) |
+| `chiltuipa_VERSION-1_amd64.deb` | Debian 12 and 13, Ubuntu 24.04, Linux Mint 22 (the program is built on AlmaLinux 9, glibc 2.34; see "The oldest system" below) |
+| `chiltuipa_VERSION-1_ubuntu22.04_amd64.deb` | Ubuntu 22.04, Linux Mint 21: the same program with a SQLite and a PipeWire client library of its own in /usr/lib/chiltuipa |
+| `chiltuipa-VERSION-1.generic.x86_64.rpm` | RHEL, AlmaLinux, Rocky 10, openSUSE Leap and Tumbleweed: the same program, same spec file (dependencies: libraries by soname, SQLite as "sqlite-libs or libsqlite3-0") |
+| `chiltuipa-VERSION-1.rhel9.x86_64.rpm` | RHEL, AlmaLinux, Rocky 9: as above with a SQLite of its own in /usr/lib/chiltuipa |
+| `chiltuipa-bin-VERSION-1-x86_64.pkg.tar.zst` | Arch Linux, Manjaro (`pacman -U`), from the same PKGBUILD as the AUR package |
 | `io.github.chiltuipa.Chiltuipa-VERSION.x86_64.flatpak` | Any distribution with Flatpak |
 | `chiltuipa-VERSION-x86_64-linux.tar.gz` | Any x86_64 Linux with glibc 2.34 or newer (the same program as in the deb) |
 | `chiltuipa-VERSION-x86_64.AppImage` and `.AppImage.zsync` | Any x86_64 Linux, also RHEL 9 and Ubuntu 22.04 (the same program, with its own SQLite and PipeWire client library; the zsync file is for AppImageUpdate; about 28 MB) |
@@ -200,4 +204,4 @@ Switched on once by the owner of the repository: Settings, Pages, Source "GitHub
 
 ## Libraries that come with a package
 
-The AppImage carries SQLite, OpenSSL 3 (only used when the system has none) and a PipeWire client library (only used when the system's is older than 0.3.50); the same holds for the packages for systems whose own libraries are too old. Such a library gets security fixes only with our releases, not with the system's updates. Packages never replace a library of the system.
+The AppImage carries SQLite, OpenSSL 3 (used only when the system has none) and a PipeWire client library (used only when the system's is older than 0.3.50). The deb for Ubuntu 22.04 and the rpm for RHEL, AlmaLinux and Rocky 9 carry SQLite, and the deb also the PipeWire client library, in `/usr/lib/chiltuipa`, found through the script `/usr/bin/chiltuipa` (`packaging/legacy/chiltuipa.sh`) and by nothing else. Such a library gets security fixes only with our releases, not with the system's updates. Packages never replace a library of the system.
