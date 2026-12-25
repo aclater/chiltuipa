@@ -9,7 +9,7 @@
 # -p  A: the daily things (about 6 minutes). B: the server that goes away and comes back (about 5 minutes,
 #     needs podman and the public Navidrome image). C: files from
 #     outside, silent tracks, the information page, a server added on its page (about 3 minutes, needs podman).
-#     Default ABC.
+#     D: Song Swarm (about 1 minute). Default ABCD.
 # -m  a mutant, to see a check go red when the thing is broken (see MUTANTS below); the run then only says
 #     whether the named check turned red.
 # Needs: tmux, ffmpeg, dbus-daemon, busctl, podman and ncat (B). No sound goes to a device (Chilpa's file output),
@@ -17,7 +17,7 @@
 # Exit: 0 when no check is red (known faults, "xfail", do not count); 1 otherwise.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); export HERE
-BIN=; ADD=; OUT=; PARTS=ABC; MUTANT=
+BIN=; ADD=; OUT=; PARTS=ABCD; MUTANT=
 while getopts b:a:o:p:m: o; do case $o in b) BIN=$OPTARG;; a) ADD=$OPTARG;; o) OUT=$OPTARG;; p) PARTS=$OPTARG;; m) MUTANT=$OPTARG;; *) exit 2;; esac; done
 [ -n "$BIN" ] && [ -x "$BIN" ] || { echo "-b PROGRAM is needed" >&2; exit 2; }
 BIN=$(readlink -f "$BIN")
@@ -41,7 +41,8 @@ note "private session bus: $BUS"
 MUSIC=$OUT/music
 gen_music "$MUSIC" || { echo "cannot generate music" >&2; exit 2; }
 # MUTANTS: lantern-missing (the searched song is not in the library), no-resume (the saved place is deleted
-# before the second start), server-stays (the server is not stopped), no-program (a program that does nothing).
+# before the second start), server-stays (the server is not stopped), no-program (a program that does nothing),
+# other-genres (no two songs of part D share a genre, a year or an artist).
 [ "$MUTANT" = lantern-missing ] && rm -f "$MUSIC/Stone Garden/Stones/02 - Lantern.flac"
 [ "$MUTANT" = no-program ] && BIN=/bin/true
 
@@ -334,15 +335,52 @@ part_c() {
     nd_down "$N"; NDNAME=
 }
 
+# Song Swarm: a list from one song, played, another one, saved, and there again after a new start.
+part_d() {
+    local D=$OUT/d M=$OUT/music-d i g
+    note "== D: Song Swarm"
+    rm -rf "$M"; mkdir -p "$M"
+    for i in 1 2 3 4 5 6 7 8; do
+        g=Jazz; [ "$MUTANT" = other-genres ] && g="Style $i"
+        tone "$M/Band $i/Blue $i/01 - Harbor $i.flac" 45 $((300 + i * 20)) "Band $i" "Band $i" "Blue $i" "Harbor $i" 1 $((1940 + i * 9)) 0 "$g"
+        tone "$M/Crew $i/Iron $i/01 - Anvil $i.flac" 45 $((500 + i * 20)) "Crew $i" "Crew $i" "Iron $i" "Anvil $i" 1 $((1945 + i * 9)) 0 "Metal $i"
+    done
+    COLS=110 start_app "$D"
+    typeline ":add $M"; seen "D1 the folder is read" "Blue 8" 30
+    key "/"; typeline "Harbor 3"; sleep 1
+    key R; seen "D1 R lists songs that fit" "Song Swarm · Songs that fit Harbor 3" 20
+    seen "D1 the song it started from is first" "Harbor 3  Band 3 · The song you started from" 5
+    screen | grep -qE 'Harbor [124-8]  Band [124-8] · Same genre \(Jazz\)'; check "D1 a song of its style, with artist and reason" $? "$(screen | head -12)"
+    screen | grep -q "Anvil"; check "D1 none of another style" $((1 - $?)) "$(screen | head -12)"
+    snap d1
+    key j Enter; seen "D2 Enter plays from the row" "▶ Harbor" 15
+    typeline ":swarm 4"; seen "D3 :swarm 4 makes a list of four" "4 songs" 10
+    key X; seen "D3 X makes another one" "Another list from the same song" 10
+    key W; seen "D4 W proposes a name" "Like Harbor" 10
+    key Enter; seen "D4 and saves the list" "tracks to Like Harbor" 10
+    key Home j Enter; sleep 1; typeline ":swarm on"; seen "D5 without end, said in a line" "goes on without end" 10
+    # More are on the queue page than the list has.
+    key q; sleep 1; i=$(screen | grep -cE "Harbor [1-8]|Anvil [1-8]")
+    [ "$i" -gt 4 ]; check "D5 more songs wait than the list has" $? "$(screen | head -20)"
+    key q; typeline ":swarm off"; seen "D5 and off again" "no more songs are added" 10
+    key C-q; seen "D5 quit leaves with exit code 0" "left with 0" 10
+    COLS=110 start_app "$D"; seen "D5 started again" "Blue 1" 20
+    typeline ":playlists"; seen "D5 the playlist is still there" "Like Harbor" 10
+    key C-q; seen "D5 quit leaves with exit code 0 again" "left with 0" 10
+    terminal_clean "D5 the terminal is clean after quitting"
+}
+
 case $PARTS in *A*) part_a;; esac
 case $PARTS in *B*) part_b;; esac
 case $PARTS in *C*) part_c;; esac
+case $PARTS in *D*) part_d;; esac
 note "== result: $PASS ok, $FAIL red, $KNOWN_RED known (xfail), $XPASS unexpectedly green (XPASS)"
 if [ -n "$MUTANT" ]; then
     case $MUTANT in
         lantern-missing) want="A4 search finds the song";;
         no-resume) want="A12 comes back with the same song, paused";;
         server-stays) want="B3 the song ends cleanly when the server is gone (no hang: 'Nothing playing' within 2 minutes)";;
+        other-genres) want="D1 a song of its style, with artist and reason";;
         no-program) want="A1 empty profile starts and says there is no music";;
         *) echo "unknown mutant" >&2; exit 2;;
     esac

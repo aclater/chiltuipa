@@ -19,6 +19,7 @@ Sizes: S under an hour, M a day, L several days. The steps are meant to be done 
 | 11 | `unsafe` and signals | `libc` calls in `main.rs` (poll, dup2, signal at 218-294), `term.rs` 165-172, `art.rs` 267 | Chilpa uses `libc` in its backend crates; keep ours in one small module of the terminal crate with a comment on each block. Check no shielded path is touched | S |
 | 12 | Playback-shield paths | None touched: the patch edits `Cargo.toml` and `Cargo.lock` only, and the code reaches playback and audio settings (`audio.backend`, `audio.alsaPlugin`, `audio.dsdMode` in `app/actions.rs:186-193`) through `chilpa-api` | Keep it so: the drop-in job fails if the diff names a path in `tools/lint/playback-shield-paths.txt` | S |
 | 13 | Order of the screen reader setting: option, then environment, then file | Resolved in one expression in `main.rs` (line 127); no test fixes the order | Move it into a small function in `reader.rs` with an exact table test ([#212](https://github.com/chiltuipa/chiltuipa/issues/212)) | S |
+| 14 | English text in a core crate | `chilpa-mix`: `MixError`'s `Display` and `Why::plain` are fixed English, not `t()` | The crate stays without Chilpa crates; the terminal part words `Why` and `MixError` through `chilpa_i18n` when it is wired in, and draws none of these texts | S |
 
 ## Python in Chilpa's scripts
 

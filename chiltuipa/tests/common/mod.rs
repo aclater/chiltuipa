@@ -208,6 +208,26 @@ pub fn wait(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
     }
 }
 
+/// Made-up music in four styles for the mix: four artists to a style, two records of one song each, the
+/// jazz tagged with an escape sequence in its genre. Long enough to count as songs, at a low rate (8 kHz) to stay small.
+pub fn styles(root: &Path) {
+    for (genre, year, artists) in [
+        ("Jazz\u{1b}[31m", "1962", ["Blue Harbor Trio", "Quiet Lantern Quartet", "Velvet Moth", "Harbor Light Ensemble"]),
+        ("Metal", "1986", ["Iron Cobweb", "Grim Hollow", "Black Anvil Choir", "Ash Gallows"]),
+        ("Folk", "1973", ["Willow Ferry", "Barley Moon", "The Thistle Road", "Maple Hearth"]),
+        ("Techno", "2006", ["Grid Orchard", "Pulse Garden", "Static Lilies", "Neon Quarry"]),
+    ] {
+        for (a, artist) in artists.iter().enumerate() {
+            for record in 1..=2 {
+                let folder = root.join(artist).join(format!("Record {record}"));
+                std::fs::create_dir_all(&folder).unwrap();
+                let title = format!("{} song {}", genre.chars().take_while(|c| c.is_alphabetic()).collect::<String>(), a * 2 + record);
+                wav_as(&folder.join("1 song.wav"), 45, 8000, 16, &[("TIT2", &title), ("TPE1", artist), ("TPE2", artist), ("TALB", &format!("Record {record}")), ("TCON", genre), ("TYER", year), ("TRCK", "1")]);
+            }
+        }
+    }
+}
+
 /// One record in three editions with the same tags, each in a folder of its
 /// own: a CD rip, a 24-bit 96 kHz copy and the whole record in one file.
 pub fn editions(root: &Path) {
@@ -274,4 +294,14 @@ pub fn whole_disc(root: &Path) {
         wav_as(&place.join(format!("{n:02} {title}.wav")), 3, 44_100, 16, &[("TIT2", &title), ("TPE1", "Band"), ("TPE2", "Band"), ("TALB", "Whole"), ("TRCK", &n.to_string())]);
     }
     wav_as(&place.join("00 Whole disc.wav"), 21, 44_100, 16, &[("TIT2", "Whole disc"), ("TPE1", "Band"), ("TPE2", "Band"), ("TALB", "Whole"), ("TRCK", "8")]);
+}
+
+/// Writes the made-up music of `styles` to the folder named in `CHILTUIPA_PROOF_MUSIC`, for a proof in
+/// the running program. Does nothing in an ordinary run.
+pub fn write_proof_music() -> Option<PathBuf> {
+    let dir = PathBuf::from(std::env::var_os("CHILTUIPA_PROOF_MUSIC")?);
+    std::fs::create_dir_all(&dir).unwrap();
+    library(&dir);
+    styles(&dir);
+    Some(dir)
 }

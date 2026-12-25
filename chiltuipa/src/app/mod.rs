@@ -18,6 +18,8 @@ mod info;
 mod input;
 mod lists;
 mod lyricpage;
+mod mix;
+mod mix_on;
 mod mouse;
 mod outputs;
 mod pagemouse;
@@ -142,6 +144,12 @@ pub struct App {
     marks: Option<Marks>,
     /// What `rating.rs` keeps between keys.
     rating: rating::RatingState,
+    /// What `mix.rs` keeps: the library as the mix reads it, and the lists seen.
+    mix: mix::MixState,
+    /// The Song Swarm that goes on, when one does.
+    mix_on: Option<mix_on::On>,
+    /// One that was ended by its key, to go on where it was.
+    mix_rests: Option<mix_on::On>,
     art_revision: i32,
     lyrics_seen: u64,
     volume_seen: u64,
@@ -242,6 +250,9 @@ impl App {
             told,
             marks: None,
             rating: Default::default(),
+            mix: Default::default(),
+            mix_on: None,
+            mix_rests: None,
             lyrics_seen: 0,
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,

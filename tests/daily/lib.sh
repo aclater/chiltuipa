@@ -90,11 +90,11 @@ start_app() { # PROFILE-DIR [ARGS...]
 # --- a generated library; never anyone's real music ---
 # tone FILE SECONDS FREQ ARTIST ALBUMARTIST ALBUM TITLE TRACK [YEAR] [COMPILATION]
 tone() {
-    local f=$1 s=$2 hz=$3 ar=$4 aa=$5 al=$6 ti=$7 tr=$8 yr=${9:-2020} comp=${10:-0}
+    local f=$1 s=$2 hz=$3 ar=$4 aa=$5 al=$6 ti=$7 tr=$8 yr=${9:-2020} comp=${10:-0} ge=${11:-}
     mkdir -p "$(dirname "$f")"
     ffmpeg -v error -y -f lavfi -i "sine=frequency=$hz:duration=$s:sample_rate=44100" -af volume=0.1 -ac 2 \
         -metadata artist="$ar" -metadata album_artist="$aa" -metadata album="$al" -metadata title="$ti" \
-        -metadata track="$tr" -metadata date="$yr" -metadata compilation="$comp" "$f"
+        -metadata track="$tr" -metadata date="$yr" -metadata compilation="$comp" ${ge:+-metadata genre="$ge"} "$f"
 }
 gen_music() { # DIR: two normal albums, one compilation of three artists, one album with a long song
     local d=$1

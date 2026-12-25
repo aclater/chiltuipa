@@ -808,6 +808,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-mix"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "chilpa-models"
 version = "0.1.5"
 source = "git+https://github.com/vicrodh/chilpa?rev=13cd9b4b#13cd9b4be0fd343bddad79946e54d919532e84f4"
@@ -1121,6 +1128,7 @@ dependencies = [
  "chilpa-info",
  "chilpa-lyricview",
  "chilpa-media",
+ "chilpa-mix",
  "chilpa-mouse",
  "chilpa-open",
  "chilpa-outputs",

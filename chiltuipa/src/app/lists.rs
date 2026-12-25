@@ -78,7 +78,7 @@ impl App {
             }
             "favorite" => {
                 let cursor = self.page().cursor;
-                if let Some(Item::Track { row, .. }) = self.item(cursor) {
+                if let Some(Item::Track { row, .. } | Item::Pick { row, .. }) = self.item(cursor) {
                     let on = !self.favorite(row.id);
                     let kept = self.api.set_favorite("track", &row.id.to_string(), on);
                     self.marks = None;
@@ -111,6 +111,7 @@ impl App {
         }
         match item {
             Item::Heading(_) => {}
+            Item::Pick { .. } => self.play_mix_from(cursor),
             Item::Silent(_) => self.open_silent(),
             Item::Album(album) => {
                 let key = self.page().entry_key(album.id);
@@ -174,7 +175,7 @@ impl App {
     pub(crate) fn chosen_rows(&mut self) -> Vec<TrackRow> {
         let cursor = self.page().cursor;
         match self.item(cursor) {
-            Some(Item::Track { row, .. }) => vec![row],
+            Some(Item::Track { row, .. } | Item::Pick { row, .. }) => vec![row],
             Some(Item::Album(album)) if self.is_compilation(album.id) => self.compilation_rows(album.id),
             Some(Item::Album(album)) => self.best_edition(album.id),
             Some(Item::Edition { album_id, part, .. }) => {
@@ -204,7 +205,11 @@ impl App {
 
     fn open_menu(&mut self) {
         let cursor = self.page().cursor;
-        let Some(Item::Track { row, key }) = self.item(cursor) else { return };
+        let (row, key) = match self.item(cursor) {
+            Some(Item::Track { row, key }) => (row, key),
+            Some(Item::Pick { row, .. }) => (row, String::new()),
+            _ => return,
+        };
         let entries = if key.is_empty() {
             chilpa_api::track_menu(chilpa_api::TrackMenuContext {
                 count: 1,

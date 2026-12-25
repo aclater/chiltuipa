@@ -42,6 +42,7 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 - A compilation from a music server can fall apart into several albums for servers that tear it into one album per artist ([#117](https://github.com/chiltuipa/chiltuipa/issues/117)), unless the guide says it is fixed.
 - Beside desktop Chilpa on one library: the media keys go to the program that started last, and if both save the queue the one that saves last wins.
 - When a music server goes away, chiltuipa says so and comes back when it does; what is still known to be wrong with an existing Chilpa setup is in [#10](https://github.com/chiltuipa/chiltuipa/issues/10).
+- Song Swarm does not leave out songs you heard a short while ago: Chilpa's interface does not pass on when a song was played. It knows only what the tags, your favorites and your ratings say, and only songs of your library. Without end, a queue holds 5,000 songs at most, because played songs cannot be taken out of Chilpa's queue ([#143](https://github.com/chiltuipa/chiltuipa/issues/143)).
 
 ## Systems
 

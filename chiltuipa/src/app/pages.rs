@@ -103,6 +103,7 @@ impl App {
                     self.fill(visit, Rows::Mixed(Vec::new()));
                 }
             }
+            Screen::Source if at.key.starts_with("mix:") => self.mix_page(visit, at),
             Screen::PlaylistManager => {
                 let items = self.playlist_list_items();
                 self.fill(visit, Rows::Mixed(items));
@@ -152,6 +153,7 @@ impl App {
         self.every_album = None;
         self.torn = None;
         self.marks = None;
+        self.mix_forget();
         let active = self.tabs.visit();
         self.pages.retain(|visit, _| *visit == active);
         self.pages.entry(active).or_default();
@@ -222,7 +224,7 @@ impl App {
         match self.item(cursor) {
             Some(Item::Album(album)) => (album.artwork_path, album.title, album.artist),
             Some(Item::Artist(artist)) => (artist.artwork_path, artist.name, String::new()),
-            Some(Item::Track { row, .. }) => (row.artwork_path, row.album, row.artist),
+            Some(Item::Track { row, .. } | Item::Pick { row, .. }) => (row.artwork_path, row.album, row.artist),
             _ => Default::default(),
         }
     }
