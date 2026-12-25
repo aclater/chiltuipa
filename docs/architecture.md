@@ -51,6 +51,7 @@ terminal's keys into the ones the facade reads.
   process of [#38](https://github.com/chiltuipa/chiltuipa/issues/38): JSON messages, length-prefixed
   frames, limits and the version rule, the state model and the mirror (snapshot plus changes, stable item ids, stale answers; and the Unix socket transport with one writer thread per client). It
   depends on `serde`, `serde_json`, `base64` and, on Unix, `libc`, all in Chilpa's lock ([README](../chilpa-remote/README.md)).
+- `chilpa-tui-player` (frontend crate, no terminal drawing, no `chilpa-api`): the player host of [#38](https://github.com/chiltuipa/chiltuipa/issues/38). One process owns sound and queue and windows are clients on the Unix socket of `chilpa-remote`: accept loop, `Hello`/`Welcome`/`Refused` with the version rule, one reader thread and one writer per client, one command loop that checks ids against the model, asks an `Engine` (a trait, made on the loop thread by a factory so that it need not be `Send`; `chiltuipa/src/player` puts the facade behind it) and sends the changes it observes, takes `path:` track references and `PlayTracks`, the limits (16 windows, 200 commands a second each) and the quiet period. It depends on `chilpa-remote` only ([README](../chilpa-tui-player/README.md)).
 
 ## Modules
 
@@ -72,6 +73,7 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | `config.rs` | The program's own settings, `key = value` a line, in its own folder. |
 | `cli.rs` | The options as one table: `--help`, the manual page (`--man`) and the completion for bash, zsh and fish are made from it. |
 | `media.rs` | The desktop's media controls (the lock screen, the media widget, the media keys) under the name `chiltuipa`, through `chilpa-media`: the desktop's commands run the actions of the keys, and what plays, its status, its position and the volume are told back on each tick. `main` starts it; Chilpa's own media controls are not started (see Media controls below). |
+| `player/` | The engine of the player process (`player/engine.rs`, `FacadeEngine`): Chilpa's facade behind the `Engine` trait of `chilpa-tui-player`. It reads the active queue buffer as rows with keys that stay with their entries, reads them again only when the facade's revision or the library changed, gives a number to every entry that is not a library track and keeps its text, and does what the host asks through the facade's own calls. `player/process.rs` and `player/front.rs` make it the player process (`chiltuipa player`, `:detach`), and `app/remote.rs` with `player/client.rs` are the window of it. |
 
 ## Other crates
 

@@ -17,6 +17,7 @@ mod focus;
 mod blacklist;
 mod found;
 mod folders;
+mod hang;
 mod help;
 mod home_view;
 mod info;
@@ -33,6 +34,8 @@ mod pages;
 mod plugins;
 mod queue_edit;
 mod playlists;
+mod playback;
+mod remote;
 mod rating;
 mod servers;
 mod screens;
@@ -52,6 +55,7 @@ mod volume_start;
 
 pub use focus::Focus;
 pub use servers::asked_to_sync;
+pub use playback::Playback;
 pub use blacklist::{BlockMarks, Blocks, Entry as BlockedEntry};
 pub use folders::{Folders, Line as FolderLine};
 pub use found::place as found_place;
@@ -75,6 +79,8 @@ type Loaded = (u64, Rows);
 
 pub struct App {
     pub api: Chilpa,
+    /// Who makes the sound.
+    pub playback: Playback,
     pub terminal: Terminal,
     pub gallery: Gallery,
     /// The pictures in front of search rows that say where each comes from; made once, sent once.
@@ -88,6 +94,8 @@ pub struct App {
     pub queue: Option<Page>,
     /// The edits of the queue page that can be taken back, newest last.
     pub(super) queue_edits: Vec<queue_edit::Edit>,
+    /// A queue edit sent to a player that has not answered yet.
+    pub(super) queue_held: Option<queue_edit::Held>,
     /// The folders page, while it is open.
     pub folders: Option<Folders>,
     /// The blacklist page, while it is open.
@@ -160,6 +168,10 @@ pub struct App {
     pub reach: crate::reach::Reach,
     pub filter_text: String,
     pub quit: bool,
+    /// `:qa`: the player ends too, when there is one.
+    pub quit_player: bool,
+    /// `:detach`: the window goes and the music plays on, if it can.
+    pub detach: bool,
     pub config: Config,
     /// The sections of the home page and what arrived for them.
     home: screens::Home,
@@ -238,7 +250,11 @@ fn route(screen: Screen, id: i64, key: &str) -> Route {
 }
 
 impl App {
-    pub fn new(mut api: Chilpa, terminal: Terminal, every_key: bool) -> App {
+    pub fn new(api: Chilpa, terminal: Terminal, every_key: bool) -> App {
+        App::with_playback(api, terminal, every_key, Playback::Own)
+    }
+
+    pub fn with_playback(mut api: Chilpa, terminal: Terminal, every_key: bool, playback: Playback) -> App {
         // Vi unless the listener chose a keymap. Choosing one through the
         // facade also writes it down, and the desktop reads the same
         // setting; it is put back to "never chosen".
@@ -265,6 +281,7 @@ impl App {
             pictures_every: source_album::PICTURES_EVERY,
             shelf: Default::default(),
             api,
+            playback,
             terminal,
             gallery,
             icons: Default::default(),
@@ -275,6 +292,7 @@ impl App {
             pages: HashMap::new(),
             queue: None,
             queue_edits: Vec::new(),
+            queue_held: None,
             folders: None,
             blocklist: None,
             blocked: BlockMarks::default(),
@@ -316,6 +334,8 @@ impl App {
             reach: Default::default(),
             filter_text: String::new(),
             quit: false,
+            quit_player: false,
+            detach: false,
             config,
             home: screens::Home::default(),
             discover: Default::default(),

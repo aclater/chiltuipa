@@ -1345,6 +1345,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-tui-player"
+version = "0.1.0"
+dependencies = [
+ "chilpa-remote",
+]
+
+[[package]]
 name = "chilpa-tui-plugins"
 version = "0.1.0"
 dependencies = [
@@ -1419,11 +1426,13 @@ dependencies = [
  "chilpa-plugins",
  "chilpa-rank",
  "chilpa-ratings",
+ "chilpa-remote",
  "chilpa-serverlist",
  "chilpa-settings",
  "chilpa-silent",
  "chilpa-timers",
  "chilpa-tui-outputs",
+ "chilpa-tui-player",
  "chilpa-tui-plugins",
  "chilpa-tui-serverlist",
  "chilpa-tui-settings",

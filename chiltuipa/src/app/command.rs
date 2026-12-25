@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "block genre ", "blacklist", "discover again", "discover off", "discover on", "folders", "infinite", "infinite off", "infinite on", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mix", "mix 100", "mix 50", "mix again", "mix save", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "servers", "unblock genre ", "skipsilent off", "skipsilent on", "source icon", "source off", "source word", "start albums", "start home", "swarm", "swarm 100", "swarm 50", "swarm again", "swarm off", "swarm on", "swarm save", "swarm similar off", "swarm similar on", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
+const OWN_COMMANDS: &[&str] = &["add ", "block genre ", "blacklist", "detach", "discover again", "discover off", "discover on", "folders", "headless", "infinite", "infinite off", "infinite on", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mix", "mix 100", "mix 50", "mix again", "mix save", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "restart", "servers", "unblock genre ", "skipsilent off", "skipsilent on", "source icon", "source off", "source word", "start albums", "start home", "swarm", "swarm 100", "swarm 50", "swarm again", "swarm off", "swarm on", "swarm save", "swarm similar off", "swarm similar on", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -143,6 +143,8 @@ impl App {
             lines.extend([
                 (":q :quit :q! :qa :qa! :wq :x, ZZ".to_string(), "Quit".to_string()),
                 (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
+                (":detach :headless".to_string(), chilpa_i18n::t("Leave the music playing in the background and give the terminal back")),
+                (":restart".to_string(), chilpa_i18n::t("Start the player in the background again with this program, at the same place")),
                 (":outputs".to_string(), chilpa_i18n::t("Choose the audio output")),
                 (":servers".to_string(), chilpa_i18n::t("Add, sync and remove music servers")),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
@@ -187,6 +189,20 @@ impl App {
         match word {
             "q" | "Q" | "quit" | "q!" | "qa" | "QA" | "qa!" | "qall" | "wq" | "wq!" | "wqa" | "x" | "xa" | "exit" if rest.is_empty() => {
                 self.quit = true;
+                self.quit_player = matches!(word, "qa" | "qa!" | "qall" | "wqa" | "xa");
+                Some(Ok(()))
+            }
+            "detach" | "headless" if rest.is_empty() => {
+                // The player has the music already: its window just goes.
+                if self.is_client() {
+                    self.quit = true;
+                } else {
+                    self.detach = true;
+                }
+                Some(Ok(()))
+            }
+            "restart" if rest.is_empty() => {
+                self.restart_command();
                 Some(Ok(()))
             }
             "tabclose" | "tabc" if rest.is_empty() => {
@@ -199,7 +215,7 @@ impl App {
             }
             "infinite" => Some(match rest {
                 "" => {
-                    let on = !self.api.infinite();
+                    let on = !self.infinite_on();
                     self.infinite_play(on)
                 }
                 "on" => self.infinite_play(true),

@@ -39,6 +39,9 @@ impl App {
 
     pub fn key(&mut self, event: KeyEvent) {
         let event = self.without_altgr(event);
+        if self.hang_key(&event) {
+            return;
+        }
         if self.reader.on {
             let typing = self.types_text();
             self.reader.key(&event, typing);

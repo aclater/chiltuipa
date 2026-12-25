@@ -40,6 +40,7 @@ pub const OPTIONS: &[Opt] = &[
     Opt { long: "art", short: None, takes: Takes::Choice("HOW", ART), help: "auto, kitty, iterm, sixel, cells or off" },
     Opt { long: "screen-reader", short: None, takes: Takes::Choice("HOW", READER), help: "auto, on or off; say on over ssh and on a text console, where no desktop reports one" },
     Opt { long: "upgrade-library", short: None, takes: Takes::Nothing, help: "upgrade an older Chilpa library (asks first), then end: start chiltuipa again" },
+    Opt { long: "keep-playing", short: None, takes: Takes::Nothing, help: "the music goes on when the window closes, also when its terminal is closed" },
     Opt { long: "no-mouse", short: None, takes: Takes::Nothing, help: "leave the mouse to the terminal in this run (also :mouse off)" },
     Opt { long: "probe", short: None, takes: Takes::Nothing, help: "say what the terminal can show and leave" },
     Opt { long: "log", short: None, takes: Takes::File("FILE"), help: "where Chilpa's messages go" },
@@ -73,7 +74,7 @@ pub fn help() -> String {
     for o in OPTIONS {
         text.push_str(&format!("  {:width$}{}\n", left(o), o.help));
     }
-    text.push_str("\nIn the window, ? shows the keys and : opens the command line.\nManual: man chiltuipa");
+    text.push_str("\n  player          play without a window\n  player --stop   end the music that plays in the background\n\nWhile music plays in the background, chiltuipa opens a window on it; :detach leaves it playing.\nIn the window, ? shows the keys and : opens the command line.\nManual: man chiltuipa");
     text
 }
 

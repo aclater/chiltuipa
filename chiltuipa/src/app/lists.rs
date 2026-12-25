@@ -228,7 +228,7 @@ impl App {
                 ..Default::default()
             })
         } else {
-            self.api.listen_menu(&key)
+            self.row_menu(&key)
         };
         // Only what this window can do: the rest needs its own pages.
         let can = ["play", "queue", "next", "later", "album", "artist", "pick"];

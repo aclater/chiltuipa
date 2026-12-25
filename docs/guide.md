@@ -20,11 +20,12 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 12. [Keys](#keys)
 13. [The command line](#the-command-line)
 14. [Song Swarm](#song-swarm)
-15. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
-16. [Problems](#problems)
-17. [Back up](#back-up)
-18. [Remove everything](#remove-everything)
-19. [With a screen reader](#with-a-screen-reader)
+15. [Music in the background](#music-in-the-background)
+16. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
+17. [Problems](#problems)
+18. [Back up](#back-up)
+19. [Remove everything](#remove-everything)
+20. [With a screen reader](#with-a-screen-reader)
 
 ## Do I need Chilpa installed?
 
@@ -34,6 +35,8 @@ On Fedora 44 and 45 (x86_64) the package comes from COPR, and `sudo dnf update` 
 
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
+
+If music plays in the background while you update, that player keeps the old version until you restart it: the next window says "Player of another build", and `:restart` saves, ends it and starts the new one at the same place (it plays again only if it was playing). Stopping it with `chiltuipa player --stop` and playing again does the same.
 
 `dnf copr enable` asks you to confirm, because COPR is not part of Fedora. The packages are signed: the repository file sets `gpgcheck=1` with the key of the COPR project, and dnf may ask you to confirm that key at the first install.
 
@@ -301,6 +304,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:theme high-contrast` | the colours of the window |
 | `:start albums` | open the program on the albums, or `home` |
 | `:skipsilent on` | leave runs of silent filler tracks (`[silence]`, under ten seconds) out of playback; they are one folded line on a record's page that Enter opens; it applies only when a track is started on a record's page, not when a whole record is played |
+| `:detach` (or `:headless`) | leave the music playing in the background and give the shell its prompt back; see [Music in the background](#music-in-the-background) |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
 
 The options of the program itself (`chiltuipa --help`) are also in the manual page, `man chiltuipa`, and bash, zsh and fish complete them with the Tab key. The rpm and the deb install both. With the plain archive print them yourself, for example for bash:
@@ -334,6 +338,20 @@ Who sounds alike is read from what Chilpa keeps of its artist pages. Many librar
 What the blacklist of Chilpa hides is in no Song Swarm.
 
 What it cannot do yet: songs you heard in the last hours are not left out, because Chilpa does not tell chiltuipa when a song was played. What you played together is not used. It takes songs from your library only, servers included, not from streaming services. A list follows the genres the tags name. Songs tagged only "Rock" or "Alternative" get other songs of these broad genres, or a short list: a blues song by a garage rock band does not lead to blues without similar artists, and with them only as far as the answer goes (no real answer was tried in the tests).
+
+## Music in the background
+
+Type `:detach` (or `:headless`) and the window closes, the shell gets its prompt back and the music goes on without a gap: the process that plays is the same one, only its window goes. Start `chiltuipa` again and it finds the player and shows a window of it, with the queue, the place in the song and the volume as they are; no option is needed. In such a window `:q` closes the window and the music goes on, `:qa` also ends the music, and `chiltuipa player --stop` ends it from any shell. The queue and the place are saved when the player ends.
+
+When the player that runs is of another build than the window (after an update, say), the window connects anyway and says so; `:restart` saves, ends it, starts the player of this build and goes on at the same place, playing again only if it played. When the player is of another major version of the protocol, `chiltuipa` says on the plain terminal which version runs and asks `[y/N]`: "no" leaves the music alone and the program ends; "yes" ends that player (its queue and place are saved) and starts this one.
+
+`chiltuipa --keep-playing` (or `background_player = on` in the configuration) starts every window that way from the beginning, so that closing a terminal does not stop the music. If `:detach` cannot make the player (for example the private runtime folder is missing) the window says why and stays open.
+If the player hangs (it is stopped, or stuck inside the sound engine), the window notices within a few seconds: it asks the player every 2 seconds, and when one question has stood unanswered for 5 seconds it says "The player does not answer. End it and start it again? [y/N]" on a line of its own, whole and with the keys even in 80 columns, with the cursor on it (what the answer does is told here, not on the line: the queue and the place come back from the last save, and nothing plays by itself). `n` (or Esc or Enter) leaves the player alone and the question comes back after 60 seconds or on a key a few seconds later; when the player answers again the question goes away by itself. `y` ends the old process (it is asked to save first, then told to end, and ended for good after about seven seconds) and starts a new player with the queue and the place of the last save; nothing plays by itself. A new `chiltuipa` beside a stopped player asks the same on the plain terminal, and `chiltuipa player --stop` ends it without a question. A window that was itself stopped (Ctrl+Z, sleep) does not count that time against the player.
+
+
+The player lives in the runtime folder of your login. When you log out without lingering enabled, the system removes that folder; the player notices within a few seconds that nobody can reach it, saves the queue and the place, and ends (the sound goes with the login in any case); use `loginctl enable-linger` if the music is to outlive the login. Leaving the music in the background works on Linux only; elsewhere `:detach` says so and `--keep-playing` is the way.
+
+What a window of the player cannot do yet: it does not show the words of a song (the lyrics page says so), it plays only songs of your own library from the search page (hits of music servers and other sources say "Not yet while the music plays in the background"), it does not set the A-B loop, it does not switch infinite play (the window says so), and the other entries of the menu of a queue row than play, remove and move say the same sentence. A key that has nothing to act on, such as next when nothing plays, does nothing. The player tells its window which version of Chilpa's library it works with. A window of another version, or of a player that does not say, never opens or upgrades the library beside it: on the plain terminal it says so and asks `[y/N]`, "no" leaves the music and the library as they are, "yes" ends the player (queue and place are saved) and starts this one; `chiltuipa --upgrade-library` asks the same before it touches the library. A queue edit is sent and shown when the player has answered; while it waits, another edit says so. Settings of the sound path (`audio.*`, gapless, normalize) go to the player; the player takes no other setting from a window. `:detach` in a window that already is a window of a player only closes the window, and `:q` there leaves the player playing and prints one line when something plays; `:qa` ends the player too.
 
 ## Covers in your terminal, tmux and ssh
 

@@ -40,6 +40,8 @@ pub enum RefuseReason {
     Protocol,
     LibraryNewer,
     LibraryUnreadable,
+    /// The player has all the places for windows it gives (or too many that have not said Hello); try again.
+    Busy,
     #[serde(other)]
     Other,
 }
@@ -89,6 +91,37 @@ pub struct Output {
     pub current: bool,
 }
 
+/// What a window shows about the sound. Every field has a default, so a window of a newer minor that
+/// adds one still reads an older player, and the other way round.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sound {
+    #[serde(default)]
+    pub muted: bool,
+    /// Why the volume is fixed; empty when it is not.
+    #[serde(default)]
+    pub locked: String,
+    #[serde(default)]
+    pub source: String,
+    #[serde(default)]
+    pub output: String,
+    #[serde(default)]
+    pub route: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub processing: String,
+    #[serde(default)]
+    pub trouble: String,
+    /// The id of the output the player uses; empty when not said (an older player).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub output_id: String,
+}
+
+/// Most minutes a sleep timer may be set to (a day).
+pub const MAX_SLEEP_MINUTES: u32 = 24 * 60;
+
 /// A change after a snapshot. Each travels in a `Message::Change` with the next `seq`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -96,20 +129,24 @@ pub enum Change {
     NowPlaying { item: Option<QueueItem> },
     Transport(Transport),
     Volume { volume: u16 },
+    Shuffle { on: bool },
+    Repeat { mode: RepeatMode },
     QueueInsert { after: Option<u64>, items: Vec<QueueItem> },
     QueueRemove { ids: Vec<u64> },
     QueueMove { id: u64, after: Option<u64> },
     QueueCurrent { id: Option<u64> },
     LibraryChanged { rev: u64 },
     Notice { code: String, #[serde(default)] args: Vec<String> },
+    Sound(Sound),
     /// A change of a newer minor version: skipped by the reader.
     #[serde(other)]
     Unknown,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RepeatMode {
+    #[default]
     Off,
     All,
     One,
@@ -176,7 +213,13 @@ pub enum Cmd {
     SetOutput { id: String },
     Shuffle { on: bool },
     Repeat { mode: RepeatMode },
+    /// A track is a library id (a number), or `path:` and a path the player can read (an entry that
+    /// is not in the library: a loose file or a server song). `path:` is honoured on the local Unix
+    /// socket only; the path is at most 4096 bytes and has no NUL.
     Enqueue { tracks: Vec<String>, at: At },
+    /// Replaces the queue with these tracks (the same references as `Enqueue`) and starts the one at
+    /// `start`, as one step. The same limits as `Enqueue`; `start` is an index into `tracks`.
+    PlayTracks { tracks: Vec<String>, start: u64 },
     PlayFrom { id: u64 },
     Remove { ids: Vec<u64> },
     Move { id: u64, after: Option<u64> },
@@ -185,6 +228,14 @@ pub enum Cmd {
     Cover { of: CoverOf },
     /// A loose file or folder from the window; honoured on the local Unix socket only.
     AddLocal { path: String },
+    /// Mute or unmute; the volume is kept.
+    Mute { on: bool },
+    /// Stop playing after this many minutes (0 cancels), at most [`MAX_SLEEP_MINUTES`].
+    Sleep { minutes: u32 },
+    /// A setting of the player by its key, as `:set` knows it.
+    Set { key: String, value: String },
+    /// Save the queue under a name.
+    SaveQueue { name: String },
     /// A command of a newer minor version: answered with `unsupported`.
     #[serde(other)]
     Unknown,
@@ -230,9 +281,23 @@ pub struct Row {
 pub enum Message {
     // The envelope (provisional, see the crate docs).
     Hello { protocol: Version, build: String, client: ClientKind },
-    Welcome { protocol: Version, build: String, player_run: u64 },
+    /// `library`: the version of Chilpa's library the player works with (a 1.x addition, only for information: a
+    /// player without it is read as `None`, one that has none says nothing).
+    Welcome {
+        protocol: Version,
+        build: String,
+        player_run: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        library: Option<u32>,
+    },
     Refused { reason: RefuseReason, player_protocol: Version, player_build: String },
     Shutdown { save: bool },
+    /// A window asks whether the command loop of the player is alive.
+    /// `n` is the window's own count. Not activity: the quiet period runs on.
+    Ping { n: u64 },
+    /// The answer to `Ping` with the same `n`, written by the player's command loop in its order, never by a reader or writer
+    /// thread: a loop that is stuck in the engine does not answer, though the sockets still live.
+    Pong { n: u64 },
     // State.
     Subscribe { topics: Vec<Topic> },
     SnapshotBegin {
@@ -243,6 +308,18 @@ pub enum Message {
         outputs: Vec<Output>,
         library_rev: u64,
         queue_len: u64,
+        /// The id of the current entry. It can be set while nothing plays (stopped on an entry), so
+        /// `now_playing` is not enough; a 1.x addition, older readers ignore it and a missing one is `None`.
+        #[serde(default)]
+        current: Option<u64>,
+        /// 1.x additions: a missing one is off.
+        #[serde(default)]
+        shuffle: bool,
+        #[serde(default)]
+        repeat: RepeatMode,
+        /// Sound and output (1.0, a missing one is empty).
+        #[serde(default)]
+        sound: Sound,
     },
     QueueChunk { items: Vec<QueueItem> },
     SnapshotEnd,

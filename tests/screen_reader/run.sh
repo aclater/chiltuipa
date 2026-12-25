@@ -7,6 +7,7 @@
 #              BENCH_READER  auto (default), on or off: "off" shows that the checks fail without the mode
 #              BENCH_CMD     another program in the terminal, such as "sleep 9999": every check of a spoken word must fail
 #              BENCH_SOURCES=1  also the scenario "Sources in a search" (sources.sh), "only": that alone; the container then may make namespaces
+#              BENCH_SCENARIOS  the file of scenarios to run (default scenarios.sh); music in the background: BENCH_CMD="bash --norc" BENCH_SCENARIOS=scenarios_background.sh
 #              BENCH_KEEP=1   leave the container running for debugging
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -49,7 +50,7 @@ podman exec "$name" bash -c 'pgrep -f "[s]peech-dispatch" >/dev/null' || stop "s
 podman exec "$name" bash -c 'pid=$(cat /run/bench/module.pid 2>/dev/null); [ -n "$pid" ] && kill -0 "$pid"' || stop "the module that writes the speech log is not running"
 podman exec "$name" test -e /run/bench/speech.log || stop "the speech log does not exist"
 rc=0
-[ "${BENCH_SOURCES:-}" = only ] || podman exec "$name" bash /bench/scenarios.sh || rc=$?
+[ "${BENCH_SOURCES:-}" = only ] || podman exec "$name" bash "/bench/${BENCH_SCENARIOS:-scenarios.sh}" || rc=$?
 if [ -n "${BENCH_SOURCES:-}" ]; then
   podman exec "$name" bash /bench/sources.sh || rc=$?
 else

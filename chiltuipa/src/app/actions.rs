@@ -37,10 +37,10 @@ impl App {
                     self.hold_still(true);
                 }
             }
-            "playback.toggle" => self.hold_still(self.now.playing && !self.now.paused),
+            "playback.toggle" => self.toggle(),
             "playback.seek" => {
-                let from = if args["relative"] == true { self.api.now_playing().seconds } else { 0.0 };
-                self.api.seek((from + args["value"].as_f64().unwrap_or(0.0)).max(0.0));
+                let from = if args["relative"] == true { self.place().0 } else { 0.0 };
+                self.seek((from + args["value"].as_f64().unwrap_or(0.0)).max(0.0));
             }
             "playback.volume" => {
                 let from = if args["relative"] == true { f64::from(self.volume.percent) } else { 0.0 };
@@ -52,25 +52,20 @@ impl App {
                 if self.volume.locked {
                     self.notice = self.volume.why.clone();
                 } else {
-                    self.api.set_player_muted(!self.volume.muted);
-                    self.volume = self.api.player_volume();
+                    self.set_muted(!self.volume.muted);
                 }
             }
             "playback.sleep" => self.sleep_action(argument),
             "playback.loop" => self.loop_action(argument),
             "playback.next" => self.go_next(),
             "playback.prev" => self.go_back(),
-            "playback.shuffle" => {
-                self.api.set_shuffle(!self.shuffle);
-                self.shuffle = self.api.shuffle();
-            }
+            "playback.shuffle" => self.set_shuffle(!self.shuffle),
             "playback.repeat" => {
-                self.api.set_repeat(match self.repeat {
+                self.set_repeat(match self.repeat {
                     Repeat::Off => Repeat::All,
                     Repeat::All => Repeat::One,
                     Repeat::One => Repeat::Off,
                 });
-                self.repeat = self.api.repeat();
             }
             "playback.favorite" => {
                 self.like_playing_said();
@@ -87,7 +82,7 @@ impl App {
             "library.filter" => self.apply_filter(argument.unwrap_or_default()),
             "nav.go" => match argument.unwrap_or_default() {
                 "album" => {
-                    let id = self.api.now_playing().album_id;
+                    let id = self.playing_album();
                     self.go(route(Screen::Album, id, ""));
                 }
                 "artist" => self.go(route(Screen::Artist, 0, &self.now.artist.clone())),
@@ -170,9 +165,9 @@ impl App {
     }
 
     fn nudge(&mut self, by: f64) {
-        let (at, end) = { let now = self.api.now_playing(); (now.seconds, now.total_seconds) };
+        let (at, end) = self.place();
         if end > 0.0 {
-            self.api.seek((at + by).clamp(0.0, end));
+            self.seek((at + by).clamp(0.0, end));
         }
     }
 
@@ -181,35 +176,25 @@ impl App {
             self.notice = self.volume.why.clone();
             return;
         }
-        self.api.set_player_volume(percent.clamp(0.0, 100.0) as u8);
-        self.volume = self.api.player_volume();
+        self.set_volume_to(percent.clamp(0.0, 100.0) as u8);
     }
 
     /// `:set`, which the facade checks and leaves to the frontend. Most keys
     /// go to `adjust`; the engine's own have a method each, and which is
     /// which is only written in the desktop's `settings_page.rs`.
     pub(super) fn set(&mut self, key: &str, value: &str) {
-        let (api, on) = (&mut self.api, value == "true");
-        match key {
-            "audio.backend" => {
-                if let Some(first) = api.stack_outputs(value).into_iter().next() {
-                    api.use_output_as_chosen(&first.id);
-                }
-            }
-            "audio.device" => api.use_output_as_chosen(value),
-            "audio.alsaPlugin" => api.set_alsa_plugin(value),
-            "audio.dsdMode" => api.set_dsd_mode(value),
-            "audio.exclusive" => api.set_exclusive(on),
-            "audio.reserve" => api.set_reserving(on),
-            "audio.forceRate" => api.set_forcing_rate(on),
-            "playback.gapless" => api.set_gapless(on),
-            "playback.normalize" => api.set_normalize(on),
-            "playback.keepQueue" => api.set_keep_queue(on),
-            _ if key.starts_with("appearance.") => api.remember_preference(key, value),
-            _ => {
-                if !api.adjust(key, value) {
-                    self.notice = format!("{key} cannot be changed from the console version");
-                }
+        // In a window of a player a setting is the player's (it goes there), the window's own (kept in its profile), or neither: a
+        // change of that kind would be written into a profile that is made anew from Chilpa's at the next start, and lost
+        // without a word. It is not made; the window says so.
+        if self.is_remote() && !crate::player::engine::is_player_setting(key) && !crate::overlay::window_keeps(key) {
+            self.notice = self.api.t("That setting cannot be changed in a window of the player yet: the change would be lost. End the player with :qa, change it and start chiltuipa again");
+            return;
+        }
+        if !self.player_setting(key, value) {
+            if key.starts_with("appearance.") {
+                self.api.remember_preference(key, value);
+            } else if !self.api.adjust(key, value) {
+                self.notice = format!("{key} cannot be changed from the console version");
             }
         }
         self.outputs_seen = u64::MAX;

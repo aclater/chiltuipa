@@ -1,0 +1,510 @@
+//! The window as a client of the player: what each seam method of `playback.rs` does in `Remote`.
+//!
+//! Invariants: a window in Remote mode never plays or queues by its own facade, so every method
+//! here sends a command or says "not yet", and the facade is only read (library rows, covers).
+//! Text that came from the player is untrusted: control characters are taken out where it
+//! enters the window, so every place that draws it is safe.
+
+use super::state::{Item, Playing};
+use super::App;
+use crate::player::client::{lookup_window, plan_add, Refused, RemotePlayer, State};
+use chilpa_api::{Repeat, TrackRow, VolumeView};
+use chilpa_remote::state::{Mode, INTERNED_FROM};
+use chilpa_remote::{At, Cmd, RepeatMode};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+/// The line for everything the player cannot do yet.
+pub fn not_yet_text() -> String {
+    chilpa_i18n::t("Not yet while the music plays in the background")
+}
+/// The line when the player is gone.
+pub fn stopped_text() -> String {
+    chilpa_i18n::t("The player has stopped. Start it again to go on")
+}
+/// The line while the player is started again.
+pub fn starting_text() -> String {
+    chilpa_i18n::t("Starting the player")
+}
+
+/// The queue, the entry that plays, whether nothing plays, and the library revision of the last page built.
+type QueueSeen = (std::sync::Arc<Vec<chilpa_remote::state::QueueItem>>, Option<chilpa_remote::state::ItemId>, bool, u64);
+
+/// The player and what the window keeps of it between ticks.
+pub struct Remote {
+    pub(super) player: RemotePlayer,
+    /// The library row of the entry that plays, read once when it changes.
+    current: Option<(u64, Option<TrackRow>)>,
+    /// Library rows of queue entries by track id, read in one go when the queue changed.
+    rows: HashMap<u64, TrackRow>,
+    seen: u64,
+    /// What the queue page was built from: the queue itself (it is a new one for every change of it), the entry that
+    /// plays, whether anything plays and the library revision. A pause, a seek or a volume changes none of them.
+    queue_seen: Option<QueueSeen>,
+    said_lost: bool,
+    /// A start that is on its way (see `restart_player`).
+    pub(super) restart: Option<std::sync::mpsc::Receiver<Result<RemotePlayer, String>>>,
+    /// The restart was asked while music played: it plays again when the new player is there.
+    pub(super) resume: bool,
+    /// How many commands the player has refused since the window opened: a queue edit that waits for its answer
+    /// compares it with the number at the time it was sent.
+    pub(super) failed: usize,
+    /// How many times the queue page was built from the model.
+    rebuilds: u64,
+    /// The output id of the player this window last made its own facade choose, so that the pages show the player's.
+    pub(super) output_followed: String,
+    /// The question for a player that does not answer (`hang.rs`).
+    pub(super) hung: super::hang::Hung,
+}
+
+impl Remote {
+    /// The record of the entry that plays, when the library has it.
+    pub fn current_album(&self) -> i64 {
+        self.current.as_ref().and_then(|(_, row)| row.as_ref()).map_or(0, |row| row.album_id)
+    }
+
+    pub fn new(player: RemotePlayer) -> Remote {
+        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: None, said_lost: false, restart: None, resume: false, failed: 0, rebuilds: 0, output_followed: String::new(), hung: Default::default() }
+    }
+}
+
+/// Text from the player or a tag, without control characters.
+pub fn clean(text: &str) -> String {
+    text.chars().filter(|c| !c.is_control()).collect()
+}
+
+fn blank(path: String, title: &str, artist: &str, album: &str, ms: u64) -> TrackRow {
+    TrackRow {
+        id: 0, path, title: clean(title), artist: clean(artist), album: clean(album), album_id: 0, disc: 0, number: 0,
+        duration_ms: ms, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(), available: true,
+        composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(),
+        groups: None, explicit: None, ai_generated: None, credits: None, position: String::new(), root_work_id: 0, section: String::new(),
+    }
+}
+
+impl App {
+    pub(super) fn is_remote(&self) -> bool {
+        matches!(self.playback, super::Playback::Remote(_))
+    }
+
+    pub(super) fn not_yet(&mut self) {
+        self.notice = not_yet_text();
+    }
+
+    /// Sends the commands of one user action, or says why not.
+    pub(super) fn tell(&mut self, cmds: Vec<Cmd>) {
+        let super::Playback::Remote(r) = &self.playback else { return };
+        let kept = cmds.clone();
+        if let Err(why) = r.player.send_all(cmds) {
+            self.notice = why.text();
+            if why == Refused::Lost {
+                self.wish_while_starting(&kept);
+                self.restart_player();
+            }
+        }
+    }
+
+    /// A key for the music that is pressed while the player is being started again (it takes a few seconds, and the
+    /// window still shows the old song meanwhile) is not lost: it says whether the music plays when the player is up.
+    fn wish_while_starting(&mut self, cmds: &[Cmd]) {
+        let super::Playback::Remote(r) = &mut self.playback else { return };
+        if r.restart.is_some() {
+            r.resume = resume_after(r.resume, cmds);
+        }
+    }
+
+    /// Sends the commands and goes on: the answer is taken up at a later tick (`queue_held_tick`), and the
+    /// changes come before it, so the model has them then. True when the commands were sent.
+    pub(super) fn ask_player(&mut self, cmds: Vec<Cmd>) -> bool {
+        let super::Playback::Remote(r) = &self.playback else { return false };
+        r.player.send_all(cmds).is_ok()
+    }
+
+    /// The facade's `move`, by ids: going forward the row lands after the target, going back before it.
+    pub(super) fn remote_move(&mut self, key: &str, target: &str) -> bool {
+        let super::Playback::Remote(r) = &self.playback else { return false };
+        let queue = r.player.model();
+        let place = |key: &str| key.parse::<u64>().ok().and_then(|id| queue.queue.iter().position(|q| q.id.0 == id));
+        let (Some(from), Some(to)) = (place(key), place(target)) else { return false };
+        let after = match from.cmp(&to) {
+            std::cmp::Ordering::Equal => return true,
+            std::cmp::Ordering::Less => Some(queue.queue[to].id.0),
+            std::cmp::Ordering::Greater => to.checked_sub(1).map(|i| queue.queue[i].id.0),
+        };
+        self.ask_player(vec![Cmd::Move { id: queue.queue[from].id.0, after }])
+    }
+
+    /// How many songs the player's queue holds and how long they last, as the facade words it.
+    pub(super) fn remote_total(&self) -> Option<String> {
+        let super::Playback::Remote(_) = &self.playback else { return None };
+        let rows = self.queue.as_ref().map(|page| &page.rows);
+        let Some(super::Rows::Mixed(items)) = rows else { return Some(String::new()) };
+        let (mut count, mut ms) = (0usize, 0u64);
+        for item in items {
+            if let Item::Track { row, .. } = item {
+                count += 1;
+                ms += row.duration_ms;
+            }
+        }
+        let songs = self.api.tf("{} song", "{} songs", count as i64, &[&count.to_string()]);
+        let (hours, minutes) = (ms / 3_600_000, ms / 60_000 % 60);
+        let minutes = chilpa_i18n::t_args("{} min", &[&minutes.to_string()]);
+        let long = if hours == 0 { minutes } else { format!("{} {minutes}", self.api.tf("{} hr", "{} hrs", hours as i64, &[&hours.to_string()])) };
+        Some(format!("{songs} {long}"))
+    }
+
+    /// The entry that plays, as the player numbers it.
+    pub(super) fn current_item(&self) -> Option<u64> {
+        let super::Playback::Remote(r) = &self.playback else { return None };
+        r.player.model().current.map(|id| id.0)
+    }
+
+    /// How the player is told of tracks: a library track by its number, anything else by `path:`.
+    pub(super) fn refs(&mut self, paths: &[String], play_start: Option<usize>) -> Vec<String> {
+        let mut known: HashMap<String, i64> = HashMap::new();
+        let cursor = self.page().cursor;
+        let wanted: Vec<i64> = match &self.page().rows {
+            super::Rows::Tracks(ids) => ids[lookup_window(ids.len(), cursor, paths.len(), play_start)].to_vec(),
+            _ => Vec::new(),
+        };
+        let rows: Vec<TrackRow> = self.api.track_rows(&wanted).into_iter().flatten().collect();
+        let page: Vec<TrackRow> = match &self.page().rows {
+            super::Rows::Mixed(items) => items.iter().filter_map(|i| if let Item::Track { row, .. } = i { Some(row.clone()) } else { None }).collect(),
+            _ => Vec::new(),
+        };
+        for row in rows.iter().chain(page.iter()).filter(|r| r.id > 0) {
+            known.insert(row.path.clone(), row.id);
+        }
+        paths.iter().map(|p| known.get(p).map_or_else(|| format!("path:{p}"), |id| id.to_string())).collect()
+    }
+
+    pub(super) fn remote_play(&mut self, paths: &[String], start: usize) {
+        if start >= paths.len() {
+            return;
+        }
+        let refs = self.refs(paths, Some(start));
+        let super::Playback::Remote(r) = &self.playback else { return };
+        match r.player.play(&refs, start) {
+            Ok(played) => {
+                if let Some(line) = played.note() {
+                    self.notice = line;
+                }
+            }
+            Err(why) => {
+                self.notice = why.text();
+                if why == Refused::Lost {
+                    self.restart_player();
+                }
+            }
+        }
+    }
+
+    pub(super) fn remote_add(&mut self, paths: &[String], at: At) {
+        let refs = self.refs(paths, None);
+        match plan_add(&refs, at) {
+            Some((cmds, _)) if cmds.is_empty() => {}
+            Some((cmds, _)) => self.tell(cmds),
+            None => self.notice = Refused::Invalid.text(),
+        }
+    }
+
+    /// What a queue row's key (its item id) asks for.
+    pub(super) fn remote_row(&mut self, key: &str, act: &str) {
+        let Ok(id) = key.parse::<u64>() else { return };
+        let super::Playback::Remote(r) = &self.playback else { return };
+        let queue = r.player.model().queue.clone();
+        let Some(at) = queue.iter().position(|q| q.id.0 == id) else { return };
+        let cmd = match act {
+            "play" => Cmd::PlayFrom { id },
+            "remove" => Cmd::Remove { ids: vec![id] },
+            "up" if at > 0 => Cmd::Move { id, after: at.checked_sub(2).map(|i| queue[i].id.0) },
+            "down" if at + 1 < queue.len() => Cmd::Move { id, after: Some(queue[at + 1].id.0) },
+            "up" | "down" => return,
+            _ => return self.not_yet(),
+        };
+        self.tell(vec![cmd]);
+    }
+
+    pub(super) fn remote_menu(&self) -> Vec<Value> {
+        [("listen:play", "Play"), ("listen:remove", "Remove"), ("listen:up", "Move up"), ("listen:down", "Move down")]
+            .iter().map(|(act, text)| json!({"act": act, "text": self.api.t(text)})).collect()
+    }
+
+    pub(super) fn remote_repeat(mode: Repeat) -> RepeatMode {
+        match mode {
+            Repeat::Off => RepeatMode::Off,
+            Repeat::All => RepeatMode::All,
+            Repeat::One => RepeatMode::One,
+        }
+    }
+
+    /// Takes the sentences of the commands the player refused: the last one is the notice, and each is counted.
+    pub(super) fn player_said(&mut self) {
+        let super::Playback::Remote(r) = &mut self.playback else { return };
+        let said = r.player.sentences();
+        r.failed += said.len();
+        if let Some(said) = said.into_iter().last() {
+            self.notice = said;
+        }
+    }
+
+    /// What the transport shows, from the player's model; none when the window plays itself.
+    pub(super) fn remote_now(&mut self) -> Option<Playing> {
+        let super::Playback::Remote(r) = &mut self.playback else { return None };
+        let model = r.player.model();
+        let lost = match r.player.state() {
+            State::Lost(_) => true,
+            State::Connected => false,
+        };
+        if lost && !r.said_lost {
+            r.said_lost = true;
+            self.notice = stopped_text();
+        }
+        self.player_said();
+        let super::Playback::Remote(r) = &mut self.playback else { return None };
+        let current = model.current.map(|id| id.0);
+        if r.current.as_ref().map(|(id, _)| *id) != current {
+            let track = current.and_then(|id| model.queue.iter().find(|q| q.id.0 == id)).map(|q| q.track);
+            let row = track.filter(|t| *t < INTERNED_FROM).and_then(|t| self.api.track_rows(&[t as i64]).into_iter().next().flatten());
+            r.current = current.map(|id| (id, row));
+        }
+        let playing = model.transport.mode;
+        let index = current.and_then(|id| model.queue.iter().position(|q| q.id.0 == id)).unwrap_or(0);
+        let row = r.current.as_ref().and_then(|(_, row)| row.as_ref());
+        let shown = model.now_playing.as_ref().filter(|n| Some(n.item.0) == current);
+        let (title, artist, album) = match (row, shown) {
+            (Some(row), _) => (row.title.clone(), row.artist.clone(), row.album.clone()),
+            (None, Some(n)) => (n.title.clone(), n.artist.clone(), n.album.clone()),
+            _ => Default::default(),
+        };
+        let total = shown.map_or(0, |n| n.duration_ms) / 1000;
+        let at = if lost { 0 } else { r.player.position() / 1000 };
+        let (shuffle, repeat) = (model.shuffle, match model.repeat {
+            chilpa_remote::state::Repeat::Off => Repeat::Off,
+            chilpa_remote::state::Repeat::All => Repeat::All,
+            chilpa_remote::state::Repeat::One => Repeat::One,
+        });
+        let (volume, count) = (model.volume, model.queue.len());
+        let out = Playing {
+            path: row.map(|r| r.path.clone()).or_else(|| current.map(|id| format!("player:{id}"))).unwrap_or_default(),
+            title: clean(&title),
+            artist: clean(&artist),
+            album: clean(&album),
+            artwork: row.map(|r| r.artwork_path.clone()).unwrap_or_default(),
+            playing: !lost && playing != Mode::Stopped,
+            paused: !lost && playing == Mode::Paused,
+            seconds: at as f64,
+            total: total as f64,
+            // What the player says it plays through (its own words); else what the library knows of the file.
+            source: if model.sound.source.is_empty() { row.map(|r| r.quality.long()).unwrap_or_default() } else { clean(&model.sound.source) },
+            error: clean(&model.sound.trouble),
+            index,
+            count,
+            ..Default::default()
+        };
+        self.shuffle = shuffle;
+        self.repeat = repeat;
+        let sound = &model.sound;
+        self.volume = VolumeView { percent: volume, muted: sound.muted, locked: !sound.locked.is_empty(), why: clean(&sound.locked), ..Default::default() };
+        Some(out)
+    }
+
+    /// The player's sound as its own words: source, device, verdict. None when the window plays by itself.
+    pub(super) fn remote_sound(&self) -> Option<chilpa_remote::state::Sound> {
+        let super::Playback::Remote(r) = &self.playback else { return None };
+        let mut sound = r.player.model().sound.clone();
+        for text in [&mut sound.output, &mut sound.output_id, &mut sound.route, &mut sound.status, &mut sound.summary, &mut sound.processing] {
+            *text = clean(text);
+        }
+        Some(sound)
+    }
+
+    /// How many times the queue page was built from the player's model (0 for a window of its own).
+    pub fn queue_rebuilds(&self) -> u64 {
+        match &self.playback {
+            super::Playback::Remote(r) => r.rebuilds,
+            _ => 0,
+        }
+    }
+
+    /// Whether the player's queue changed since the page was read.
+    pub(super) fn remote_queue_changed(&mut self) -> bool {
+        let super::Playback::Remote(r) = &mut self.playback else { return false };
+        let model = r.player.model();
+        let key = (model.current, model.transport.mode == Mode::Stopped, model.library_rev);
+        if r.queue_seen.as_ref().is_some_and(|(queue, current, stopped, rev)| std::sync::Arc::ptr_eq(queue, &model.queue) && (*current, *stopped, *rev) == key) {
+            return false;
+        }
+        r.queue_seen = Some((std::sync::Arc::clone(&model.queue), key.0, key.1, key.2));
+        true
+    }
+
+    /// The queue page from the model.
+    pub(super) fn remote_read_queue(&mut self) {
+        let super::Playback::Remote(r) = &mut self.playback else { return };
+        r.rebuilds += 1;
+        let model = r.player.model();
+        let ids: Vec<i64> = model.queue.iter().map(|q| q.track).filter(|t| *t < INTERNED_FROM).map(|t| t as i64).collect();
+        if r.seen != model.library_rev || ids.iter().any(|id| !r.rows.contains_key(&(*id as u64))) {
+            r.seen = model.library_rev;
+            for row in self.api.track_rows(&ids).into_iter().flatten() {
+                r.rows.insert(row.id as u64, row);
+            }
+        }
+        // The same three parts as the facade's own page, with the same words.
+        let current = model.current.and_then(|id| model.queue.iter().position(|q| q.id == id)).unwrap_or(0);
+        let now = if model.transport.mode == Mode::Stopped { self.api.t("Saved position") } else { self.api.t("Now playing") };
+        let (history, next) = (self.api.t("History"), self.api.t("Up next"));
+        let mut items: Vec<Item> = Vec::with_capacity(model.queue.len() + 3);
+        for (at, q) in model.queue.iter().enumerate() {
+            let heading = match at {
+                0 if current > 0 => Some(&history),
+                at if at == current => Some(&now),
+                at if at == current + 1 => Some(&next),
+                _ => None,
+            };
+            items.extend(heading.map(|text| Item::Heading(text.clone())));
+            let row = match (r.rows.get(&q.track), &q.text) {
+                (Some(row), _) => row.clone(),
+                (None, Some(t)) => blank(format!("player:{}", q.id.0), &t.title, &t.artist, &t.album, t.duration_ms),
+                (None, None) => blank(format!("player:{}", q.id.0), "", "", "", 0),
+            };
+            items.push(Item::Track { row, key: q.id.0.to_string() });
+        }
+        let playing = model.current.map(|id| id.0.to_string()).unwrap_or_default();
+        self.show_queue(items, &playing);
+    }
+
+    pub(super) fn remote_found(&self, at: usize) -> Option<String> {
+        self.api.found().get(at).filter(|hit| hit.source == "local").map(|hit| hit.id.clone())
+    }
+}
+
+impl App {
+    /// Whether the window is a client of a player and something plays there.
+    pub fn remote_playing(&self) -> bool {
+        let super::Playback::Remote(r) = &self.playback else { return false };
+        matches!(r.player.state(), State::Connected) && r.player.model().transport.mode != Mode::Stopped
+    }
+
+    /// Whether the window is a client of a player at all.
+    pub fn is_client(&self) -> bool {
+        self.is_remote()
+    }
+
+    /// Asks the player to save and end; false when there is none.
+    pub fn end_player(&self) -> bool {
+        let super::Playback::Remote(r) = &self.playback else { return false };
+        r.player.shutdown(true);
+        true
+    }
+
+    /// The facade, given up without being dropped: its Drop would write a session (see `overlay::leave_window`).
+    pub fn into_api(self) -> chilpa_api::Chilpa {
+        self.api
+    }
+
+    /// What the window says first: that it is connected, and when the player is of another build, that
+    /// it is and how it is started again.
+    pub fn connected_words(&self) -> String {
+        let super::Playback::Remote(r) = &self.playback else { return String::new() };
+        let ours = crate::player::identity().0;
+        match r.player.build() {
+            theirs if theirs != ours => self.api.tf(
+                "Player of another build ({}); :restart starts it again",
+                "Player of another build ({}); :restart starts it again",
+                1,
+                &[&clean(theirs)],
+            ),
+            _ => crate::player::start::connected(),
+        }
+    }
+
+    /// `:restart`: the player is asked to save and end, this program starts its own, and the music goes on at the
+    /// same place: playing again only if it played. The window stays usable meanwhile.
+    pub(super) fn restart_command(&mut self) {
+        let playing = self.now.playing && !self.now.paused;
+        let super::Playback::Remote(r) = &mut self.playback else {
+            self.notice = self.api.t("Nothing plays in the background, so there is nothing to restart");
+            return;
+        };
+        if r.restart.is_some() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        r.restart = Some(rx);
+        r.resume = playing;
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::player::start::restart());
+        });
+        self.notice = starting_text();
+    }
+
+    /// The player is lost and a key asked for something: it is started again, not blocking the window.
+    /// Nothing starts by itself, so a player that crashes at once cannot loop.
+    pub(super) fn restart_player(&mut self) {
+        let super::Playback::Remote(r) = &mut self.playback else { return };
+        if !matches!(r.player.state(), State::Lost(_)) || r.restart.is_some() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        r.restart = Some(rx);
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::player::start::again());
+        });
+        self.notice = starting_text();
+    }
+
+    /// The new player, when the start has finished: it replaces the lost one and the queue is there.
+    pub(super) fn restarted(&mut self) {
+        let super::Playback::Remote(r) = &mut self.playback else { return };
+        let Some(rx) = &r.restart else { return };
+        match rx.try_recv() {
+            Ok(Ok(player)) => {
+                r.player = player;
+                r.restart = None;
+                let resume = std::mem::take(&mut r.resume);
+                r.said_lost = false;
+                r.current = None;
+                r.seen = u64::MAX;
+                r.queue_seen = None;
+                self.notice.clear();
+                if resume {
+                    self.tell(vec![Cmd::Play]);
+                }
+            }
+            Ok(Err(why)) => {
+                r.restart = None;
+                self.notice = why;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            Err(_) => r.restart = None,
+        }
+    }
+}
+
+/// Whether the music plays when the new player is up, after these keys came while it was being started.
+fn resume_after(resume: bool, cmds: &[Cmd]) -> bool {
+    cmds.iter().fold(resume, |on, cmd| match cmd {
+        Cmd::Play => true,
+        Cmd::Pause | Cmd::Stop => false,
+        Cmd::Toggle => !on,
+        _ => on,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_pressed_while_the_player_starts_again_say_whether_it_plays() {
+        assert!(resume_after(false, &[Cmd::Toggle]), "Space asks for the music");
+        assert!(!resume_after(true, &[Cmd::Toggle]), "Space again takes it back");
+        assert!(resume_after(false, &[Cmd::Play]));
+        assert!(!resume_after(true, &[Cmd::Pause]));
+        assert!(resume_after(true, &[Cmd::Next { from: 1 }]), "other keys change nothing");
+        assert!(!resume_after(false, &[Cmd::Stop]));
+        assert!(!resume_after(false, &[Cmd::Toggle, Cmd::Toggle]));
+    }
+}

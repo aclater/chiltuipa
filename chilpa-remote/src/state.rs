@@ -31,6 +31,7 @@
 //! the player stops.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 /// Most entries in the queue.
 pub const MAX_QUEUE: usize = 100_000;
@@ -40,12 +41,36 @@ pub const MAX_ENQUEUE: usize = 5_000;
 pub const MAX_CHUNK: usize = 5_000;
 /// Longest text (bytes) in a title, name, notice code or argument.
 pub const MAX_TEXT: usize = 4 * 1024;
+/// Most bytes one piece of the queue may weigh (see [`item_weight`]): a snapshot chunk or an insertion.
+/// Far below [`crate::MAX_FRAME`], so that a piece with long texts still fits one frame.
+pub const MAX_PIECE_WEIGHT: usize = 512 * 1024;
 /// Most arguments in a notice.
 pub const MAX_ARGS: usize = 16;
 /// Largest position or duration (ms) taken from a peer: 2^53, the most a JavaScript number holds.
 pub const MAX_POSITION_MS: u64 = 1 << 53;
 /// Largest playback rate (thousandths): ten times normal speed.
 pub const MAX_RATE_MILLI: u32 = 10_000;
+
+/// What an entry takes in a frame at most: a fixed part and six bytes for each byte of text (a control
+/// character is written as `\u00XX`).
+pub fn item_weight(item: &QueueItem) -> usize {
+    128 + item.text.as_ref().map_or(0, |t| 6 * (t.title.len() + t.artist.len() + t.album.len()))
+}
+
+/// How many of the first entries make one piece: at most `max_count`, at most [`MAX_PIECE_WEIGHT`], and
+/// always one (an entry is cut to [`MAX_TEXT`] a text, so one fits). Not for an empty slice.
+pub fn piece_len(items: &[QueueItem], max_count: usize) -> usize {
+    let mut weight = 0;
+    let mut n = 0;
+    for item in items.iter().take(max_count) {
+        weight += item_weight(item);
+        if n > 0 && weight > MAX_PIECE_WEIGHT {
+            break;
+        }
+        n += 1;
+    }
+    n.max(1).min(items.len())
+}
 
 /// Texts and duration of a "now playing" within the limits.
 pub(crate) fn now_playing_ok(n: &NowPlaying) -> bool {
@@ -71,12 +96,28 @@ pub(crate) fn notice_ok(code: &str, args: &[String]) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ItemId(pub u64);
 
-/// One entry of the queue: its id and the library id of the track (no path).
+/// The text of an entry that is not a library track (a server song, a loose file): the player
+/// keeps it, a window cannot look it up by number. Library entries have none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemText {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: u64,
+}
+
+/// One entry of the queue: its id and the id of the track (no path). A library track is a small
+/// number; an entry that is not one has a number from [`INTERNED_FROM`] up and carries its text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueueItem {
     pub id: ItemId,
     pub track: u64,
+    pub text: Option<ItemText>,
 }
+
+/// Track numbers from here up are not library ids: the player hands them out for entries it
+/// keeps by path.
+pub const INTERNED_FROM: u64 = 1 << 63;
 
 /// What is playing: text from tags (untrusted, drawn only after stripping control characters).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,6 +158,39 @@ impl Default for Transport {
     }
 }
 
+/// What a window shows about the sound: every text is cut to [`MAX_TEXT`] and may be empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Sound {
+    pub muted: bool,
+    /// Why the volume is fixed; empty when it is not.
+    pub locked: String,
+    pub source: String,
+    pub output: String,
+    pub route: String,
+    pub status: String,
+    pub summary: String,
+    pub processing: String,
+    pub trouble: String,
+    /// The id of the output the player uses (a 1.x addition; empty when the player does not say).
+    pub output_id: String,
+}
+
+impl Sound {
+    /// Every text within the limit.
+    pub(crate) fn ok(&self) -> bool {
+        [&self.locked, &self.source, &self.output, &self.route, &self.status, &self.summary, &self.processing, &self.trouble, &self.output_id].iter().all(|s| s.len() <= MAX_TEXT)
+    }
+}
+
+/// Whether and how the queue repeats.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Repeat {
+    #[default]
+    Off,
+    All,
+    One,
+}
+
 /// All the state a window mirrors. The player's [`State`] and a [`Mirror`](crate::mirror::Mirror) hold
 /// one each and the tests compare them.
 ///
@@ -130,9 +204,14 @@ pub struct Model {
     pub transport: Transport,
     /// Volume in percent, 0 to 100.
     pub volume: u8,
+    /// The engine plays the queue in an order of its own (the queue shown stays in place).
+    pub shuffle: bool,
+    pub repeat: Repeat,
     pub library_rev: u64,
-    pub queue: Vec<QueueItem>,
+    pub queue: std::sync::Arc<Vec<QueueItem>>,
     pub current: Option<ItemId>,
+    /// Sound, output and why the volume is fixed (see [`Sound`]).
+    pub sound: Sound,
 }
 
 impl Model {
@@ -143,9 +222,12 @@ impl Model {
             now_playing: None,
             transport: Transport::default(),
             volume: 100,
+            shuffle: false,
+            repeat: Repeat::Off,
             library_rev: 0,
-            queue: Vec::new(),
+            queue: Default::default(),
             current: None,
+            sound: Sound::default(),
         }
     }
 
@@ -213,6 +295,8 @@ pub enum Op {
         code: String,
         args: Vec<String>,
     },
+    /// The player reports the sound and its output.
+    Sound(Sound),
 }
 
 /// One change, as every watcher gets it.
@@ -221,6 +305,8 @@ pub enum Change {
     NowPlaying(Option<NowPlaying>),
     Transport(Transport),
     Volume(u8),
+    Shuffle(bool),
+    Repeat(Repeat),
     /// `items` go in, in this order, right after `after` (`None`: at the front).
     QueueInsert {
         after: Option<ItemId>,
@@ -237,6 +323,9 @@ pub enum Change {
     QueueCurrent {
         id: Option<ItemId>,
     },
+    Sound(Sound),
+    /// A change of a newer minor version: its `seq` counts and nothing else happens.
+    Unknown,
     LibraryChanged {
         rev: u64,
     },
@@ -289,8 +378,12 @@ pub struct Outcome {
 /// The player's state.
 #[derive(Clone, Debug)]
 pub struct State {
-    model: Model,
-    next_id: u64,
+    pub(crate) model: Model,
+    pub(crate) next_id: u64,
+    /// The engine's own key of an entry, where it has a stable one (see `observe`).
+    pub(crate) keys: std::collections::HashMap<ItemId, u64>,
+    /// When the transport anchor was set (see `observe`).
+    pub(crate) anchor_at: Option<std::time::Instant>,
 }
 
 impl State {
@@ -299,6 +392,8 @@ impl State {
         State {
             model: Model::empty(run),
             next_id: 1,
+            keys: Default::default(),
+            anchor_at: None,
         }
     }
 
@@ -311,6 +406,7 @@ impl State {
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
             model: self.model.clone(),
+            anchor_at: self.anchor_at,
         }
     }
 
@@ -415,6 +511,17 @@ impl State {
                     CmdResult::Ok
                 }
             }
+            Op::Sound(s) => {
+                if !s.ok() {
+                    CmdResult::Err(ErrCode::TooLong)
+                } else {
+                    if b.model.sound != s {
+                        b.model.sound = s.clone();
+                        b.emit(Change::Sound(s));
+                    }
+                    CmdResult::Ok
+                }
+            }
             Op::Notice { code, args } => {
                 if !notice_ok(&code, &args) {
                     CmdResult::Err(ErrCode::TooLong)
@@ -438,11 +545,27 @@ impl State {
 #[derive(Clone, Debug)]
 pub struct Snapshot {
     model: Model,
+    /// When the transport anchor was set: a window that joins later is told where the track is now.
+    pub(crate) anchor_at: Option<std::time::Instant>,
 }
 
 impl Snapshot {
     pub fn model(&self) -> &Model {
         &self.model
+    }
+
+    /// The place in the track at `now`: the anchor plus the time since it was set, at the rate,
+    /// while playing, never past the duration (when it is known).
+    pub fn position_at(&self, now: std::time::Instant) -> u64 {
+        let m = &self.model;
+        let t = &m.transport;
+        let (Mode::Playing, Some(at)) = (t.mode, self.anchor_at) else { return t.position_ms };
+        let ms = u64::try_from(now.saturating_duration_since(at).as_millis()).unwrap_or(u64::MAX);
+        let mut pos = t.position_ms.saturating_add(ms.saturating_mul(u64::from(t.rate_milli)) / 1000).min(MAX_POSITION_MS);
+        if let Some(d) = m.now_playing.as_ref().map(|n| n.duration_ms).filter(|d| *d > 0) {
+            pos = pos.min(d.max(t.position_ms));
+        }
+        pos
     }
 
     /// The updates that make a mirror: `chunk` entries per chunk (at least 1, at most
@@ -456,9 +579,12 @@ impl Snapshot {
             now_playing: m.now_playing.clone(),
             transport: m.transport,
             volume: m.volume,
+            shuffle: m.shuffle,
+            repeat: m.repeat,
             library_rev: m.library_rev,
             current: m.current,
             queue_len: m.queue.len(),
+            sound: m.sound.clone(),
         });
         std::iter::once(begin)
             .chain(
@@ -537,10 +663,10 @@ fn enqueue(b: &mut Batch, next_id: &mut u64, tracks: Vec<u64>, at: At) -> CmdRes
         .map(|track| {
             let id = ItemId(*next_id);
             *next_id += 1;
-            QueueItem { id, track }
+            QueueItem { id, track, text: None }
         })
         .collect();
-    b.model.queue.splice(pos..pos, items.iter().cloned());
+    Arc::make_mut(&mut b.model.queue).splice(pos..pos, items.iter().cloned());
     b.emit(Change::QueueInsert { after, items });
     CmdResult::Ok
 }
@@ -566,7 +692,7 @@ fn remove(b: &mut Batch, ids: &[ItemId]) -> CmdResult {
             .map(|q| q.id)
             .find(|id| !gone_set.contains(id))
     });
-    b.model.queue.retain(|q| !gone_set.contains(&q.id));
+    Arc::make_mut(&mut b.model.queue).retain(|q| !gone_set.contains(&q.id));
     // A change holds at most MAX_ENQUEUE ids (the wire list limit): a long list is several changes.
     for part in gone.chunks(MAX_ENQUEUE) {
         b.emit(Change::QueueRemove { ids: part.to_vec() });
@@ -605,12 +731,13 @@ fn move_item(b: &mut Batch, id: ItemId, after: Option<ItemId>) -> CmdResult {
     if already {
         return CmdResult::Ok;
     }
-    let item = b.model.queue.remove(from);
+    let q = Arc::make_mut(&mut b.model.queue);
+    let item = q.remove(from);
     let to = match after {
         None => 0,
         Some(a) => b.model.index_of(a).map_or(0, |i| i + 1),
     };
-    b.model.queue.insert(to, item);
+    Arc::make_mut(&mut b.model.queue).insert(to, item);
     b.emit(Change::QueueMove { id, after });
     CmdResult::Ok
 }

@@ -51,6 +51,9 @@ chilpa-info = { path = "../chilpa-info", version = "0.1.0" }
 # The music servers page: its data and its drawing.
 chilpa-serverlist = { path = "../chilpa-serverlist", version = "0.1.0" }
 chilpa-tui-serverlist = { path = "../chilpa-tui-serverlist", version = "0.1.0" }
+# The player process: the host the engine here is made for, and the protocol it speaks.
+chilpa-tui-player = { path = "../chilpa-tui-player", version = "0.1.0" }
+chilpa-remote = { path = "../chilpa-remote", version = "0.1.0" }
 ratatui = { version = "0.30.1", default-features = false, features = ["crossterm"] }
 crossterm = "0.29"
 # Kitty, iTerm2 and sixel pictures. Its chafa feature is LGPL and stays off.
@@ -72,3 +75,8 @@ libc = "0.2"
 proptest = { version = "1", default-features = false, features = ["std"] }
 # Library safety tests: the files' checksums (the database is checked with the sqlite3 program).
 sha2 = "0.10"
+
+# fork needs a single thread: the test starts itself again for every case.
+[[test]]
+name = "front"
+harness = false

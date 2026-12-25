@@ -546,13 +546,14 @@ fn transport(app: &App) -> String {
     let mut parts = vec![volume];
     parts.extend(app.timers_text());
     if app.shuffle { parts.push("shuffle".into()); }
-    if app.api.infinite() { parts.push("infinite".into()); }
+    if app.infinite_on() { parts.push("infinite".into()); }
     match app.repeat {
         Repeat::Off => {}
         Repeat::All => parts.push("repeat all".into()),
         Repeat::One => parts.push("repeat one".into()),
     }
     if app.now.count > 0 { parts.push(format!("{}/{}", app.now.index + 1, app.now.count)); }
+    if app.is_client() { parts.push(app.api.t("in the background")); }
     parts.join(" · ")
 }
 
@@ -577,7 +578,7 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let width = usize::from(text.width);
     // Only the player's error and the trouble of an output are known to be errors. A notice may say that something went
     // well, so it has the plain colour, and says in words when something did not work (#223).
-    let failed = if app.rating_waits() { "" } else { app.now.error.as_str() };
+    let failed = if app.question_waits() { "" } else { app.now.error.as_str() };
     let said = [(failed, look.bad), (app.outputs_trouble.as_str(), look.bad), (app.notice.as_str(), Style::new()), (app.scan.as_str(), Style::new())];
     // The screen reader mode says these in a place of their own, once.
     let said = if app.reader.on { &said[3..] } else { &said[..] };
@@ -621,7 +622,7 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let state = [transport(app), app.playing_marks()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
     let rest = width.saturating_sub(state.width() + 2);
     let (last, style) = trouble.unwrap_or_else(|| (format!("{device} · {route}"), look.dim));
-    if app.rating_waits() && !app.reader.on {
+    if app.question_waits() && !app.reader.on {
         // A question that waits comes first and alone: the rest of the line gives way, so it fits in 40 columns.
         lines.push(Line::styled(fit(&app.notice, width), look.accent.add_modifier(Modifier::BOLD)));
     } else {
@@ -633,7 +634,7 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         let origin = app.playing_from();
         signs::draw(frame, app, &origin, x, y, false);
     }
-    if app.rating_waits() && !app.reader.on {
+    if app.question_waits() && !app.reader.on {
         // The prompt is what the listener is on; the next frame puts the cursor back on the row.
         frame.set_cursor_position((text.x, text.y + at.min(text.height.saturating_sub(1))));
     }

@@ -32,4 +32,5 @@ cp -r "$here/chilpa-mix" crates/chilpa-mix
 cp -r "$here/chilpa-info" crates/chilpa-info
 cp -r "$here/chilpa-serverlist" crates/chilpa-serverlist
 cp -r "$here/chilpa-tui-serverlist" crates/chilpa-tui-serverlist
+cp -r "$here/chilpa-tui-player" crates/chilpa-tui-player
 echo "ready: cargo build --release -p chiltuipa"

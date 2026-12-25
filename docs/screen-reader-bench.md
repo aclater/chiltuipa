@@ -14,7 +14,7 @@ One rootless podman container (Fedora 45, no network) holding:
 
 `xdotool` sends real key events to the terminal. After each key the driver waits until the speech log is quiet, takes what was added, and checks it. The terminal's own accessibility tree is read with `busctl` calls to `org.a11y.atspi` (the text caret and the line it is on), which is where a screen reader's cursor follows the program's cursor. Orca's key echo is turned off so only the program's output is judged. No Python is in our code (Orca itself is Python, in the container).
 
-Files: `run.sh` (host entry, builds the image, runs everything, writes `report.md`), `session.sh` (starts the stack in the container), `lib.sh` (keys, waiting, assertions), `scenarios.sh` (the checks), `conf/` (speech-dispatcher), `Containerfile`.
+Files: `run.sh` (host entry, builds the image, runs everything, writes `report.md`), `session.sh` (starts the stack in the container), `lib.sh` (keys, waiting, assertions), `scenarios.sh` (the checks), `scenarios_background.sh` (music in the background: leaving and coming back, and the sentence about an output that went away; run it with `BENCH_CMD="bash --norc" BENCH_SCENARIOS=scenarios_background.sh`, because the program must be started from a shell that stays), `conf/` (speech-dispatcher), `Containerfile`.
 
 ## Run it
 

@@ -2,6 +2,8 @@
 
 use chilpa_api::Chilpa;
 use chiltuipa::app::App;
+use chiltuipa::player::front::Front;
+use chiltuipa::player::process::settle_settings;
 use chiltuipa::reader::{Reader, Wanted};
 use chiltuipa::{term, ui};
 use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags};
@@ -23,6 +25,8 @@ const SETTLED: Duration = Duration::from_millis(300);
 static LEAVE: AtomicBool = AtomicBool::new(false);
 /// A stop (SIGTSTP) came in: the terminal is given back before the process stops.
 static SUSPEND: AtomicBool = AtomicBool::new(false);
+/// This window is a client of the player: it never drops its facade.
+static CLIENT: AtomicBool = AtomicBool::new(false);
 
 #[derive(Default)]
 struct Options {
@@ -33,6 +37,7 @@ struct Options {
     reader: Option<Wanted>,
     probe: bool,
     no_mouse: bool,
+    keep_playing: bool,
     /// What was given to play: files and folders, or one link.
     open: Option<chilpa_open::Target>,
     upgrade_library: bool,
@@ -61,6 +66,7 @@ fn options() -> Result<Options, String> {
             Some("--screen-reader") => found.reader = Some(value()?.to_str().and_then(Wanted::named).ok_or("--screen-reader takes auto, on or off")?),
             Some("--probe") => found.probe = true,
             Some("--no-mouse") => found.no_mouse = true,
+            Some("--keep-playing") => found.keep_playing = true,
             Some("--upgrade-library") => found.upgrade_library = true,
             Some("--log") => found.log = Some(value()?.into()),
             Some(word) if !word.starts_with('-') => words.push(word.to_string()),
@@ -83,6 +89,12 @@ fn options() -> Result<Options, String> {
 
 fn main() {
     let started = Instant::now();
+    if std::env::args_os().nth(1).is_some_and(|a| a == "player") {
+        if std::env::args_os().nth(2).is_some_and(|a| a == "--stop") {
+            stop_player();
+        }
+        chiltuipa::player::process::main();
+    }
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     chilpa_api::heap_arenas::cap();
     let options = options().unwrap_or_else(|why| {
@@ -101,6 +113,19 @@ fn main() {
         eprintln!("chiltuipa needs a terminal");
         std::process::exit(2);
     }
+    let config = chiltuipa::config::Config::load();
+    let plain = options.upgrade_library || options.outputs;
+    // Music that plays in the background already is what this window is for; otherwise it starts
+    // there only when that was asked for.
+    let runs = !plain && chiltuipa::player::start::paths().is_ok_and(|p| chiltuipa::player::start::player_runs(&p));
+    let client = runs || !plain && (options.keep_playing || config.background_player);
+    if client && options.output.is_some() {
+        println!("{}", chiltuipa::player::start::no_output());
+        std::process::exit(2);
+    }
+    // A window that plays by itself has the waiting process in front of it, so that :detach can
+    // give the shell back while the same process plays on. No thread is running yet.
+    let front = if client || plain { None } else { chiltuipa::player::front::split() };
     // The facade and what it is built on write to stderr, which is the screen.
     // Refused with exit code 1 when it cannot be opened safely (see docs/guide.md).
     #[cfg(unix)]
@@ -117,52 +142,34 @@ fn main() {
     }
     // Chilpa itself may be open, in a window or in the tray: it is not asked
     // for anything. Two of these programs on one profile are one too many, so
-    // the profile is locked first.
-    let _only = match chiltuipa::overlay::enter() {
-        Ok(lock) => lock,
-        Err(why) => {
+    // the profile is locked first. A player holds it for as long as it runs, and its windows do not take it.
+    // The library is not upgraded beside a player that has it open: it is asked to end first, and "no" changes nothing.
+    if options.upgrade_library {
+        end_player_first();
+    }
+    let mut remote = None;
+    let mut lock = None;
+    if client {
+        remote = Some(background().unwrap_or_else(|text| {
+            println!("{text}");
+            std::process::exit(1);
+        }));
+    } else {
+        lock = Some(chiltuipa::overlay::enter_waiting().unwrap_or_else(|why| {
             println!("{why}");
             std::process::exit(1);
-        }
-    };
+        }));
+    }
     // Asked early and answered on a thread of its own, so the first page is already the right one and nothing waits.
     let asked = std::env::var("CHILTUIPA_SCREEN_READER").ok().and_then(|how| Wanted::named(&how));
-    let reader = Reader::new(options.reader.or(asked).unwrap_or(chiltuipa::config::Config::load().screen_reader));
+    let reader = Reader::new(options.reader.or(asked).unwrap_or(config.screen_reader));
     // Chilpa's library is looked at before anything opens it, and is never
     // upgraded from here unless that was asked for.
-    let mut upgrading = false;
-    if let Some(file) = chiltuipa::overlay::existing_library() {
-        use chiltuipa::overlay::{Gate, SCHEMA_WE_NEED};
-        match chiltuipa::overlay::gate(&file) {
-            Gate::Go => {}
-            Gate::Unreadable => {
-                println!("chiltuipa: Chilpa's library {} cannot be read (empty, cut short or not a library). Nothing was changed. Start Chilpa once, or restore the library from a backup.", file.display());
-                std::process::exit(1);
-            }
-            Gate::TooNew(have) => {
-                println!("chiltuipa: Chilpa's library is from a newer Chilpa (library version {have}; this chiltuipa understands up to {SCHEMA_WE_NEED}). Nothing was changed.\nUpdate chiltuipa to the newest version (your package manager, or the Flatpak), then start it again.");
-                std::process::exit(1);
-            }
-            Gate::TooOld(have) => {
-                if !options.upgrade_library {
-                    println!("chiltuipa: Chilpa's library is from an older Chilpa (library version {have}; this chiltuipa needs {SCHEMA_WE_NEED}). Nothing was changed.\nTo go on, do one of these:\n  1. Start the desktop Chilpa 0.1.6 or newer once: it updates the library itself.\n  2. Run: chiltuipa --upgrade-library\n     It asks first, keeps a copy of the library beside it (library.db.before-upgrade) and ends with \"Start chiltuipa again.\"\nAfterwards an older desktop Chilpa (before 0.1.6) refuses the library and says to update it: it does not write to it.");
-                    std::process::exit(1);
-                }
-                if chiltuipa::overlay::chilpa_running() {
-                    println!("chiltuipa: Chilpa is running. Close it before the library is upgraded; nothing was changed.");
-                    std::process::exit(1);
-                }
-                println!("Chilpa's library is version {have}. chiltuipa will upgrade it to {SCHEMA_WE_NEED}.\nA copy of the library from before is kept at {}.\nA desktop Chilpa older than 0.1.6 will refuse the upgraded library and ask you to update it; to go back to it, put the copy back in place of library.db (with Chilpa closed).\nType yes to go on:", before_upgrade(&file).display());
-                let mut answer = String::new();
-                let _ = std::io::stdin().read_line(&mut answer);
-                if answer.trim() != "yes" {
-                    println!("Nothing was changed.");
-                    std::process::exit(1);
-                }
-                upgrading = true;
-            }
-        }
-    }
+    // (A window of the player did it before the player was started.)
+    let upgrading = !client && chiltuipa::overlay::check_library(options.upgrade_library).unwrap_or_else(|text| {
+        println!("{text}");
+        std::process::exit(1);
+    });
     chilpa_api::startup_chain::arm();
     let mut api = Chilpa::new();
     if options.outputs {
@@ -186,12 +193,14 @@ fn main() {
     // Not start_services: it also starts Chilpa's own media controls, which call themselves Chilpa.
     // The library is current here (the gate above); each of these returns at once while the facade says the library is upgrading.
     api.start_plugins();
-    api.start_scrobbling();
+    if remote.is_none() {
+        api.start_scrobbling();
+    }
     api.start_servers();
     if let Some(output) = &options.output {
         api.use_output(output, false);
     }
-    let ended = window(api, &options, reader, started);
+    let ended = window(api, Plays { remote, lock, front }, &options, reader, started);
     settle_settings();
     if let Err(why) = ended {
         let _ = writeln!(stdout(), "chiltuipa: {why}");
@@ -199,7 +208,16 @@ fn main() {
     }
 }
 
-fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> std::io::Result<()> {
+/// Who makes the sound for this window, and what that takes.
+struct Plays {
+    /// A player in another process.
+    remote: Option<chiltuipa::player::RemotePlayer>,
+    /// This process: the lock on the profile, and the process that waits in front of the window.
+    lock: Option<chiltuipa::overlay::ProfileLock>,
+    front: Option<Front>,
+}
+
+fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started: Instant) -> std::io::Result<()> {
     on_signals();
     enable_raw_mode()?;
     let restore = Restore;
@@ -208,6 +226,10 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
         if chiltuipa::source_icon::making() { return; }
         put_back();
         hook(panic);
+        if CLIENT.load(Ordering::Relaxed) {
+            // A window of the player never drops its facade: that would write a session.
+            std::process::exit(101);
+        }
     }));
     let terminal = term::probe(options.art);
     let every_key = crossterm::terminal::supports_keyboard_enhancement().unwrap_or(false);
@@ -220,8 +242,14 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
     let whole = chiltuipa::whole::Whole::default();
     let mut out = chiltuipa::whole::terminal()?;
     let mut screen = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(whole.clone()))?;
-    let mut app = App::new(api, terminal, every_key);
+    let client = plays.remote.is_some();
+    CLIENT.store(client, Ordering::Relaxed);
+    let playback = plays.remote.map_or(chiltuipa::app::Playback::Own, chiltuipa::app::Playback::remote);
+    let mut app = App::with_playback(api, terminal, every_key, playback);
     app.reader = reader;
+    if client && app.notice.is_empty() {
+        app.notice = app.connected_words();
+    }
     if app.reader.woke() || app.reader.on {
         app.gallery.renew(chiltuipa::art::Kind::Off);
     }
@@ -230,97 +258,123 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
     if let Some(given) = &options.open {
         app.open_given(given);
     }
-    let mut media = chiltuipa::media::start();
+    // The player has the media keys; a window of it has none of its own.
+    let mut media = if client { None } else { chiltuipa::media::start() };
+    // The socket and what it needs, once :detach found that the music can go on alone.
+    let mut alone = None;
     let mut drawn = Vec::new();
     let mut draw = true;
     let mut first = true;
     let mut again = None;
     let mut picture_again = chiltuipa::whole::Again::default();
     let mut adding: std::collections::VecDeque<PathBuf> = options.add.iter().cloned().collect();
-    while !app.quit && !LEAVE.load(Ordering::Relaxed) {
-        if draw {
-            screen.draw(|frame| ui::draw(frame, &mut app))?;
-            // A sixel or iTerm2 picture lies over the text and blanks do not
-            // take it away, so a page with other pictures starts clean.
-            if app.gallery.kind().lingers() && app.drawn != drawn {
-                if !drawn.is_empty() {
-                    screen.clear()?;
-                    screen.draw(|frame| ui::draw(frame, &mut app))?;
+    let looped = (|| -> std::io::Result<()> {
+        while !app.quit && !LEAVE.load(Ordering::Relaxed) {
+            if draw {
+                screen.draw(|frame| ui::draw(frame, &mut app))?;
+                // A sixel or iTerm2 picture lies over the text and blanks do not
+                // take it away, so a page with other pictures starts clean.
+                if app.gallery.kind().lingers() && app.drawn != drawn {
+                    if !drawn.is_empty() {
+                        screen.clear()?;
+                        screen.draw(|frame| ui::draw(frame, &mut app))?;
+                    }
+                    drawn.clone_from(&app.drawn);
                 }
-                drawn.clone_from(&app.drawn);
+                let carried = whole.send(&mut out)?;
+                // kitty draws the cells of a new picture only when they are written once more.
+                picture_again.sent(carried, Instant::now());
+                // tmux may pass a picture on after the cells that show it, and
+                // kitty looks for one only when it draws a cell.
+                if app.gallery.kind().overtaken() && app.drawn != drawn {
+                    drawn.clone_from(&app.drawn);
+                    again = Some(Instant::now() + SETTLED);
+                }
+                if first {
+                    first = false;
+                    chilpa_api::startup_chain::mark_healthy();
+                    eprintln!("chiltuipa: first frame after {} ms", started.elapsed().as_millis());
+                }
             }
-            let carried = whole.send(&mut out)?;
-            // kitty draws the cells of a new picture only when they are written once more.
-            picture_again.sent(carried, Instant::now());
-            // tmux may pass a picture on after the cells that show it, and
-            // kitty looks for one only when it draws a cell.
-            if app.gallery.kind().overtaken() && app.drawn != drawn {
-                drawn.clone_from(&app.drawn);
-                again = Some(Instant::now() + SETTLED);
+            if again.is_some_and(|at| Instant::now() >= at) {
+                again = None;
+                term::refresh_tmux();
             }
-            if first {
-                first = false;
-                chilpa_api::startup_chain::mark_healthy();
-                eprintln!("chiltuipa: first frame after {} ms", started.elapsed().as_millis());
+            draw = false;
+            if picture_again.due(Instant::now()) {
+                draw = true;
             }
-        }
-        if again.is_some_and(|at| Instant::now() >= at) {
-            again = None;
-            term::refresh_tmux();
-        }
-        draw = false;
-        if picture_again.due(Instant::now()) {
-            draw = true;
-        }
-        let mut size_changed = false;
-        // Keys typed while the terminal was asked something were read by `term`.
-        let replayed = chiltuipa::typed::replay(&mut app);
-        draw |= replayed;
-        let wait = if replayed { Duration::ZERO } else if app.busy() || picture_again.waiting() { SOON } else { TICK };
-        // Every key that is waiting is taken before anything is drawn.
-        // Waited for here and not in crossterm, which reads a terminal that
-        // went away for ever.
-        if !keys_within(wait) {
-            break;
-        }
-        if SUSPEND.swap(false, Ordering::Relaxed) {
-            suspend(every_key);
-            app.icons.forget();
-            app.mouse_resume();
-            screen.clear()?;
-            draw = true;
-        }
-        while event::poll(Duration::ZERO)? {
-            match event::read()? {
-                Event::Key(key) if key.kind != KeyEventKind::Release => { draw = true; app.key(key) }
-                Event::Paste(text) => { draw = true; app.paste(&text) }
-                Event::Resize(..) => { draw = true; size_changed = true }
-                // Only what the mouse changed is drawn: a report that does nothing wakes nothing.
-                Event::Mouse(report) => draw |= app.mouse(report),
-                _ => draw = true,
-            }
-            if app.quit {
+            let mut size_changed = false;
+            // Keys typed while the terminal was asked something were read by `term`.
+            let replayed = chiltuipa::typed::replay(&mut app);
+            draw |= replayed;
+            let wait = if replayed { Duration::ZERO } else if app.busy() || picture_again.waiting() { SOON } else { TICK };
+            // Every key that is waiting is taken before anything is drawn.
+            // Waited for here and not in crossterm, which reads a terminal that
+            // went away for ever.
+            if !keys_within(wait) {
                 break;
             }
+            if SUSPEND.swap(false, Ordering::Relaxed) {
+                suspend(every_key);
+                app.icons.forget();
+                app.mouse_resume();
+                screen.clear()?;
+                draw = true;
+            }
+            while event::poll(Duration::ZERO)? {
+                match event::read()? {
+                    Event::Key(key) if key.kind != KeyEventKind::Release => { draw = true; app.key(key) }
+                    Event::Paste(text) => { draw = true; app.paste(&text) }
+                    Event::Resize(..) => { draw = true; size_changed = true }
+                    // Only what the mouse changed is drawn: a report that does nothing wakes nothing.
+                    Event::Mouse(report) => draw |= app.mouse(report),
+                    _ => draw = true,
+                }
+                if app.quit {
+                    break;
+                }
+            }
+            draw |= app.wheel();
+            if size_changed {
+                resized(&mut app, options);
+            }
+            draw |= app.tick();
+            if app.reader.woke() {
+                app.gallery.renew(chiltuipa::art::Kind::Off);
+                app.notice = app.api.t("Screen reader mode is on");
+                draw = true;
+            }
+            if let Some(media) = media.as_mut() {
+                media.sync(&mut app);
+            }
+            draw |= chiltuipa::adding::next(&mut app.api, &mut adding);
+            if plays.front.as_ref().is_some_and(Front::gone) {
+                break;
+            }
+            if std::mem::take(&mut app.detach) {
+                match chiltuipa::player::process::prepare(plays.front.is_some(), plays.lock.clone()) {
+                    Ok(ready) => {
+                        alone = Some(ready);
+                        break;
+                    }
+                    Err(why) => app.notice = why,
+                }
+                draw = true;
+            }
         }
-        draw |= app.wheel();
-        if size_changed {
-            resized(&mut app, options);
-        }
-        draw |= app.tick();
-        if app.reader.woke() {
-            app.gallery.renew(chiltuipa::art::Kind::Off);
-            app.notice = app.api.t("Screen reader mode is on");
-            draw = true;
-        }
-        if let Some(media) = media.as_mut() {
-            media.sync(&mut app);
-        }
-        draw |= chiltuipa::adding::next(&mut app.api, &mut adding);
+        Ok(())
+    })();
+    if client {
+        return leave_client(app, restore, looped);
     }
+    looped?;
     let _ = write!(stdout(), "{}", app.gallery.kind().farewell());
     let _ = stdout().flush();
     drop(restore);
+    if let (Some(ready), Some(front)) = (alone, plays.front) {
+        chiltuipa::player::process::go_on(ready, app.into_api(), media, front, &LEAVE);
+    }
     settle_settings();
     // Closing waits for the player and the card; past three seconds the
     // process leaves anyway, as the desktop does.
@@ -330,13 +384,6 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
     });
     drop(app);
     Ok(())
-}
-
-/// Chilpa keeps a setting in memory at once and writes the file from a thread of its own; a process that ends
-/// first loses the last change (a volume set and `:q` at once). Every way out of the window waits for that
-/// thread, as Chilpa's own window does, but for no longer than two seconds.
-fn settle_settings() {
-    chilpa_api::settle_preferences(Duration::from_secs(2));
 }
 
 /// Waits for the terminal to say something. False when it is gone.
@@ -419,6 +466,8 @@ fn suspend(every_key: bool) {
     put_back();
     // SAFETY: raising a signal on this process; SIGSTOP cannot be caught.
     unsafe { libc::raise(libc::SIGSTOP) };
+    // The same stop, handed on by the process in front, is not a second one.
+    SUSPEND.store(false, Ordering::Relaxed);
     let _ = enable_raw_mode();
     let _ = execute!(stdout(), EnterAlternateScreen, EnableBracketedPaste);
     if every_key {
@@ -441,7 +490,7 @@ fn upgrade_and_leave(mut api: Chilpa) -> ! {
         let view: serde_json::Value = serde_json::from_str(&api.library_upgrade_view()).unwrap_or_default();
         if view["failed"] == true {
             println!("chiltuipa: the library upgrade failed: {}", view["message"].as_str().unwrap_or_default().escape_debug());
-            let copy = chiltuipa::overlay::existing_library().map(|file| before_upgrade(&file));
+            let copy = chiltuipa::overlay::existing_library().map(|file| chiltuipa::overlay::before_upgrade(&file));
             println!("Nothing was lost: the library is as it was, or stopped at a step that Chilpa carries on from. Free disk space (the upgrade needs room for a second copy of the library), then run `chiltuipa --upgrade-library` again.{}", copy.filter(|copy| copy.exists()).map(|copy| format!(" The copy from before the upgrade is at {}.", copy.display())).unwrap_or_default());
             std::process::exit(1);
         }
@@ -476,9 +525,130 @@ fn given(words: &[String]) -> Result<Option<chilpa_open::Target>, String> {
     chilpa_open::check_paths(words).map(|paths| Some(chilpa_open::Target::Paths(paths))).map_err(shown)
 }
 
-/// Where Chilpa's own upgrade keeps the copy of a library (`library.db.before-upgrade`, beside it).
-fn before_upgrade(library: &std::path::Path) -> std::path::PathBuf {
-    let mut name = library.file_name().unwrap_or_default().to_os_string();
-    name.push(".before-upgrade");
-    library.with_file_name(name)
+/// The window of a player: the library gate first (before this window's own facade opens the
+/// library), then the player is found or started, then the window's own profile is made.
+fn background() -> Result<chiltuipa::player::RemotePlayer, String> {
+    use chiltuipa::player::start::{paths, sentence, start, Limits, Outcome};
+    chiltuipa::overlay::check_library(false)?;
+    let exe = std::env::current_exe().map_err(|why| chilpa_i18n::t_args("chiltuipa: {}", &[&why.to_string()]))?;
+    let ours = chiltuipa::player::identity();
+    // The window's own profile is made inside the start, after the player's welcome and before the first thread.
+    let own = chiltuipa::player::library_version().unwrap_or(chiltuipa::overlay::SCHEMA_WE_NEED);
+    let limits = Limits { before_threads: chiltuipa::overlay::enter_window_once, library: Some(own), ..Limits::DEFAULT };
+    let outcome = match start(&paths()?, &exe, &[], &ours.0, limits) {
+        // A player of another major version: say which, ask, and leave the music alone unless the answer is yes.
+        Outcome::Refused(refusal) if refusal.reason == chilpa_remote::RefuseReason::Protocol => {
+            print!("{}", chiltuipa::player::start::refusal_words(&refusal, &ours));
+            let _ = stdout().flush();
+            if !chiltuipa::player::start::confirm(&mut stdin().lock()) {
+                return Err("The music was left alone.".into());
+            }
+            chiltuipa::player::start::replace(&paths()?, &exe, &[], &ours.0, limits)
+        }
+        // A player of another library version, or one that does not say: the library stays closed to this window.
+        Outcome::Library(other) => {
+            print!("{}", chiltuipa::player::start::library_words(&other, own));
+            let _ = stdout().flush();
+            if !chiltuipa::player::start::confirm(&mut stdin().lock()) {
+                return Err(chilpa_i18n::t("The music was left alone; the library was not opened.").to_string());
+            }
+            chiltuipa::player::start::replace(&paths()?, &exe, &[], &ours.0, limits)
+        }
+        // A player that is there and says nothing (stopped, or stuck in the engine): the same sentence and question as in a window.
+        Outcome::Silent => silent_player(&exe, &ours, limits)?,
+        other => other,
+    };
+    match outcome {
+        Outcome::Player(player) => Ok(player),
+        other => Err(chiltuipa::overlay::window_error().unwrap_or_else(|| sentence(other))),
+    }
 }
+
+/// A player that takes the connection and says nothing: asked on the plain terminal. N goes on waiting for it and asks again after
+/// a minute; Y ends it (it is given the chance to save) and starts a new one.
+fn silent_player(exe: &std::path::Path, ours: &(String, chilpa_remote::Version), limits: chiltuipa::player::start::Limits) -> Result<chiltuipa::player::start::Outcome, String> {
+    use chiltuipa::player::start::{confirm, paths, replace, start, Limits, Outcome};
+    let mut limits = limits;
+    loop {
+        print!("{} ", chiltuipa::player::start::silent());
+        let _ = stdout().flush();
+        if confirm(&mut stdin().lock()) {
+            return Ok(replace(&paths()?, exe, &[], &ours.0, limits));
+        }
+        limits = Limits { silent: Duration::from_secs(60), total: Duration::from_secs(75), ..limits };
+        match start(&paths()?, exe, &[], &ours.0, limits) {
+            Outcome::Silent => {}
+            other => return Ok(other),
+        }
+    }
+}
+
+/// The end of a window that is a client: the screen is given back, one line says that the music
+/// goes on, and the program leaves without dropping its facade. `:qa` ends the player first.
+fn leave_client(app: App, restore: Restore, looped: std::io::Result<()>) -> std::io::Result<()> {
+    let ending = app.quit_player && app.end_player();
+    let playing = app.remote_playing();
+    let _ = write!(stdout(), "{}", app.gallery.kind().farewell());
+    let _ = stdout().flush();
+    drop(restore);
+    let mut code = 0;
+    if let Err(why) = looped {
+        let _ = writeln!(stdout(), "chiltuipa: {why}");
+        code = 1;
+    }
+    if ending {
+        let gone = chiltuipa::player::start::paths().is_ok_and(|p| chiltuipa::player::start::wait_gone(&p, Duration::from_secs(5)));
+        if !gone {
+            let _ = writeln!(stdout(), "{}", chilpa_i18n::t("chiltuipa: the player did not end within 5 seconds."));
+        }
+    } else if playing {
+        let _ = writeln!(stdout(), "{}", chiltuipa::player::start::plays_on());
+    }
+    let _ = stdout().flush();
+    chiltuipa::overlay::leave_window(app.into_api(), code)
+}
+
+/// `--upgrade-library` with a player running: ask, end it when the answer is yes, leave everything as it is when not.
+fn end_player_first() {
+    use chiltuipa::player::start::{confirm, paths, player_runs, stop, upgrade_words, Stopped};
+    let Ok(paths) = paths() else { return };
+    if !player_runs(&paths) {
+        return;
+    }
+    print!("{}", upgrade_words());
+    let _ = stdout().flush();
+    if !confirm(&mut stdin().lock()) {
+        println!("{}", chilpa_i18n::t("The music was left alone; the library was not changed."));
+        std::process::exit(1);
+    }
+    match stop(&paths, &chiltuipa::player::identity().0, Duration::from_secs(8)) {
+        Stopped::Nobody | Stopped::Gone | Stopped::Terminated | Stopped::Killed => {}
+        Stopped::Still => {
+            println!("{}", chilpa_i18n::t("chiltuipa: the player did not end within 8 seconds; the library was not changed."));
+            std::process::exit(1);
+        }
+        Stopped::Failed(why) => {
+            println!("chiltuipa: {why}");
+            std::process::exit(1);
+        }
+    }
+}
+
+/// `chiltuipa player --stop`: the same end as `:qa`, without a window.
+fn stop_player() -> ! {
+    use chiltuipa::player::start::{nothing_playing, paths, stop, Stopped};
+    let paths = paths().unwrap_or_else(|why| {
+        println!("{why}");
+        std::process::exit(1)
+    });
+    let (text, code) = match stop(&paths, &chiltuipa::player::identity().0, Duration::from_secs(5)) {
+        Stopped::Nobody => (nothing_playing(), 0),
+        Stopped::Gone => (chilpa_i18n::t("The music has stopped."), 0),
+        Stopped::Terminated | Stopped::Killed => (chilpa_i18n::t("The music has stopped (the player did not answer and was ended)."), 0),
+        Stopped::Still => (chilpa_i18n::t("chiltuipa: the player did not end within 5 seconds."), 1),
+        Stopped::Failed(why) => (chilpa_i18n::t_args("chiltuipa: {}", &[&why.to_string()]), 1),
+    };
+    println!("{text}");
+    std::process::exit(code)
+}
+
