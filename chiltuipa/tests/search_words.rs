@@ -172,3 +172,13 @@ fn the_question_mark_lists_the_words_before_a_search() {
     let screen = settle(&mut app, 120, 50);
     assert!(screen.contains("Words before a search") || screen.contains("Narrow it: artist:"), "{screen}");
 }
+
+#[test]
+fn the_name_of_a_source_at_the_beginning_searches_that_source_for_the_words_after_it() {
+    let _turn = turn();
+    plugin();
+    let mut app = app(false, false);
+    if !ready(&mut app) { return }
+    let screen = search(&mut app, "Words: Mississippi Queen", "Top result");
+    assert!(mountains_song(&screen), "{screen}");
+}
