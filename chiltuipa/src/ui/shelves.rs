@@ -81,8 +81,17 @@ fn more_of(app: &App, item: &Item, tile: Tile, width: usize) -> String {
     parts.iter().map(|part| part.trim()).filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
+/// The most characters of a title that are split (the search page cuts at the same length): a service may send
+/// a title of any size, and the width of each prefix is counted below.
+const LONGEST: usize = 512;
+
 /// A title cut into two lines of `width` columns: at a space when there is one in the first line.
 fn split_title(title: &str, width: usize) -> (String, String) {
+    let cut: String;
+    let title = match title.char_indices().nth(LONGEST) {
+        Some((at, _)) => { cut = title[..at].to_string(); cut.as_str() }
+        None => title,
+    };
     if Span::raw(title).width() <= width {
         return (title.to_string(), String::new());
     }
@@ -268,5 +277,14 @@ mod tests {
         assert_eq!(two("海辺の静かな午後", 9), ["海辺の静", "かな午後"]);
         assert_eq!(two("Unbroken", 3), ["Unb", "roken"]);
         assert_eq!(two("海", 1), ["", "海"], "nothing fails where not one letter fits");
+    }
+
+    #[test]
+    fn a_title_of_a_million_letters_is_cut_before_it_is_split() {
+        let started = std::time::Instant::now();
+        let (first, rest) = split_title(&"ab ".repeat(400_000), 14);
+        assert_eq!(first, "ab ab ab ab ab");
+        assert!(first.chars().count() + rest.chars().count() <= 512, "the rest is cut too");
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
     }
 }
