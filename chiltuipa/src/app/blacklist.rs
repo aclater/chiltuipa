@@ -47,7 +47,7 @@ pub struct Blocks {
 }
 
 /// What is on the list, for the marks in rows (kept while the list is read on a page, not asked for each row).
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 pub struct BlockMarks {
     pub artists: HashSet<String>,
     pub albums: HashSet<(String, String)>,
@@ -135,12 +135,17 @@ impl App {
     pub(super) fn blocked_read(&mut self) {
         let doc: Value = serde_json::from_str(&self.api.blacklist_json(0, "")).unwrap_or_default();
         let name = |v: &Value| v.as_str().unwrap_or_default().to_lowercase();
+        let before = std::mem::take(&mut self.blocked);
         self.blocked = BlockMarks {
             artists: doc["artists"]["rows"].as_array().into_iter().flatten().map(|r| name(&r["name"])).collect(),
             albums: doc["albums"]["rows"].as_array().into_iter().flatten().map(|r| (name(&r["name"]), name(&r["artist"]))).collect(),
             on: doc["enabled"].as_bool().unwrap_or(true),
         };
         self.ban_read(&doc);
+        if self.blocked != before {
+            // Something was blocked or let go: Discover asks the library again at once, whatever it rests.
+            self.discover_blocks_changed();
+        }
     }
 
     /// The word a row carries when the list holds it and Chilpa shows it all the same (the list is off, or the page is older).

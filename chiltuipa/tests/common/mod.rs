@@ -196,6 +196,7 @@ pub fn app(color: bool, art: bool) -> App {
     // The queue of the test before is kept, as it should be.
     api.clear_queue();
     let mut app = App::new(api, terminal(color, art), true);
+    app.discover_pace(Duration::ZERO, Duration::ZERO);
     settle(&mut app, 80, 24);
     app
 }
