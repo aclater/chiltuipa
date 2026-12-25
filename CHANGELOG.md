@@ -128,6 +128,7 @@ The packages are on its [release page](https://github.com/chiltuipa/chiltuipa/re
   state: exists
 - The player bar shows the sign of the service for a song of a streaming service, in a window of the background player too, and nothing where the source is not known; it was a question mark, or the sign of the library (#299, #304).
 - An artist's page now also lists the records they appear on, such as compilations, after their own records, so the count in the search and the page agree.
+- A record of a streaming service whose songs are not read yet says that it is being read, and says that it is empty only after a second and a half (#281). order: 66 risk: A record opened under load says "No songs in it: it is empty" before the service has answered test: `tests/source_album.rs` (the right arrow and Enter open such a record; the first frame says it is read), run 20 times under two cores
 
 ## [0.3.0] - 2026-12-25
 
