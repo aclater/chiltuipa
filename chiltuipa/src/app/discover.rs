@@ -129,7 +129,7 @@ pub struct Discover {
     /// Discover is closed for this session: its jobs took too long, again and again.
     dead: bool,
     /// For tests: the jobs sleep instead of reading.
-    hang: bool,
+    hang: Arc<std::sync::atomic::AtomicBool>,
     /// The library changed while a list was being made: when it ends it is made again from what is there.
     again_after: bool,
     /// The query thread of Discover alone: pages and the mix have the window's own, so a job of Discover that hangs
@@ -139,7 +139,7 @@ pub struct Discover {
 
 impl Default for Discover {
     fn default() -> Discover {
-        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0, job_since: None, limit: JOB_LIMIT, giveups: 0, fallback: false, dead: false, hang: false, again_after: false, worker: None }
+        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0, job_since: None, limit: JOB_LIMIT, giveups: 0, fallback: false, dead: false, hang: Arc::new(std::sync::atomic::AtomicBool::new(false)), again_after: false, worker: None }
     }
 }
 
@@ -433,11 +433,14 @@ impl App {
         }
         let taste: Vec<i64> = self.played_albums(TASTE);
         let (tell, job) = channel();
-        let hang = self.discover.hang;
+        let hang = self.discover.hang.clone();
         let sent = self.discover.worker.as_ref().is_some_and(|worker| {
             worker.submit_checked(move |reader| {
-                if hang {
-                    std::thread::sleep(std::time::Duration::from_secs(120));
+                for _ in 0..12000 {
+                    if !hang.load(std::sync::atomic::Ordering::SeqCst) {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(10));
                 }
                 let _ = tell.send(reader.ok().map(|reader| gather(reader, taste)));
             })
@@ -591,11 +594,14 @@ impl App {
         eprintln!("chiltuipa: Discover gave up the making of the list after {waited} s (the library did not answer); trying the records never played");
         self.discover.worker = self.api.query_worker();
         let (tell, job) = channel();
-        let hang = self.discover.hang;
+        let hang = self.discover.hang.clone();
         let sent = self.discover.worker.as_ref().is_some_and(|worker| {
             worker.submit_checked(move |reader| {
-                if hang {
-                    std::thread::sleep(std::time::Duration::from_secs(120));
+                for _ in 0..12000 {
+                    if !hang.load(std::sync::atomic::Ordering::SeqCst) {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(10));
                 }
                 let _ = tell.send(reader.ok().map(gather_plain));
             })
@@ -615,7 +621,13 @@ impl App {
     /// For tests: every job of Discover sleeps instead of reading.
     #[doc(hidden)]
     pub fn discover_hang(&mut self) {
-        self.discover.hang = true;
+        self.discover.hang.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// For tests: lets the jobs held by `discover_hang` go on.
+    #[doc(hidden)]
+    pub fn discover_release(&mut self) {
+        self.discover.hang.store(false, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// For tests: the time a job may take before it is given up.

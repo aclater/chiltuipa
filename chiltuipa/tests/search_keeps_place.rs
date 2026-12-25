@@ -58,10 +58,12 @@ fn a_search_keeps_its_place_when_the_library_changes_and_the_sources_are_not_ask
         key(&mut app, if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) });
     }
     let end = Instant::now() + Duration::from_secs(60);
+    let mut screen = String::new();
     // The source's row is one of the songs behind "All songs": its answer is what is waited for.
-    while !(settle(&mut app, 100, 24).contains("Marsh Song") && (!with_source || !app.api.source_found_rows("all").is_empty())) {
-        assert!(Instant::now() < end, "no result");
+    while !(screen.contains("Marsh Song") && (!with_source || !app.api.source_found_rows("all").is_empty())) {
+        assert!(Instant::now() < end, "no result\n{screen}");
         std::thread::sleep(Duration::from_millis(30));
+        screen = settle(&mut app, 100, 24);
     }
     // Open "All songs" in place, then walk down to row 12.
     for _ in 0..40 {

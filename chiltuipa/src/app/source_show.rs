@@ -76,9 +76,22 @@ impl App {
         if let Some((path, from)) = &self.playing_from {
             if *path == self.now.path { return from.clone(); }
         }
+        // A song of a plugin: its address names the source (`remote:plugin/ID/...`), in a window of the background player
+        // too, where the facade itself plays nothing.
+        if let Some((_, id)) = crate::reach::provider_of(&self.now.path).filter(|(provider, _)| provider == "plugin") {
+            if let Some(p) = self.api.source_panels().into_iter().find(|p| p.id == id && !p.name.is_empty()) {
+                let from = Origin::Named { name: p.name, id: p.id, icon: p.icon_image };
+                self.playing_from = Some((self.now.path.clone(), from.clone()));
+                return from;
+            }
+            // Its panel is not read yet, or it does not run: the name it was installed with. Gone: no sign of somebody
+            // else. Asked anew each frame until the panel is there.
+            let name = self.api.plugins().iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
+            return Origin::Named { id, name, icon: String::new() };
+        }
         // A song of a server: the key in its address is a hash that Chilpa does not hand out, so the server is the
         // one whose name the player gave, else the one enabled server of that provider. With none or several, and
-        // before the servers are read, the sign is the neutral one, made anew each frame, never the provider's own.
+        // before the servers are read, there is no sign, asked anew each frame, never the provider's own.
         if let Some((provider, _)) = crate::reach::provider_of(&self.now.path) {
             let _ = self.server_origin(Origin::Named { name: String::new(), id: String::new(), icon: String::new() });
             let list = self.signs.servers.as_ref().map(|(_, l)| l.clone()).unwrap_or_default();
