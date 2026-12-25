@@ -11,16 +11,24 @@ json=${1:?release.json}; out=${2:?output folder}
 . "$here/config.env"
 mkdir -p "$out"
 tag=$(jq -er .tag_name "$json"); version=${tag#v}
-date=$(jq -er .published_at "$json" | cut -c1-10)
+rawdate=$(jq -er .published_at "$json"); date=${rawdate%%T*}
+# Everything from the answer is checked against a strict pattern before it is used; one that does not match is
+# refused (tag and date: no page at all, status 2; a file: it counts as missing). Nothing from the answer is
+# written into the page unchecked, and the lines to copy are escaped as well.
+[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]] || { echo "install page: refused, the tag '$tag' is not of the form v1.2.3 or v1.2.3-rc1" >&2; exit 2; }
+[[ $rawdate =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ ]] || { echo "install page: refused, the date is not of the form YYYY-MM-DDTHH:MM:SSZ" >&2; exit 2; }
 missing=()
 
 # asset KEY REGEX: sets a_name a_size a_sha a_url, returns 1 when the release has no such file
 asset() {
     local row
-    row=$(jq -r --arg re "$2" '[.assets[] | select(.name | test($re))][0] // empty | [.name, .size, (.digest // ""), .browser_download_url] | @tsv' "$json")
+    row=$(jq -r --arg re "$2" '[.assets[] | select(.name | test($re))][0] // empty | [.name, .size, (.digest // "-"), .browser_download_url] | @tsv' "$json")
     if [ -z "$row" ]; then missing+=("$1"); a_name=; return 1; fi
     IFS=$'\t' read -r a_name a_size a_sha a_url <<< "$row"
     a_sha=${a_sha#sha256:}
+    if ! [[ $a_name =~ ^[A-Za-z0-9._+-]+$ && $a_size =~ ^[0-9]+$ && $a_url == "https://github.com/$REPO/releases/download/$tag/$a_name" ]]; then
+        missing+=("$1 (refused: name, size or address does not match the pattern)"); a_name=; return 1
+    fi
     if ! [[ $a_sha =~ ^[0-9a-f]{64}$ ]]; then missing+=("$1 (no checksum)"); a_name=; return 1; fi
     a_mb=$(awk -v s="$a_size" 'BEGIN { printf "%.1f", s/1048576 }')
     return 0
@@ -71,13 +79,14 @@ printf 'sudo dnf copr enable %s\nsudo dnf install chiltuipa\n' "$COPR" | code
 endblock
 
 block debian "Debian, Ubuntu, Linux Mint"
-printf '<p>Debian 12 and 13, Ubuntu 24.04, Linux Mint 22 and newer. Ubuntu 22.04 and Linux Mint 21: use the AppImage below, their PipeWire and SQLite are too old for the deb.</p>\n'
+printf '<p>Tried on Debian 12, Debian 13 and Ubuntu 24.04. Linux Mint 22 is built on Ubuntu 24.04 and should work the same; it was not tried on Mint itself. Ubuntu 22.04 and Linux Mint 21: use the AppImage below, their PipeWire and SQLite are too old for the deb (apt says so and installs nothing).</p>\n'
 if asset deb '^chiltuipa_.*_amd64\.deb$'; then
     { download; printf 'sudo apt install ./%s\n' "$a_name"; } | code; fileinfo
 else gone "deb"; fi
 endblock
 
 block arch "Arch Linux, Manjaro"
+printf '<p>Tried on Arch Linux. Manjaro shares its base; it was not tried on Manjaro itself.</p>\n'
 asset appimage '^chiltuipa-.*-x86_64\.AppImage$' && have_ai=1 || have_ai=0
 if [ "$AUR" = 1 ]; then
     printf '<p>From the AUR (build from the release archive):</p>\n'
@@ -89,14 +98,14 @@ else gone "AppImage"; fi
 endblock
 
 block opensuse "openSUSE Leap and Tumbleweed"
-printf '<p>Leap 15.6 and Tumbleweed, with the AppImage.</p>\n'
+printf '<p>Tried on Leap 15.6 and Tumbleweed, with the AppImage.</p>\n'
 if asset appimage '^chiltuipa-.*-x86_64\.AppImage$'; then
     { printf 'sudo zypper install libasound2 libpipewire-0_3-0 libpulse0 libdbus-1-3 bubblewrap\n'; download; printf 'chmod +x %s\n./%s\n' "$a_name" "$a_name"; } | code; fileinfo
 else gone "AppImage"; fi
 endblock
 
 block rhel "RHEL, AlmaLinux, Rocky Linux"
-printf '<p>Version 9 and 10, with the AppImage (RHEL 9 has an SQLite too old for the archive).</p>\n'
+printf '<p>Tried on AlmaLinux 9 and 10 and Rocky Linux 9 and 10, with the AppImage (RHEL 9 has an SQLite too old for the archive). RHEL itself was not tried: AlmaLinux and Rocky are built from the same sources and stand in for it.</p>\n'
 if asset appimage '^chiltuipa-.*-x86_64\.AppImage$'; then
     { printf 'sudo dnf install alsa-lib pipewire-libs pulseaudio-libs dbus-libs bubblewrap\n'; download; printf 'chmod +x %s\n./%s\n' "$a_name" "$a_name"; } | code; fileinfo
 else gone "AppImage"; fi

@@ -28,7 +28,7 @@ grep -q '<script src' "$page" && bad "external script" || ok "the only script is
 grep -qi 'cookie\|analytics' <(grep -v 'No cookies' "$page") && bad "cookie or analytics" || ok "no cookies, no analytics"
 grep -q 'lang="en"' "$page" && grep -q 'prefers-color-scheme: dark' "$page" && ok "language and dark mode" || bad "language or dark mode"
 # no version stands in the source
-if grep -rEn '[0-9]+\.[0-9]+\.[0-9]+' "$repo/site/install/build.sh" "$repo/site/install/config.env" "$repo/site/install/style.css" | grep -v 'WCAG\|1\.1\|0\.3\.50\|glibc' | grep -q .; then bad "a version number stands in the source"; else ok "no version number in the source"; fi
+if grep -rEn '[0-9]+\.[0-9]+\.[0-9]+' "$repo/site/install/build.sh" "$repo/site/install/config.env" "$repo/site/install/style.css" | grep -v 'WCAG\|v1\.2\.3\|1\.1\|0\.3\.50\|glibc' | grep -q .; then bad "a version number stands in the source"; else ok "no version number in the source"; fi
 
 # 2. a release without the AppImage: the line goes, the page is written, the status is 3
 "$repo/site/install/build.sh" "$here/release-missing-appimage.json" "$tmp/miss" >/dev/null 2>&1; rc=$?
@@ -42,4 +42,18 @@ grep -q 'sudo apt install ./chiltuipa_' "$tmp/miss/index.html" && ok "the deb bl
 jq '(.assets[] | select(.name | endswith(".deb")) | .digest) = null' "$here/release-full.json" > "$tmp/nodigest.json"
 "$repo/site/install/build.sh" "$tmp/nodigest.json" "$tmp/nd" >/dev/null 2>&1; rc=$?
 [ $rc = 3 ] && grep -q 'no checksum' "$tmp/nd/MISSING" && ok "file without checksum: red" || bad "file without checksum: status $rc"
+
+# 4. a hostile answer: markup in tag, date, a file name, an address; each is refused and nothing of it reaches the page
+jq '.tag_name = "v0.3.0<script>alert(1)</script>"' "$here/release-full.json" > "$tmp/h1.json"
+"$repo/site/install/build.sh" "$tmp/h1.json" "$tmp/h1" >/dev/null 2>&1; rc=$?
+[ $rc = 2 ] && [ ! -e "$tmp/h1/index.html" ] && ok "hostile tag: refused, no page" || bad "hostile tag: status $rc"
+jq '.published_at = "2026-12-25\"><img src=x onerror=alert(1)>"' "$here/release-full.json" > "$tmp/h2.json"
+"$repo/site/install/build.sh" "$tmp/h2.json" "$tmp/h2" >/dev/null 2>&1; rc=$?
+[ $rc = 2 ] && [ ! -e "$tmp/h2/index.html" ] && ok "hostile date: refused, no page" || bad "hostile date: status $rc"
+jq '(.assets[] | select(.name | endswith(".deb")) | .name) = "chiltuipa_1;rm -rf ~_amd64.deb"' "$here/release-full.json" > "$tmp/h3.json"
+"$repo/site/install/build.sh" "$tmp/h3.json" "$tmp/h3" >/dev/null 2>&1; rc=$?
+[ $rc = 3 ] && ! grep -q 'rm -rf' "$tmp/h3/index.html" && grep -q 'refused' "$tmp/h3/MISSING" && ok "hostile file name: refused, counts as missing, not in the page" || bad "hostile file name: status $rc"
+jq '(.assets[] | select(.name | endswith(".deb")) | .browser_download_url) = "https://evil.example/x.deb"' "$here/release-full.json" > "$tmp/h4.json"
+"$repo/site/install/build.sh" "$tmp/h4.json" "$tmp/h4" >/dev/null 2>&1; rc=$?
+[ $rc = 3 ] && ! grep -q 'evil.example' "$tmp/h4/index.html" && ok "foreign address: refused, not in the page" || bad "foreign address: status $rc"
 echo; [ $fail = 0 ] && echo "RESULT: PASS" || echo "RESULT: FAIL"; exit $fail
