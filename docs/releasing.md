@@ -6,11 +6,11 @@ published as GitHub releases (release candidates as pre-releases). Everything ma
 
 ## Version numbers
 
-Until the first full release every build has the version `0.1.N`, and the rpm and the deb are `0.1.N-1` (release tags: see Release tags below). N is the number of
+Before 0.2.0 every build had the version `0.1.N`, and the rpm and the deb were `0.1.N-1`; from the release tags on, see Release tags below. N is the number of
 commits in the history of the commit that is built (`git rev-list --count HEAD`), so it rises with
 every change on main, and one commit has one version everywhere: the COPR rpm and the release page
 (the preview, planned in a separate change, will too). The date and the commit are not in the
-version; `chiltuipa --version` prints `chiltuipa 0.1.N (1a2b3c4d)` with the short commit, and the
+version; `chiltuipa --version` prints `chiltuipa VERSION (1a2b3c4d)` with the short commit, and the
 commit is in the package text.
 
 `packaging/version.sh` is the only place that makes the number. Today `.copr/srpm.sh`,
@@ -39,7 +39,7 @@ roadmap's "since" lines are changed to the number in a follow-up change.
 
 ## Release tags
 
-Until the first full release every build is `0.1.N`. The release tags then change the number
+Before 0.2.0 every build was `0.1.N`. The release tags then change the number
 (`packaging/version.sh`, proved by `packaging/proof/version-test.sh` and `versions.sh`):
 
 | On the commit | Version | Order |
@@ -77,7 +77,7 @@ touch the same lines. `.github/scripts/changelog.sh` (tests: `.github/scripts/te
   fragments` of `docs-check.yml`, not a required check; for a pull request that changes source code
   without a fragment or the words "no changelog" in title or body it only warns).
 - `changelog.sh notes` prints the unreleased entries grouped by type, for the release notes.
-- `changelog.sh assemble VERSION DATE` (for example `0.1.177 2026-12-25`), run in the release change
+- `changelog.sh assemble VERSION DATE` (for example `0.2.0 2026-12-25`), run in the release change
   once the number is known, writes `## [VERSION] - DATE` below `## [Unreleased]`, groups by type
   (Added, Changed, Fixed, Removed, Security) and by file name, and deletes the fragments. It stops, and
   changes nothing, if a fragment is bad or lines are left under `[Unreleased]`.
@@ -86,10 +86,10 @@ touch the same lines. `.github/scripts/changelog.sh` (tests: `.github/scripts/te
 
 | File | For |
 | --- | --- |
-| `chiltuipa-0.1.N-1.x86_64.rpm` | Fedora |
-| `chiltuipa_0.1.N-1_amd64.deb` | Debian, Ubuntu (built on Ubuntu 24.04 so its glibc is the oldest it must run on) |
-| `io.github.chiltuipa.Chiltuipa-0.1.N.x86_64.flatpak` | Any distribution with Flatpak |
-| `chiltuipa-0.1.N-x86_64-linux.tar.gz` | Any Linux with a new enough glibc |
+| `chiltuipa-VERSION-1.x86_64.rpm` | Fedora |
+| `chiltuipa_VERSION-1_amd64.deb` | Debian, Ubuntu (built on Ubuntu 24.04 so its glibc is the oldest it must run on) |
+| `io.github.chiltuipa.Chiltuipa-VERSION.x86_64.flatpak` | Any distribution with Flatpak |
+| `chiltuipa-VERSION-x86_64-linux.tar.gz` | Any Linux with a new enough glibc |
 | `SHA256SUMS` | Checksums of the rpm, deb and Flatpak (written by `build.sh`); not the archive, see the checks below |
 
 x86_64 only today. Every package carries Chilpa's licence and the licences of the Rust crates
@@ -156,8 +156,9 @@ the source rpm). Nothing but a commit of `main` is built:
 - After `ci` has passed on a push to `main`, `.github/workflows/copr.yml` calls the COPR webhook
   (secret `COPR_WEBHOOK` in the environment `copr`, which only `main` and `v*` tags may use) with
   the commit that passed. The workflow refuses a commit that is not in `main`.
-- Every build, of `main` or of a tag, has the version `0.1.N-1` (see Version numbers above). A tag
-  `v0.1.N` is built as the same version as the commit would be without the tag; the workflow refuses a
-  tag whose commit has no successful `ci` run on `main`, and `.copr/srpm.sh` refuses a tag whose N is
-  not the commit count of the tagged commit.
+- Every build, of `main` or of a tag, has the version `VERSION-1` that `packaging/version.sh` makes (see
+  Version numbers above; `VERSION` is `0.1.N` before 0.2.0 and `0.2.N` after the tag `v0.2.0`). The
+  workflow refuses a tag whose commit has no successful `ci` run on `main`. `.copr/srpm.sh` refuses
+  a tag `v0.1.N` whose N is not the commit count of the tagged commit, and a tag `v0.M.0` or
+  `v0.M.0-rcN` that is not the tag the version came from (`v0.2.0-rc1` is built as `0.2.0~rc1`, `v0.2.0` as `0.2.0`).
 - A build takes 16 to 26 minutes (cargo-about and the program are built in the COPR builder, the chroots in parallel).
