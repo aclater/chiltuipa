@@ -13,6 +13,7 @@ impl App {
                 return Err(self.api.tf("Unknown theme {}; the themes are {}", "Unknown theme {}; the themes are {}", 1, &[&name, &names.join(", ")]));
             };
             self.config.theme = theme;
+            self.icons.forget();
             self.config.save()?;
         }
         self.notice = format!("{}: {}", self.api.t("Theme"), self.config.theme.name());

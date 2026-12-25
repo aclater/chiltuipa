@@ -10,9 +10,13 @@ use crate::art::Kind;
 use image::{DynamicImage, RgbaImage};
 use ratatui::{buffer::Buffer, layout::{Rect, Size}, widgets::Widget};
 use ratatui_image::{picker::ProtocolType, protocol::Protocol, Image, Resize};
-use std::collections::HashMap;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
 use std::path::PathBuf;
 use unicode_width::UnicodeWidthChar;
+
+const PLACEHOLDER: char = '\u{10EEEE}';
 
 /// Most bytes of an icon file that are read.
 pub const MOST_BYTES: u64 = 256 * 1024;
@@ -30,20 +34,81 @@ struct Key {
     colour: [u8; 3],
 }
 
+/// One made icon: the picture and what the terminal is sent once for it.
+struct Made {
+    protocol: Protocol,
+    transmit: String,
+}
+
 #[derive(Default)]
 pub struct Icons {
-    made: HashMap<Key, Option<Protocol>>,
-    /// How many pictures were made (each is sent to the terminal once).
+    made: HashMap<Key, Option<Made>>,
+    /// Which icons the terminal has been sent since it last forgot its pictures.
+    sent: HashSet<Key>,
+    /// Where each icon stands in the frame being drawn.
+    used: Vec<(Key, Rect)>,
+    area: Rect,
+    generation: u64,
+    /// How many pictures were made (each is sent to the terminal once), and the time the last one took.
     pub uploads: usize,
+    pub last_make: Duration,
 }
 
 /// The library's sign as an address `Icons::get` understands.
 pub const LIBRARY: &str = "library:house";
 
+thread_local! {
+    static MAKING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether this thread is inside the making of an icon, where a panic is caught and is no reason to
+/// restore the terminal (the program's panic hook asks).
+pub fn making() -> bool {
+    MAKING.with(Cell::get)
+}
+
+/// Runs `f`; a panic inside it gives None, silently.
+pub fn guarded<T>(f: impl FnOnce() -> Option<T>) -> Option<T> {
+    MAKING.with(|m| m.set(true));
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).ok().flatten();
+    MAKING.with(|m| m.set(false));
+    out
+}
+
 impl Icons {
     /// Whether this terminal can show an icon in two cells: kitty's protocol (through tmux too).
     pub fn can(kind: &Kind) -> bool {
         matches!(kind, Kind::Pictures(picker) if picker.protocol_type() == ProtocolType::Kitty)
+    }
+
+    /// The terminal forgot its pictures (a clear, a new theme, a resize): every icon is made and sent anew.
+    pub fn forget(&mut self) {
+        self.made.clear();
+        self.sent.clear();
+    }
+
+    /// Before a frame: a different size of the screen or a cover that is sent anew means the same for icons.
+    pub fn begin(&mut self, area: Rect, generation: u64) {
+        if area != self.area || generation != self.generation {
+            self.forget();
+        }
+        self.area = area;
+        self.generation = generation;
+        self.used.clear();
+    }
+
+    /// After a frame, overlays and all: each icon not yet sent travels in the first of its cells that is
+    /// still on screen. An icon covered by a menu waits, and goes with the frame that shows it.
+    pub fn finish(&mut self, buffer: &mut Buffer) {
+        for (key, at) in std::mem::take(&mut self.used) {
+            if self.sent.contains(&key) { continue; }
+            let Some(Some(made)) = self.made.get(&key) else { continue };
+            let cell = &mut buffer[(at.x, at.y)];
+            if !cell.symbol().starts_with(PLACEHOLDER) { continue; }
+            let symbol = format!("{}{}", made.transmit, cell.symbol());
+            cell.set_symbol(&symbol);
+            self.sent.insert(key);
+        }
     }
 
     /// Draws the icon at `url` in the two cells at `at`; false where there is none (the letters go there).
@@ -54,13 +119,16 @@ impl Icons {
         }
         let key = Key { from: url.to_string(), cell: kind.cell(), colour };
         if !self.made.contains_key(&key) {
-            let protocol = make(kind, &key);
-            self.uploads += usize::from(protocol.is_some());
-            self.made.insert(key.clone(), protocol);
+            let started = Instant::now();
+            let made = guarded(|| make(kind, &key));
+            self.last_make = started.elapsed();
+            self.uploads += usize::from(made.is_some());
+            self.made.insert(key.clone(), made);
         }
         match self.made.get(&key) {
-            Some(Some(protocol)) => {
-                Image::new(protocol).render(Rect::new(at.x, at.y, 2, 1), buffer);
+            Some(Some(made)) => {
+                Image::new(&made.protocol).render(Rect::new(at.x, at.y, 2, 1), buffer);
+                self.used.push((key, Rect::new(at.x, at.y, 2, 1)));
                 true
             }
             _ => false,
@@ -68,7 +136,7 @@ impl Icons {
     }
 }
 
-fn make(kind: &Kind, key: &Key) -> Option<Protocol> {
+fn make(kind: &Kind, key: &Key) -> Option<Made> {
     let Kind::Pictures(picker) = kind else { return None };
     let (cw, ch) = (u32::from(key.cell.0.max(1)), u32::from(key.cell.1.max(1)));
     let canvas = (2 * cw, ch);
@@ -82,8 +150,40 @@ fn make(kind: &Kind, key: &Key) -> Option<Protocol> {
         }
     }
     let mut on = RgbaImage::new(canvas.0, canvas.1);
+    // A dark picture on a dark background (or a light one on a light background) gets a backing of the
+    // opposite shade; its own colours stay as they are.
+    if !mono && lacks_contrast(&icon, key.colour) {
+        let shade = if key.colour.iter().map(|c| u32::from(*c)).sum::<u32>() > 3 * 128 { 20 } else { 240 };
+        let (w, h) = (icon.width() + 2, icon.height() + 2);
+        let (x0, y0) = (((canvas.0 - icon.width()) / 2).saturating_sub(1), ((canvas.1 - icon.height()) / 2).saturating_sub(1));
+        for y in 0..h {
+            for x in 0..w {
+                if x0 + x < canvas.0 && y0 + y < canvas.1 { on.put_pixel(x0 + x, y0 + y, image::Rgba([shade, shade, shade, 235])); }
+            }
+        }
+    }
     image::imageops::overlay(&mut on, &icon, i64::from((canvas.0 - icon.width()) / 2), i64::from((canvas.1 - icon.height()) / 2));
-    picker.new_protocol(DynamicImage::ImageRgba8(on), Size::new(2, 1), Resize::Fit(None)).ok()
+    let protocol = picker.new_protocol(DynamicImage::ImageRgba8(on), Size::new(2, 1), Resize::Fit(None)).ok()?;
+    // The sequence that sends the picture is in the first cell it is drawn in; take it out of there.
+    let mut scratch = Buffer::empty(Rect::new(0, 0, 2, 1));
+    Image::new(&protocol).render(Rect::new(0, 0, 2, 1), &mut scratch);
+    let first = scratch[(0, 0)].symbol().to_string();
+    let transmit = first.split(PLACEHOLDER).next().unwrap_or_default().to_string();
+    Some(Made { protocol, transmit })
+}
+
+/// Whether the opaque part of `icon` is as dark as a dark background (`ink` is light) or as light as a light one.
+fn lacks_contrast(icon: &RgbaImage, ink: [u8; 3]) -> bool {
+    let (mut sum, mut weight) = (0f64, 0f64);
+    for p in icon.pixels() {
+        let a = f64::from(p.0[3]) / 255.0;
+        sum += a * (0.2126 * f64::from(p.0[0]) + 0.7152 * f64::from(p.0[1]) + 0.0722 * f64::from(p.0[2]));
+        weight += a;
+    }
+    if weight < 1.0 { return false; }
+    let luma = sum / weight;
+    let background_dark = ink.iter().map(|c| u32::from(*c)).sum::<u32>() > 3 * 128;
+    if background_dark { luma < 70.0 } else { luma > 185.0 }
 }
 
 /// The file of an icon address: its bytes, whether it is an svg, whether it is to be drawn in one colour.

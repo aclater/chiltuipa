@@ -249,10 +249,12 @@ fn each_icon_is_sent_once_whatever_the_rows_scrolled() {
     let mut icons = Icons::default();
     let mut sent = 0;
     for step in 0..100u16 {
+        icons.begin(Rect::new(0, 0, 30, 40), 0);
         let mut buffer = Buffer::empty(Rect::new(0, 0, 30, 40));
         for row in 0..40u16 {
             assert!(icons.draw(&kind, &urls[((row + step) % 3) as usize], [200, 200, 200], Rect::new(2, row, 2, 1), &mut buffer), "row {row} has no picture");
         }
+        icons.finish(&mut buffer);
         sent += uploads(&buffer);
     }
     assert_eq!(icons.uploads, 3, "pictures made");
@@ -331,6 +333,7 @@ fn a_scroll_step_costs_a_few_bytes_per_row_not_a_new_upload() {
         for step in 0..3usize {
             count.0.store(0, std::sync::atomic::Ordering::SeqCst);
             out.draw(|frame| {
+                ic.begin(frame.area(), 0);
                 for row in 0..40u16 {
                     let n = usize::from(row) + step;
                     let title = format!("Song number {n} by someone");
@@ -338,6 +341,7 @@ fn a_scroll_step_costs_a_few_bytes_per_row_not_a_new_upload() {
                     frame.render_widget(ratatui::text::Line::from(format!("  {}   {title:<60}{}", if icons { "  " } else { "" }, if icons { String::new() } else { ["Qobuz", "Spotify"][n % 2].to_string() })), area);
                     if icons { ic.draw(&kind, &urls[n % 2], [200, 200, 200], Rect::new(2, row, 2, 1), frame.buffer_mut()); }
                 }
+                ic.finish(frame.buffer_mut());
             }).unwrap();
             let bytes = count.0.load(std::sync::atomic::Ordering::SeqCst);
             if step == 0 { measured.0 = bytes } else { measured.1 = bytes }
@@ -348,4 +352,139 @@ fn a_scroll_step_costs_a_few_bytes_per_row_not_a_new_upload() {
     let (icon_first, icon_step) = run(true);
     eprintln!("bytes: first screen word {word_first} icon {icon_first}; one scroll step word {word_step} icon {icon_step}");
     assert!(icon_step < word_step * 3, "an icon scroll step is {icon_step} bytes, the word one {word_step}");
+}
+
+// ---- the real page in a terminal that draws kitty pictures, read on the bytes it is sent ----
+
+const PLACEHOLDER: char = '\u{10EEEE}';
+
+#[derive(Clone, Default)]
+struct Wire(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Wire {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> { self.0.lock().unwrap().extend_from_slice(b); Ok(b.len()) }
+    fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+}
+
+impl Wire {
+    fn take(&self) -> String { String::from_utf8_lossy(&std::mem::take(&mut *self.0.lock().unwrap())).into_owned() }
+}
+
+type Screen = ratatui::Terminal<ratatui::backend::CrosstermBackend<Wire>>;
+
+fn screen(wire: &Wire, width: u16, height: u16) -> Screen {
+    ratatui::Terminal::with_options(ratatui::backend::CrosstermBackend::new(wire.clone()), ratatui::TerminalOptions { viewport: ratatui::Viewport::Fixed(Rect::new(0, 0, width, height)) }).unwrap()
+}
+
+fn kitty_app() -> chiltuipa::app::App {
+    let mut terminal = common::terminal(true, false);
+    terminal.art = kitty();
+    let mut api = chilpa_api::Chilpa::new();
+    api.clear_queue();
+    chiltuipa::app::App::new(api, terminal, true)
+}
+
+fn frame(app: &mut chiltuipa::app::App, term: &mut Screen, wire: &Wire) -> String {
+    app.tick();
+    term.draw(|f| chiltuipa::ui::draw(f, app)).unwrap();
+    wire.take()
+}
+
+fn sent(stream: &str) -> usize { stream.matches("a=T").count() }
+
+/// Draws until the library's results (and so their house icon) are on the page; returns what was written.
+fn until_icons(app: &mut chiltuipa::app::App, term: &mut Screen, wire: &Wire) -> String {
+    let end = Instant::now() + Duration::from_secs(20);
+    let mut all = String::new();
+    loop {
+        all += &frame(app, term, wire);
+        if all.contains(PLACEHOLDER) { return all; }
+        assert!(Instant::now() < end, "no icon on the page");
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+/// Where the picture is sent: before the first placeholder, once for each icon on the page.
+fn first_send(stream: &str) -> bool {
+    stream.find("a=T").zip(stream.find(PLACEHOLDER)).is_some_and(|(send, cell)| send < cell)
+}
+
+#[test]
+fn the_page_sends_each_icon_once_and_again_after_the_terminal_forgot() {
+    let _turn = turn();
+    fixtures();
+    for width in [80u16, 129] {
+        let wire = Wire::default();
+        let mut term = screen(&wire, width, 30);
+        let mut app = kitty_app();
+        type_text(&mut app, "/morning\n");
+        let first = until_icons(&mut app, &mut term, &wire);
+        assert!(sent(&first) >= 1 && first_send(&first), "the house is not sent before its first cell at {width}");
+        // Quiet frames and a scroll send nothing again.
+        let quiet: String = (0..5).map(|_| frame(&mut app, &mut term, &wire)).collect();
+        assert_eq!(sent(&quiet), 0, "an icon sent again for nothing at {width}");
+        // A new theme: the terminal is told to forget; the picture must come again.
+        type_text(&mut app, ":theme light\n");
+        let themed: String = (0..3).map(|_| frame(&mut app, &mut term, &wire)).collect();
+        assert!(sent(&themed) >= 1 && first_send(&themed), "no picture after :theme at {width}");
+        type_text(&mut app, ":theme dark\n");
+        let _: String = (0..3).map(|_| frame(&mut app, &mut term, &wire)).collect();
+        type_text(&mut app, ":theme high-contrast\n");
+        let same_colour: String = (0..3).map(|_| frame(&mut app, &mut term, &wire)).collect();
+        assert!(sent(&same_colour) >= 1, "no picture after :theme to the same ink at {width}");
+        // The big cover is sent anew (another cover, another cell size): the icons come with it.
+        let kind = app.gallery.kind().clone();
+        app.gallery.renew(kind);
+        let renewed: String = (0..3).map(|_| frame(&mut app, &mut term, &wire)).collect();
+        assert!(sent(&renewed) >= 1, "no picture after the cover was sent anew at {width}");
+        // A resize: a screen of another size is a terminal that has to be told again.
+        let mut other = screen(&wire, width - 10, 28);
+        let resized: String = (0..3).map(|_| frame(&mut app, &mut other, &wire)).collect();
+        assert!(sent(&resized) >= 1 && first_send(&resized), "no picture after a resize at {width}");
+    }
+}
+
+#[test]
+fn an_icon_under_a_menu_is_sent_when_the_menu_is_gone() {
+    let _turn = turn();
+    fixtures();
+    let wire = Wire::default();
+    let mut term = screen(&wire, 50, 10);
+    let mut app = kitty_app();
+    // The keys sheet is open while the results arrive and covers the whole small page.
+    type_text(&mut app, "/morning");
+    type_text(&mut app, "\n");
+    type_text(&mut app, "?");
+    let mut covered = String::new();
+    for _ in 0..40 {
+        covered += &frame(&mut app, &mut term, &wire);
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    assert!(app.sheet.is_some(), "the sheet is not open");
+    app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    let mut shown = String::new();
+    for _ in 0..3 { shown += &frame(&mut app, &mut term, &wire); }
+    assert!(!covered.contains(PLACEHOLDER), "the sheet leaves an icon showing; nothing is tested");
+    assert!(shown.contains(PLACEHOLDER), "no icon on the page after the sheet closed");
+    assert!(sent(&shown) >= 1 && first_send(&shown), "the icon was not sent when it came into view");
+}
+
+#[test]
+fn an_icon_whose_cell_is_covered_waits_and_is_sent_with_the_frame_that_shows_it() {
+    let kind = kitty();
+    let mut icons = Icons::default();
+    let area = Rect::new(0, 0, 10, 3);
+    let covered = |icons: &mut Icons, cover: bool| {
+        icons.begin(area, 0);
+        let mut buffer = Buffer::empty(area);
+        assert!(icons.draw(&kind, chiltuipa::source_icon::LIBRARY, [200, 200, 200], Rect::new(2, 1, 2, 1), &mut buffer));
+        if cover { for x in 0..10 { buffer[(x, 1)].set_symbol("x"); } }
+        icons.finish(&mut buffer);
+        uploads(&buffer)
+    };
+    assert_eq!(covered(&mut icons, true), 0, "sent into a cell that a menu covered");
+    assert_eq!(covered(&mut icons, false), 1, "not sent when it came into view");
+    assert_eq!(covered(&mut icons, false), 0, "sent twice");
+    icons.forget();
+    assert_eq!(covered(&mut icons, false), 1, "not sent after the terminal forgot");
 }

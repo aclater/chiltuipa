@@ -95,8 +95,10 @@ pub(crate) fn pieces(text: &str) -> Vec<(String, usize)> {
 /// character to the terminal that moves its cursor, starts a sequence or turns the order of the text round; and a
 /// question counts as seen from here on.
 pub fn draw(frame: &mut Frame, app: &mut App) {
+    app.icons.begin(frame.area(), app.gallery.generation);
     if app.reader.on { crate::reader::draw(frame, app) } else { paint(frame, app) }
     clean(frame.buffer_mut(), &app.drawn);
+    app.icons.finish(frame.buffer_mut());
     app.question_seen = app.asks();
 }
 
