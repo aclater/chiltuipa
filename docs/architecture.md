@@ -43,6 +43,7 @@ terminal's keys into the ones the facade reads.
   files and folders or an https music link, checked before anything is read, and `plain`, which cleans a text
   from outside for a notice ([README](../chilpa-open/README.md)). The terminal part is
   `chiltuipa/src/app/open.rs`; the files are read and the link resolved through `chilpa-api`.
+- `chilpa-timers` (core crate, no terminal code, no dependency): the sleep timer's time left in whole minutes and the loop's marks as clocks ([README](../chilpa-timers/README.md)). The terminal part is `chiltuipa/src/app/timers.rs`.
 - `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
   the caller gives, so that the lock screen and the media widget do not say "Chilpa"
   ([README](../chilpa-media/README.md)).

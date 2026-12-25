@@ -297,6 +297,16 @@ press space; record "Space (play again)"
 spoken "playing again is said in words" "playing"
 command_line "vol 50"; record ":vol 50"
 spoken "the new volume is said in words" 'Volume 50 %'
+command_line "sleep 30"; record ":sleep 30"
+spoken "the sleep timer is said in words" 'sleep 30 min left'
+settle 1; mark; sleep 5; collect
+silent "a running sleep timer is quiet"
+command_line "sleep off"; record ":sleep off"
+spoken "taking the timer back is said" 'Sleep timer off'
+command_line "loop a"; record ":loop a"
+spoken "the start of a loop is said" 'loop from'
+command_line "loop off"; record ":loop off"
+spoken "letting the loop go is said" 'Loop off'
 command_line "lyrics"; record ":lyrics"
 spoken "our sentence for the lyrics page is spoken" 'Lyrics, (The search failed|Searching)'
 # Observed only, because it comes and goes: the terminal can hand Orca a new page in two pieces, and then its end is

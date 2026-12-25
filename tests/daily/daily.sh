@@ -1,7 +1,7 @@
 #!/bin/bash
 # The daily things in the real program, and a music server that goes away and comes back (#156, #10).
 #
-#   tests/daily/daily.sh -b /path/to/chiltuipa [-a /path/to/add_server] [-o OUTDIR] [-p A|B|C|ABC] [-m MUTANT]
+#   tests/daily/daily.sh -b /path/to/chiltuipa [-a /path/to/add_server] [-o OUTDIR] [-p A|B|C|D|ABCD] [-m MUTANT]
 #
 # -b  the program under test: a build, or the one installed by a package (/usr/bin/chiltuipa).
 # -a  `add_server` (cargo build --release -p chiltuipa --example add_server; a helper for part B, which wants the
@@ -9,7 +9,7 @@
 # -p  A: the daily things (about 6 minutes). B: the server that goes away and comes back (about 5 minutes,
 #     needs podman and the public Navidrome image). C: files from
 #     outside, silent tracks, the information page, a server added on its page (about 3 minutes, needs podman).
-#     Default ABC.
+#     D: the sleep timer (2 minutes). Default ABCD.
 # -m  a mutant, to see a check go red when the thing is broken (see MUTANTS below); the run then only says
 #     whether the named check turned red.
 # Needs: tmux, ffmpeg, dbus-daemon, busctl, podman and ncat (B). No sound goes to a device (Chilpa's file output),
@@ -17,7 +17,7 @@
 # Exit: 0 when no check is red (known faults, "xfail", do not count); 1 otherwise.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); export HERE
-BIN=; ADD=; OUT=; PARTS=ABC; MUTANT=
+BIN=; ADD=; OUT=; PARTS=ABCD; MUTANT=
 while getopts b:a:o:p:m: o; do case $o in b) BIN=$OPTARG;; a) ADD=$OPTARG;; o) OUT=$OPTARG;; p) PARTS=$OPTARG;; m) MUTANT=$OPTARG;; *) exit 2;; esac; done
 [ -n "$BIN" ] && [ -x "$BIN" ] || { echo "-b PROGRAM is needed" >&2; exit 2; }
 BIN=$(readlink -f "$BIN")
@@ -331,9 +331,28 @@ part_c() {
     nd_down "$N"; NDNAME=
 }
 
+# The sleep timer: it stops what plays at its time, also a folder that was opened after it was set. One minute is the shortest.
+part_d() {
+    local D=$OUT/d
+    note "== D: sleep timer"
+    COLS=110 start_app "$D"
+    typeline ":add $MUSIC"; seen "D1 the folder is read" "Finished reading" 30
+    key r; seen "D1 the queue repeats" "repeat all" 5
+    key Home Enter; sleep 1; key Enter; seen "D1 a song plays" "▶ " 20
+    typeline ":sleep 1"; seen "D2 the timer shows beside the volume" "sleep 1 min left" 5
+    typeline ":open $MUSIC/Stone Garden/Stones"; seen "D2 a folder is opened" "Opened Stones" 10
+    sleep 2; playing_moves "D2 and plays"
+    seen "D2 and the timer is still there" "sleep 1 min left" 3
+    seen "D3 the timer ends by itself and says so" "Sleep timer ended, playback stopped" 75
+    seen "D3 nothing plays any more" "■ " 3
+    not_seen "D3 the timer is gone from the line" "min left" 3
+    key C-q; seen "D3 the program was still open and quits" "left with 0" 10
+}
+
 case $PARTS in *A*) part_a;; esac
 case $PARTS in *B*) part_b;; esac
 case $PARTS in *C*) part_c;; esac
+case $PARTS in *D*) part_d;; esac
 note "== result: $PASS ok, $FAIL red, $KNOWN_RED known (xfail), $XPASS unexpectedly green (XPASS)"
 if [ -n "$MUTANT" ]; then
     case $MUTANT in

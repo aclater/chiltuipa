@@ -1049,6 +1049,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-timers"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "chilpa-tui-outputs"
 version = "0.1.0"
 dependencies = [
@@ -1129,6 +1136,7 @@ dependencies = [
  "chilpa-ratings",
  "chilpa-serverlist",
  "chilpa-settings",
+ "chilpa-timers",
  "chilpa-tui-outputs",
  "chilpa-tui-plugins",
  "chilpa-tui-serverlist",

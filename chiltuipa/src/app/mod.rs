@@ -36,6 +36,7 @@ mod state;
 mod tabsay;
 mod theme;
 mod tick;
+mod timers;
 mod volume_start;
 
 pub use focus::Focus;
@@ -151,6 +152,8 @@ pub struct App {
     marks: Option<Marks>,
     /// What `rating.rs` keeps between keys.
     rating: rating::RatingState,
+    /// What `timers.rs` last put into words.
+    timers: timers::Timers,
     art_revision: i32,
     lyrics_seen: u64,
     volume_seen: u64,
@@ -256,6 +259,7 @@ impl App {
             told,
             marks: None,
             rating: Default::default(),
+            timers: Default::default(),
             lyrics_seen: 0,
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,

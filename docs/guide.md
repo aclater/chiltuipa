@@ -244,13 +244,13 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:seek +10`, `:seek 1:30` | jump |
 | `:vol 50`, `:vol +5` | volume; a new profile starts at 100 %, which leaves the samples unchanged, and the volume you set is kept |
 | `:mute` | mute or unmute |
-| `:sleep 30`, `:sleep off` | sleep timer in minutes |
+| `:sleep 30`, `:sleep off` | stop playback after 30 minutes, whatever is played until then; take it back. The time left shows beside the volume; a computer that sleeps itself stops the clock too |
 | `:search night` | search; `/` does the same |
 | `:filter bo` | filter the library; `:filter` alone clears it |
 | `:queue save Mine`, `:queue clear` | save or clear the queue |
 | `:go album`, `:go artist` | go to the playing track's album or artist |
 | `:like` | like the track |
-| `:loop a`, `:loop b`, `:loop off` | repeat part of a track |
+| `:loop a`, `:loop b`, `:loop off` | mark the start and the end (at least two seconds later) of a part to repeat, and let it go; another track ends the loop too |
 | `:add FOLDER` | add a folder and read it |
 | `:open PATH` or `:open LINK` | play files or a folder without adding them to the library, or open an https music link; the same words can be given on the command line (`chiltuipa ~/Music/Album`). What is opened this way takes no stars and goes into no playlist |
 | `:servers` | add, sync, turn off and remove [music servers](#music-servers) |
