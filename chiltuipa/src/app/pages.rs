@@ -27,6 +27,7 @@ impl App {
             return;
         }
         self.pages.insert(visit, Page::default());
+        self.blocked_read();
         self.read_page(visit, self.tabs.current());
     }
 

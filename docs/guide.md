@@ -253,6 +253,16 @@ This is chiltuipa's own setting; desktop Chilpa keeps the one it has.
 
    Other ids, from Chilpa's code (only the one above was tried): `playback.next`, `playback.prev`, `playback.mute`, `playback.shuffle`, `playback.repeat`, `playback.favorite`, `nav.search`, `ui.queue`, `ui.showShortcuts`, `nav.quit`. Keys are written like `p`, `Space`, `Shift+S`, `Ctrl+q`, `Ctrl+ArrowRight`, `Escape`.
 
+## The blacklist
+
+Chilpa keeps a list of artists, records and genres it never shows or plays, the same list as in desktop Chilpa; chiltuipa keeps none of its own.
+
+- `B` on an artist or a record blocks it, and unblocks it when it is blocked. `b` does the same for the artist or record whose page is open. Each says what happened and how to undo it.
+- `:block genre NAME` and `:unblock genre NAME` do it for a genre (there is no genre list here yet).
+- `:blacklist`, or Enter on **Manage** in the settings, opens the page: Left and Right change between artists, records and genres, `/` searches, `u` takes the entry off, `C` takes the whole list off after a question (`y` yes, `n` no), `s` turns the blacklist off and on again without losing what is on it, Esc closes.
+- A row that is on the list but that Chilpa still shows (the blacklist is off) says "blocked" or "blocked, list off" in words.
+- What is already in the queue stays there; Chilpa keeps it.
+
 ## The command line
 
 Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one. These ran without an error in my test:
