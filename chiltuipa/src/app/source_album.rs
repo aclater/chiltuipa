@@ -16,6 +16,8 @@ use std::time::{Duration, Instant};
 pub(super) const PATIENCE: Duration = Duration::from_secs(45);
 const FLOOR: Duration = Duration::from_millis(250);
 const AT_LEAST: Duration = Duration::from_secs(1);
+/// The least time between two redraws for pictures that keep arriving: four a second.
+const PICTURES_EVERY: Duration = Duration::from_millis(250);
 
 /// A page that waits for the songs of a record.
 #[derive(Clone, Copy)]
@@ -99,5 +101,18 @@ impl App {
             changed |= !self.source_waits.iter().any(|w| (w.visit, w.id) == (wait.visit, wait.id));
         }
         changed
+    }
+
+    /// A picture of a source arrived (Chilpa moved the revision of its pictures): the window is drawn again,
+    /// whichever page shows it, at most four times a second however many arrive. Nothing here keeps the fast
+    /// tick on; a revision held back is noticed by the next ordinary tick.
+    pub fn pictures_tick(&mut self) -> bool {
+        let revision = self.api.source_revisions().1;
+        if revision == self.pictures_seen || self.pictures_drawn.elapsed() < PICTURES_EVERY {
+            return false;
+        }
+        self.pictures_seen = revision;
+        self.pictures_drawn = Instant::now();
+        true
     }
 }

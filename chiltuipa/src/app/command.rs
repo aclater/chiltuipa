@@ -181,7 +181,7 @@ impl App {
     fn own_command(&mut self, typed: &str) -> Option<Result<(), String>> {
         let (word, rest) = typed.split_once(char::is_whitespace).map_or((typed, ""), |(word, rest)| (word, rest.trim()));
         match word {
-            "q" | "quit" | "q!" | "qa" | "qa!" | "qall" | "wq" | "wq!" | "wqa" | "x" | "xa" | "exit" if rest.is_empty() => {
+            "q" | "Q" | "quit" | "q!" | "qa" | "QA" | "qa!" | "qall" | "wq" | "wq!" | "wqa" | "x" | "xa" | "exit" if rest.is_empty() => {
                 self.quit = true;
                 Some(Ok(()))
             }

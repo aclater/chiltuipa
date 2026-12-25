@@ -207,3 +207,49 @@ fn a_source_that_does_not_answer_in_time_ends_in_words_not_in_waiting() {
     let screen = until(&mut app, 6, "the end of the wait", |s| !s.contains("Reading it from"));
     assert!(screen.contains("Late fixture: It does not answer now; try again when it is back"), "{screen}");
 }
+
+fn png(path: &std::path::Path, shade: u8) {
+    image::RgbImage::from_pixel(8, 8, image::Rgb([shade, 40, 90])).save(path).unwrap();
+}
+
+/// A picture of a source that arrives after the page was opened is drawn without a key (#249): the window
+/// reports a change, the cover of the page is the new one, and pictures that keep arriving are drawn at most
+/// four times a second. Chilpa serves pictures over https only, so the revision is raised by the way a
+/// listener chooses a cover for the record, which moves the pictures' revision as an arriving one does.
+#[test]
+fn a_picture_that_arrives_late_is_drawn_again_without_a_key() {
+    let _turn = turn();
+    plugin("1", SONGS);
+    let mut app = app(true, false);
+    if !found(&mut app, "Fixture Record") {
+        return;
+    }
+    press(&mut app, KeyCode::Enter);
+    until(&mut app, 20, "the songs", |s| s.contains("Late Song"));
+    // Whatever moved so far is taken in, then nothing moves.
+    std::thread::sleep(Duration::from_millis(300));
+    app.pictures_tick();
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!app.pictures_tick(), "nothing arrived, yet the window says it changed");
+    let (before, _, _) = app.beside();
+    let id = app.tabs.current().id;
+    assert!(id < 0, "the page is not a record of a source");
+    let dir = std::env::temp_dir().join(format!("chiltuipa-late-cover-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (first, second) = (dir.join("first.png"), dir.join("second.png"));
+    png(&first, 200);
+    png(&second, 20);
+    assert!(app.api.choose_album_art(id, Some(&first)));
+    assert!(app.pictures_tick(), "a picture arrived and the window was not told to draw");
+    let (after, _, _) = app.beside();
+    assert!(!after.is_empty() && after != before, "the cover of the page is not the new one: {before:?} -> {after:?}");
+    // Another one right behind it waits for the next quarter of a second, and is then drawn.
+    assert!(app.api.choose_album_art(id, Some(&second)));
+    assert!(!app.pictures_tick(), "drawn again within a quarter of a second");
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(app.pictures_tick(), "the held back picture was never drawn");
+    assert!(!app.pictures_tick());
+    // Nothing keeps the fast tick on.
+    assert!(!app.busy());
+    let _ = std::fs::remove_dir_all(&dir);
+}

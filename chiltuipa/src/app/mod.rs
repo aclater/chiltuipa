@@ -113,6 +113,9 @@ pub struct App {
     pub source_patience: std::time::Duration,
     source_seen: (i32, i32),
     source_polled: Instant,
+    /// The pictures of the sources as last drawn, and when that was (`pictures_tick`).
+    pictures_seen: i32,
+    pictures_drawn: Instant,
     /// How long the hands rest before typing counts again after that. A test sets it.
     pub servers_rest: std::time::Duration,
     /// Which server or choice each line of that page belongs to, as it was drawn last; for the mouse.
@@ -224,6 +227,8 @@ impl App {
             shuffle: api.shuffle(),
             repeat: api.repeat(),
             art_revision: api.artwork_rev(),
+            pictures_seen: api.source_revisions().1,
+            pictures_drawn: Instant::now(),
             api,
             terminal,
             gallery,

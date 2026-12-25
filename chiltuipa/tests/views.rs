@@ -222,7 +222,7 @@ fn enter_opens_and_escape_and_backspace_go_back() {
 
 #[test]
 fn every_way_of_quitting_quits() {
-    for line in ["q", "quit", "q!", "qa", "qa!", "wq", "x"] {
+    for line in ["q", "Q", "quit", "q!", "qa", "QA", "qa!", "wq", "x"] {
         let _turn = turn();
         let mut app = app(true, false);
         settle(&mut app, 80, 24);

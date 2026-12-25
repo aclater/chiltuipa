@@ -308,6 +308,9 @@ fn a_rating_set_by_another_program_shows_while_the_window_is_open() {
     assert!(!line_of(&page, " 1  Dew").contains('\u{2605}'), "{page}");
     // The name of the output comes from a thread of its own, once, and is drawn: the window is idle only after it.
     wait(&mut app, "the name of the output", |a| a.device.0 == "Write to a file");
+    // The picture revision of the sources may move once while Chilpa starts; it is drawn at most four times a second.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    app.tick();
     // Nothing changed: after the interval a tick says nothing is to be drawn again.
     std::thread::sleep(std::time::Duration::from_millis(150));
     app.tick();
