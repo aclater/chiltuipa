@@ -236,8 +236,10 @@ impl App {
 
     /// What a result of a source leads to; `play` plays a song.
     pub fn act_on_found(&mut self, row: chilpa_api::FoundRow, act: &str) -> Leads {
-        if self.is_remote() {
-            let _ = (row, act);
+        // Opening a record or a playlist of a source makes no sound: its page is the window's own, and a song of it
+        // goes to the player when it is chosen there. Only a song played from here is the player's to start.
+        if self.is_remote() && act != "open" {
+            let _ = row;
             self.not_yet();
             return Leads::Nowhere;
         }

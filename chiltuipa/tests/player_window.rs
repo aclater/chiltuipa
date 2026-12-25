@@ -742,3 +742,100 @@ fn the_question_about_a_player_that_does_not_answer_shows_its_keys_at_80_and_100
         assert!(row.contains("[y/N]"), "{width}: cursor row {} is {row:?}", at.y);
     }
 }
+
+// Pages of a source (#245) in a window of a player.
+
+mod source_pages {
+    use super::*;
+    use chiltuipa::app::Item;
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+    const ID: &str = "com.test.lateness";
+    const SONGS: &str = r#""result":{"album":{"kind":"album","ref":"album:late","title":"Fixture Record","artist":"Fixture Band"},"tracks":[{"kind":"track","ref":"track:one","title":"Late Song","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000},{"kind":"track","ref":"track:two","title":"Later Song","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}]}"#;
+
+    fn plugin() {
+        let folder = Chilpa::plugins_dir().join(ID);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.json"), format!(r#"{{"id":"{ID}","name":"Late fixture","version":"0.1.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{{"type":"register_source"}},{{"type":"register_panel"}}]}}"#)).unwrap();
+        let script = format!(r##"#!/usr/bin/bash
+while IFS= read -r line; do
+ id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
+ method=$(printf '%s' "$line" | sed -E 's/.*"method":"([^"]*)".*/\1/')
+ member=''
+ case "$method" in
+ initialize) member='"result":{{"protocol":1,"capabilities":{{"search":true,"pages":true,"audio":true}},"name":"Late fixture"}}' ;;
+ search) member='"result":{{"albums":[{{"kind":"album","ref":"album:late","title":"Fixture Record","artist":"Fixture Band"}}]}}' ;;
+ album.get) sleep 1; member='{SONGS}' ;;
+ *) member='"result":{{}}' ;;
+ esac
+ printf '{{"jsonrpc":"2.0","id":%s,%s}}\n' "$id" "$member"
+done
+"##);
+        std::fs::write(folder.join("plugin"), script).unwrap();
+        std::fs::set_permissions(folder.join("plugin"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    fn press(app: &mut App, code: KeyCode) {
+        app.key(KeyEvent::new(code, KeyModifiers::NONE));
+    }
+
+    fn until(app: &mut App, what: &str, done: impl Fn(&str) -> bool) -> String {
+        let end = Instant::now() + Duration::from_secs(20);
+        loop {
+            let screen = common::settle(app, 100, 30);
+            if done(&screen) {
+                return screen;
+            }
+            assert!(Instant::now() < end, "{what} never came\n{screen}");
+            std::thread::sleep(Duration::from_millis(30));
+        }
+    }
+
+    #[test]
+    fn a_record_a_source_found_opens_in_a_window_of_a_player_and_a_song_of_it_plays_or_says_why_not() {
+        let _turn = common::turn();
+        plugin();
+        let rig = Rig::start();
+        let watcher = rig.client();
+        let mut app = window(rig.client());
+        app.api.load_plugins();
+        app.api.approve_plugin(ID);
+        if app.api.plugins().iter().any(|p| p.id == ID && p.state == "unavailable") {
+            assert!(std::env::var_os("CI").is_none(), "the plugin sandbox is not available in CI");
+            eprintln!("skipped: the plugin sandbox is not available here");
+            return;
+        }
+        for c in "/fixture\n".chars() {
+            press(&mut app, if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) });
+        }
+        until(&mut app, "the record in the search", |s| s.contains("Fixture Record"));
+        press(&mut app, KeyCode::Home);
+        for _ in 0..40 {
+            let at = app.page().cursor;
+            if matches!(app.item(at), Some(Item::Source { title, .. }) if title == "Fixture Record") {
+                break;
+            }
+            press(&mut app, KeyCode::Down);
+        }
+        press(&mut app, KeyCode::Enter);
+        let screen = common::settle(&mut app, 100, 30);
+        assert!(screen.contains("Reading it from Late fixture"), "{screen}");
+        until(&mut app, "the songs", |s| s.contains("Late Song"));
+        app.run("list.play", &Value::Null);
+        // The song is the player's: it plays, or the window says in words why it does not. Silence is the fault.
+        let end = Instant::now() + Duration::from_secs(15);
+        loop {
+            let screen = common::settle(&mut app, 100, 30);
+            let m = watcher.model();
+            let playing = m.transport.mode == Mode::Playing;
+            if playing || !app.notice.is_empty() || !m.sound.trouble.is_empty() {
+                eprintln!("OUTCOME playing={playing} notice={:?} trouble={:?} queue={}", app.notice, m.sound.trouble, m.queue.len());
+                break;
+            }
+            assert!(Instant::now() < end, "nothing played and nothing was said\n{screen}");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        until(&mut app, "the reason on the screen", |s| s.contains("unavailable track"));
+        silent(&app, "a song of a source");
+    }
+}
