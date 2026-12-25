@@ -737,13 +737,20 @@ fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
     }
     frame.render_widget(Line::from(spans), area);
     frame.set_cursor_position((area.x + 1 + before.min(area.width.saturating_sub(2)), area.y));
+    // The first few times a search is typed, one quiet line names the words that narrow it.
+    let hint = line.error.is_empty() && app.search_hints <= 3 && line.text.trim_start_matches(':').starts_with("search") && area.y > over.y;
+    if hint {
+        let at = Rect { y: area.y - 1, height: 1, ..area };
+        frame.render_widget(Clear, at);
+        frame.render_widget(Line::styled(fit(&app.api.t("Narrow it: artist:  song:  album:  genre:  year:  or a source's name, then the words. Tab completes"), at.width.into()), look.dim), at);
+    }
     // Six, as the desktop shows, over the list and never over a cover.
     let first = line.choice.map_or(0, |at| at.saturating_sub(5));
     let choices: Vec<Line> = line.choices.iter().enumerate().skip(first).take(6)
         .map(|(i, text)| Line::styled(fit(&format!(" :{text}"), 36), if Some(i) == line.choice { look.chosen } else { look.dim })).collect();
-    let height = (choices.len() as u16).min(over.height);
+    let height = (choices.len() as u16).min(over.height.saturating_sub(u16::from(hint)));
     if line.error.is_empty() && height > 0 && !app.reader.on {
-        let at = Rect { y: over.bottom() - height, height, width: 36.min(over.width), x: over.x };
+        let at = Rect { y: over.bottom() - height - u16::from(hint), height, width: 36.min(over.width), x: over.x };
         frame.render_widget(Clear, at);
         frame.render_widget(Paragraph::new(choices), at);
     }

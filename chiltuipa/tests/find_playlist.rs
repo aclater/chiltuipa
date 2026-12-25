@@ -52,6 +52,11 @@ fn the_search_page_has_a_group_playlists_with_the_playlists_whose_names_hold_the
     let screen = settle(&mut app, 100, 30);
     shows(&screen, &["Lo-Fi Hip-Hop Beats", "Lo Fi Anna", "smart playlist"]);
     absent(&screen, &["Hip Hop Classics"]);
+    // The word `playlist` before the words asks for playlists alone.
+    press(&mut app, "\u{1b}/playlist road\n");
+    let screen = settle(&mut app, 100, 30);
+    shows(&screen, &["Playlists", "Road Trip"]);
+    absent(&screen, &["Songs", "Albums"]);
     // The exact name is the best result, and Enter opens it.
     press(&mut app, "\u{1b}/evening jazz\n");
     let screen = settle(&mut app, 100, 30);

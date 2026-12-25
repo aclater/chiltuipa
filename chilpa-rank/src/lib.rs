@@ -4,6 +4,9 @@
 //! the clock or on chance; results of the same worth keep the order they came in (the library's first); a
 //! result is in exactly one place, the best one in no group; nothing is dropped.
 
+pub mod query;
+pub use query::{close, mend, meant, parse, Field, Parsed, WORDS};
+
 /// What a result is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -215,9 +218,61 @@ pub fn score(query: &str, c: &Candidate) -> i32 {
     worth
 }
 
+/// What the rows of the answer say together about who holds a title (#266). A song that many records carry
+/// under one artist (the studio recording, the best-of, the live one, the remaster) is that artist's; a
+/// name that holds it once is a cover band or a namesake. A row that is the title typed gets 6 for each
+/// other row of its artist with the same title, up to 24, and 10 more when the library knows the artist.
+/// It never beats an artist typed with the title (120), nor a source's best (+50) of a title typed.
+pub fn crowd(query: &str, found: &[Candidate]) -> Vec<i32> {
+    let typed = words(query);
+    let mut bonus = vec![0; found.len()];
+    if typed.is_empty() {
+        return bonus;
+    }
+    let exact = |c: &Candidate| matches!(c.kind, Kind::Song | Kind::Album) && !c.by.is_empty() && same(&typed, &words(core(&c.title))) == 2 && !is_cover(c, &typed);
+    let artist = |c: &Candidate| words(&c.by).join(" ");
+    let known: Vec<String> = found.iter().filter(|c| c.library).map(|c| if c.kind == Kind::Artist { words(&c.title).join(" ") } else { artist(c) }).collect();
+    let mut seen: Vec<(String, String)> = Vec::new();
+    for c in found.iter().filter(|c| exact(c)) {
+        let key = (artist(c), format!("{}|{}", words(&c.title).join(" "), words(&c.album).join(" ")));
+        if !seen.contains(&key) {
+            seen.push(key);
+        }
+    }
+    for (i, c) in found.iter().enumerate().filter(|(_, c)| exact(c)) {
+        let who = artist(c);
+        let others = seen.iter().filter(|(a, _)| *a == who).count().saturating_sub(1).min(4) as i32;
+        bonus[i] = others * 6 + if known.contains(&who) { 10 } else { 0 };
+    }
+    bonus
+}
+
+/// What names one recording whatever record it is on: the artist and the title without "(Live)" or "Remastered" in brackets.
+pub fn recording(c: &Candidate) -> String {
+    format!("{}|{}", words(&c.by).join(" "), words(core(&c.title)).join(" "))
+}
+
+/// The order for a worth of each row that the caller gives (a line with keywords in it); the rows that say
+/// together who holds the title count as in `arrange`, for the words `crowd_for`.
+pub fn arrange_for(crowd_for: &str, found: &[Candidate], worth_of: impl Fn(&Candidate) -> i32) -> Order {
+    let more = crowd(crowd_for, found);
+    arrange_by(found, |i| { let s = worth_of(&found[i]); if s >= 72 { s + more[i] } else { s } })
+}
+
 /// The best result and the groups, each by worth; what is worth the same keeps its place.
 pub fn arrange(query: &str, found: &[Candidate]) -> Order {
-    let worth: Vec<i32> = found.iter().map(|c| score(query, c)).collect();
+    let more = crowd(query, found);
+    arrange_by(found, |i| { let s = score(query, &found[i]); if s >= 72 { s + more[i] } else { s } })
+}
+
+/// The same without what the rows say together: how #272 ordered, for the measure.
+pub fn arrange_alone(query: &str, found: &[Candidate]) -> Order {
+    arrange_by(found, |i| score(query, &found[i]))
+}
+
+/// The order for a worth given to each row (by its place in `found`).
+pub fn arrange_by(found: &[Candidate], worth_of: impl Fn(usize) -> i32) -> Order {
+    let worth: Vec<i32> = (0..found.len()).map(worth_of).collect();
     let mut by_worth: Vec<usize> = (0..found.len()).collect();
     by_worth.sort_by_key(|&i| std::cmp::Reverse(worth[i]));
     let best = by_worth.first().copied().filter(|&i| worth[i] >= BEST);

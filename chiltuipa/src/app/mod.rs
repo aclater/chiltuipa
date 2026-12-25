@@ -213,6 +213,8 @@ pub struct App {
     playlist_counts: (usize, usize),
     /// The search page that asked the sources last: they answer that one.
     asked_last: u64,
+    /// How many times the line under the search field has been shown (it names its words the first few times).
+    pub(crate) search_hints: u8,
     /// What that reading found so far. `torn` keeps the groups of the last reading until this one is
     /// done, so a library that changed does not tear every list apart for a while.
     fresh: Vec<Vec<i64>>,
@@ -366,6 +368,7 @@ impl App {
             finding: false,
             playlist_counts: (0, 0),
             asked_last: 0,
+            search_hints: 0,
             fresh: Vec::new(),
             torn_old: false,
             unjoined: false,
