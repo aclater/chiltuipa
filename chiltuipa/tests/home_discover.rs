@@ -184,9 +184,11 @@ fn what_chilpa_hides_by_album_or_genre_leaves_the_list_of_the_day_and_stays_out_
     play(&mut app, "Fugue Album 8");
     visit(&mut app);
     assert!(cache().exists());
-    let title = shelf(&mut app).into_iter().map(|(title, _, _)| title).find(|t| t.starts_with("Fugue")).expect("a record");
+    let (at, title) = shelf(&mut app).into_iter().map(|(title, _, _)| title).enumerate().find(|(_, t)| t.starts_with("Fugue")).expect("a record");
     let id = app.api.albums(1000, 0).into_iter().find(|a| a.title == title).expect("the record").id;
-    assert_eq!(app.api.blacklist_album_call("blacklist:block", id), Some(true));
+    // B on the tile blocks the record, as on any list.
+    app.page().cursor = 1 + at;
+    press(&mut app, KeyCode::Char('B'));
     hidden(&mut app, |(t, _, _)| *t == title);
     // The file of the day still names the record: a restart asks the library before the shelf is shown.
     drop(app);

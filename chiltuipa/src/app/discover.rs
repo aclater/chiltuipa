@@ -48,7 +48,7 @@ const LATELY: usize = 100;
 /// Records read for the score, at most.
 const CANDIDATES: usize = 3_000;
 /// Records read in one tick.
-const CHUNK: usize = 500;
+const CHUNK: usize = 250;
 const MOST_GENRES: usize = 200;
 const GENRE_CHARS: usize = 256;
 const HEADER: &str = "chiltuipa discover 1";
