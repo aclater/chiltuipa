@@ -13,6 +13,7 @@ mod actions;
 mod command;
 mod compilations;
 mod focus;
+mod blacklist;
 mod folders;
 mod help;
 mod info;
@@ -20,6 +21,7 @@ mod input;
 mod lists;
 mod lyricpage;
 mod mix;
+mod mix_alike;
 mod mouse;
 mod outputs;
 mod pagemouse;
@@ -45,6 +47,7 @@ mod volume_start;
 
 pub use focus::Focus;
 pub use servers::asked_to_sync;
+pub use blacklist::{BlockMarks, Blocks, Entry as BlockedEntry};
 pub use folders::{Folders, Line as FolderLine};
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use mouse::{area_of, Capture, Release};
@@ -74,6 +77,12 @@ pub struct App {
     pub(super) queue_edits: Vec<queue_edit::Edit>,
     /// The folders page, while it is open.
     pub folders: Option<Folders>,
+    /// The blacklist page, while it is open.
+    pub blocklist: Option<Blocks>,
+    /// What the blacklist holds, for the marks on rows.
+    pub blocked: BlockMarks,
+    /// What Chilpa said of a change made here: our own notice says it with how to undo it, so this is not shown.
+    pub(super) chilpa_said: String,
     folders_seen: u64,
     /// The whole library is being read again, asked for on the folders page.
     rescanning: bool,
@@ -113,6 +122,11 @@ pub struct App {
     pub source_patience: std::time::Duration,
     source_seen: (i32, i32),
     source_polled: Instant,
+    /// The pictures of the sources as last drawn, and when that was (`pictures_tick`).
+    pictures_seen: i32,
+    pictures_drawn: Instant,
+    /// The least time between two redraws for pictures that keep arriving. A test sets it.
+    pub pictures_every: std::time::Duration,
     /// How long the hands rest before typing counts again after that. A test sets it.
     pub servers_rest: std::time::Duration,
     /// Which server or choice each line of that page belongs to, as it was drawn last; for the mouse.
@@ -176,6 +190,7 @@ pub struct App {
     rating: rating::RatingState,
     /// What `mix.rs` keeps: the library as the mix reads it, and the lists seen.
     mix: mix::MixState,
+    mix_asked: mix_alike::Asked,
     /// What `timers.rs` last put into words.
     timers: timers::Timers,
     art_revision: i32,
@@ -224,6 +239,9 @@ impl App {
             shuffle: api.shuffle(),
             repeat: api.repeat(),
             art_revision: api.artwork_rev(),
+            pictures_seen: api.source_revisions().1,
+            pictures_drawn: Instant::now(),
+            pictures_every: source_album::PICTURES_EVERY,
             api,
             terminal,
             gallery,
@@ -232,6 +250,9 @@ impl App {
             queue: None,
             queue_edits: Vec::new(),
             folders: None,
+            blocklist: None,
+            blocked: BlockMarks::default(),
+            chilpa_said: String::new(),
             folders_seen: u64::MAX,
             rescanning: false,
             chord: false,
@@ -294,6 +315,7 @@ impl App {
             marks: None,
             rating: Default::default(),
             mix: Default::default(),
+            mix_asked: Default::default(),
             timers: Default::default(),
             lyrics_seen: 0,
             volume_seen: u64::MAX,
