@@ -1,6 +1,6 @@
 # Testing
 
-A change is merged only when the 15 required checks of `main` are green on its exact commit (13 are the workflow checks marked "required" below, two are the review statuses `review/security` and `review/general`). A release is a commit that passed those checks and `ci`, and that also had the screen reader bench, the package proofs and a release candidate, run by hand ([releasing](docs/releasing.md)).
+A change is merged only when the 18 required checks of `main` and `pre-launch` are green on its exact commit (16 are the workflow checks marked "required" below, two are the review statuses `review/security` and `review/general`). A release is a commit that passed those checks and `ci`, and that also had the screen reader bench, the package proofs and a release candidate, run by hand ([releasing](docs/releasing.md)).
 
 The two review statuses come from two independent review agents, one for security and one for everything else. They see only the code, not the author's opinion, and each approves one exact commit.
 
@@ -13,11 +13,11 @@ This page says what each check proves, in plain words, and what it does not. The
 | Workflow (its runs) | What it proves | Runs | Merge | Release |
 | --- | --- | --- | --- | --- |
 | [ci](https://github.com/chiltuipa/chiltuipa/actions/workflows/ci.yml) | The program builds without warnings; the whole test suite passes (keys, pages, a real terminal, playing to a file); it builds with the oldest Rust it claims (1.96); no dependency has a known advisory or a refused licence; the workflows pass `actionlint` and `zizmor`; the Chilpa version is named the same everywhere | pull request, push to `main` and `pre-launch`, daily | required (6 checks) | yes: the COPR build refuses a tag whose commit has no green `ci` |
-| [sound](https://github.com/chiltuipa/chiltuipa/actions/workflows/sound.yml) | Sound that must not change comes out bit for bit; music files and the library survive a scan, a play session and a kill | pull request (x86-64), push (also ARM64) | no | no |
+| [sound](https://github.com/chiltuipa/chiltuipa/actions/workflows/sound.yml) | Sound that must not change comes out bit for bit; music files and the library survive a scan, a play session and a kill | pull request (x86-64), push (also ARM64) | required (2 checks, x86-64) | no |
 | [audioproof](https://github.com/dsd-toolbox/audioproof) in [audioproof.yml](https://github.com/chiltuipa/chiltuipa/actions/workflows/audioproof.yml) | Where the sound is calculated (DSD to PCM, volume below 100 %), the figures are not worse than the stored limits | pull request that touches the sound path, push, nightly, release tags | no | its figures go into the release notes |
 | [deep](https://github.com/chiltuipa/chiltuipa/actions/workflows/deep.yml) | Odd input (any text, key, terminal answer, config, cover, command line) never panics | pull request | no | no |
 | [nightly](https://github.com/chiltuipa/chiltuipa/actions/workflows/nightly.yml) | The same tests with 5000 cases each. No scheduled run has happened yet | daily | no | no |
-| [drop-in](https://github.com/chiltuipa/chiltuipa/actions/workflows/drop-in.yml) | Our crates build, test and pass Chilpa's own lints and licence rules inside Chilpa's tree, together and each alone | pull request that touches them, push, nightly | no | no |
+| [drop-in](https://github.com/chiltuipa/chiltuipa/actions/workflows/drop-in.yml) | Our crates build, test and pass Chilpa's own lints and licence rules inside Chilpa's tree, together and each alone | every pull request (the crates are built only when a file they use changed), push, nightly | required (the job `drop-in`) | no |
 | [lock-compare](https://github.com/chiltuipa/chiltuipa/actions/workflows/lock-compare.yml) | No dependency is on an older version than Chilpa tested | pull request, push | required | no |
 | [chilpa-watch](https://github.com/chiltuipa/chiltuipa/actions/workflows/chilpa-watch.yml) | Early warning: the code still builds against Chilpa's newest tag and `main`; a break opens an issue here, never in Chilpa's repositories. No scheduled run has happened yet | daily | no | no |
 | [coverage](https://github.com/chiltuipa/chiltuipa/actions/workflows/coverage.yml) | Line coverage of the tests does not fall below the floor in `.github/coverage-floor` (81.0 %) | pull request, push | required | no |
@@ -39,7 +39,7 @@ This page says what each check proves, in plain words, and what it does not. The
 
 **Does it work beside desktop Chilpa?** Two programs on one data folder: links and write logs beside each other, a second chiltuipa refused by the profile lock, a killed lock holder (`overlay` tests, `tests/overlay.rs`, in `ci`). The run of both programs with kills, ratings, queue, locks and the schema refusal is done by hand with the real desktop Chilpa and is not in any workflow. Limit: no workflow starts desktop Chilpa.
 
-**Do our crates fit into Chilpa?** Every crate is put into a clean Chilpa checkout at the pinned commit, built and tested there with Chilpa's lints and `cargo deny`, and a check shows that only the allowed files changed (`drop-in`). `ci` checks that one commit of Chilpa is named everywhere and that our patch still applies to it. Limit: `drop-in` is advisory; it runs Chilpa's lint, not Chilpa's whole test suite.
+**Do our crates fit into Chilpa?** Every crate is put into a clean Chilpa checkout at the pinned commit, built and tested there with Chilpa's lints and `cargo deny`, and a check shows that only the allowed files changed (`drop-in`). `ci` checks that one commit of Chilpa is named everywhere and that our patch still applies to it. Limit: it runs Chilpa's lint, not Chilpa's whole test suite.
 
 **Do the packages install, update and go away cleanly?** On fresh Fedora, Debian and Ubuntu, each package is installed, started, plays one track and is removed, and what is left is listed (`packaging/proof/prove.sh`, `prove-flatpak.sh`). The order of versions is proved with the package managers (`packaging/prove-versions.sh`, including a real `dnf upgrade`). `ci` runs the test of the version script. Limit: the proofs run by hand before a release, not in a workflow; x86_64 only; macOS and Windows are not built.
 
@@ -57,7 +57,7 @@ Worst first:
 - Music servers and plugins that stream: the tests use a synthetic local library; no server is contacted.
 - Libraries of 100,000 tracks beyond the grouping of albums (`chilpa-copies`) and one measurement by hand (see [known limits](docs/known-limits.md)), long play (leaks), memory checks, fuzzing on a schedule, many terminals, and unreadable folders or full disks (next, in progress: [#30](https://github.com/chiltuipa/chiltuipa/issues/30)).
 - Chilpa itself. Its faults are Chilpa's.
-- A change can be merged while a check marked "no" under Merge is red. `sound` is one of them.
+- A change can be merged while a check marked "no" under Merge is red. `roadmap` is one of them.
 
 ## Run it yourself
 

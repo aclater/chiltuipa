@@ -8,7 +8,7 @@ published as GitHub releases (release candidates as pre-releases). Everything ma
 
 Before 0.2.0 every build had the version `0.1.N`, and the rpm and the deb were `0.1.N-1`; from the release tags on, see Release tags below. N is the number of
 commits in the history of the commit that is built (`git rev-list --count HEAD`), so it rises with
-every change on main, and one commit has one version everywhere: the COPR rpm and the release page
+every change on `pre-launch`, and one commit has one version everywhere: the COPR rpm and the release page
 (the preview, planned in a separate change, will too). The date and the commit are not in the
 version; `chiltuipa --version` prints `chiltuipa VERSION (1a2b3c4d)` with the short commit, and the
 commit is in the package text.

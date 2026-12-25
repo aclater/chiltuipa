@@ -29,8 +29,8 @@ Chiltuipa is an independent project, not part of Chilpa. Faults in Chilpa itself
   (anything that reads from outside, the terminal, files, `unsafe`, dependencies) and a general
   review (correctness, tests, readability, docs).
 - `pre-launch` and `main` are protected: changes arrive only through a pull request, and the
-  required checks must be green on the pull request: `clippy + docs`, `test (x86-64)`,
-  `minimum Rust version`, `cargo deny`, `workflow lint`, `pin agrees`, and the two review
+  required checks must be green on the pull request: the 18 that [TESTING.md](TESTING.md) marks
+  "required", among them `clippy + docs`, `test (x86-64)`, `drop-in` and the two review
   statuses `review/security` and `review/general`. See Branches below for which one to target.
 
 ## Branches
