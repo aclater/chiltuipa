@@ -118,9 +118,16 @@ fn removal_names_what_goes_and_needs_a_y_and_keeping_says_so() {
     assert_eq!(text, "Remove \"Home\"? These leave the library: tracks 12, albums 3, playlists 2, plays 5. Playlists of yours that hold its songs lose them. y removes, any other key keeps it.");
     assert_eq!(m.input(Input::Char('n')), Request::Nothing);
     assert_eq!((m.mode(), m.notice.as_str()), (&Mode::List, "Kept \"Home\"."));
-    m.confirm_removal(7, "not json");
+    // The library could not say it: no question, so no yes, and the listener is told.
+    for unread in ["", "not json", "{}", r#"{"name":"Home","tracks":12,"albums":3,"plays":5,"playlists":2}"#] {
+        m.notice.clear();
+        m.confirm_removal(7, unread);
+        assert_eq!((m.mode(), m.notice.as_str()), (&Mode::List, "What leaves the library with \"Home\" could not be read, so nothing was removed. Try again."), "{unread}");
+        assert_eq!(m.input(Input::Char('y')), Request::Nothing);
+    }
+    m.confirm_removal(7, r#"{"tracks":0,"albums":0,"plays":0,"playlists":0,"touched":0}"#);
     let Mode::Remove(_, text) = m.mode() else { panic!() };
-    assert_eq!(text, "Remove \"Home\"? These leave the library: tracks 0, albums 0, playlists 0, plays 0. y removes, any other key keeps it.");
+    assert!(!text.contains("Playlists of yours"), "{text}");
     assert_eq!(m.input(Input::Char('y')), Request::Remove(7));
     assert_eq!(m.mode(), &Mode::List);
 }
@@ -129,7 +136,7 @@ fn removal_names_what_goes_and_needs_a_y_and_keeping_says_so() {
 fn a_removal_question_for_a_server_that_vanished_is_dropped_and_the_cursor_stays_in_range() {
     let mut m = Model::new(&[server(1, "A"), server(2, "B")]);
     m.input(Input::Down);
-    m.confirm_removal(2, "{}");
+    m.confirm_removal(2, r#"{"tracks":0,"albums":0,"plays":0,"playlists":0,"touched":0}"#);
     m.update(&[server(1, "A")]);
     assert_eq!((m.mode(), m.notice.as_str(), m.at), (&Mode::List, "The server is gone from the list.", 0));
     m.update(&[]);

@@ -178,6 +178,10 @@ impl App {
                     self.list("play");
                 }
             }
+            // A slip of the mouse must not make the rest of a password keys of another page.
+            Act::Tab(_) if self.servers_page.as_ref().is_some_and(|page| *page.mode() == chilpa_serverlist::Mode::Setup) => {
+                self.notice = "Escape ends adding the server first".into();
+            }
             Act::Tab(at) => {
                 if at < self.tabs.routes().len() {
                     self.close_pages();

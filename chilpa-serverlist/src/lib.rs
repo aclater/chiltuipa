@@ -364,9 +364,14 @@ impl Model {
         true
     }
 
-    /// What removing the server takes with it, from `Chilpa::server_removal` (JSON), asked for before it goes.
+    /// What removing the server takes with it, from `Chilpa::server_removal` (JSON), asked for before it goes. When the
+    /// library could not say it (the facade answers with an empty text), nothing is asked: zeros would be a lie.
     pub fn confirm_removal(&mut self, id: i64, json: &str) {
         let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+        if ["tracks", "albums", "playlists", "plays", "touched"].iter().any(|k| v.get(k).and_then(serde_json::Value::as_i64).is_none()) {
+            self.notice = t_args("What leaves the library with \"{}\" could not be read, so nothing was removed. Try again.", &[&self.name_of(id)]);
+            return;
+        }
         let n = |k: &str| v.get(k).and_then(serde_json::Value::as_i64).unwrap_or(0).to_string();
         let mut text = t_args("Remove \"{}\"? These leave the library: tracks {}, albums {}, playlists {}, plays {}.", &[&self.name_of(id), &n("tracks"), &n("albums"), &n("playlists"), &n("plays")]);
         if v.get("touched").and_then(serde_json::Value::as_i64).unwrap_or(0) > 0 {
@@ -447,11 +452,18 @@ impl Model {
         Request::Nothing
     }
 
+    /// Back to the list; nothing that was typed stays.
+    fn cancel(&mut self) -> Request {
+        self.secret.wipe();
+        self.field.clear();
+        self.user.clear();
+        self.mode = Some(Mode::List);
+        Request::CancelSetup
+    }
+
     fn setup_input(&mut self, input: Input) -> Request {
         if input == Input::Esc {
-            self.secret.wipe();
-            self.mode = Some(Mode::List);
-            return Request::CancelSetup;
+            return self.cancel();
         }
         if self.step.busy {
             return Request::Nothing;
@@ -488,11 +500,7 @@ impl Model {
             }
             "password" => match input {
                 Input::Char('y') => return Request::SendPassword { user: self.user.clone(), only_here: true },
-                Input::Char('n') => {
-                    self.secret.wipe();
-                    self.mode = Some(Mode::List);
-                    return Request::CancelSetup;
-                }
+                Input::Char('n') => return self.cancel(),
                 _ => {}
             },
             "servers" => match input {

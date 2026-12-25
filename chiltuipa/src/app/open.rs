@@ -53,7 +53,7 @@ impl App {
     /// Puts the kept sentence of the start in front of the notice.
     fn first_words(&mut self) {
         if !self.opening.first.is_empty() {
-            self.notice = format!("{}. {}", self.opening.first, self.notice);
+            self.notice = format!("{}. {}", self.opening.first.trim_end_matches('.'), self.notice);
         }
     }
 
@@ -72,6 +72,10 @@ impl App {
 
     /// Files and folders: checked and read in the background, shown when they are read.
     pub fn open_paths(&mut self, paths: &[PathBuf]) {
+        // A result that waits behind a typed line is an answered reader; the newer request takes its place.
+        if self.opening.told.try_recv().is_ok() {
+            self.opening.reading = false;
+        }
         if self.opening.reading {
             self.notice = OpenError::Busy.to_string();
             return;

@@ -139,7 +139,7 @@ impl App {
             }
             Item::Track { .. } => {
                 let in_search = self.tabs.current().screen == Screen::Search;
-                let skip = super::silent::skips_here(self.config.skip_silent, self.tabs.current().screen);
+                let skip = { let at = self.tabs.current(); super::silent::skips_here(self.config.skip_silent, at.screen, &at.key) };
                 let (paths, start) = match &self.page().rows {
                     Rows::Tracks(ids) => {
                         let ids = ids.clone();

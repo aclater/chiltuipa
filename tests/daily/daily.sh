@@ -22,7 +22,7 @@ while getopts b:a:o:p:m: o; do case $o in b) BIN=$OPTARG;; a) ADD=$OPTARG;; o) O
 [ -n "$BIN" ] && [ -x "$BIN" ] || { echo "-b PROGRAM is needed" >&2; exit 2; }
 BIN=$(readlink -f "$BIN")
 [ -n "$ADD" ] || for c in "$(dirname "$BIN")/examples/add_server" "$(command -v add_server)"; do [ -x "$c" ] && ADD=$c && break; done
-OUT=${OUT:-/var/tmp/chiltuipa-daily-$$}; mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd); RESULTS=$OUT
+OUT=${OUT:-$(mktemp -d /var/tmp/chiltuipa-daily-XXXXXX)}; mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd); RESULTS=$OUT
 SOCK=$OUT/tmux.sock; : >"$OUT/report.txt"
 # shellcheck source=lib.sh
 . "$HERE/lib.sh"
@@ -297,7 +297,7 @@ part_c() {
     key Space
     # --- information ---
     key Home; typeline ":info"; seen "C4 the information page opens" "Track and album information" 5
-    seen "C4 with the tags of the track under the cursor" "Door" 5
+    screen | grep -qE "Title +Door"; check "C4 with the tags of the track under the cursor" $? "no title row"
     key Escape; not_seen "C4 Escape closes it" "Track and album information" 5
     # --- a music server, added on its page ---
     command -v podman >/dev/null || { check "C5 podman present" 1 "missing"; BUS=$BUS_KEEP; return; }
@@ -315,7 +315,7 @@ part_c() {
     seen "C5 but as dots" "••••" 3
     key Enter; seen "C5 then for the libraries" "[x] " 30
     key Enter; seen "C5 the server is added" "Added" 60
-    seen "C5 and its songs are counted when they are synced" "9 " 90
+    seen "C5 and its songs are counted when they are synced" "9 tracks in" 90
     grep -rlF "$ND_PASS" "$C" 2>/dev/null | grep -q .; [ $? = 1 ]; check "C5 the password is in no file of the profile" $? "$(grep -rlF "$ND_PASS" "$C" | head -3)"
     key x; seen "C6 removing asks first" "These leave the library" 5
     key n; seen "C6 no keeps the server" "Kept" 5

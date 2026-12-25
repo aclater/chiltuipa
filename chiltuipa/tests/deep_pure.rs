@@ -133,7 +133,7 @@ proptest! {
     /// Fault this property found: `fit` added up the width of single
     /// characters, which is narrower than the string's for "❤\u{fe0f}" and
     /// the like, so a line of them is drawn wider than the room it was cut
-    /// for..
+    /// for.
     #[test]
     fn fit_never_draws_wider_than_its_room(text in hostile_text(), width in small_width()) {
         let out = ui::fit(&text, width);

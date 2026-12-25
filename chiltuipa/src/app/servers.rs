@@ -7,13 +7,19 @@
 //! (`sync_server`, `set_server_enabled`, `remove_server`, `setup_*`), so Chilpa
 //! alone writes the library and keeps the passwords, in its own store; the typed
 //! password goes from the page into the facade's call and nowhere else (no log,
-//! no message, no copy), and the setup is cancelled when the page closes; the
+//! no message, no copy), and the setup is cancelled when the page closes; what is typed while the
+//! server is being asked is dropped with the rest of its burst, so the second half of a password typed
+//! ahead never lands in the user field, in an answer or on the list; the
 //! notice says what the facade answered, not what was asked.
 
 use super::App;
 use chilpa_i18n::t_args;
-use chilpa_serverlist::{Input, Model, Request};
+use chilpa_serverlist::{Input, Mode, Model, Request};
 use crossterm::event::{KeyEvent, KeyEventKind};
+use std::time::{Duration, Instant};
+
+/// Keys typed while the server is being asked are dropped, and so is what follows them until the hands rest this long.
+const REST: Duration = Duration::from_millis(700);
 
 /// What the notice says after `s`: the facade was asked, nothing is claimed about the outcome.
 pub fn asked_to_sync(name: &str) -> String {
@@ -37,13 +43,15 @@ impl App {
     pub(super) fn servers_key(&mut self, event: KeyEvent) {
         let Some(input) = chilpa_tui_serverlist::input(event) else { return };
         let Some(page) = &self.servers_page else { return };
-        if event.kind == KeyEventKind::Repeat && !(page.typing() || matches!(input, Input::Up | Input::Down | Input::Char('j' | 'k'))) {
+        let held = if page.typing() { matches!(input, Input::Char(_) | Input::Backspace) } else { matches!(input, Input::Up | Input::Down | Input::Char('j' | 'k')) };
+        if event.kind == KeyEventKind::Repeat && !held || input != Input::Esc && self.typed_ahead() {
             return;
         }
         let Some(mut page) = self.servers_page.take() else { return };
         let said = match page.input(input) {
             Request::Nothing => None,
             Request::Close => {
+                // The page was taken out above and stays out.
                 self.api.setup_cancel();
                 return;
             }
@@ -101,6 +109,25 @@ impl App {
         }
         page.follow(self.api.server_setup());
         self.servers_page = Some(page);
+    }
+
+    /// Whether what was just typed or pasted came while the server was being asked, or right behind such keys.
+    fn typed_ahead(&mut self) -> bool {
+        let busy = self.servers_page.as_ref().is_some_and(|page| *page.mode() == Mode::Setup && page.step.busy);
+        let ahead = busy || self.servers_ahead.is_some_and(|at| at.elapsed() < REST);
+        self.servers_ahead = ahead.then(Instant::now);
+        ahead
+    }
+
+    /// Pasted text goes into the field that is being typed, up to its first line break, and nowhere else.
+    pub(super) fn servers_paste(&mut self, text: &str) {
+        if !self.servers_page.as_ref().is_some_and(Model::typing) || self.typed_ahead() {
+            return;
+        }
+        let Some(page) = &mut self.servers_page else { return };
+        for c in text.trim_start_matches(['\r', '\n']).chars().take_while(|c| !matches!(c, '\r' | '\n')) {
+            page.input(Input::Char(c));
+        }
     }
 
     /// The servers and the setup again, from the facade, only while the page is open. True when what is drawn changed.
