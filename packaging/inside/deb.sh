@@ -66,6 +66,11 @@ t=${TAR_FILE%.tar.gz}
 rm -rf /tmp/$t; mkdir -p /tmp/$t/licenses
 install -m755 $root/usr/bin/chiltuipa /tmp/$t/chiltuipa
 cp /repo/README.md /tmp/$t/
+# The files a package puts under /usr/share (manual page, completions, menu entry, icons, appstream data): the AUR package copies them.
+mkdir -p /tmp/$t/share
+cp -a $root/usr/share/man $root/usr/share/bash-completion $root/usr/share/zsh $root/usr/share/fish $root/usr/share/icons $root/usr/share/applications /tmp/$t/share/
+mkdir -p /tmp/$t/share/metainfo; cp /packaging/flatpak/io.github.chiltuipa.Chiltuipa.metainfo.xml /tmp/$t/share/metainfo/
+sed -i "s|<release version=\"[^\"]*\"|<release version=\"$PKG_VERSION\"|" /tmp/$t/share/metainfo/io.github.chiltuipa.Chiltuipa.metainfo.xml
 cp /out/licenses/LICENSE /out/licenses/LICENSE.chilpa /out/licenses/THIRD-PARTY-LICENSES.txt /tmp/$t/licenses/
 tar -C /tmp --owner=0 --group=0 -czf "/out/$TAR_FILE" $t
 objdump -T /tmp/$t/chiltuipa | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1 | sed 's/^/oldest glibc that runs it: /'
