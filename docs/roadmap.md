@@ -18,15 +18,14 @@ Chilpa, then another machine. Its steps are marked "Protocol step".
 
 ## Now
 
-Planned for 0.4.0, in this order. What Chilpa already has or is building we use through its own calls; ours is only the layer on top.
+Planned for 0.4.1. What Chilpa already has or is building we use through its own calls; ours is only the layer on top. The 0.3.1 that was planned before is part of 0.4.0 (see Done).
 
-- [ ] A page for Chilpa's blacklist, and Ban Hammer: ban an artist, an album or a song, built on Chilpa's own blacklist, so that no mix, shuffle or stream plays it. Until then Chilpa's own blacklist, changed in the desktop Chilpa, is respected by everything chiltuipa starts or queues ([#215](https://github.com/chiltuipa/chiltuipa/issues/215))
-- [ ] Sort playlists, newest first and other orders ([#254](https://github.com/chiltuipa/chiltuipa/issues/254))
-- [ ] Name a kind of music in the shell and it plays without end, also in the background ([#241](https://github.com/chiltuipa/chiltuipa/issues/241))
-- [ ] A home page with shelves of covers (recently played and added albums and most played tracks exist since 0.2.0), a Discover section, the view you choose and a side bar ([#40](https://github.com/chiltuipa/chiltuipa/issues/40))
-- [ ] Show where music comes from everywhere, with signs for quality, kind and state; the source column of a search result exists since 0.3.1 ([#244](https://github.com/chiltuipa/chiltuipa/issues/244), [#246](https://github.com/chiltuipa/chiltuipa/issues/246))
+- [ ] Ban Hammer, the rest: ban an album or a song of our own, "after this album" and "only these versions", on top of Chilpa's blacklist; the artist ban and the blacklist page are in 0.4.0 ([#215](https://github.com/chiltuipa/chiltuipa/issues/215))
+- [ ] Show where music comes from everywhere, with signs for quality, kind and state; the source sign of search, record pages and the player bar are in 0.4.0, the queue, playlists, artists and the home page do not have it yet ([#244](https://github.com/chiltuipa/chiltuipa/issues/244), [#246](https://github.com/chiltuipa/chiltuipa/issues/246))
 - [ ] Replaced or deleted files: say what to do, and choose when a folder is read again ([#248](https://github.com/chiltuipa/chiltuipa/issues/248))
-- [ ] Protocol step 1: a headless player that keeps playing when the window is closed, like tmux but simpler: the window comes back to it ([#38](https://github.com/chiltuipa/chiltuipa/issues/38)); then an option to keep it playing after logout ([#256](https://github.com/chiltuipa/chiltuipa/issues/256)) and the player as a user quadlet ([#257](https://github.com/chiltuipa/chiltuipa/issues/257))
+- [ ] An option to keep the background player playing after logout ([#256](https://github.com/chiltuipa/chiltuipa/issues/256)), the player as a user quadlet ([#257](https://github.com/chiltuipa/chiltuipa/issues/257)) and starting music in the background from a shell, `chiltuipa --play "words" --background` ([#241](https://github.com/chiltuipa/chiltuipa/issues/241))
+- [ ] Loudness for mixes in `--play`: waits for a call of Chilpa that does not change the shared setting ([#241](https://github.com/chiltuipa/chiltuipa/issues/241))
+- [ ] Search words: a slip in a name mended in more cases, and the words of the remaining kinds ([#266](https://github.com/chiltuipa/chiltuipa/issues/266))
 
 ## Next
 
@@ -106,5 +105,13 @@ Finished lines, each with the version it came in.
 - [x] A manual page and shell completion ([#32](https://github.com/chiltuipa/chiltuipa/issues/32)) (since 0.3.0)
 - [x] Runs of silent filler tracks are folded on a record's page ([#116](https://github.com/chiltuipa/chiltuipa/issues/116)) (since 0.3.0)
 - [x] An album or playlist that a plugin found shows its songs when they come, or says why not; artists found by a plugin are not shown yet (part of [#242](https://github.com/chiltuipa/chiltuipa/issues/242)) (since 0.3.0)
-- [x] Every search result names where it comes from, in a column of its own (part of [#244](https://github.com/chiltuipa/chiltuipa/issues/244)) (since 0.3.1)
-- [x] `h`, `j`, `k` and `l` do what the arrow keys do on every page (part of [#243](https://github.com/chiltuipa/chiltuipa/issues/243)) (since 0.3.1)
+- [x] Every search result names where it comes from, in a column of its own (part of [#244](https://github.com/chiltuipa/chiltuipa/issues/244)) (since 0.4.0)
+- [x] `h`, `j`, `k` and `l` do what the arrow keys do on every page (part of [#243](https://github.com/chiltuipa/chiltuipa/issues/243)) (since 0.4.0)
+- [x] A page for Chilpa's blacklist (`:blacklist`, `B` on an artist or a record), and a banned artist is never heard: also as a guest, in another spelling, in a queue made before and in the music in the background (part of [#215](https://github.com/chiltuipa/chiltuipa/issues/215)) (since 0.4.0)
+- [x] Smart playlists in the list of playlists, and the order of lists and songs (`O`) (part of [#254](https://github.com/chiltuipa/chiltuipa/issues/254)) (since 0.4.0)
+- [x] `chiltuipa --play "words"` and `:play words`: music without end on a theme (part of [#241](https://github.com/chiltuipa/chiltuipa/issues/241)) (since 0.4.0)
+- [x] A home page with shelves of covers, Chilpa's lists of the week and Discover, the view you choose (part of [#40](https://github.com/chiltuipa/chiltuipa/issues/40)) (since 0.4.0)
+- [x] Signs of the sources in search, on a record's page and in the player bar: the service's icon in kitty, otherwise a letter or emoji (part of [#244](https://github.com/chiltuipa/chiltuipa/issues/244)) (since 0.4.0)
+- [x] Search puts the best result first in groups, takes words before the text (`artist`, `song`, `album`, `genre`, `year`, a source) and finds playlists by name (part of [#266](https://github.com/chiltuipa/chiltuipa/issues/266)) (since 0.4.0)
+- [x] Protocol step 1: a background player that keeps playing when the window is closed; the window comes back to it (part of [#38](https://github.com/chiltuipa/chiltuipa/issues/38)) (since 0.4.0)
+- [x] Song Swarm: songs that fit, similar artists first, from a copy of a record too (part of [#143](https://github.com/chiltuipa/chiltuipa/issues/143)) (since 0.4.0)
