@@ -55,6 +55,7 @@ mod volume_start;
 
 pub use focus::Focus;
 pub use servers::asked_to_sync;
+pub use tick::processing_words_of;
 pub use playback::Playback;
 pub use blacklist::{BlockMarks, Blocks, Entry as BlockedEntry};
 pub use folders::{Folders, Line as FolderLine};
@@ -170,6 +171,8 @@ pub struct App {
     pub quit: bool,
     /// `:qa`: the player ends too, when there is one.
     pub quit_player: bool,
+    /// `--keep-playing` (or the setting) was given: the player stays when this window ends with nothing playing.
+    pub keep_player: bool,
     /// `:detach`: the window goes and the music plays on, if it can.
     pub detach: bool,
     pub config: Config,
@@ -335,6 +338,7 @@ impl App {
             filter_text: String::new(),
             quit: false,
             quit_player: false,
+            keep_player: false,
             detach: false,
             config,
             home: screens::Home::default(),

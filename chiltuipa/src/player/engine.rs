@@ -269,7 +269,7 @@ impl FacadeEngine {
             route: cut(&route),
             status: text(&path["status"]),
             summary: text(&path["summary"]),
-            processing: text(&path["stages"][1]["value"]),
+            processing: cut(&crate::app::processing_words_of(&self.api, &path)),
             trouble: cut(&hide_addresses(&error)),
             output_id: cut(&self.api.chosen_output().0),
         };

@@ -387,6 +387,12 @@ impl App {
         matches!(r.player.state(), State::Connected) && r.player.model().transport.mode != Mode::Stopped
     }
 
+    /// What the player of this window is doing; `None` when it is not connected.
+    pub fn remote_mode(&self) -> Option<Mode> {
+        let super::Playback::Remote(r) = &self.playback else { return None };
+        matches!(r.player.state(), State::Connected).then(|| r.player.model().transport.mode)
+    }
+
     /// Whether the window is a client of a player at all.
     pub fn is_client(&self) -> bool {
         self.is_remote()

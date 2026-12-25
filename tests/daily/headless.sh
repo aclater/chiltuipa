@@ -352,5 +352,20 @@ typeline ":qa"; sleep 2; in_profile "$BIN" player --stop >/dev/null 2>&1; sleep 
 window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; CAP=$(capture); cycle "H15 ordinary window:"
 typeline ":qa"; sleep 1
 
+note "== 16: :q with the music paused, with nothing playing, and with --keep-playing"
+in_profile "$BIN" player --stop >/dev/null 2>&1; sleep 1
+# Paused: the window says so and the player stays.
+window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; typeline ":detach"; seen "H16 the player runs" "The music plays on" 10
+window; wait_for "Hour" 15; key Space; mp_wait_status Paused 10; typeline ":q"; seen "H16 paused: the window says that the player waits" "Paused. The player waits in the background" 10
+sleep 1; n=$(players | wc -l); [ "$n" = 1 ]; check "H16 paused: the player stays" $? "$n players"
+# Nothing plays and the queue is empty (no saved queue; a restored queue starts Paused, which stays): a window that was not
+# started to keep playing ends the player with it.
+in_profile "$BIN" player --stop >/dev/null 2>&1; sleep 1; rm -f "$P"/data/chilpa/listenlist.json
+window --keep-playing; wait_for "Hour" 15; sleep 1; typeline ":q"; sleep 3
+n=$(players | wc -l); [ "$n" = 1 ]; check "H16 nothing plays, --keep-playing: the player stays" $? "$n players"
+window; wait_for "Hour" 15; typeline ":q"; sleep 3
+n=$(players | wc -l); [ "$n" = 0 ]; check "H16 nothing plays, an ordinary window: the player ends with it" $? "$n players"
+in_profile "$BIN" player --stop >/dev/null 2>&1
+
 note "== $PASS good, $FAIL bad"
 [ "$FAIL" = 0 ]

@@ -97,7 +97,7 @@ fn main() {
     }
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     chilpa_api::heap_arenas::cap();
-    let options = options().unwrap_or_else(|why| {
+    let mut options = options().unwrap_or_else(|why| {
         eprintln!("{why}");
         std::process::exit(2);
     });
@@ -114,6 +114,7 @@ fn main() {
         std::process::exit(2);
     }
     let config = chiltuipa::config::Config::load();
+    options.keep_playing |= config.background_player;
     let plain = options.upgrade_library || options.outputs;
     // Music that plays in the background already is what this window is for; otherwise it starts
     // there only when that was asked for.
@@ -247,6 +248,7 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
     let playback = plays.remote.map_or(chiltuipa::app::Playback::Own, chiltuipa::app::Playback::remote);
     let mut app = App::with_playback(api, terminal, every_key, playback);
     app.reader = reader;
+    app.keep_player = options.keep_playing;
     if client && app.notice.is_empty() {
         app.notice = app.connected_words();
     }
@@ -586,8 +588,12 @@ fn silent_player(exe: &std::path::Path, ours: &(String, chilpa_remote::Version),
 /// The end of a window that is a client: the screen is given back, one line says that the music
 /// goes on, and the program leaves without dropping its facade. `:qa` ends the player first.
 fn leave_client(app: App, restore: Restore, looped: std::io::Result<()>) -> std::io::Result<()> {
-    let ending = app.quit_player && app.end_player();
+    // Nothing plays and nothing is paused (an empty queue, or stopped): the player ends with the window, as a program of
+    // its own would, unless the program was started to keep playing. Paused or playing, it stays.
+    let idle = matches!(app.remote_mode(), Some(chilpa_remote::state::Mode::Stopped));
+    let ending = (app.quit_player || idle && !app.keep_player) && app.end_player();
     let playing = app.remote_playing();
+    let paused = matches!(app.remote_mode(), Some(chilpa_remote::state::Mode::Paused));
     let _ = write!(stdout(), "{}", app.gallery.kind().farewell());
     let _ = stdout().flush();
     drop(restore);
@@ -601,6 +607,8 @@ fn leave_client(app: App, restore: Restore, looped: std::io::Result<()>) -> std:
         if !gone {
             let _ = writeln!(stdout(), "{}", chilpa_i18n::t("chiltuipa: the player did not end within 5 seconds."));
         }
+    } else if paused {
+        let _ = writeln!(stdout(), "{}", chiltuipa::player::start::paused_waits());
     } else if playing {
         let _ = writeln!(stdout(), "{}", chiltuipa::player::start::plays_on());
     }

@@ -384,3 +384,18 @@ fn a_pause_the_player_did_not_ask_for_says_nothing_about_an_output_when_the_list
     let o2 = e.observe();
     assert_eq!((o.sound.trouble.as_str(), o2.sound.trouble.as_str()), ("", ""), "an empty list proves nothing: no sentence");
 }
+
+#[test]
+fn the_processing_words_are_found_by_stage_name_and_kept_apart_as_in_a_window_of_its_own() {
+    let _turn = common::turn();
+    let mut e = engine();
+    let api = e.api();
+    let processing = api.t("Processing");
+    let path = serde_json::json!({"stages": [
+        {"label": api.t("Source"), "value": "FLAC"},
+        {"label": "Player volume at 85%", "value": ""},
+        {"label": processing, "value": "At 100%, Chilpa leaves the volume alone"},
+        {"label": api.t("Output"), "value": "file"},
+    ]});
+    assert_eq!(chiltuipa::app::processing_words_of(api, &path), "Player volume at 85%, At 100%, Chilpa leaves the volume alone");
+}

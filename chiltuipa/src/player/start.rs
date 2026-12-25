@@ -429,6 +429,10 @@ pub fn refused() -> String {
 pub fn plays_on() -> String {
     chilpa_i18n::t("The music plays on. chiltuipa opens the window again, chiltuipa player --stop ends it.")
 }
+/// After the window has gone and the music is paused.
+pub fn paused_waits() -> String {
+    chilpa_i18n::t("Paused. The player waits in the background; chiltuipa opens the window again, chiltuipa player --stop ends it.")
+}
 /// The same when nothing plays at that moment.
 pub fn stays() -> String {
     chilpa_i18n::t("The queue waits in the background. chiltuipa opens the window again, chiltuipa player --stop ends it.")
