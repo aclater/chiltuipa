@@ -279,6 +279,7 @@ impl App {
                 _ => Some(Err("keyline on or keyline off".into())),
             },
             "mouse" => Some(self.mouse_command(rest)),
+            "enter" => Some(self.enter_command(rest)),
             "start" => match chilpa_home::Start::parse(rest) {
                 Some(start) => {
                     self.config.start = start;

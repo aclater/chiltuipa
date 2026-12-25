@@ -25,6 +25,8 @@ pub struct Config {
     pub source: SourceShow,
     /// How the home page is drawn: shelves of covers or lines (`ui.home.view`). Ours alone, never Chilpa's.
     pub home_view: crate::views::View,
+    /// `enter = play`: Enter plays a playlist or a record from its first song; Right and `l` open. Chilpa's own Enter opens.
+    pub enter_plays: bool,
     /// Whether the home page ends with Discover, records like what was played lately (`ui.home.discover`). Ours alone.
     pub home_discover: bool,
     /// Keep the music playing when the window closes (experimental, off unless asked for).
@@ -61,7 +63,7 @@ pub const DOUBLE_CLICK: std::ops::RangeInclusive<u64> = 100..=1500;
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false, source: SourceShow::Icon, home_view: crate::views::View::default(), home_discover: true, background_player: false, ban_strict: true }
+        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false, source: SourceShow::Icon, home_view: crate::views::View::default(), enter_plays: false, home_discover: true, background_player: false, ban_strict: true }
     }
 }
 
@@ -92,6 +94,7 @@ impl Config {
                 // Anything but a clear off keeps the strict meaning.
                 "ban_strict" => config.ban_strict = !is_off(&value.to_ascii_lowercase()),
                 "theme" => config.theme = Theme::parse(value).unwrap_or_default(),
+                "enter" => config.enter_plays = value.trim() == "play",
                 "ui.home.view" => config.home_view = crate::views::View::parse(value).unwrap_or_default(),
                 "ui.home.discover" => config.home_discover = !is_off(value),
                 "start" => config.start = Start::parse(value).unwrap_or_default(),
@@ -107,7 +110,7 @@ impl Config {
 
     pub fn write(&self) -> String {
         let on = |on: bool| if on { "on" } else { "off" };
-        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\nskip_silent = {}\nsource = {}\nui.home.view = {}\nui.home.discover = {}\nbackground_player = {}\nban_strict = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name(), on(self.skip_silent), self.source.name(), self.home_view.name(), on(self.home_discover), on(self.background_player), on(self.ban_strict))
+        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\nskip_silent = {}\nsource = {}\nui.home.view = {}\nui.home.discover = {}\nbackground_player = {}\nban_strict = {}\nenter = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name(), on(self.skip_silent), self.source.name(), self.home_view.name(), on(self.home_discover), on(self.background_player), on(self.ban_strict), if self.enter_plays { "play" } else { "open" })
     }
 
     /// Written to a file beside the config and renamed over it, so a failed write never leaves half a file.

@@ -221,12 +221,17 @@ impl App {
     /// Plays it from its first song; Chilpa counts the play.
     pub(super) fn play_smart(&mut self) -> Result<(), String> {
         let Some((id, name)) = self.selected_smart() else { return Err(self.no_smart()) };
+        self.play_smart_of(id, &name)
+    }
+
+    /// Plays the smart playlist `id` from its first song, in the order shown.
+    pub(super) fn play_smart_of(&mut self, id: i64, name: &str) -> Result<(), String> {
         let paths: Vec<String> = self.smart_songs(id).into_iter().map(|row| row.path).collect();
         if paths.is_empty() {
-            return Err(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&name]));
+            return Err(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[name]));
         }
         self.api.use_smart_list(id, "play", &paths);
-        self.notice = self.api.tf("Playing {}", "Playing {}", 1, &[&name]);
+        self.notice = self.api.tf("Playing {}", "Playing {}", 1, &[name]);
         Ok(())
     }
 

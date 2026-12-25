@@ -61,7 +61,9 @@ impl App {
             "pageUp" => page.move_to(page.cursor.saturating_sub(full), -1),
             "first" => page.move_to(0, 1),
             "last" => page.move_to(last, -1),
-            "play" => self.open_row(),
+            "play" => self.open_row(false),
+            // Right and `l`: what Enter did before; a playlist opens where Enter plays it.
+            "open" => self.open_row(true),
             "queue" => {
                 let rows = self.chosen_rows();
                 if !rows.is_empty() {
@@ -103,10 +105,15 @@ impl App {
 
     /// Enter: a record or an artist opens, a track plays with what is
     /// around it as the queue.
-    fn open_row(&mut self) {
+    /// `opens`: Right and `l`. A playlist (own, smart, of a server, a plugin or a service, the week's) plays on
+    /// Enter, from its first song, and opens on Right.
+    fn open_row(&mut self, opens: bool) {
         let cursor = self.page().cursor;
         let Some(item) = self.item(cursor) else { return };
         if self.hold_row(&item) {
+            return;
+        }
+        if !opens && self.play_playlist_row(&item) {
             return;
         }
         match item {
