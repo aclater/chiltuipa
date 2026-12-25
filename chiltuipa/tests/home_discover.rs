@@ -441,3 +441,22 @@ fn the_label_of_the_chosen_tile_is_in_one_style_in_every_theme_that_has_colours(
         assert_eq!((title.fg, title.bg, title.modifier.contains(ratatui::style::Modifier::REVERSED)), (artist.fg, artist.bg, artist.modifier.contains(ratatui::style::Modifier::REVERSED)), "{theme:?}: the title and the artist of the chosen tile differ in style");
     }
 }
+
+#[test]
+fn a_job_that_never_answers_is_given_up_and_the_never_played_list_comes() {
+    let _turn = turn_with(more);
+    config("");
+    let _ = std::fs::remove_file(cache());
+    let mut app = settled(100, 40);
+    app.discover_limit(std::time::Duration::from_secs(3));
+    // A making of the list that the query thread never answers, asked 5 s ago: older than the limit.
+    app.discover_stall(5);
+    let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 40)).unwrap();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while shelf(&mut app).is_empty() {
+        step(&mut app, &mut screen);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        assert!(std::time::Instant::now() < until, "the wait has no end");
+    }
+    assert!(shelf(&mut app).iter().all(|(_, _, why)| why == "Not played yet"), "{:?}", shelf(&mut app));
+}
