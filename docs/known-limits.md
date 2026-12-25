@@ -10,6 +10,7 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 - Setting up DLNA servers and offline copies of albums ([#19](https://github.com/chiltuipa/chiltuipa/issues/19)); Jellyfin and Plex can be added but were not tried. Giving a file to a chiltuipa that is already running ([#23](https://github.com/chiltuipa/chiltuipa/issues/23)): `chiltuipa FILE` starts another window.
 - Runs of silent tracks are folded on a record's page, not on the joined page of a compilation, and `:skipsilent on` works only for a track started on a record's page.
 - A password typed on the servers page is overwritten in memory by chiltuipa after use; the copy the sign-in makes is freed without that ([#218](https://github.com/chiltuipa/chiltuipa/issues/218)).
+- Folders of the library whose names are not valid UTF-8 can be taken out only in Chilpa, and the Flatpak and the plain archive have no manual page (`chiltuipa --man` prints it) ([#222](https://github.com/chiltuipa/chiltuipa/issues/222)).
 - With the mouse: right click, the cover grid, clicks on the lyrics and the buttons of the player ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)).
 - Running in the background and coming back to it ([#38](https://github.com/chiltuipa/chiltuipa/issues/38)).
 - Genres, years and saved filters, other languages ([#14](https://github.com/chiltuipa/chiltuipa/issues/14), [#27](https://github.com/chiltuipa/chiltuipa/issues/27)); the new pages show English in every language until their texts are translated.
