@@ -88,11 +88,14 @@ pub struct Discover {
     visible: HashSet<i64>,
     /// That question on its way.
     check: Option<Receiver<HashSet<i64>>>,
+    /// Since when the page has been waiting for a list, and whether that is long enough for the place to say so.
+    waiting_since: Option<std::time::Instant>,
+    late: bool,
 }
 
 impl Default for Discover {
     fn default() -> Discover {
-        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None }
+        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, waiting_since: None, late: false }
     }
 }
 
@@ -101,6 +104,10 @@ impl Discover {
         self.check.is_some() || !matches!(self.phase, Phase::Idle)
     }
 }
+
+/// How long the place waits for a list before it says there is nothing yet (a new profile whose library is still
+/// being read, a library that cannot be read).
+pub(super) const WAITS_FOR_LIST: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Days since the epoch, by the system clock.
 fn today() -> i64 {
@@ -360,7 +367,21 @@ impl App {
                 Ok(_) | Err(TryRecvError::Disconnected) => {}
             }
         }
-        self.discover_step() || new
+        let stepped = self.discover_step();
+        // The place of the shelf does not stand there for ever: after a few seconds without a list it says so, in
+        // the same row (nothing moves), and it is taken away when the work ends with nothing to show.
+        if !self.discover.busy() {
+            self.discover.waiting_since = None;
+            self.discover.late = false;
+        } else {
+            let since = *self.discover.waiting_since.get_or_insert_with(std::time::Instant::now);
+            if !self.discover.late && since.elapsed() >= WAITS_FOR_LIST {
+                self.discover.late = true;
+                self.home.dirty = true;
+                new = true;
+            }
+        }
+        stepped || new
     }
 
     /// Moves a list that is being made one step on.
@@ -442,6 +463,23 @@ impl App {
         self.home.dirty = true;
     }
 
+    /// For tests: a list that is being read and never answers, started `seconds` ago (`0` ends it).
+    #[doc(hidden)]
+    pub fn discover_stall(&mut self, seconds: u64) {
+        if seconds == 0 {
+            self.discover.phase = Phase::Idle;
+            self.discover.waiting_since = None;
+        } else {
+            let (_keep, job) = std::sync::mpsc::channel();
+            std::mem::forget(_keep);
+            self.discover.phase = Phase::Reading { day: 0, job };
+            self.discover.waiting_since = std::time::Instant::now().checked_sub(std::time::Duration::from_secs(seconds));
+        }
+        self.discover.late = false;
+        self.discover.found.clear();
+        self.home.dirty = true;
+    }
+
     /// The rows of the shelf under its heading; none when there is no list.
     pub(super) fn discover_items(&mut self) -> Vec<Item> {
         if !self.config.home_discover {
@@ -451,7 +489,7 @@ impl App {
         // arrives nothing moves, and the cursor, a key or a click stays on what the listener saw. Lines (the screen
         // reader mode) have no place to keep, and nothing is put into what is being read.
         if self.discover.busy() && !self.reader.on {
-            return vec![Item::Heading(self.api.t("Discover")), Item::Waiting(self.api.t("Putting the list together"))];
+            return vec![Item::Heading(self.api.t("Discover")), Item::Waiting(if self.discover.late { self.api.t("Nothing for Discover yet; it comes by itself") } else { self.api.t("Putting the list together") })];
         }
         if self.discover.found.is_empty() {
             return Vec::new();

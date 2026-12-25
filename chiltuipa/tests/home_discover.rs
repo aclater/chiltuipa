@@ -388,3 +388,23 @@ fn the_cursor_is_never_on_the_waiting_place_of_discover() {
         assert!(std::time::Instant::now() < until, "no result");
     }
 }
+
+#[test]
+fn a_place_that_waits_for_ever_says_so_after_a_few_seconds_and_goes_when_the_work_ends() {
+    let _turn = turn_with(more);
+    config("");
+    let _ = std::fs::remove_file(cache());
+    let mut app = settled(100, 40);
+    app.discover_stall(1);
+    let rows = |app: &mut App| -> Vec<String> {
+        let _ = settle(app, 100, 40);
+        let Rows::Mixed(items) = &app.page().rows else { panic!() };
+        items.iter().filter_map(|i| if let Item::Waiting(t) = i { Some(t.clone()) } else { None }).collect()
+    };
+    assert_eq!(rows(&mut app), ["Putting the list together"], "a short wait is the ordinary place");
+    app.discover_stall(6);
+    let late = rows(&mut app);
+    assert_eq!(late, ["Nothing for Discover yet; it comes by itself"], "a long wait says so, in the same row");
+    app.discover_stall(0);
+    assert!(rows(&mut app).is_empty(), "the place is taken away when the work has ended");
+}

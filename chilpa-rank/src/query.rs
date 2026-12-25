@@ -247,9 +247,16 @@ pub fn close(a: &str, b: &str) -> bool {
     distance(&a, &b, most) <= most
 }
 
+/// A line with more words than this is not mended and not guessed at: the work grows with every word, and nobody
+/// types a title of that length with a slip in it.
+const MOST_WORDS: usize = 12;
+
 /// The line mended from the words of names that are known: each typed word that is not known is put right by
 /// the closest known one. None when a word has no near name or nothing needed mending.
 pub fn mend(typed: &[String], known: &[String]) -> Option<Vec<String>> {
+    if typed.len() > MOST_WORDS {
+        return None;
+    }
     let mut changed = false;
     let mut out = Vec::new();
     for word in typed {
@@ -268,6 +275,9 @@ pub fn mend(typed: &[String], known: &[String]) -> Option<Vec<String>> {
 /// nearest to the typed ones, when every typed word is in it or close to a word in it. The row's own title
 /// without "(Live)" and the like.
 pub fn meant(typed: &[String], found: &[Candidate]) -> Option<String> {
+    if typed.len() > MOST_WORDS {
+        return None;
+    }
     let mut best: Option<(usize, usize)> = None;
     for (at, c) in found.iter().enumerate() {
         let pool: Vec<String> = words(&c.title).into_iter().chain(words(&c.by)).collect();
@@ -290,6 +300,16 @@ pub fn meant(typed: &[String], found: &[Candidate]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_line_of_more_than_twelve_words_is_not_mended_or_guessed() {
+        let known = vec!["jazzz".to_string()];
+        let few: Vec<String> = ["jazz"; 12].iter().map(|s| s.to_string()).collect();
+        let many: Vec<String> = ["jazz"; 13].iter().map(|s| s.to_string()).collect();
+        assert!(mend(&few, &known).is_some(), "twelve words are mended");
+        assert!(mend(&many, &known).is_none(), "thirteen are not");
+        assert!(meant(&many, &[]).is_none());
+    }
 
     fn p(line: &str) -> Parsed {
         parse(line, &["qobuz".to_string()])
