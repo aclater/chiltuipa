@@ -114,7 +114,7 @@ impl App {
             changed = true;
             match read {
                 Ok(media) if media.tracks.len() > MAX_TRACKS => {
-                    self.notice = format!("That is more than {MAX_TRACKS} tracks; open a smaller folder");
+                    self.notice = format!("Not opened: that is more than {MAX_TRACKS} tracks; open a smaller folder");
                 }
                 Ok(media) => {
                     // One file is named by its track, not by the record its tags speak of.
@@ -170,7 +170,7 @@ impl App {
         self.opening.link = false;
         let words = |v: &Value| plain(v.as_str().unwrap_or_default(), MAX_NOTICE);
         if !words(&state["error"]).is_empty() {
-            self.notice = words(&state["error"]);
+            self.notice = format!("The link could not be opened: {}", words(&state["error"]));
             self.api.close_link();
             return true;
         }

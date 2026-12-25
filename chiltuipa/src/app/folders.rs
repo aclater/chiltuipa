@@ -273,7 +273,7 @@ impl App {
             self.rescanning = false;
             let status = self.api.scan_status();
             let (error, read, same) = (status.error.clone(), status.summary.read, status.summary.unchanged.to_string());
-            self.notice = if error.is_empty() { self.api.tf("The library was read again: {} file read, {} unchanged", "The library was read again: {} files read, {} unchanged", read as i64, &[&read.to_string(), &same]) } else { error };
+            self.notice = if error.is_empty() { self.api.tf("The library was read again: {} file read, {} unchanged", "The library was read again: {} files read, {} unchanged", read as i64, &[&read.to_string(), &same]) } else { chilpa_i18n::t_args("Reading the library stopped: {}", &[&error]) };
             if let Some(page) = &mut self.folders {
                 page.notice.clear();
             }

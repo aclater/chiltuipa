@@ -63,8 +63,10 @@ impl App {
             let (running, error, read, unchanged) = (status.running, status.error.clone(), status.summary.read, status.summary.unchanged);
             self.scan = if running {
                 format!("Scanning {}/{}", status.done, status.total.max(status.found))
+            } else if error.is_empty() {
+                String::new()
             } else {
-                error.clone()
+                chilpa_i18n::t_args("Reading the library stopped: {}", &[&error])
             };
             // The end of a scan is said in words, as a sentence a screen reader reads whole, and the
             // change is drawn without a key.

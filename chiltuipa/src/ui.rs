@@ -474,9 +474,13 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     }
     text = Rect { x: text.x + 1, width: text.width - 2, ..text };
     let width = usize::from(text.width);
-    let trouble = [if app.rating_waits() { &app.notice } else { &app.now.error }, &app.outputs_trouble, &app.notice, &app.scan].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_default();
+    // Only the player's error and the trouble of an output are known to be errors. A notice may say that something went
+    // well, so it has the plain colour, and says in words when something did not work (#223).
+    let failed = if app.rating_waits() { "" } else { app.now.error.as_str() };
+    let said = [(failed, look.bad), (app.outputs_trouble.as_str(), look.bad), (app.notice.as_str(), Style::new()), (app.scan.as_str(), Style::new())];
     // The screen reader mode says these in a place of their own, once.
-    let trouble = if app.reader.on { app.scan.clone() } else { trouble };
+    let said = if app.reader.on { &said[3..] } else { &said[..] };
+    let trouble = said.iter().find(|(words, _)| !words.is_empty()).map(|(words, style)| (words.to_string(), *style));
     let mut lines = vec![];
     if app.now.path.is_empty() {
         lines.push(Line::styled("Nothing playing", look.dim));
@@ -509,7 +513,7 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     lines.push(Line::from(path));
     let state = [transport(app), app.playing_marks()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
     let rest = width.saturating_sub(state.width() + 2);
-    let (last, style) = if trouble.is_empty() { (format!("{device} · {route}"), look.dim) } else { (trouble, look.bad) };
+    let (last, style) = trouble.unwrap_or_else(|| (format!("{device} · {route}"), look.dim));
     if app.rating_waits() && !app.reader.on {
         // A question that waits comes first and alone: the rest of the line gives way, so it fits in 40 columns.
         lines.push(Line::styled(fit(&app.notice, width), look.accent.add_modifier(Modifier::BOLD)));

@@ -87,3 +87,30 @@ fn the_theme_command_sets_says_and_refuses() {
 fn rgb([r, g, b]: [u8; 3]) -> Color {
     Color::Rgb(r, g, b)
 }
+
+/// A success does not look like an error: red is for the player's error and the trouble of an output (#223).
+#[test]
+fn a_notice_is_plain_and_an_error_of_the_player_is_not() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    app.config.theme = Theme::Dark;
+    let bad = rgb(palette(Theme::Dark).unwrap().bad);
+    let text = rgb(palette(Theme::Dark).unwrap().text);
+    // The colour of the first letter of the words on the screen.
+    let colour = |app: &mut App, words: &str| {
+        let mut screen = ratatui::Terminal::new(TestBackend::new(100, 24)).unwrap();
+        screen.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
+        let cells = screen.backend().buffer().content();
+        let rows: Vec<String> = cells.chunks(100).map(|row| row.iter().map(|c| c.symbol()).collect()).collect();
+        let (y, row) = rows.iter().enumerate().find(|(_, row)| row.contains(words)).unwrap_or_else(|| panic!("no {words} in {rows:#?}"));
+        cells[y * 100 + row[..row.find(words).unwrap()].chars().count()].fg
+    };
+    settle(&mut app, 100, 24);
+    app.notice = "Added 1 track to Evening".into();
+    assert_eq!(colour(&mut app, "Added 1 track"), text);
+    app.outputs_trouble = "The device is gone".into();
+    assert_eq!(colour(&mut app, "The device is gone"), bad);
+    app.outputs_trouble.clear();
+    app.now.error = "The song could not be played".into();
+    assert_eq!(colour(&mut app, "The song could not be played"), bad);
+}
