@@ -67,4 +67,4 @@ Genres and years as pages, other languages, real sound cards with exclusive use 
 
 Chiltuipa is built with AI agents; [MODELS.md](MODELS.md) lists which model did what.
 
-Thanks to Chilpa, whose copyright line is kept in `LICENSE`: MIT, as Chilpa's. Built on Chilpa's `chilpa-api` crate and on nothing else of Chilpa's, against Chilpa commit `67dfb086` (the one pinned in `setup.sh`; how to build is in [docs/building.md](docs/building.md)). Every package also carries the licences of the Rust crates in the program (`THIRD-PARTY-LICENSES.txt`).
+Thanks to Chilpa, whose copyright line is kept in `LICENSE`: MIT, as Chilpa's. Built on Chilpa's `chilpa-api` and `chilpa-i18n`, against Chilpa commit `67dfb086` (the one pinned in `setup.sh`; how to build is in [docs/building.md](docs/building.md)). Every package also carries the licences of the Rust crates in the program (`THIRD-PARTY-LICENSES.txt`).
