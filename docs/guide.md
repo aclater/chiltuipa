@@ -106,6 +106,8 @@ The key is completed with Tab. A value that is not allowed is refused with "Inva
 
 Settings that only chiltuipa knows (the key line) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`. The mouse is `:mouse off` and `:mouse on` (or `--no-mouse` for one run; `mouse = off` in the file); `double_click = 400` is the time for a double click in milliseconds. If the program is killed without a chance to clean up (`kill -9`, a power cut of the terminal), the terminal may go on sending mouse reports as odd characters: type `reset` and Enter, or `printf "\033[?1000l\033[?1006l"`, to switch it off.
 
+**Infinite play:** `:infinite on` or `:infinite off` (without a word it switches) turns on Chilpa's Infinite play: when two songs are left in the queue, 25 more come in, like the last one, from your media server's own mix, from Last.fm (what the Last.fm integration of Chilpa is allowed to ask) or from songs of your library that sound alike (needs Chilpa's analysis to have run); songs the blacklist hides and the last 200 plays are left out. It is the same switch as in the desktop Chilpa; "infinite" is shown in the line with the volume while it is on.
+
 The colours are `:theme terminal`, `dark`, `light`, `high-contrast` or `none`; the choice is kept as `theme = NAME` in the same file. It is separate from the theme of desktop Chilpa: `:set appearance.theme dark` is refused. The page the program opens on is `:start home` or `:start albums` (`start = albums` in the file).
 
 ## Useful settings

@@ -408,6 +408,7 @@ fn transport(app: &App) -> String {
     let volume = if app.volume.locked { "volume fixed".into() } else if app.volume.muted { "muted".into() } else { format!("volume {}%", app.volume.percent) };
     let mut parts = vec![volume];
     if app.shuffle { parts.push("shuffle".into()); }
+    if app.api.infinite() { parts.push("infinite".into()); }
     match app.repeat {
         Repeat::Off => {}
         Repeat::All => parts.push("repeat all".into()),
