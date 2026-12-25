@@ -51,20 +51,32 @@ run() { # image script target-folder [extra podman arguments]
 steps=${*:-all}
 wants() { case " $steps " in *" all "*|*" $1 "*) return 0;; esac; return 1; }
 
-if wants rpm; then
+# One failing step must not stop the others silently: every step runs in its own subshell, a failure is
+# written down, steps that need its result are skipped and named, SHA256SUMS is written for the files that
+# exist, and the script ends with a non-zero status and a list of what failed.
+failed=()
+step() { # name command...
+    name=$1; shift
+    if ( set -euo pipefail; "$@" ); then echo "STEP OK: $name"; else echo "STEP FAILED: $name" >&2; failed+=("$name"); fi
+}
+has_failed() { case " ${failed[*]:-} " in *" $1 "*) return 0;; esac; return 1; }
+need() { # name needed-step: refuses to run when the needed step failed
+    if has_failed "$2"; then echo "STEP SKIPPED: $1 (needs $2, which failed)" >&2; failed+=("$1(skipped:$2)"); return 1; fi
+}
+
+do_rpm() {
     image chiltuipa-builder builder.Containerfile
     run chiltuipa-builder licenses.sh "$work/target-rpm"
     run chiltuipa-builder library.sh "$work/target-rpm"
     run chiltuipa-builder rpm.sh "$work/target-rpm"
-fi
+}
+do_licenses() { image chiltuipa-builder builder.Containerfile; run chiltuipa-builder licenses.sh "$work/target-rpm"; }
 # The program for the deb, the archive and the AppImage: built once on the oldest glibc (AlmaLinux 9, 2.34).
-# The step "licenses" makes the licence list alone (the rpm step makes it too).
-if [ "$steps" != all ] && wants licenses; then image chiltuipa-builder builder.Containerfile; run chiltuipa-builder licenses.sh "$work/target-rpm"; fi
-if wants old || wants deb; then image chiltuipa-old old.Containerfile; run chiltuipa-old old.sh "$work/target-old"; [ -d "$work/out/library" ] || run chiltuipa-old library.sh "$work/target-old"; fi
-if wants deb; then image chiltuipa-deb deb.Containerfile; run chiltuipa-deb deb.sh "$work/target-deb"; fi
+do_old() { image chiltuipa-old old.Containerfile; run chiltuipa-old old.sh "$work/target-old"; [ -d "$work/out/library" ] || run chiltuipa-old library.sh "$work/target-old"; }
+do_deb() { image chiltuipa-deb deb.Containerfile; run chiltuipa-deb deb.sh "$work/target-deb"; }
 # The AppImage, from the program of the old step (needs the network for the two pinned tools, see appimage/tools.lock).
-if wants appimage; then image chiltuipa-old old.Containerfile; run chiltuipa-old appimage.sh "$work/target-old"; fi
-if wants flatpak; then
+do_appimage() { image chiltuipa-old old.Containerfile; run chiltuipa-old appimage.sh "$work/target-old"; }
+do_flatpak() {
     image chiltuipa-flatpak flatpak.Containerfile
     # The Flatpak build gets the licence texts and the metadata inside the source folder.
     rm -rf "$work/chilpa/_pkg"; mkdir "$work/chilpa/_pkg"
@@ -80,9 +92,23 @@ if wants flatpak; then
         -v "$work/flatpak:/work" -v "$work/out:/out" -v "$repo:/repo:ro" -v "$packaging:/packaging:ro" \
         -v "$work/chilpa:/work/chilpa-src:ro" -e JOBS="$jobs" -e PKG_VERSION -e PKG_COMMIT -e RELEASE \
         chiltuipa-flatpak sh /packaging/inside/flatpak.sh
-fi
+}
+
+wants rpm && step rpm do_rpm
+# "licenses" alone makes the licence list; the old step needs it, so it runs first when the old step is wanted
+if [ "$steps" != all ] && wants licenses; then step licenses do_licenses; fi
+if wants old || wants deb || wants appimage || wants arch || wants native; then step old do_old; fi
+wants deb && { need deb old && step deb do_deb; }
+wants appimage && { need appimage old && step appimage do_appimage; }
+wants flatpak && step flatpak do_flatpak
 
 cd "$work/out"
 rm -f SHA256SUMS
-sha256sum $(ls *.rpm *.deb *.tar.gz *.flatpak *.AppImage *.AppImage.zsync 2>/dev/null) > SHA256SUMS
-cat SHA256SUMS
+# Everything that exists gets a checksum, also when a step failed. It holds the rpm, deb, archive, AppImage (and its
+# .zsync), Flatpak and the other packages of this build: exactly the files that are uploaded to the release.
+files=$(ls *.rpm *.deb *.tar.gz *.flatpak *.AppImage *.AppImage.zsync *.pkg.tar.zst 2>/dev/null || true)
+[ -n "$files" ] && sha256sum $files > SHA256SUMS && cat SHA256SUMS
+if [ ${#failed[@]} -gt 0 ]; then
+    echo "BUILD FAILED, these steps did not finish: ${failed[*]}" >&2
+    exit 1
+fi
