@@ -608,6 +608,16 @@ fn the_real_page_sends_four_pictures_once_and_a_step_costs_little() {
         }
         total
     };
+    // The six steps cross a song of the library, whose cover is drawn beside the list the first time it is chosen, when
+    // it has been read: walked once before, so that both measured walks go over rows with nothing on its way (#313).
+    let _ = step(&mut app, &mut term);
+    for _ in 0..40 {
+        let bytes = frame(&mut app, &mut term, &wire);
+        assert_eq!(sent(&bytes), 0, "a picture of a sign was sent again");
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    type_text(&mut app, "gg");
+    let _ = frame(&mut app, &mut term, &wire);
     let (icon_bytes, icon_sent) = step(&mut app, &mut term);
     type_text(&mut app, ":source word\n");
     let _ = frame(&mut app, &mut term, &wire);
