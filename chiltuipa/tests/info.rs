@@ -66,12 +66,13 @@ fn info_shows_real_tags_as_rows_and_closes_with_escape() {
     settle(&mut app, 80, 24);
     press(&mut app, ":info\n");
     assert_eq!(app.sheet.as_ref().map(|s| s.title.as_str()), Some(TITLE));
-    wait(&mut app, "the tags of Dew", |app| has(app, "Title", "Dew"));
+    // The track and its album are two answers of the facade, each with a thread of its own: the tags can stand on the page
+    // while the other half is still being fetched, and the page says so until both are there.
+    wait(&mut app, "the tags of Dew and the end of the fetching", |app| has(app, "Title", "Dew") && !lines(app).iter().any(|(_, v)| v == LOADING));
     for (key, value) in [("Title", "Dew"), ("Artist", "Anna Bell"), ("Album", "Morning Field"), ("Release date", "2020"), ("Format", "WAV"), ("Sample rate", "44.1 kHz")] {
         assert!(has(&app, key, value), "{key}: {value} is not in {:?}", lines(&app));
     }
     assert!(lines(&app).iter().any(|(k, v)| k.is_empty() && v == "Track"));
-    assert!(!lines(&app).iter().any(|(_, v)| v == LOADING), "{:?}", lines(&app));
     let screen = settle(&mut app, 100, 30);
     assert!(screen.contains(TITLE) && screen.lines().any(|l| l.contains("Title") && l.contains("Dew")), "{screen}");
     press(&mut app, "\u{1b}");
