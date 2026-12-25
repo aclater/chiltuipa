@@ -13,7 +13,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use chilpa_api::Chilpa;
 use chilpa_remote::observe::{Observed, ObservedText};
 use chilpa_remote::unix::{Listener, Policy, SocketPaths};
-use chilpa_tui_player::{Config, EndReason, Engine, EngineError, Host, PlayerCmd, QueueCmd};
+use chilpa_tui_player::{Config, EndReason, Engine, EngineError, Host, HostError, PlayerCmd, QueueCmd};
 use serde_json::Value;
 
 use super::FacadeEngine;
@@ -28,6 +28,9 @@ pub const EXIT_HELD: i32 = 3;
 /// With no window and nothing playing the player ends itself after this long.
 const QUIET: Duration = Duration::from_secs(30 * 60);
 /// Past this after the end began, the process leaves whatever hangs (the whole end is bound by 5 s).
+/// Cutting the save short is no danger to the queue: Chilpa writes it to a new file and renames that over the
+/// old one (chilpa-api, listen/storage.rs `write_snapshot`), so the file on disk is always a whole queue,
+/// the old or the new one. A cut leaves at most a stray `listenlist.tmp`.
 const HARD_LIMIT: Duration = Duration::from_millis(4500);
 /// How long the engine may take to be made before the start counts as failed.
 const READY_WITHIN: Duration = Duration::from_secs(120);
@@ -234,18 +237,27 @@ pub fn go_on(ready: Ready, api: Chilpa, media: Option<Media>, front: super::fron
     config.protocol = super::identity().1;
     config.quiet = quiet();
     let host = Host::start(ready.listener, move || ProcessEngine::with(FacadeEngine::new(api), media), config);
-    front.release(&chilpa_i18n::t(line));
+    // "The music plays on" is said only once the host runs. If it did not start, the terminal is still the
+    // user's: the facade went with the closure (its Drop wrote the queue), and the words say so.
+    let host = release_when_started(host, || front.release(&chilpa_i18n::t(line))).unwrap_or_else(|why| {
+        let cannot = chilpa_i18n::t_args("The music cannot be left playing: {}", &[&why.to_string()]);
+        fail(1, &format!("{cannot} {}", chilpa_i18n::t("The queue is saved.")))
+    });
     if let Err(why) = redirect_stderr(&ready.log, true) {
         eprintln!("chiltuipa player: {} cannot be written: {why}", ready.log.to_string_lossy().escape_debug());
     }
     quiet_stdio();
     // The folder it was started in may be on a disk that is to be taken out.
     let _ = std::env::set_current_dir("/");
-    let host = host.unwrap_or_else(|why| {
-        eprintln!("chiltuipa player: {why}");
-        std::process::exit(1)
-    });
     to_the_end(host, ready.lock)
+}
+
+/// Says `release` (the line for the shell) only when the host started: a host that did not start says nothing.
+fn release_when_started<H>(started: Result<H, HostError>, release: impl FnOnce()) -> Result<H, HostError> {
+    if started.is_ok() {
+        release();
+    }
+    started
 }
 
 /// Its own session (not a fault when we lead a group), a closed terminal does not matter,
@@ -382,6 +394,17 @@ impl Engine for ProcessEngine {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_shell_is_told_the_music_plays_on_only_when_the_host_started() {
+        let said = std::cell::Cell::new(0);
+        let started: Result<u8, HostError> = Ok(7);
+        assert_eq!(release_when_started(started, || said.set(said.get() + 1)), Ok(7));
+        assert_eq!(said.get(), 1, "it runs: the line is said");
+        let failed: Result<u8, HostError> = Err(HostError::Thread(std::io::ErrorKind::WouldBlock));
+        assert!(release_when_started(failed, || said.set(said.get() + 1)).is_err());
+        assert_eq!(said.get(), 1, "it did not start: nothing is said");
+    }
 
     #[test]
     fn the_desktops_commands_become_engine_commands() {
