@@ -28,10 +28,9 @@ fn named(id: &str, name: &str, url: &str) {
 while IFS= read -r line; do
  id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
  method=$(printf '%s' "$line" | sed -E 's/.*"method":"([^"]*)".*/\1/')
- q=$(printf '%s' "$line" | sed -nE 's/.*"text":"([^"]*)".*/\1/p')
  case "$method" in
  initialize) result='{{"protocol":1,"capabilities":{{"search":true,"pages":true,"audio":true}},"name":"{name}"}}' ;;
- search) result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Song '"$q"'","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}},{{"kind":"track","ref":"track:long","title":"A Very Long Streamed Song Title That Goes On And On Past Any Sensible Width '"$q"'","artist":"Fixture Band With A Long Name Too","album":"Fixture Record","duration_ms":30000}}],"albums":[{{"kind":"album","ref":"album:one","title":"Fixture Record '"$q"'","artist":"Fixture Band"}}],"playlists":[{{"kind":"playlist","ref":"playlist:one","title":"Fixture List '"$q"'"}}]}}' ;;
+ search) result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Song","artist":"Morning Band","album":"Fixture Record","duration_ms":30000}},{{"kind":"track","ref":"track:long","title":"A Very Long Streamed Song Title That Goes On And On Past Any Sensible Width","artist":"Morning Band With A Long Name Too","album":"Fixture Record","duration_ms":30000}}],"albums":[{{"kind":"album","ref":"album:one","title":"Fixture Record","artist":"Morning Band"}}],"playlists":[{{"kind":"playlist","ref":"playlist:one","title":"Morning List"}}]}}' ;;
  track.resolve) result='{{"url":"{url}","format":{{"codec":"flac"}}}}' ;;
  *) result='{{}}' ;;
  esac
@@ -112,7 +111,7 @@ fn rows(buffer: &Buffer) -> Vec<(String, bool, String)> {
         if line.contains(" · WAV") { continue; }
         // The title under the cover is no row of the list.
         if c[..c.len() / 2].concat().trim().is_empty() { continue; }
-        for title in ["A Very Long", "Streamed Song", "Fixture Record", "Fixture List", "Morning Field"] {
+        for title in ["A Very Long", "Streamed Song", "Fixture Record", "Morning List", "Morning Field"] {
             if line.contains(title) {
                 out.push((format!("{}{}", c[2], c[3]).trim().to_string(), c[4].trim().is_empty() && c[5..].concat().trim_start().starts_with(title) && c[5].trim() != "", line.clone()));
                 break;
@@ -155,7 +154,7 @@ fn letters_stand_straight_in_front_of_every_row_at_60_80_and_129_columns() {
         seen.sort();
         seen.dedup();
         // Each source of the fixture has one sign, and no two sources share it.
-        let by_row: std::collections::BTreeSet<_> = found.iter().filter(|r| r.2.contains("Streamed Song") || r.2.contains("Fixture List")).map(|r| r.0.clone()).collect();
+        let by_row: std::collections::BTreeSet<_> = found.iter().filter(|r| r.2.contains("Streamed Song") || r.2.contains("Morning List")).map(|r| r.0.clone()).collect();
         assert!(!by_row.contains(&library) && !by_row.is_empty(), "{found:?}");
         // The word is no column any more: no row ends with a source's name.
         for (_, _, line) in &found {
@@ -178,14 +177,14 @@ fn the_three_ways_at_80_and_129_columns_switched_while_the_page_is_open_and_kept
         type_text(&mut app, ":source word\n");
         let screen = redraw(&mut app, width);
         let text = text_of(&screen);
-        let line: String = text.lines().find(|l| l.contains("Fixture List")).unwrap().chars().filter(|c| *c != ' ').collect();
+        let line: String = text.lines().find(|l| l.contains("Morning List")).unwrap().chars().filter(|c| *c != ' ').collect();
         assert!(["Searchfixture", "PngService", "SvgService", "ソース", "Radio"].iter().any(|n| line.contains(n)), "word mode at {width}: {line:?}");
         assert_eq!(Config::load().source, SourceShow::Word, "not kept");
         assert_eq!(cover_present(&screen), width >= 100, "the rule of the word column for narrow windows at {width}\n{text}");
         type_text(&mut app, ":source off\n");
         let screen = redraw(&mut app, width);
         let text = text_of(&screen);
-        let line: String = text.lines().find(|l| l.contains("Fixture List")).unwrap().chars().filter(|c| *c != ' ').collect();
+        let line: String = text.lines().find(|l| l.contains("Morning List")).unwrap().chars().filter(|c| *c != ' ').collect();
         assert!(!["Searchfixture", "PngService", "SvgService", "ソース", "Radio"].iter().any(|n| line.contains(n)), "off mode at {width}: {line:?}");
         assert!(cover_present(&screen), "no cover in off mode at {width}\n{text}");
         assert_eq!(Config::load().source, SourceShow::Off);
@@ -208,7 +207,7 @@ fn a_screen_reader_gets_the_word_once_per_row_in_all_three_ways() {
         app.reader = chiltuipa::reader::Reader::new(chiltuipa::reader::Wanted::On);
         let Some(screen) = searched(&mut app, 100) else { return };
         let text = text_of(&screen);
-        for title in ["Streamed Song", "Fixture Record", "Fixture List"] {
+        for title in ["Streamed Song", "Fixture Record", "Morning List"] {
             let line = text.lines().find(|l| l.contains(title)).unwrap();
             let flat: String = line.split_whitespace().collect();
             let words = ["Searchfixture", "PngService", "SvgService", "日本語ソース", "🎵Radio"];
@@ -554,7 +553,7 @@ fn the_real_page_puts_each_picture_in_front_of_its_title_at_80_and_129_columns()
         let (mut with_picture, mut with_letters) = (0, 0);
         for y in 0..screen.area.height {
             let line: String = cells(&screen, y).concat();
-            if !["Streamed Song", "Fixture Record", "Fixture List", "Morning Field"].iter().any(|t| line.contains(t)) || line.contains(" · WAV") || cells(&screen, y)[..usize::from(width) / 2].concat().trim().is_empty() { continue; }
+            if !["Streamed Song", "Fixture Record", "Morning List", "Morning Field"].iter().any(|t| line.contains(t)) || line.contains(" · WAV") || cells(&screen, y)[..usize::from(width) / 2].concat().trim().is_empty() { continue; }
             let (a, b) = (&screen[(2, y)], &screen[(3, y)]);
             let title = cells(&screen, y)[5..].concat();
             assert!(title.trim_start().starts_with(['S', 'F', 'M', 'A']), "the title does not start at the sixth cell at {width}: {line:?}");
@@ -646,14 +645,14 @@ fn record_page(app: &mut chiltuipa::app::App, width: u16) -> Option<Buffer> {
     loop {
         let screen = redraw(app, width);
         let text = text_of(&screen);
-        if text.contains("[Fixture Record") || text.contains("Fixture Record selected") || text.contains("Fixture Record morning selected") { break; }
+        if text.contains("[Fixture Record]") || text.contains("Fixture Record selected") { break; }
         assert!(Instant::now() < end, "the record did not open\n{text}");
         std::thread::sleep(Duration::from_millis(30));
     }
     // What plays, put in place after the tick that reads it from the player.
     app.now.path = "song.wav".into();
     app.now.title = "Streamed Song".into();
-    app.now.artist = "Fixture Band".into();
+    app.now.artist = "Morning Band".into();
     let mut screen = ratatui::Terminal::new(TestBackend::new(width, 30)).unwrap();
     screen.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
     Some(screen.backend().buffer().clone())
@@ -690,8 +689,8 @@ fn a_screen_reader_never_meets_a_sign_and_gets_the_word_once() {
             app.config.source = show;
             if reader { app.reader = chiltuipa::reader::Reader::new(chiltuipa::reader::Wanted::On); }
             let Some(screen) = record_page(&mut app, 129) else { return };
-            let find = |what: &str| (0..screen.area.height).map(|y| cells(&screen, y).concat()).filter(|l| l.contains(what) && l.contains("Fixture Band")).collect::<Vec<_>>();
-            let under = (0..screen.area.height).map(|y| cells(&screen, y)[65..].concat()).rfind(|l| l.contains("Fixture Band") && !l.contains("Streamed")).expect("the artist under the cover");
+            let find = |what: &str| (0..screen.area.height).map(|y| cells(&screen, y).concat()).filter(|l| l.contains(what) && l.contains("Morning Band")).collect::<Vec<_>>();
+            let under = (0..screen.area.height).map(|y| cells(&screen, y)[65..].concat()).rfind(|l| l.contains("Morning Band") && !l.contains("Streamed")).expect("the artist under the cover");
             let playing = find("Streamed Song").pop().expect("the line of what plays");
             for line in [&under, &playing] {
                 assert_eq!(!sign_marks(line).is_empty(), !reader && show == SourceShow::Icon, "reader {reader}, {show:?}: {line:?}");
