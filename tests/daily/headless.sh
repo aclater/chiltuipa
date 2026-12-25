@@ -93,9 +93,9 @@ seen "H4 the volume came along" "volume 40%" 5
 s=$(prog); m=$(( $(mp_position) / 1000000 )); d=$((m - ${s:-9999})); [ "${d#-}" -le 2 ]; check "H4 the time is the player's" $? "window ${s:-none}, player $m"
 clock_moves "H4 the clock moves"
 one_player "H4 still one player"; [ "$(players)" = "$PLAYER" ]; check "H4 it is the same one" $?
-key p; mp_wait_status Paused 5; check "H4 pause from the window" $? "$(mp_status)"
-key p; mp_wait_status Playing 5; check "H4 play from the window" $? "$(mp_status)"
-key n; seen "H4 the next song" "Hour 2" 5
+key Space; mp_wait_status Paused 5; check "H4 pause from the window" $? "$(mp_status)"
+key Space; mp_wait_status Playing 5; check "H4 play from the window" $? "$(mp_status)"
+key C-Right; seen "H4 the next song" "Hour 2" 5
 u=$(( $(now) + 5000 )); while [ "$(mp_title)" != "Hour 2" ] && [ "$(now)" -lt "$u" ]; do sleep 0.1; done; [ "$(mp_title)" = "Hour 2" ]; check "H4 the player went on too" $? "$(mp_title)"
 typeline ":vol 55"; seen "H4 the volume from the window" "volume 55%" 5
 typeline ":seek 300"; sleep 1; s=$(prog); [ "${s:-0}" -ge 299 ] && [ "${s:-0}" -le 305 ]; check "H4 a jump in the song" $? "$s"
@@ -103,8 +103,8 @@ typeline ":q"; seen "H4 :q says that the music plays on" "The music plays on" 10
 
 note "== 5: two windows"
 window; wait_for "Hour 2" 15; window2; wait2 "Hour 2"; check "H5 the second window has the song" $?
-key n; wait2 "Hour 3" 5; check "H5 the second window follows the first" $?
-T2 send-keys -t chilpa p; mp_wait_status Paused 5; T2 send-keys -t chilpa p; mp_wait_status Playing 5; check "H5 the second one steers too" $?
+key C-Right; wait2 "Hour 3" 5; check "H5 the second window follows the first" $?
+T2 send-keys -t chilpa Space; mp_wait_status Paused 5; T2 send-keys -t chilpa Space; mp_wait_status Playing 5; check "H5 the second one steers too" $?
 wpid=$(T2 list-panes -t chilpa -F '#{pane_pid}'); wpid=$(pgrep -P "$(pgrep -P "$wpid" | head -1)" 2>/dev/null | head -1 || true)
 [ -n "$wpid" ] && kill -9 "$wpid"; sleep 1; T2 kill-server 2>/dev/null
 mp_wait_status Playing 3 && clock_moves "H5 a killed window changes nothing"
@@ -131,13 +131,13 @@ kill -9 "$PLAYER"; seen "H7 the window says so" "The player has stopped" 10
 key Space; sleep 0.5; u=$(( $(now) + 20000 )); while [ -z "$(players)" ] && [ "$(now)" -lt "$u" ]; do sleep 0.1; done
 one_player "H7 a key starts it again"; seen "H7 the song is there again" "Hour 3" 10
 mp_status | grep -q Playing; [ $? = 1 ]; check "H7 nothing plays by itself after a crash" $? "$(mp_status)"
-key p; mp_wait_status Playing 10; check "H7 it plays again" $? "$(mp_status)"
+key Space; mp_wait_status Playing 10; check "H7 it plays again" $? "$(mp_status)"
 sleep 1; s=$(prog); [ "${s:-0}" -ge 595 ] && [ "${s:-0}" -le 625 ]; check "H7 from the same place" $? "$s, wanted about 612"
 
 note "== 8: the end"
 typeline ":qa"; seen "H8 :qa leaves" "left with 0" 10; [ -z "$(players)" ]; check "H8 :qa ended the player" $? "$(players)"
 in_profile "$BIN" player --stop | grep -qF "Nothing is playing"; check "H8 --stop with nothing running says so" $?
-window --output file:capture; wait_for "Hour" 15; sleep 1; key p; mp_wait_status Playing 10; typeline ":headless"; seen "H8 :headless is the same" "The music plays on" 10
+window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; typeline ":headless"; seen "H8 :headless is the same" "The music plays on" 10
 in_profile "$BIN" player --stop | grep -qF "The music has stopped"; check "H8 --stop ends it" $?; [ -z "$(players)" ]; check "H8 nobody is left" $? "$(players)"
 [ ! -e "$P/run/chiltuipa/default/player.sock" ]; check "H8 no socket is left" $?
 [ "$(sqlite3 "file:$P/data/chilpa/library.db?mode=ro" 'pragma integrity_check')" = ok ]; check "H8 the library is whole" $?

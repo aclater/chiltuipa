@@ -243,6 +243,9 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
     let playback = plays.remote.map_or(chiltuipa::app::Playback::Own, chiltuipa::app::Playback::remote);
     let mut app = App::with_playback(api, terminal, every_key, playback);
     app.reader = reader;
+    if client && app.notice.is_empty() {
+        app.notice = app.api.t(chiltuipa::player::start::CONNECTED);
+    }
     if app.reader.woke() || app.reader.on {
         app.gallery.renew(chiltuipa::art::Kind::Off);
     }

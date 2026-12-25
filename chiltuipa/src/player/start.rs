@@ -227,4 +227,6 @@ pub const PLAYS_ON: &str = "The music plays on. chiltuipa opens the window again
 pub const STAYS: &str = "The queue waits in the background. chiltuipa opens the window again, chiltuipa player --stop ends it.";
 /// A window of the player does not choose the output at its start.
 pub const NO_OUTPUT: &str = "chiltuipa: --output cannot be used with music that plays in the background: the player has its own output.";
+/// The first words of a window of the player.
+pub const CONNECTED: &str = "Connected to the player in the background; :q leaves it running, :qa ends it";
 pub const NOTHING_PLAYING: &str = "Nothing is playing in the background.";
