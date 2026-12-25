@@ -27,6 +27,7 @@ chilpa-ratings = { path = "../chilpa-ratings", version = "0.1.0" }
 chilpa-mix = { path = "../chilpa-mix", version = "0.1.0" }
 chilpa-silent = { path = "../chilpa-silent", version = "0.1.0" }
 chilpa-timers = { path = "../chilpa-timers", version = "0.1.0" }
+chilpa-rank = { path = "../chilpa-rank", version = "0.1.0" }
 # What is one album when a server tore a compilation apart.
 chilpa-copies = { path = "../chilpa-copies", version = "0.1.0" }
 # The outputs page: its data and its drawing.

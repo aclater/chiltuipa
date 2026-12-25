@@ -385,6 +385,10 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 left = format!("▸ {}", app.silent_label(&rows));
                 right = clock(rows.iter().map(|row| row.duration_ms).sum());
             }
+            Item::More { label, .. } => {
+                left = format!("  {label}");
+                style = look.accent.add_modifier(Modifier::BOLD);
+            }
             Item::Edition { label, detail, .. } => {
                 left = label;
                 right = detail;
@@ -398,6 +402,14 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 sourced = true;
                 (left, under) = (title, detail);
                 if !playable { style = look.dim; }
+            }
+        }
+        // A screen reader hears where the row is: its group, its place in it and how many the group has.
+        if reads && screen == Screen::Search {
+            if let Rows::Mixed(items) = &app.page().rows {
+                if let Some((group, place, of)) = crate::app::found_place(items, at) {
+                    right = format!("{}  {right}", app.api.tf("{} {} of {}", "{} {} of {}", 1, &[&group, &place.to_string(), &of.to_string()]));
+                }
             }
         }
         let room = width.saturating_sub(3 + right.width() + 1 + label_width);
@@ -658,7 +670,7 @@ fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
 fn source_of(item: &Item, library: &str) -> Option<String> {
     match item {
         Item::Source { source, .. } | Item::Hit { source, .. } if !source.is_empty() => Some(source.clone()),
-        Item::Source { .. } | Item::Hit { .. } | Item::Heading(_) | Item::Silent(_) | Item::Edition { .. } => None,
+        Item::Source { .. } | Item::Hit { .. } | Item::Heading(_) | Item::More { .. } | Item::Silent(_) | Item::Edition { .. } => None,
         _ => Some(library.to_string()),
     }
 }

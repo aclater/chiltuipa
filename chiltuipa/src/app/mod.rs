@@ -14,6 +14,7 @@ mod command;
 mod compilations;
 mod focus;
 mod blacklist;
+mod found;
 mod folders;
 mod help;
 mod info;
@@ -49,6 +50,7 @@ pub use focus::Focus;
 pub use servers::asked_to_sync;
 pub use blacklist::{BlockMarks, Blocks, Entry as BlockedEntry};
 pub use folders::{Folders, Line as FolderLine};
+pub use found::place as found_place;
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use mouse::{area_of, Capture, Release};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
@@ -172,6 +174,10 @@ pub struct App {
     torn: Option<Vec<Vec<i64>>>,
     /// The reading that finds `torn` in slices between ticks, until it has met every group.
     hunt: Option<crate::torn::Hunt>,
+    /// What the search page was made from (see `found`).
+    searched: std::collections::HashMap<u64, found::View>,
+    /// The search page that asked the sources last: they answer that one.
+    asked_last: u64,
     /// What that reading found so far. `torn` keeps the groups of the last reading until this one is
     /// done, so a library that changed does not tear every list apart for a while.
     fresh: Vec<Vec<i64>>,
@@ -305,6 +311,8 @@ impl App {
             every_album: None,
             torn: None,
             hunt: None,
+            searched: Default::default(),
+            asked_last: 0,
             fresh: Vec::new(),
             torn_old: false,
             unjoined: false,
