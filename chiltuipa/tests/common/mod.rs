@@ -365,3 +365,16 @@ int fdatasync(int fd) { static int (*real)(int); if (!real) real = dlsym(RTLD_NE
         let _ = std::fs::remove_file(&self.flag);
     }
 }
+
+/// The made-up music of `styles`, with two of its songs also kept in copies (see below).
+pub fn styles_in_copies(root: &Path) {
+    styles(root);
+    // "Jazz song 1" in three copies, "Jazz song 3" in two: the same song at other rates, each in a folder of its own.
+    for (artist, song, album, copies) in [("Blue Harbor Trio", "Jazz song 1", "Record 1", [(16_000, 24), (32_000, 24)].as_slice()), ("Quiet Lantern Quartet", "Jazz song 3", "Record 1", [(16_000, 24)].as_slice())] {
+        for (n, (rate, bits)) in copies.iter().enumerate() {
+            let folder = root.join(artist).join(format!("{album} copy {}", n + 1));
+            std::fs::create_dir_all(&folder).unwrap();
+            wav_as(&folder.join("1 song.wav"), 45, *rate, *bits, &[("TIT2", song), ("TPE1", artist), ("TPE2", artist), ("TALB", album), ("TCON", "Jazz\u{1b}[31m"), ("TYER", "1962"), ("TRCK", "1")]);
+        }
+    }
+}
