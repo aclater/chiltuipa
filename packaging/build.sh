@@ -17,7 +17,7 @@ jobs=${JOBS:-8}
 cpus=${CPUS:-8}
 memory=${MEMORY:-8g}
 chilpa_url=${CHILPA_URL:-https://github.com/vicrodh/chilpa.git}
-mkdir -p "$work"/{cargo,out,target-rpm,target-deb,target-old,flatpak}
+mkdir -p "$work"/{cargo,out,target-rpm,target-deb,target-old,target-arch,flatpak}
 cd "$repo"
 packaging=$repo/packaging
 . "$packaging/version.sh"
@@ -73,6 +73,12 @@ do_rpm() {
 do_licenses() { image chiltuipa-builder builder.Containerfile; run chiltuipa-builder licenses.sh "$work/target-rpm"; }
 # The program for the deb, the archive and the AppImage: built once on the oldest glibc (AlmaLinux 9, 2.34).
 do_old() { image chiltuipa-old old.Containerfile; run chiltuipa-old old.sh "$work/target-old"; [ -d "$work/out/library" ] || run chiltuipa-old library.sh "$work/target-old"; }
+# What the packages for old systems carry (private SQLite and PipeWire), and the manual page and completions.
+do_private() { image chiltuipa-old old.Containerfile; run chiltuipa-old private.sh "$work/target-old"; }
+# The rpms made from the old program: one for RHEL 10, openSUSE and others, one for RHEL, Alma and Rocky 9 (built in the Fedora builder, which has rpmbuild).
+do_rpmold() { image chiltuipa-builder builder.Containerfile; run chiltuipa-builder rpm-old.sh "$work/target-rpm"; }
+# The pacman package: aur/test.sh makes it from the same PKGBUILD as the AUR and the archive of this build.
+do_arch() { WORK="$work" "$packaging/aur/test.sh"; }
 do_deb() { image chiltuipa-deb deb.Containerfile; run chiltuipa-deb deb.sh "$work/target-deb"; }
 # The AppImage, from the program of the old step (needs the network for the two pinned tools, see appimage/tools.lock).
 do_appimage() { image chiltuipa-old old.Containerfile; run chiltuipa-old appimage.sh "$work/target-old"; }
@@ -97,8 +103,11 @@ do_flatpak() {
 wants rpm && step rpm do_rpm
 # "licenses" alone makes the licence list; the old step needs it, so it runs first when the old step is wanted
 if [ "$steps" != all ] && wants licenses; then step licenses do_licenses; fi
-if wants old || wants deb || wants appimage || wants arch || wants native; then step old do_old; fi
-wants deb && { need deb old && step deb do_deb; }
+if wants old || wants private || wants deb || wants rpmold || wants appimage || wants arch; then step old do_old; fi
+if wants private || wants deb || wants rpmold || wants arch; then need private old && step private do_private; fi
+wants deb && { need deb old && need deb private && step deb do_deb; }
+wants rpmold && { need rpmold old && need rpmold private && step rpmold do_rpmold; }
+wants arch && { need arch deb && step arch do_arch; }
 wants appimage && { need appimage old && step appimage do_appimage; }
 wants flatpak && step flatpak do_flatpak
 

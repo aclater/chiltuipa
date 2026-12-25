@@ -61,6 +61,31 @@ dpkg-deb --root-owner-group -Zxz --build $root "/out/$DEB_FILE"
 dpkg-deb -I "/out/$DEB_FILE"
 lintian "/out/$DEB_FILE" || true
 
+# The deb for Ubuntu 22.04 and Linux Mint 21 (whose SQLite is 3.37 and PipeWire 0.3.48): the same program, with a SQLite
+# and a PipeWire client library of its own in /usr/lib/chiltuipa, found through the script at /usr/bin/chiltuipa only.
+# Nothing of the system is replaced. The PipeWire library is used only when the system's is older than 0.3.50.
+l=/tmp/debold; rm -rf $l; cp -a $root $l
+mkdir -p $l/usr/lib/chiltuipa
+mv $l/usr/bin/chiltuipa $l/usr/lib/chiltuipa/chiltuipa
+install -m755 /packaging/legacy/chiltuipa.sh $l/usr/bin/chiltuipa
+cp -a /out/private/sqlite $l/usr/lib/chiltuipa/sqlite
+cp -a /out/private/pipewire $l/usr/lib/chiltuipa/pipewire
+cp -a /out/private/licenses $l/usr/share/doc/chiltuipa/private-libraries
+cat >> $l/usr/share/doc/chiltuipa/copyright <<'EOT'
+
+Files: usr/lib/chiltuipa/sqlite/* usr/lib/chiltuipa/pipewire/*
+Copyright: SQLite: public domain. PipeWire: 2018-2025 the PipeWire authors
+License: MIT
+ Private libraries of this package, used by chiltuipa only. They get security fixes only with new releases of
+ chiltuipa, not with the updates of the system. The licence texts are in /usr/share/doc/chiltuipa/private-libraries.
+EOT
+old_deps="libc6 (>= 2.34), libasound2, libdbus-1-3, libpipewire-0.3-0, libpulse0, libssl3, libgcc-s1"
+echo "Depends (Ubuntu 22.04): $old_deps"
+sed -i "s|^Depends: .*|Depends: $old_deps|; s|^Installed-Size: .*|Installed-Size: $(du -sk --exclude=DEBIAN $l | cut -f1)|" $l/DEBIAN/control
+find $l -type d -exec chmod 755 {} +
+dpkg-deb --root-owner-group -Zxz --build $l "/out/$DEB_UBUNTU2204_FILE"
+dpkg-deb -I "/out/$DEB_UBUNTU2204_FILE" | head -20
+
 # The plain archive, built on the same old glibc.
 t=${TAR_FILE%.tar.gz}
 rm -rf /tmp/$t; mkdir -p /tmp/$t/licenses

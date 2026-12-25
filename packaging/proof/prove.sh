@@ -48,7 +48,7 @@ cp -r /library/music "$root/music"
 say "install"
 snapshot /tmp/before.txt
 case $kind in
-  rpm) dnf -y install /pkg/$RPM_FILE 2>&1 | tail -15; rpm -q chiltuipa && ok "rpm installed" || bad "install"
+  rpm) case $fam in zypper) zypper --non-interactive --no-gpg-checks install --allow-unsigned-rpm /pkg/$RPM_FILE 2>&1 | tail -15 ;; *) dnf -y install /pkg/$RPM_FILE 2>&1 | tail -15 ;; esac; rpm -q chiltuipa && ok "rpm installed" || bad "install"
        rpm -ql chiltuipa; run="chiltuipa" ;;
   deb) apt-get -y install /pkg/$DEB_FILE 2>&1 | tail -15; dpkg -s chiltuipa | grep -E '^(Status|Version|Depends)' && ok "deb installed" || bad "install"
        dpkg -L chiltuipa; run="chiltuipa" ;;
@@ -167,7 +167,7 @@ grep -q "first frame after" "$root/log" && ok "log has first frame" || bad "log"
 
 say "remove"
 case $kind in
-  rpm) dnf -y remove chiltuipa 2>&1 | tail -5; rpm -q chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
+  rpm) case $fam in zypper) zypper --non-interactive remove chiltuipa 2>&1 | tail -3 ;; *) dnf -y remove chiltuipa 2>&1 | tail -5 ;; esac; rpm -q chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
   deb) apt-get -y purge chiltuipa 2>&1 | tail -3; apt-get -y autoremove --purge 2>&1 | tail -2; dpkg -s chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
   aur) pacman -Rns --noconfirm chiltuipa-bin 2>&1 | tail -3; pacman -Q chiltuipa-bin >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
   tar) rm -rf "$tardir"; ok "removed (deleted the folder)" ;;

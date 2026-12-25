@@ -8,6 +8,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 work=${WORK:-$repo/build}
 cd "$repo"; . packaging/version.sh
+case $PKG_VERSION in *~*) echo "a release candidate has no pacman package (the AUR is for final releases); nothing made"; exit 0;; esac
 cp "$work/out/$TAR_FILE" /dev/null
 podman run --rm --security-opt label=disable -v "$work/out:/out" -v "$repo/packaging/aur:/aur:ro" -e PKG_VERSION -e TAR_FILE docker.io/library/archlinux:latest sh -c '
 set -eu
