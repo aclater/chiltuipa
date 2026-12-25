@@ -24,6 +24,8 @@ pub(super) struct View {
     pub opened: HashSet<usize>,
     /// What the sources had found when this page was last made, for when another search page asked them since.
     pub sources: Vec<Item>,
+    /// The playlists whose names hold the words, read when the search began.
+    pub playlists: Vec<Item>,
     /// The line taken apart, and what the order is made for: the line itself, or what it was mended to.
     pub parsed: Parsed,
     pub ranked: Parsed,
@@ -71,6 +73,7 @@ fn candidate(item: &Item, library: bool) -> Option<Candidate> {
         Item::Album(a) => make(Kind::Album, &a.title, &a.artist, "", false),
         Item::Track { row, .. } => make(Kind::Song, &row.title, &row.artist, &row.album, false),
         Item::Hit { title, detail, .. } => make(Kind::Song, title, detail, "", false),
+        Item::Playlist { name, .. } | Item::Smart { name, .. } => make(Kind::Playlist, name, "", "", false),
         Item::Source { row: chilpa_api::FoundRow::Remote(r), title, detail, .. } => {
             let kind = match r.entity.as_str() { "artist" => Kind::Artist, "album" => Kind::Album, "playlist" => Kind::Playlist, _ => Kind::Song };
             let by = r.item.as_ref().and_then(|i| i["artist"].as_str()).unwrap_or(if kind == Kind::Album || kind == Kind::Song { detail.split(" · ").find(|p| *p != "Album").unwrap_or_default() } else { "" });
@@ -146,7 +149,8 @@ impl App {
     /// A new search page: nothing is known of what the library finds yet. Each page keeps its own.
     pub(super) fn begin_search(&mut self, visit: u64, parsed: Parsed, target: &str, mended: Arc<Mutex<Option<String>>>, library: bool) {
         let sent = parsed.text();
-        self.searched.insert(visit, View { library: (!library).then(Vec::new), parsed: parsed.clone(), ranked: parsed, target: target.to_string(), sent, asked_at: Some(Instant::now()), mended, ..Default::default() });
+        let playlists = if library && parsed.wants_playlists() { self.search_playlists(&parsed.ranked()) } else { Vec::new() };
+        self.searched.insert(visit, View { library: (!library).then(Vec::new), parsed: parsed.clone(), ranked: parsed, target: target.to_string(), sent, asked_at: Some(Instant::now()), mended, playlists, ..Default::default() });
         self.asked_last = visit;
     }
 
@@ -178,8 +182,10 @@ impl App {
         }
         let Some(view) = self.searched.get(&visit) else { return };
         let Some(library) = view.library.clone() else { return };
-        let rows: Vec<(Item, bool)> = library.into_iter().map(|i| (i, true)).chain(view.stash.iter().cloned().map(|i| (i, false))).chain(view.sources.iter().cloned().map(|i| (i, false))).collect();
-        let rows = dedupe(rows);
+        let rows: Vec<(Item, bool)> = library.into_iter().map(|i| (i, true)).chain(view.stash.iter().cloned().map(|i| (i, false))).chain(view.sources.iter().cloned().map(|i| (i, false)))
+            // Last: of the same worth, a song, a record or a source's row goes before a playlist.
+            .chain(view.playlists.iter().cloned().map(|i| (i, false)))
+            .collect();
         let rows = dedupe(rows);
         let api = &self.api;
         let items = compose(&view.ranked, &view.note, rows, &view.opened, &|label| api.t(label), &|group, count| Self::all_of(api, group, count));

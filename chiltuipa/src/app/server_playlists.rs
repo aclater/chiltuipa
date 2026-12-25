@@ -51,7 +51,8 @@ impl App {
             detail = format!("{detail} · {}", self.api.t("read only"));
         }
         let name = Self::shown_name(&playlist);
-        Item::Playlist { id: playlist.id, name, detail }
+        let from = (!origin.is_empty()).then(|| (origin, playlist.provider.clone()));
+        Item::Playlist { id: playlist.id, name, detail, from }
     }
 
     /// The rows of the list of playlists: the library's own, and those of servers and plugins.

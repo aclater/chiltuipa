@@ -70,10 +70,13 @@ impl App {
             let on = if self.infinite_on() { "infinite play off" } else { "infinite play on" };
             return format!("↑↓ move · Enter play from here · X another list · E {on} · W save as a playlist · Esc back · ? keys · {quit}");
         }
+        if self.finding {
+            return self.api.tf("Type words to narrow the list · Enter keeps them · Esc shows all · {}", "Type words to narrow the list · Enter keeps them · Esc shows all · {}", 1, &[&quit]);
+        }
         let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
         match self.tabs.current().screen {
             Screen::PlaylistManager if self.smart_here() => format!("↑↓ move · Enter open · A queue it · W keep · D delete · O order · Esc back · ? keys · {quit}"),
-            Screen::PlaylistManager => format!("↑↓ move · Enter open · O order · c new · D delete · Esc back · ? keys · {quit}"),
+            Screen::PlaylistManager => format!("↑↓ move · Enter open · O order · F find · c new · D delete · Esc back · ? keys · {quit}"),
             Screen::SmartPlaylist => format!("↑↓ move · Enter play from here · A queue it · W keep as a playlist · D delete · Esc back · ? keys · {quit}"),
             Screen::Playlist => format!("↑↓ move · Enter play · O order · P add to a playlist · D delete · Esc back · ? keys · {quit}"),
             Screen::Album => format!("↑↓ move · Enter play · Esc back · {search} search · {}? keys · {quit}", self.rating_hint()),
@@ -101,6 +104,7 @@ impl App {
             ("c".into(), self.api.t("Make a playlist")),
             ("D".into(), self.api.t("Delete the playlist, after a question")),
             ("O".into(), self.api.t("Order the list of playlists, or the songs of the open playlist")),
+            ("F".into(), self.api.t("Find a playlist: type words of its name to narrow the list")),
             ("A".into(), self.api.t("On a smart playlist: add its songs to the queue")),
             ("W".into(), self.api.t("On a smart playlist: keep its songs as a playlist of its own")),
             ("D".into(), self.api.t("On a smart playlist: delete it, after a question")),

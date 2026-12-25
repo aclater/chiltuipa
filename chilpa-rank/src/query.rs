@@ -17,6 +17,8 @@ pub enum Field {
     Album,
     Genre,
     Year,
+    /// Playlists only (`playlist`, `playlists`).
+    Playlist,
     /// A source, by the name it was given in the line (lower case).
     Source(String),
 }
@@ -34,10 +36,10 @@ pub struct Parsed {
     pub whole: String,
 }
 
-const KEYWORDS: [(&str, Field); 7] = [("song", Field::Song), ("track", Field::Song), ("title", Field::Song), ("artist", Field::Artist), ("album", Field::Album), ("genre", Field::Genre), ("year", Field::Year)];
+const KEYWORDS: [(&str, Field); 9] = [("playlist", Field::Playlist), ("playlists", Field::Playlist), ("song", Field::Song), ("track", Field::Song), ("title", Field::Song), ("artist", Field::Artist), ("album", Field::Album), ("genre", Field::Genre), ("year", Field::Year)];
 
 /// The keywords, for the line under the field and for Tab.
-pub const WORDS: [&str; 7] = ["song", "artist", "album", "genre", "year", "title", "track"];
+pub const WORDS: [&str; 8] = ["song", "artist", "album", "genre", "year", "title", "track", "playlist"];
 
 /// The field a word names; `sources` are the names (lower case) a source answers to.
 fn keyword(word: &str, sources: &[String]) -> Option<Field> {
@@ -149,7 +151,7 @@ impl Parsed {
 
     /// The words the order is made for: what is typed without genre and year, which no row says.
     pub fn ranked(&self) -> String {
-        let kept: Vec<&str> = self.parts.iter().filter(|(f, _)| matches!(f, Field::Song | Field::Artist | Field::Album)).map(|(_, v)| v.as_str()).chain(Some(self.free.as_str())).filter(|s| !s.is_empty()).collect();
+        let kept: Vec<&str> = self.parts.iter().filter(|(f, _)| matches!(f, Field::Song | Field::Artist | Field::Album | Field::Playlist)).map(|(_, v)| v.as_str()).chain(Some(self.free.as_str())).filter(|s| !s.is_empty()).collect();
         if kept.is_empty() { self.text() } else { kept.join(" ") }
     }
 
@@ -163,8 +165,17 @@ impl Parsed {
         guessed.max(self.narrowed(c))
     }
 
+    /// Whether playlists can be among the results: no keyword, or `playlist`, or only keywords that name no kind.
+    pub fn wants_playlists(&self) -> bool {
+        self.parts.is_empty() || self.has(&Field::Playlist) || parts_kind_free(self)
+    }
+
     fn narrowed(&self, c: &Candidate) -> i32 {
         let text = self.ranked();
+        if self.has(&Field::Playlist) {
+            // `playlist lo fi`: the playlists whose names hold the words, nothing else.
+            return if c.kind == Kind::Playlist { crate::name_worth(&text, &c.title) } else { 0 };
+        }
         if parts_kind_free(self) {
             return score(&text, c);
         }
@@ -345,5 +356,19 @@ mod tests {
         let known: Vec<String> = ["mississippi", "queen", "mountain"].iter().map(|s| s.to_string()).collect();
         assert_eq!(mend(&["missippi".into(), "queen".into()], &known), Some(vec!["mississippi".to_string(), "queen".to_string()]));
         assert_eq!(mend(&["queen".into()], &known), None);
+    }
+
+    #[test]
+    fn the_word_playlist_narrows_to_playlists_with_or_without_a_colon() {
+        let list = Candidate { kind: Kind::Playlist, title: "Lo-Fi Hip-Hop Beats".into(), by: String::new(), album: String::new(), top: false, library: false };
+        let song = Candidate { kind: Kind::Song, title: "Lo Fi".into(), by: "X".into(), album: String::new(), top: false, library: true };
+        for line in ["playlist lo fi", "playlist:lo fi", "Playlists : lo fi"] {
+            let parsed = p(line);
+            assert!(parsed.has(&Field::Playlist) && parsed.wants_playlists(), "{line}");
+            assert!(parsed.worth(&list) > 0 && parsed.worth(&song) == 0, "{line}");
+            assert_eq!(parsed.ranked(), "lo fi", "{line}");
+        }
+        assert!(!p("artist:foo").wants_playlists() && p("lo fi").wants_playlists());
+        assert!(p("playlist").parts.is_empty(), "a keyword alone is a word of the title");
     }
 }

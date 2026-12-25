@@ -37,7 +37,7 @@ pub enum Item {
     Found { album: Album, why: String },
     Artist(Artist),
     /// One of the listener's playlists, on the list of playlists.
-    Playlist { id: i64, name: String, detail: String },
+    Playlist { id: i64, name: String, detail: String, from: Option<(String, String)> },
     /// One of Chilpa's smart playlists, on the list of playlists: its rules are run when it is opened.
     Smart { id: i64, name: String, detail: String },
     /// One of the four lists of the week (Chilpa's own, below zero as its ids go), with the first of its covers.

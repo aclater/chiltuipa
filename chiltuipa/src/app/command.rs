@@ -165,7 +165,7 @@ impl App {
                 (":folders".to_string(), self.api.t("Open the folders of the library: look through them, add, read again, take out (T)")),
                 (":info".to_string(), self.api.t("Show everything about the track and its album; may ask MusicBrainz over the network")),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
-                (":playlists".to_string(), "Open the list of playlists".to_string()),
+                (":playlists [words]".to_string(), self.api.t("Open the list of playlists, or only those with these words in the name")),
                 (":playlist new name".to_string(), "Make an empty playlist (c on the list of playlists)".to_string()),
                 (":swarm [number|again|on|off|similar on|save]".to_string(), self.api.t("Song Swarm: songs that fit the one under the cursor or the one playing, 25 or the number you give, each with the reason (R); another list, infinite play on or off, or save it as a playlist (:mix is the same)")),
                 (":playlist add".to_string(), "Choose a playlist for the track or record under the cursor (P)".to_string()),

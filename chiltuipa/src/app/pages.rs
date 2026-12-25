@@ -190,6 +190,9 @@ impl App {
 
     pub(super) fn go(&mut self, to: Route) {
         self.leave_page();
+        // The words that narrow the list of playlists travel in the key of its route (`:playlists WORDS`).
+        self.playlist_find = if to.screen == Screen::PlaylistManager { to.key.clone() } else { String::new() };
+        self.finding = false;
         self.queue = None;
         self.tabs.go(to);
         self.load();

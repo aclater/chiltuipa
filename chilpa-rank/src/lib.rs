@@ -54,6 +54,65 @@ pub fn words(text: &str) -> Vec<String> {
     text.chars().take(LONGEST).collect::<String>().to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect()
 }
 
+/// Whether a typed word is at the start of a word of the name. A script written without spaces (Japanese, Chinese)
+/// has no word starts inside its run of letters, so there the word may be anywhere in it.
+fn word_in(typed: &str, name: &[String]) -> bool {
+    let unspaced = typed.chars().any(|c| matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}'));
+    name.iter().any(|n| if unspaced { n.contains(typed) } else { n.starts_with(typed) })
+}
+
+/// The words of a search, read once, to be held against many names (a thousand playlists on a key).
+pub struct NameQuery(Vec<String>);
+
+impl NameQuery {
+    pub fn new(query: &str) -> NameQuery {
+        NameQuery(words(query))
+    }
+
+    /// No word was typed (only spaces, hyphens or nothing).
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// What a name is worth for the words typed, for a playlist: 72 when the words are the whole name, 45 when
+    /// each begins the word of the name in its place, 30 when each begins some word of it, 0 when one does not.
+    /// Hyphens, spaces and case do not count; no letter is guessed (a playlist is looked for by what it is called).
+    pub fn worth(&self, name: &str) -> i32 {
+        let typed = &self.0;
+        // A word that is nowhere in the name settles it, before the name is cut into words (most names fail here).
+        let lower = name.chars().take(LONGEST).collect::<String>().to_lowercase();
+        if typed.iter().any(|t| !lower.contains(t.as_str())) {
+            return 0;
+        }
+        let title = words(name);
+        if typed.is_empty() || title.is_empty() || !typed.iter().all(|t| word_in(t, &title)) {
+            return 0;
+        }
+        if *typed == title {
+            72
+        } else if typed.len() <= title.len() && typed.iter().zip(&title).all(|(t, n)| n.starts_with(t.as_str())) {
+            45
+        } else {
+            30
+        }
+    }
+
+    /// Whether the words typed are in the name: all of them, each at the start of a word of it.
+    pub fn matches(&self, name: &str) -> bool {
+        self.worth(name) > 0
+    }
+}
+
+/// See [`NameQuery::worth`].
+pub fn name_worth(query: &str, name: &str) -> i32 {
+    NameQuery::new(query).worth(name)
+}
+
+/// See [`NameQuery::matches`].
+pub fn name_matches(query: &str, name: &str) -> bool {
+    NameQuery::new(query).matches(name)
+}
+
 /// The title without what is added to it: "(Live)", "[Remastered 2009]", " - Remastered".
 fn core(title: &str) -> &str {
     let end = [title.find('('), title.find('['), title.find(" - "), title.find(" – ")].into_iter().flatten().min().unwrap_or(title.len());
@@ -111,6 +170,9 @@ pub fn score(query: &str, c: &Candidate) -> i32 {
     let typed = words(query);
     if typed.is_empty() {
         return 0;
+    }
+    if c.kind == Kind::Playlist {
+        return name_worth(query, &c.title);
     }
     let (title, base, by, album) = (words(&c.title), words(core(&c.title)), words(&c.by), words(&c.album));
     let song = c.kind == Kind::Song;
@@ -309,6 +371,43 @@ mod tests {
         wrong.top = true;
         let found = [wrong, song("Mississippi Queen", "Mountain")];
         assert_eq!(arrange("mountain mississippi queen", &found).best, Some(1));
+    }
+
+    fn playlist(name: &str) -> Candidate { make(Kind::Playlist, name, "") }
+
+    #[test]
+    fn a_playlist_is_found_by_words_that_begin_the_words_of_its_name_whatever_the_hyphens_and_the_case() {
+        let found = [playlist("Lo-Fi Hip-Hop Beats to Study To"), playlist("Hip Hop Classics"), playlist("Loft Jazz")];
+        assert_eq!(found.iter().map(|c| score("lo fi hip hop", c) > 0).collect::<Vec<_>>(), [true, false, false], "all words, each at the start of a word of the name");
+        assert!(name_matches("LO-FI hi", "lo-fi hip-hop") && name_matches("hop hip", "Lo-Fi Hip-Hop"));
+        assert!(!name_matches("fi hips", "Lo-Fi Hip-Hop") && !name_matches("", "x") && !name_matches("ip", "Hip"));
+        assert_eq!(arrange("lo", &found).groups[3], vec![0, 2, 1], "a beginning of a word counts: the matches come first, in the order kept");
+    }
+
+    #[test]
+    fn the_exact_name_of_a_playlist_is_the_best_unless_a_song_or_an_album_has_the_same_name() {
+        let found = [song("Road Trip Mix", "A"), playlist("Road Trip"), playlist("Road Trip Mix"), playlist("Road Trip Mix 2")];
+        assert_eq!(arrange("road trip", &found).best, Some(1));
+        assert_eq!(arrange("road trip mix", &found).best, Some(0), "the song of the same name goes first");
+        let found = [make(Kind::Album, "Road Trip Mix", "B"), playlist("Road Trip Mix")];
+        assert_eq!(arrange("road trip mix", &found).best, Some(0), "so does an album, the playlists coming last");
+        let mut own = make(Kind::Album, "Road Trip Mix", "B");
+        own.library = true;
+        assert_eq!(arrange("road trip mix", &[playlist("Road Trip Mix"), own]).best, Some(1), "and one of the library even before it");
+        assert_eq!(arrange("road trip mix", &[playlist("Road Trip Mix (Live)")]).groups[3], vec![0], "a playlist is not held for \"live\"");
+    }
+
+    #[test]
+    fn names_in_japanese_are_found_by_a_part_and_a_thousand_names_are_fast() {
+        assert!(name_matches("ヒップホップ", "ローファイ ヒップホップ 作業用"));
+        assert!(name_matches("ファイヒップ", "ローファイヒップホップ"), "no spaces in the script: a part of the run counts");
+        assert!(!name_matches("ジャズ", "ローファイヒップホップ"));
+        let names: Vec<String> = (0..1000).map(|n| format!("Mix {n} - Lo-Fi Hip-Hop 日本語 {}", "x".repeat(n % 40))).collect();
+        let start = std::time::Instant::now();
+        let query = NameQuery::new("lo fi hip 99");
+        let n = names.iter().filter(|name| query.matches(name)).count();
+        assert!(start.elapsed() < std::time::Duration::from_millis(5), "{:?}", start.elapsed());
+        assert_eq!(n, 11, "Mix 99 and Mix 990 to 999");
     }
 
     #[test]
