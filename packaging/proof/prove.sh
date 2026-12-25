@@ -99,7 +99,7 @@ esac
 
 say "plugin sandbox (the program uses the system's /usr/bin/bwrap)"
 if [ ! -x /usr/bin/bwrap ]; then echo "NOT TRIED: no bubblewrap package here"
-elif /usr/bin/bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib64 /lib64 --symlink usr/lib /lib --proc /proc --dev /dev true 2>/tmp/bwrap.err; then ok "bwrap starts a sandbox (plugins can run)"
+elif /usr/bin/bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib64 /lib64 --symlink usr/lib /lib --proc /proc --dev /dev /usr/bin/bwrap --version 2>/tmp/bwrap.err >/dev/null; then ok "bwrap starts a sandbox (plugins can run)"
 else echo "NOT TRIED: this container does not let bwrap make a sandbox: $(head -c 200 /tmp/bwrap.err)"; fi
 
 say "version and probe"
