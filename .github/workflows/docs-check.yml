@@ -6,6 +6,7 @@
 #   - changelog fragments (changelog/, .github/scripts/changelog.sh): well formed, advisory rule for a PR
 #   - unused dependencies (cargo-shear, which reads the workspace and also finds unused
 #     [workspace.dependencies] entries)
+#   - TESTING.md and the workflow files name each other (.github/scripts/testing-md-check.sh, with its own test)
 name: docs-check
 
 on:
@@ -121,3 +122,18 @@ jobs:
           git diff --name-only "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/files.txt"
           jq -r '.pull_request.title, (.pull_request.body // "")' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/text.txt"
           .github/scripts/changelog.sh pr --files "$RUNNER_TEMP/files.txt" --text "$RUNNER_TEMP/text.txt" --advisory
+
+  # Not a required check yet. Fails when a workflow file is not named in TESTING.md, or TESTING.md
+  # names one that does not exist.
+  testing-md:
+    name: TESTING.md names the workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the check passes its own tests
+        run: .github/scripts/tests/testing-md-check-test.sh
+      - name: TESTING.md and .github/workflows agree
+        run: .github/scripts/testing-md-check.sh
