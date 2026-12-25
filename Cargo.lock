@@ -915,6 +915,7 @@ name = "chilpa-remote"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "libc",
  "proptest",
  "serde",
  "serde_json",
