@@ -61,8 +61,8 @@ impl fmt::Display for OpenError {
             OpenError::TooMany => "That is too many files to open at once",
             OpenError::BadPath => "That path has characters that cannot be opened",
             OpenError::Missing => "That file or folder is not there",
-            OpenError::Refused => "That folder is not a place for music",
-            OpenError::Busy => "Still reading the last one",
+            OpenError::Refused => "Not opened: that folder is not a place for music",
+            OpenError::Busy => "Not opened: still reading the last one",
         })
     }
 }

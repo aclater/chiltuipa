@@ -581,3 +581,21 @@ fn the_queue_page_is_not_built_again_for_a_pause_a_seek_or_a_volume() {
     });
     assert!(app.queue_rebuilds() > built);
 }
+
+#[test]
+fn infinite_play_in_a_window_says_it_cannot_yet_and_changes_nothing() {
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let _turn = common::turn();
+    let rig = Rig::start();
+    let mut app = window(rig.client());
+    assert!(!app.api.infinite());
+    for line in [":infinite on\n", ":infinite\n", ":swarm on\n"] {
+        app.notice.clear();
+        for c in line.chars() {
+            app.key(KeyEvent::new(if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) }, KeyModifiers::NONE));
+        }
+        assert_eq!(app.notice, "Not yet while the music plays in the background", "{line:?}");
+        assert!(!app.api.infinite(), "{line:?} changed the window's own facade");
+        assert!(!app.infinite_on());
+    }
+}

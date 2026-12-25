@@ -181,6 +181,10 @@ fn main() {
     if upgrading {
         upgrade_and_leave(api);
     }
+    // The library is opened here, on this thread, before any thread of Chilpa starts; a new profile has its library made now.
+    // Otherwise the plugin thread and this thread both open a library that does not exist yet; the one that looks between two
+    // steps of its creation is refused ("this library has to be updated first") and the notice stays on the bottom line.
+    let _ = api.stats();
     // Not start_services: it also starts Chilpa's own media controls, which call themselves Chilpa.
     // The library is current here (the gate above); each of these returns at once while the facade says the library is upgrading.
     api.start_plugins();
@@ -469,7 +473,9 @@ fn upgrade_and_leave(mut api: Chilpa) -> ! {
     loop {
         let view: serde_json::Value = serde_json::from_str(&api.library_upgrade_view()).unwrap_or_default();
         if view["failed"] == true {
-            println!("chiltuipa: the library upgrade failed: {}", view["message"].as_str().unwrap_or_default());
+            println!("chiltuipa: the library upgrade failed: {}", view["message"].as_str().unwrap_or_default().escape_debug());
+            let copy = chiltuipa::overlay::existing_library().map(|file| chiltuipa::overlay::before_upgrade(&file));
+            println!("Nothing was lost: the library is as it was, or stopped at a step that Chilpa carries on from. Free disk space (the upgrade needs room for a second copy of the library), then run `chiltuipa --upgrade-library` again.{}", copy.filter(|copy| copy.exists()).map(|copy| format!(" The copy from before the upgrade is at {}.", copy.display())).unwrap_or_default());
             std::process::exit(1);
         }
         if view["active"] != true {
@@ -572,3 +578,4 @@ fn stop_player() -> ! {
     println!("{text}");
     std::process::exit(code)
 }
+

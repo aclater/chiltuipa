@@ -10,7 +10,9 @@ Runs on its own; Chilpa doesn't have to be installed. If you have it, your setup
 
 Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open an issue here](https://github.com/chiltuipa/chiltuipa/issues).
 
-![An album page of chiltuipa in the kitty terminal: the track list on the left, the cover in full resolution on the right, and the playing track with its format at the bottom](docs/chiltuipa-kitty.png)
+![The home page of chiltuipa in the kitty terminal: recently played albums, recently added albums and most played tracks on the left, the cover of the selected album on the right, and the playing track with its format at the bottom](docs/chiltuipa-kitty-home.png)
+
+![An album page of chiltuipa in the kitty terminal: the track list with format and length on the left, the cover in full resolution on the right, and the playing track with its format and the sound path at the bottom](docs/chiltuipa-kitty.png)
 
 *An album page in kitty. Terminals without a picture protocol draw the cover with coloured characters.*
 
@@ -29,16 +31,16 @@ On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build o
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
 
-On other systems, download the file of your system from the [latest release](https://github.com/chiltuipa/chiltuipa/releases/latest), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The version is in the file name; the names below are for 0.2.0 (see [releasing](docs/releasing.md) for how versions are numbered).
+On other systems, download the file of your system from the [latest release](https://github.com/chiltuipa/chiltuipa/releases/latest), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The version is in the file name; the names below are for 0.3.0 (see [releasing](docs/releasing.md) for how versions are numbered).
 
 | System | Command |
 | --- | --- |
-| Fedora 45 only (without COPR; on Fedora 44 use the COPR line above) | `sudo dnf install ./chiltuipa-0.2.0-1.x86_64.rpm` |
-| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.2.0-1_amd64.deb` |
-| Flatpak (any distribution) | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.2.0.x86_64.flatpak` |
-| Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.2.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
+| Fedora 45 only (without COPR; on Fedora 44 use the COPR line above) | `sudo dnf install ./chiltuipa-0.3.0-1.x86_64.rpm` |
+| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.3.0-1_amd64.deb` |
+| Flatpak (any distribution) | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.3.0.x86_64.flatpak` |
+| Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.3.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
 
-If you have an earlier version (0.1.N), the update replaces it: `sudo dnf update` or the same `install` command.
+If you have an earlier version, the update replaces it: `sudo dnf update` or the same `install` command. **Read "[Update](docs/guide.md#update)" in the guide first if you also use the desktop Chilpa:** 0.3.0 works on Chilpa 0.1.6's library (version 72), which raises your library once, with a copy kept; update Chilpa and chiltuipa together.
 
 The package is called `chiltuipa` and the program `chiltuipa`. It owns no file of the Chilpa packages and does not conflict with them.
 
@@ -46,7 +48,7 @@ The Flatpak is started with `flatpak run io.github.chiltuipa.Chiltuipa`. It has 
 
 ### The plain archive
 
-`chiltuipa-0.2.0-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
+`chiltuipa-0.3.0-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
 
 Flatpak permissions, each with its reason:
 
@@ -93,6 +95,13 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `:tabclose` or `Ctrl+W` | close the tab |
 | `:add ~/Music` | add a folder of music and read it |
 | `:info` | page about the track and its album (may ask MusicBrainz over the network) |
+| `:folders` or `T` | the folders of the library: look through them, play from them, add, read again, take out |
+| `:servers` | add, sync, turn off and remove music servers |
+| `:open PATH` or `:open LINK` | play files, a folder or a music link without adding them to the library (also `chiltuipa PATH` on the command line) |
+| `:sleep 30`, `:sleep off` | stop playing after 30 minutes; take it back |
+| `:loop a`, `:loop b`, `:loop off` | repeat a part of the track |
+| `:infinite on`, `:infinite off`, `E` on the Song Swarm page | Chilpa's infinite play: it adds songs like the last one when the queue runs out |
+| `:skipsilent on` | leave runs of silent filler tracks out of playback |
 | `:keyline off` | hide the line with the keys at the bottom |
 | `:mouse off` | leave the mouse to the terminal (`:mouse on` reads it again) |
 | `:go settings`, `:outputs`, `:plugins`, `:lyrics` | the pages for the settings, the sound output, the plugins and the words of the song; `Esc` closes them |
@@ -113,13 +122,17 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 
 The rpm and deb version uses Chilpa's own data folder in place, so it shows the same music, queue and resume places as an installed desktop Chilpa, and both can run at the same time. Only the settings are its own copy (tabs, keys, scans, output, language, album order, last folder). Limits: the media keys and the media widget go to the program that started last; if both save the queue, the one that saves last wins; if both renew the same sign-in in the same second, a service may ask you to sign in again.
 
-## What is missing
+## What it does, and what is missing
 
-Folders, genres and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track. Playlists can be made, filled, played and deleted (`:playlists`), and those of your servers are listed and played beside them. The program opens on a home page and has pages for the settings (`:go settings`), the sound output (`:outputs`), the plugins (`:plugins`), the music servers (`:servers`), the lyrics (`:lyrics`) and everything about a track (`:info`). `:open` plays a file, a folder or a link without adding it.
+It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track. Playlists can be made, filled, played and deleted (`:playlists`), and those of your servers are listed and played beside them. The program opens on a home page and has pages for the settings (`:go settings`), the sound output (`:outputs`), the plugins (`:plugins`), the music servers (`:servers`), the folders (`:folders`), the lyrics (`:lyrics`) and everything about a track (`:info`). `R` makes a playlist of songs that fit one song, each with its reason (Song Swarm). `:open` plays a file, a folder or a link without adding it, there is a sleep timer and a loop for a part of a track, and `man chiltuipa` and Tab completion exist.
+
+**New in 0.3.0:** it works on Chilpa 0.1.6's library (version 72); Song Swarm; the servers, folders and track information pages; playlists of servers and plugins; `:open` and files given on the command line; the sleep timer and the loop; a manual page and completions; runs of silent filler tracks folded on a record's page; compilations of a music server found without a limit on the size of the library; Chilpa's own blacklist is respected everywhere music starts. The full list is in the [changelog](CHANGELOG.md).
+
+Genres and years as pages, translations, Ban Hammer, running in the background and the rest are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next.
 
 ## Made for everybody
 
-Chiltuipa is being built to meet WCAG 2.1 AA (which also covers Section 508) and to work with a screen reader, as part of every feature and not as an extra at the end.
+Chiltuipa is built to be usable without seeing colours, with the keyboard alone and with a screen reader, as part of every feature and not as an extra at the end. It is tested with Orca; WCAG 2.1 AA (which also covers Section 508) is the measure where it fits a terminal.
 
 - **Today:** everything works from the keyboard alone, in three sets of keys, and without any colour (`NO_COLOR`), which a test checks.
 - **With a screen reader:** when the desktop reports a running screen reader, chiltuipa turns on its screen reader mode by itself. Lines, bars and pictures are left out, and the row you are on, the end of a list, messages, errors, play, pause and the volume are said as whole sentences, with the arrow keys as well as with `j` and `k`. Over ssh or on a text console, start it with `chiltuipa --screen-reader on`. More in the [guide](docs/guide.md#with-a-screen-reader).
@@ -138,13 +151,11 @@ The rules are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). The places where th
 
 ## How it is tested
 
-- **Every package is installed and used before it is published:** on a fresh Fedora, Debian or Ubuntu system it starts, plays through Chilpa's engine, and is removed again without leaving anything behind.
-- **The sound is compared bit for bit** with the source file in each of those runs (the first two seconds of a track).
-- **Where something is calculated, the sound is measured, not compared:** where nothing may change, the sound is compared bit for bit; where the engine calculates (DSD to PCM, and the volume below 100 %), it is measured with [audioproof](https://github.com/dsd-toolbox/audioproof) through Chilpa's file output, against [stored limits](tools/sound/limits), and a worse figure stops the change (not a required check yet). The latest figures are on the [workflow's page](https://github.com/chiltuipa/chiltuipa/actions/workflows/audioproof.yml). DSD64 to PCM measured a dynamic range of 126 dB (A-weighted), THD+N of -128 dB (A-weighted) and noise of -147 dBFS (20 Hz to 20 kHz, A-weighted; `noise.a_weighted_dbfs` in the stored result); these are limited by the DSD64 test signal, and the measuring chain itself could show about 25 dB more. This measures the calculation, not a DAC or loudspeakers. The volume is measured at 50 % and 23 % on pull requests and also at 10 % in the full set; the gain follows the volume curve (percent cubed) to within a millionth of a dB ([#113](https://github.com/chiltuipa/chiltuipa/issues/113)).
-- **The interface is tested in a real pseudo-terminal:** keys in all three keymaps, album pages, search, queue, small windows, no colours.
-- **Everything we add is proved to drop into Chilpa:** on every change our crates are copied into a clean Chilpa checkout at the pinned commit, built and tested there with Chilpa's own lints and licence rules, and each crate again on its own.
-- **Every change goes through a pull request.** It merges only when clippy (warnings are errors), the tests on x86-64, the minimum Rust version (1.96), the dependency, licence and advisory check and the workflow linters are green, and two independent review agents, one for security and one for everything else, which see only the code and not the author's opinion, have approved that exact commit.
-- **Next, in progress ([#30](https://github.com/chiltuipa/chiltuipa/issues/30)):** fuzzing of everything that comes from outside, memory and leak checks, and libraries with 100,000 tracks.
+- **Sound:** compared bit for bit with the source file where nothing may change, and measured with [audioproof](https://github.com/dsd-toolbox/audioproof) where the engine calculates (DSD to PCM, the volume below 100 %). A worse figure fails the check (not a required check yet).
+- **Packages:** each is installed, used and removed on a fresh Fedora, Debian and Ubuntu before it is published.
+- **Interface:** tested in a real pseudo-terminal, with a real screen reader (Orca) in a container (run by hand so far), and every crate of ours is built and tested again inside Chilpa's own workspace.
+- **Every change** goes through a pull request and merges only when the required checks are green and two independent review agents have approved that exact commit.
+- What each check proves and what it does not is in [TESTING.md](TESTING.md); the full list per risk is in [docs/test-plan.md](docs/test-plan.md).
 
 Chiltuipa is built with AI agents; [MODELS.md](MODELS.md) lists which model did what.
 
@@ -170,7 +181,7 @@ Inside tmux, `ratatui-image` turns `allow-passthrough` on for the pane.
 
 ## Build
 
-Against Chilpa commit `13cd9b4b`, the one pinned in `setup.sh`:
+Against Chilpa commit `67dfb086`, the one pinned in `setup.sh`:
 
     ./setup.sh /path/to/a/chilpa/clone
     cd /path/to/a/chilpa/clone && cargo build --release -p chiltuipa

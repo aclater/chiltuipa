@@ -256,7 +256,7 @@ mod tests {
     }
 
     fn row(id: i64, number: u16, path: &str) -> TrackRow {
-        TrackRow { id, path: path.into(), title: format!("Song {number}"), artist: String::new(), album: String::new(), album_id: 0, disc: 1, number, duration_ms: 0, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(), available: true, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(), groups: None, explicit: None, ai_generated: None, credits: None }
+        TrackRow { id, path: path.into(), title: format!("Song {number}"), artist: String::new(), album: String::new(), album_id: 0, disc: 1, number, duration_ms: 0, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(), available: true, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(), groups: None, explicit: None, ai_generated: None, credits: None, position: String::new(), root_work_id: 0, section: String::new() }
     }
     #[test]
     fn a_torn_compilation_is_one_entry_named_various_artists_and_other_albums_keep_theirs() {

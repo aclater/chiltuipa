@@ -20,7 +20,6 @@ use chilpa_api::navigation::{Route, Screen};
 use chilpa_api::{Filter, TrackOrder};
 use chilpa_mix::{Context, Library, Options, Why};
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
 /// A song of the open list: its place on the page, its path and its id.
@@ -59,8 +58,7 @@ enum Phase {
     Rows { bulk: Box<Bulk>, tracks: Vec<chilpa_mix::Track>, at: usize },
     /// The index of the songs is built on a thread of its own.
     Building(Receiver<(Library, Pre)>),
-    Ready(Arc<Library>),
-    Failed(String),
+    Ready(Box<Library>),
 }
 
 /// What the mix keeps between pages.
@@ -98,8 +96,8 @@ impl App {
             "" => self.mix_from_song(DEFAULT_LEN),
             "again" => self.mix_again(),
             "save" => self.mix_save(),
-            "on" => self.mix_goes_on(),
-            "off" => self.mix_off(),
+            "on" => self.infinite_play(true),
+            "off" => self.infinite_play(false),
             number => match number.parse::<usize>() {
                 Ok(n) if (1..=MOST).contains(&n) => self.mix_from_song(n),
                 Ok(_) => Err(self.api.tf("A Song Swarm has 1 to {} songs", "A Song Swarm has 1 to {} songs", 1, &[&MOST.to_string()])),
@@ -121,6 +119,29 @@ impl App {
         }
     }
 
+    /// The key `E` on the page.
+    pub(super) fn infinite_key(&mut self) {
+        if let Err(why) = self.infinite_play(!self.infinite_on()) {
+            self.notice = why;
+        }
+    }
+
+    /// Switches Chilpa's infinite play. It is one switch for every queue and it is kept in this
+    /// program's settings, which start as those of desktop Chilpa; that file is never written.
+    pub(super) fn infinite_play(&mut self, on: bool) -> Result<(), String> {
+        if !self.set_infinite(on) {
+            return Ok(());
+        }
+        self.notice = if !on {
+            self.api.t("Infinite play is off")
+        } else if self.api.repeat() == chilpa_api::Repeat::Off {
+            self.api.t("Infinite play is on: Chilpa adds songs like the last one when the queue runs out")
+        } else {
+            self.api.t("Infinite play is on, but adds nothing while repeat is on")
+        };
+        Ok(())
+    }
+
     pub(super) fn mix_save_key(&mut self) {
         if let Err(why) = self.mix_save() {
             self.notice = why;
@@ -132,7 +153,7 @@ impl App {
         lines.push((String::new(), NAME.to_string()));
         lines.push(("R".into(), self.api.t("Songs that fit the one under the cursor, or the one that plays")));
         lines.push(("X".into(), self.api.t("On its page: another list from the same song")));
-        lines.push(("E".into(), self.api.t("On its page: go on without end, or no longer")));
+        lines.push(("E".into(), self.api.t("On its page: Infinite play on or off")));
         lines.push(("W".into(), self.api.t("On its page: save it as a playlist")));
     }
 
@@ -216,7 +237,7 @@ impl App {
     /// The library changed underneath: what was read is out of date.
     pub(super) fn mix_forget(&mut self) {
         // A scan says so again and again; what was read is good enough until it is through.
-        if !matches!(self.mix.phase, Phase::Idle | Phase::Failed(_)) && self.api.scan_status().running {
+        if !matches!(self.mix.phase, Phase::Idle) && self.api.scan_status().running {
             self.mix.stale = true;
             return;
         }
@@ -236,8 +257,7 @@ impl App {
                 let rows = self.mix_rows(seed, len, variation);
                 self.fill(visit, rows);
             }
-            // A reading that failed is tried again when the page is opened again.
-            Phase::Idle | Phase::Failed(_) => {
+            Phase::Idle => {
                 self.mix.waiting.push((visit, at));
                 if let Err(why) = self.mix_start() {
                     self.mix.waiting.clear();
@@ -275,16 +295,6 @@ impl App {
         }
         self.mix.phase = Phase::Reading(told);
         Ok(())
-    }
-
-    /// The library as the mix reads it, for a list that goes on: `None` while it is read.
-    pub(super) fn mix_library(&mut self) -> Result<Option<Arc<Library>>, String> {
-        match &self.mix.phase {
-            Phase::Ready(library) => Ok(Some(Arc::clone(library))),
-            Phase::Failed(why) => Err(why.clone()),
-            Phase::Idle => self.mix_start().map(|()| None),
-            Phase::Reading(_) | Phase::Rows { .. } | Phase::Building(_) => Ok(None),
-        }
     }
 
     /// The song the open list started from, and its songs.
@@ -361,7 +371,7 @@ impl App {
             Phase::Building(told) => match told.try_recv() {
                 Ok((library, pre)) => {
                     self.mix.pre = pre;
-                    self.mix.phase = Phase::Ready(Arc::new(library));
+                    self.mix.phase = Phase::Ready(Box::new(library));
                     for (visit, route) in std::mem::take(&mut self.mix.waiting) {
                         let Some((seed, len, variation)) = parse_key(&route.key) else { continue };
                         let rows = self.mix_rows(seed, len, variation);
@@ -389,8 +399,9 @@ impl App {
         for (visit, _) in std::mem::take(&mut self.mix.waiting) {
             self.fill(visit, Rows::Failed(why.clone()));
         }
-        self.notice.clone_from(&why);
-        self.mix.phase = Phase::Failed(why);
+        self.notice = why;
+        // Idle: it is tried again when the page is opened again.
+        self.mix.phase = Phase::Idle;
         true
     }
 
@@ -489,7 +500,6 @@ impl App {
             Why::ArtistYear(year) => self.api.tf("From around {}", "From around {}", 1, &[&year.to_string()]),
             Why::SameLabel(label) => self.api.tf("Same label ({})", "Same label ({})", 1, &[label]),
             Why::Liked => self.api.t("You liked it"),
-            Why::FurtherAway => self.api.t("Further away, nothing closer is left"),
             Why::Rated(stars) => self.api.tf("You rated it {} of 5", "You rated it {} of 5", 1, &[&stars.to_string()]),
         };
         why.iter().map(one).collect::<Vec<_>>().join(" · ")

@@ -266,3 +266,23 @@ fn altgr_characters_are_text_in_every_field_however_they_are_reported() {
         app.settings = None;
     }
 }
+
+/// The address was wrong, so the user is asked for anew: a Tab that came too early the first time counts no more.
+#[test]
+fn a_tab_typed_too_early_does_not_outlive_a_refused_address() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    open(&mut app);
+    type_in(&mut app, "a1");
+    app.servers_page.as_mut().unwrap().step.busy = true;
+    press(&mut app, KeyCode::Tab);
+    // The facade is at the address and waits for nothing: that is the refusal, as the next tick shows it.
+    app.servers_tick();
+    let page = app.servers_page.as_mut().unwrap();
+    assert!(!page.step.busy && page.step.name == "address", "{:?}", page.step);
+    page.step.name = "signin".into();
+    app.servers_rest = std::time::Duration::ZERO;
+    app.paste("bob");
+    let page = app.servers_page.as_ref().unwrap();
+    assert_eq!((page.user.as_str(), page.focus, page.secret_len()), ("bob", 0, 0));
+}

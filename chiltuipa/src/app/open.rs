@@ -39,6 +39,14 @@ impl Default for Opening {
     }
 }
 
+fn too_many() -> String {
+    chilpa_i18n::t_args("Not opened: that is more than {} tracks; open a smaller folder", &[&MAX_TRACKS.to_string()])
+}
+
+fn link_failed(why: &str) -> String {
+    chilpa_i18n::t_args("The link could not be opened: {}", &[why])
+}
+
 impl App {
     /// What was given on the command line. A sentence the start already said stays in front of the answer.
     pub fn open_given(&mut self, given: &Target) {
@@ -114,7 +122,7 @@ impl App {
             changed = true;
             match read {
                 Ok(media) if media.tracks.len() > MAX_TRACKS => {
-                    self.notice = format!("That is more than {MAX_TRACKS} tracks; open a smaller folder");
+                    self.notice = too_many();
                 }
                 Ok(media) => {
                     // One file is named by its track, not by the record its tags speak of.
@@ -171,7 +179,7 @@ impl App {
         self.opening.link = false;
         let words = |v: &Value| plain(v.as_str().unwrap_or_default(), MAX_NOTICE);
         if !words(&state["error"]).is_empty() {
-            self.notice = words(&state["error"]);
+            self.notice = link_failed(&words(&state["error"]));
             self.api.close_link();
             return true;
         }
@@ -197,5 +205,16 @@ impl App {
         }
         self.api.close_link();
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_was_not_opened_is_said_so() {
+        assert_eq!(too_many(), "Not opened: that is more than 20000 tracks; open a smaller folder");
+        assert_eq!(link_failed("Chilpa cannot read this link"), "The link could not be opened: Chilpa cannot read this link");
     }
 }

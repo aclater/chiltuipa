@@ -1,7 +1,7 @@
-//! The fold of silent filler tracks on a record's page (see `crate::silent`):
+//! The fold of silent filler tracks on a record's page (see `chilpa_silent`):
 //! built when the page is read, opened in place by Enter, and left out of
 //! playback only when the setting says so. One rule decides all of it:
-//! `crate::silent::runs`.
+//! `chilpa_silent::runs`.
 
 use super::{App, Item, Rows};
 use crate::config::Config;
@@ -20,7 +20,7 @@ fn songs(items: &[Item]) -> Vec<(&str, u64)> {
 
 /// The items with each run of filler tracks as one `Item::Silent`.
 pub(super) fn fold(items: Vec<Item>) -> Vec<Item> {
-    let runs = crate::silent::runs(&songs(&items));
+    let runs = chilpa_silent::runs(&songs(&items));
     if runs.is_empty() {
         return items;
     }
@@ -65,7 +65,7 @@ pub(super) fn queue(items: &[Item], cursor: usize, skip: bool) -> (Vec<TrackRow>
         }
     }
     let lengths: Vec<(&str, u64)> = flat.iter().map(|entry| entry.map_or(("", u64::MAX), |(_, row)| (row.title.as_str(), row.duration_ms))).collect();
-    let left_out: HashSet<usize> = if skip { crate::silent::runs(&lengths).into_iter().flatten().collect() } else { HashSet::new() };
+    let left_out: HashSet<usize> = if skip { chilpa_silent::runs(&lengths).into_iter().flatten().collect() } else { HashSet::new() };
     let mut songs: Vec<TrackRow> = Vec::new();
     let mut start = None;
     for (index, entry) in flat.iter().enumerate() {
@@ -138,7 +138,7 @@ mod tests {
     }
 
     fn song(title: &str, ms: u64) -> Item {
-        Item::Track { row: TrackRow { id: 0, path: format!("/{title}-{ms}"), title: title.into(), artist: String::new(), album: String::new(), album_id: 0, disc: 1, number: 1, duration_ms: ms, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(), available: true, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(), groups: None, explicit: None, ai_generated: None, credits: None }, key: String::new() }
+        Item::Track { row: TrackRow { id: 0, path: format!("/{title}-{ms}"), position: String::new(), root_work_id: 0, section: String::new(), title: title.into(), artist: String::new(), album: String::new(), album_id: 0, disc: 1, number: 1, duration_ms: ms, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(), available: true, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(), groups: None, explicit: None, ai_generated: None, credits: None }, key: String::new() }
     }
     fn quiet(n: usize) -> Vec<Item> {
         (0..n).map(|_| song("[silence]", 4_000)).collect()

@@ -261,8 +261,26 @@ impl App {
             let was = self.api.marks().is_some_and(|marks| marks.favorite("track", &id.to_string()));
             return (self.api.set_favorite("track", &id.to_string(), !was), was);
         }
-        let (_, was) = self.api.playing_favorite();
+        let id = self.api.playing_track_id();
+        let was = id != 0 && self.api.marks().is_some_and(|marks| marks.favorite("track", &id.to_string()));
         (self.api.like_playing(), was)
+    }
+
+    /// Chilpa's infinite play: more songs like the last one come in when the queue runs out. Chilpa chooses
+    /// them, keeps the switch in its settings and leaves out what its blacklist hides. The player has no command for
+    /// it yet: a window says so and changes nothing, not even its own facade's setting.
+    pub fn set_infinite(&mut self, on: bool) -> bool {
+        if self.is_remote() {
+            self.not_yet();
+            return false;
+        }
+        self.api.set_infinite(on);
+        true
+    }
+
+    /// Whether infinite play is on here (never in a window of a player: that switch is not its own).
+    pub fn infinite_on(&self) -> bool {
+        !self.is_remote() && self.api.infinite()
     }
 
     /// The library id of the track that plays, when the library has it.

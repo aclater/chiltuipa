@@ -86,6 +86,11 @@ impl Folders {
     }
 }
 
+/// The words for a reading of the library that came to no good end.
+pub(super) fn reading_stopped(error: &str) -> String {
+    chilpa_i18n::t_args("Reading the library stopped: {}", &[error])
+}
+
 impl App {
     /// Reads the folders of the library and opens the page.
     pub fn open_folders(&mut self) {
@@ -273,7 +278,7 @@ impl App {
             self.rescanning = false;
             let status = self.api.scan_status();
             let (error, read, same) = (status.error.clone(), status.summary.read, status.summary.unchanged.to_string());
-            self.notice = if error.is_empty() { self.api.tf("The library was read again: {} file read, {} unchanged", "The library was read again: {} files read, {} unchanged", read as i64, &[&read.to_string(), &same]) } else { error };
+            self.notice = if error.is_empty() { self.api.tf("The library was read again: {} file read, {} unchanged", "The library was read again: {} files read, {} unchanged", read as i64, &[&read.to_string(), &same]) } else { reading_stopped(&error) };
             if let Some(page) = &mut self.folders {
                 page.notice.clear();
             }
@@ -296,5 +301,13 @@ impl App {
     pub(super) fn opens_folders(&self, event: &KeyEvent) -> bool {
         let letter = matches!(event.code, KeyCode::Char('T')) && (event.modifiers - KeyModifiers::SHIFT).is_empty() || event.code == KeyCode::Char('t') && event.modifiers == KeyModifiers::SHIFT;
         letter && event.kind == KeyEventKind::Press && self.menu.is_none() && self.sheet.is_none() && !self.pending_z && !self.rating_waits()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_reading_that_stopped_is_said_so() {
+        assert_eq!(super::reading_stopped("the disk is full"), "Reading the library stopped: the disk is full");
     }
 }

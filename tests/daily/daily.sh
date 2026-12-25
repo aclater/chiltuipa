@@ -358,21 +358,20 @@ part_d() {
     key X; seen "D3 X makes another one" "Another list from the same song" 10
     key W; seen "D4 W proposes a name" "Like Harbor" 10
     key Enter; seen "D4 and saves the list" "tracks to Like Harbor" 10
-    key Home j Enter; sleep 1; typeline ":swarm on"; seen "D5 without end, said in a line" "goes on without end" 10
-    # More are on the queue page than the list has.
-    key q; sleep 1; i=$(screen | grep -cE "Harbor [1-8]|Anvil [1-8]")
-    [ "$i" -gt 4 ]; check "D5 more songs wait than the list has" $? "$(screen | head -20)"
-    key q; typeline ":swarm off"; seen "D5 and off again" "no more songs are added" 10
+    typeline ":swarm on"; seen "D5 infinite play is switched on" "Infinite play is on: Chilpa adds songs" 10
     key C-q; seen "D5 quit leaves with exit code 0" "left with 0" 10
     COLS=110 start_app "$D"; seen "D5 started again" "Blue 1" 20
     typeline ":playlists"; seen "D5 the playlist is still there" "Like Harbor" 10
+    # The switch is kept: the key turns it off now, and not on.
+    key Escape; key "/"; typeline "Harbor 3"; sleep 1; key R; seen "D5 the page again" "Songs that fit Harbor 3" 20
+    key E; seen "D5 infinite play was still on, E switches it off" "Infinite play is off" 10
     key C-q; seen "D5 quit leaves with exit code 0 again" "left with 0" 10
     terminal_clean "D5 the terminal is clean after quitting"
 }
 
 # The sleep timer: it stops what plays at its time, also what was started after the queue was emptied. One minute is the shortest.
 part_e() {
-    local D=$OUT/d
+    local D=$OUT/e
     note "== E: sleep timer, folders of the library"
     COLS=110 start_app "$D"
     typeline ":add $MUSIC"; seen "E1 the folder is read" "Finished reading" 30
@@ -390,7 +389,7 @@ part_e() {
     key T; seen "E4 the folders page opens" "Library folders" 5
     key a; T send-keys -t chilpa -l "$OUT/music-e"; key Enter; seen "E4 a folder is added from inside the program" "Finished reading" 30
     seen "E4 and is on the list" "music-e · 1 track" 5
-    key Home; screen | grep -q '^> music-e' || key j
+    key Home; for _ in 1 2 3 4; do screen | grep -q '^ *> music-e' && break; key j; done
     key Enter Enter Enter; seen "E5 its song is found by looking through it" "> Fern" 5
     key Enter; seen "E5 and plays" "▶ Fern" 15; key Space
     key Left Left Left; key d; seen "E6 taking it out asks" "Take this folder out of the library?" 5

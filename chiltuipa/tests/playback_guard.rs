@@ -10,7 +10,7 @@ const GUARDED: &[&str] = &[
     "set_paused", "seek", "next_track", "back_pressed", "set_shuffle", "set_repeat", "set_player_volume",
     "set_player_muted", "sleep_in_minutes", "act_on_found", "queue_rows", "clear_queue", "set_keep_queue",
     "use_output_as_chosen", "use_output", "set_alsa_plugin", "set_dsd_mode", "set_exclusive", "set_reserving",
-    "set_forcing_rate", "set_gapless", "set_normalize", "like_playing_and_play", "like_playing", "playing_favorite", "stop", "set_sleep_timer", "ab_mark", "ab_clear",
+    "set_forcing_rate", "set_gapless", "set_normalize", "like_playing_and_play", "like_playing", "set_infinite", "infinite", "stop", "set_sleep_timer", "ab_mark", "ab_clear",
 ];
 
 fn sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) {

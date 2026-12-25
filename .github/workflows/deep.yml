@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ !contains(fromJSON('["refs/heads/main","refs/heads/pre-launch"]'), github.ref) }}
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
         with:
           shared-key: test-x86-64
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ contains(fromJSON('["refs/heads/main","refs/heads/pre-launch"]'), github.ref) }}
       # deep_pure: the pure modules; deep_app: hostile tags, random keys and command
       # lines on a real facade, random covers; deep_cli: the program's arguments.
       # A failing case is written next to the test file (chiltuipa/tests/*.proptest-regressions) and uploaded below; commit that

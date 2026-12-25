@@ -20,7 +20,6 @@ mod input;
 mod lists;
 mod lyricpage;
 mod mix;
-mod mix_on;
 mod mouse;
 mod outputs;
 mod pagemouse;
@@ -181,10 +180,6 @@ pub struct App {
     rating: rating::RatingState,
     /// What `mix.rs` keeps: the library as the mix reads it, and the lists seen.
     mix: mix::MixState,
-    /// The Song Swarm that goes on, when one does.
-    mix_on: Option<mix_on::On>,
-    /// One that was ended by its key, to go on where it was.
-    mix_rests: Option<mix_on::On>,
     /// What `timers.rs` last put into words.
     timers: timers::Timers,
     art_revision: i32,
@@ -307,8 +302,6 @@ impl App {
             marks: None,
             rating: Default::default(),
             mix: Default::default(),
-            mix_on: None,
-            mix_rests: None,
             timers: Default::default(),
             lyrics_seen: 0,
             volume_seen: u64::MAX,

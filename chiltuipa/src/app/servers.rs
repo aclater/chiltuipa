@@ -38,6 +38,7 @@ impl App {
         self.close_pages();
         let servers = self.api.servers();
         self.servers_page = Some(Model::new(&servers));
+        self.servers_ahead = None;
     }
 
     /// Closes the page and ends a setup that is under way; what was typed goes with it.
@@ -138,6 +139,10 @@ impl App {
     /// waits in the field that shows dots, not in the one that can be read.
     fn past_the_user(&mut self) {
         let (Some(page), Some(ahead)) = (&mut self.servers_page, &mut self.servers_ahead) else { return };
+        // Only for the sign-in it was typed for: not after the setup was left, and not for another address.
+        if *page.mode() != Mode::Setup || page.step.name == "address" && !page.step.busy {
+            ahead.past_user = false;
+        }
         if ahead.past_user && page.step.name == "signin" && !page.step.busy {
             ahead.past_user = false;
             page.focus = 1;

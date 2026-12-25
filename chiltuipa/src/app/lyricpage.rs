@@ -41,15 +41,39 @@ impl App {
         let page = parse(&self.api.lyrics_json()).map_err(|e| e.to_string())?;
         let done = match (page.status, reject, page.can_change_source) {
             (Status::Found, true, _) => self.api.reject_lyrics(&page.revision),
-            (Status::Found, false, true) => self.api.change_lyrics_source(&page.revision),
+            (Status::Found, false, true) => self.lyrics_next_source(&page.revision),
             _ => false,
         };
         if done {
-            self.notice = self.api.t("Looking for other lyrics");
+            if reject {
+                self.notice = self.api.t("Looking for other lyrics");
+            }
             Ok(())
         } else {
             Err(self.api.t("There are no other lyrics to look for"))
         }
+    }
+
+    /// `:lyrics source`: the first time it asks every source; each time after, the next source found
+    /// shows its lyrics (Chilpa 0.1.6 keeps what each gave, so nothing is rejected or reported).
+    fn lyrics_next_source(&mut self, revision: &str) -> bool {
+        let found: serde_json::Value = serde_json::from_str(&self.api.lyrics_sources_json()).unwrap_or_default();
+        let sources = found["sources"].as_array().cloned().unwrap_or_default();
+        let at = sources.iter().position(|one| one["current"].as_bool() == Some(true));
+        let next = sources.get(at.map_or(0, |at| (at + 1) % sources.len())).filter(|_| sources.len() > 1);
+        let Some(next) = next else {
+            let asked = self.api.look_for_lyrics_sources(revision);
+            if asked {
+                self.notice = self.api.t("Looking for other lyrics");
+            }
+            return asked;
+        };
+        let (id, name) = (next["id"].as_str().unwrap_or_default().to_string(), next["name"].as_str().unwrap_or_default().to_string());
+        let chosen = self.api.choose_lyrics_source(revision, &id);
+        if chosen {
+            self.notice = format!("{}: {name}", self.api.t("Lyrics"));
+        }
+        chosen
     }
 
     /// Follows the song while the page is open; true when the page changed.

@@ -12,7 +12,9 @@ facade that decides what plays and what each key means. It is not published on c
 is a git dependency in the root `Cargo.toml`, at one commit (`rev`), with its version named as a
 check:
 
-    chilpa-api = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b", version = "0.1.5" }
+    chilpa-api = { git = "https://github.com/vicrodh/chilpa", rev = "67dfb086", version = "0.1.6" }
+
+Chiltuipa's default feature `bundled-opus` builds Chilpa's Opus decoder from source, as Chilpa's own crates do, so no system libopus is needed; a packager who wants the system's builds with `--no-default-features`.
 
 A commit, not a branch, so that a build is the same tomorrow and a change in Chilpa does not
 reach this project unseen. The commit is the one the packages are built against.
@@ -52,6 +54,7 @@ still applies, so all of these move together:
    (`git apply --check` in a Chilpa clone at that commit); refresh it if not.
 6. Remove from `deny.toml` every advisory the new lock no longer has.
 7. Update the commit named in the README's Build section (the line ``Chilpa commit `<rev>` ``).
+7a. The number of the library version in `chiltuipa/src/overlay.rs` (`SCHEMA_WE_NEED`) is Chilpa's `chilpa_library::schema::VERSION` at the new commit (`crates/chilpa-library/src/schema.rs`); the job `pin agrees` fails when they differ. chiltuipa does not depend on `chilpa-library` directly (the drop-in rule), so the number is kept here and checked there.
 8. Build, run `cargo test --locked` and `cargo deny check`, and run the packaging proof.
 9. One pull request, with the old and new commit in the description.
 

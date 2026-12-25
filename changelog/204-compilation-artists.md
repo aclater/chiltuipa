@@ -1,2 +1,0 @@
-type: Fixed
-The page of an album whose songs have several artists, such as a compilation, shows the artist of each song in its row, in the same place and look as in the other lists (#204). An album by one artist looks as before. In a narrow window the artist keeps a third of the row and the title is cut to make room; under 24 columns only the title and length stay. The cursor row, which a screen reader reads, holds the artist too.

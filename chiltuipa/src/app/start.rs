@@ -142,11 +142,6 @@ impl App {
         self.queue_order("play", "", "");
     }
 
-    /// Chilpa adds no songs of its own choice to the queue any more. There is no way here to turn that on.
-    pub(super) fn automix_off(&mut self) {
-        self.api.set_automix(false);
-    }
-
     /// Pauses, or goes on with what was paused or left at the last end of the program.
     pub(super) fn hold_still(&mut self, paused: bool) {
         self.set_paused(paused);

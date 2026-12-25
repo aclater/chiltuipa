@@ -4,7 +4,7 @@
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 cd "${1:?a clone of Chilpa}"
-git checkout --quiet 13cd9b4b
+git checkout --quiet 67dfb086
 for p in "$here"/patches/*.patch; do
     [ "${SETUP_SKIP_LOCK:-0}" = 1 ] && [ "${p##*/}" = 0002-lock.patch ] && continue
     git apply "$p"
@@ -12,12 +12,12 @@ done
 cp -r "$here/chiltuipa" crates/chiltuipa
 cp -r "$here/chilpa-copies" crates/chilpa-copies
 cp -r "$here/chilpa-open" crates/chilpa-open
-cp -r "$here/chilpa-resume" crates/chilpa-resume
 cp -r "$here/chilpa-media" crates/chilpa-media
 cp -r "$here/chilpa-playlists" crates/chilpa-playlists
 cp -r "$here/chilpa-mouse" crates/chilpa-mouse
 cp -r "$here/chilpa-ratings" crates/chilpa-ratings
 cp -r "$here/chilpa-timers" crates/chilpa-timers
+cp -r "$here/chilpa-silent" crates/chilpa-silent
 cp -r "$here/chilpa-remote" crates/chilpa-remote
 cp -r "$here/chilpa-outputs" crates/chilpa-outputs
 cp -r "$here/chilpa-tui-outputs" crates/chilpa-tui-outputs

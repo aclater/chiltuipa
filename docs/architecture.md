@@ -8,8 +8,8 @@ terminal's keys into the ones the facade reads.
 ## Crates
 
 - `chiltuipa`: the program and its library, described below.
-- `chilpa-resume` (core crate, no terminal code, no dependency): the rules for who paused or ended
-  playback and when to start it again after a broken output ([README](../chilpa-resume/README.md)).
+- `chilpa-silent` (core crate, no terminal code, no dependency): the one rule for silent filler tracks before a hidden
+  song: title `[silence]`, under ten seconds, at least three in a row. Page, queue and skip all use it.
 - `chilpa-ratings` (core crate, no terminal code, no dependency): the scale of a rating (whole stars,
   0 is unrated) and what a number key does to it ([README](../chilpa-ratings/README.md)). The terminal
   part is `chiltuipa/src/app/rating.rs`; the rating is read and written through `chilpa-api` only.
@@ -67,10 +67,11 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | `art.rs` | Covers: read, resized and encoded on a thread of its own at a lower priority than the player, kept in memory (32 at most). The window draws only what is ready. |
 | `cells.rs` | A cover as coloured characters (octants, quadrants, half blocks) for terminals with no picture protocol. |
 | `scale.rs` | Resizing in linear light with Lanczos. |
-| `silent.rs` | The one rule for silent filler tracks before a hidden song: title `[silence]`, under ten seconds, at least three in a row. Page, queue and skip all use it. |
 | `copies.rs` | Joins the rows a library keeps for one record in several folders (same artist and title) into one list entry, and finds the file that holds a whole disc. |
 | `editions.rs` | Tells apart editions of one record that sit in the same folder (by folder, format and a track that comes again with another length), so a list does not play songs twice. |
+| `torn.rs` | Finds the compilations a music server tore into one album for each artist (the rule is in `chilpa-copies`), reading the library in small slices, and joins lists and search results by it. |
 | `config.rs` | The program's own settings, `key = value` a line, in its own folder. |
+| `cli.rs` | The options as one table: `--help`, the manual page (`--man`) and the completion for bash, zsh and fish are made from it. |
 | `media.rs` | The desktop's media controls (the lock screen, the media widget, the media keys) under the name `chiltuipa`, through `chilpa-media`: the desktop's commands run the actions of the keys, and what plays, its status, its position and the volume are told back on each tick. `main` starts it; Chilpa's own media controls are not started (see Media controls below). |
 | `player/` | The engine of the player process (`player/engine.rs`, `FacadeEngine`): Chilpa's facade behind the `Engine` trait of `chilpa-tui-player`. It reads the active queue buffer as rows with keys that stay with their entries, reads them again only when the facade's revision or the library changed, gives a number to every entry that is not a library track and keeps its text, and does what the host asks through the facade's own calls. `player/process.rs` and `player/front.rs` make it the player process (`chiltuipa player`, `:detach`), and `app/remote.rs` with `player/client.rs` are the window of it. |
 

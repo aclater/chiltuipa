@@ -255,120 +255,6 @@ fn the_screen_reader_mode_says_the_row_with_its_reason_and_the_name_of_the_page(
     shows(&said(&mut app), &["Another list from the same song"]);
 }
 
-fn queue(app: &App) -> usize {
-    app.api.queue_paths().len()
-}
-
-/// Ticks until `done`, for at most ten seconds; says what it waited for.
-fn until(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while !done(app) {
-        assert!(std::time::Instant::now() < end, "not within 10 s: {what}; the line says {:?}", app.notice);
-        app.tick();
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-}
-
-#[test]
-fn without_end_it_adds_songs_while_few_are_left_and_stops_with_the_same_key() {
-    let _turn = turn_with(common::styles);
-    let mut app = app(true, false);
-    start(&mut app, 3);
-    let first = titles(&mut app);
-    press(&mut app, "E");
-    shows(&settle(&mut app, 100, 24), &["goes on without end"]);
-    assert!(app.mix_is_on());
-    until(&mut app, "more songs than the list has", |app| queue(app) > first.len());
-    assert!(app.now.playing && app.now.title == first[0], "it plays from the start of the list: {}", app.now.title);
-    // 40 songs on, more than the library has: it never runs out, and the queue stays short.
-    for n in 0..40 {
-        let index = app.now.index;
-        app.api.next_track();
-        until(&mut app, &format!("song {n} after the first"), |app| app.now.index != index && app.now.playing);
-        until(&mut app, &format!("songs after song {n}"), |app| app.api.queue_order().len() > 5);
-        assert!(app.api.queue_order().len() < 40, "{} songs wait", app.api.queue_order().len());
-    }
-    assert!(!app.notice.contains("Added"), "songs come quietly: {:?}", app.notice);
-    // Off: nothing more is added, and what plays goes on.
-    press(&mut app, "E");
-    shows(&settle(&mut app, 100, 24), &["no more songs are added"]);
-    let long = queue(&app);
-    for _ in 0..3 {
-        let index = app.now.index;
-        app.api.next_track();
-        until(&mut app, "the next song", |app| app.now.index != index);
-    }
-    assert_eq!((queue(&app), app.now.playing), (long, true));
-    // Off once more is refused, and forgets nothing.
-    press(&mut app, ":swarm off\n");
-    shows(&settle(&mut app, 100, 24), &["No Song Swarm goes on"]);
-    press(&mut app, "\u{1b}");
-    // And on again, in the same queue, which holds more than the list by now.
-    let title = app.now.title.clone();
-    press(&mut app, "E");
-    shows(&settle(&mut app, 100, 24), &["goes on without end"]);
-    assert_eq!(app.now.title, title, "what plays was left alone");
-    for _ in 0..30 {
-        if queue(&app) > long { break }
-        let index = app.now.index;
-        app.api.next_track();
-        until(&mut app, "the next song", |app| app.now.index != index && app.now.playing);
-        until(&mut app, "ten songs left, or more", |app| app.api.queue_order().len() > 10);
-    }
-    assert!(queue(&app) > long, "nothing came after it was switched on again");
-    press(&mut app, ":swarm on\n");
-    shows(&settle(&mut app, 100, 24), &["goes on without end already"]);
-    press(&mut app, "\u{1b}");
-}
-
-#[test]
-fn without_end_it_ends_by_itself_when_something_else_is_played() {
-    let _turn = turn_with(common::styles);
-    let mut app = app(true, false);
-    press(&mut app, ":swarm off\n");
-    shows(&settle(&mut app, 100, 24), &["No Song Swarm goes on"]);
-    press(&mut app, "\u{1b}");
-    start(&mut app, 3);
-    press(&mut app, ":swarm on\n");
-    until(&mut app, "more songs", |app| queue(app) > 3);
-    // E on another list leaves the queue alone, and says what to do.
-    press(&mut app, ":swarm off\n");
-    press(&mut app, "X");
-    settle(&mut app, 100, 24);
-    let before = queue(&app);
-    press(&mut app, "E");
-    shows(&settle(&mut app, 100, 24), &["Something else plays"]);
-    assert_eq!((queue(&app), app.mix_is_on()), (before, false));
-    press(&mut app, "\n");
-    settle(&mut app, 100, 24);
-    press(&mut app, "E");
-    until(&mut app, "more songs", |app| app.mix_is_on() && queue(app) > 3);
-    // A record takes the place of the queue.
-    go(&mut app, "albums");
-    press(&mut app, "g");
-    let paths = app.api.queue_paths().to_vec();
-    app.api.play_from(&paths[..1], 0);
-    until(&mut app, "its end", |app| !app.mix_is_on());
-    assert!(app.notice.contains("another queue plays now"), "{:?}", app.notice);
-    settle(&mut app, 100, 24);
-    assert_eq!(queue(&app), 1, "nothing was added to the other queue");
-}
-
-#[test]
-fn without_end_it_never_starts_the_music_by_itself() {
-    let _turn = turn_with(common::styles);
-    let mut app = app(true, false);
-    start(&mut app, 3);
-    press(&mut app, "E");
-    until(&mut app, "more songs", |app| queue(app) > 3);
-    app.api.clear_queue();
-    for _ in 0..100 {
-        app.tick();
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
-    assert!(!app.now.playing && queue(&app) == 0 && !app.mix_is_on());
-}
-
 #[test]
 fn on_the_queue_page_it_starts_from_the_song_under_the_cursor() {
     let _turn = turn_with(common::styles);
@@ -388,4 +274,57 @@ fn on_the_queue_page_it_starts_from_the_song_under_the_cursor() {
     }
     press(&mut app, "R");
     shows(&settle(&mut app, 100, 24), &[&format!("Songs that fit {}", list[2])]);
+}
+
+#[test]
+fn e_switches_the_infinite_play_of_chilpa() {
+    let _turn = turn_with(common::styles);
+    let mut app = app(true, false);
+    start(&mut app, 3);
+    press(&mut app, "E");
+    shows(&settle(&mut app, 100, 24), &["Infinite play is on: Chilpa adds songs like the last one"]);
+    assert!(app.api.infinite() && !app.now.playing, "the switch alone starts no music");
+    press(&mut app, "E");
+    shows(&settle(&mut app, 100, 24), &["Infinite play is off"]);
+    assert!(!app.api.infinite());
+    press(&mut app, ":swarm on\n");
+    settle(&mut app, 100, 24);
+    assert!(app.api.infinite());
+    app.api.set_repeat(chilpa_api::Repeat::All);
+    press(&mut app, ":swarm on\n");
+    shows(&settle(&mut app, 140, 24), &["adds nothing while repeat is on"]);
+    app.api.set_repeat(chilpa_api::Repeat::Off);
+    press(&mut app, ":swarm off\n");
+    settle(&mut app, 100, 24);
+    assert!(!app.api.infinite());
+}
+
+/// The artists of the songs of the open list.
+fn artists(app: &mut App) -> Vec<String> {
+    match &app.page().rows {
+        Rows::Mixed(items) => items.iter().filter_map(|i| if let Item::Pick { row, .. } = i { Some(row.artist.clone()) } else { None }).collect(),
+        _ => Vec::new(),
+    }
+}
+
+#[test]
+fn what_the_blacklist_of_chilpa_hides_is_in_no_list_also_when_it_changes_later() {
+    let _turn = turn_with(common::styles);
+    let mut app = app(true, false);
+    start(&mut app, 25);
+    let blocked = "Velvet Moth";
+    assert!(artists(&mut app).iter().any(|a| a == blocked));
+    assert_eq!(app.api.blacklist_toggle_artist(blocked, ""), Some(true));
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        settle(&mut app, 100, 24);
+        let now = artists(&mut app);
+        if !now.is_empty() && !now.iter().any(|a| a == blocked) { break }
+        assert!(std::time::Instant::now() < end, "still in the open list: {now:?}");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    start(&mut app, 25);
+    let list = artists(&mut app);
+    assert!(list.len() > 3 && !list.iter().any(|a| a == blocked), "{list:?}");
+    app.api.blacklist_toggle_artist(blocked, "");
 }

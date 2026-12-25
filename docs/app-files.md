@@ -19,6 +19,8 @@
 | `mouse.rs` | mouse reporting on and off, what a click and the wheel do to the window (the meaning is in `chilpa-mouse`) | lane 2 |
 | `pagemouse.rs` | the settings, outputs, plugins and music servers pages as one kind of thing: never two open, which keys pass an open page (every other key is the page's), when a page is closed because what lies under it changes, and what a click and the wheel do to them | lane 2 |
 | `outputs.rs` | opens the outputs page, hands it the keys, carries out its choice through the facade, and watches the devices only while it is open | lane D |
+| `folders.rs` | the folders page: looks through the folders of the library, adds one, reads again, takes one out after a question; the words when a reading stops | lane D |
+| `timers.rs` | the sleep timer and the A-B loop in words, and the listener's own timer kept while queues change (`chilpa-timers`) | lane D |
 | `plugins.rs` | opens the plugins page, hands it the keys, carries out its steps through the facade's plugin centre | lane D |
 | `lyricpage.rs` | the lyrics page as a sheet that follows the music, `:lyrics reject` and `:lyrics source` | lane D |
 | `queue_edit.rs` | the edits of the queue page (move, remove, play next, undo) and their keys | lane 2 |
@@ -28,10 +30,10 @@
 | `actions.rs` | what each action does, the calls into `chilpa-api` | lane 3 (outputs) for audio and output actions; lane 1 for playback |
 | `playlists.rs` | playlists: the list, one open, play, add to, make, delete (reads and writes through `chilpa-api`; the decisions are in `chilpa-playlists`) | lane 2 (interface), calls into the facade by lane 3 |
 | `volume_start.rs` | looks at the stored volume once at the start: a value that is no number from 0 to 100 becomes 30 % and is said (#208) | lane 3 (outputs) |
+| `start.rs` | the one place that starts a song or puts one into the queue (Enter, the menu, playlists, results of sources, opened files, the queue page, the media keys, Infinite play on or off); `tests/one_way_in.rs` fails when another file calls a play or queue function of the facade | lane 3 |
 | `mix.rs` | Song Swarm: reads the library into `chilpa-mix` on ticks (a time budget each), keeps what was seen for "another list", turns the answer into a page and a playlist (`chilpa-mix` decides) | lane 2 |
-| `mix_on.rs` | Song Swarm without end: watches what is heard and skipped, asks `chilpa-mix` (`Endless`) on a thread when few songs are left, adds them to the queue; when it ends by itself | lane 2 |
 | `server_playlists.rs` | playlists of servers and plugins next to the library's own: their owner by the listener's own name, read only in words, playing them with the server gate, the picker's reasons | lane 2 (interface), calls into the facade by lane 3 |
 | `tick.rs` | what is collected from the facade on each tick | lane 3 (outputs, devices), lane 1 |
 | `servers.rs` | the music servers page (`:servers`): opens it, hands it the keys, carries out its requests through the facade | lane 2 (pages) |
 
-Outside `app/`: `reader.rs` (the screen reader mode: what is said after a key, for every page; a page only puts the cursor on its row) lane 2; `whole.rs` (one write for one frame) lane 2; `ui.rs` (drawing, and the one place that keeps control characters off the screen) lane 2; `ui/playlists.rs` (the choice of a playlist and the question before a delete) lane 2; `main.rs` lane 1.
+Outside `app/`: `reader.rs` (the screen reader mode: what is said after a key, for every page; a page only puts the cursor on its row) lane 2; `whole.rs` (one write for one frame) lane 2; `ui.rs` (drawing, and the one place that keeps control characters off the screen) lane 2; `ui/folders.rs` (the folders page, drawn) lane D; `ui/playlists.rs` (the choice of a playlist and the question before a delete) lane 2; `main.rs` lane 1.

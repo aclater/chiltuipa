@@ -89,7 +89,7 @@ impl Drop for Session {
 fn a_wrong_word_is_refused_before_the_terminal_changes() {
     for (words, said) in [
         (vec!["/nowhere/at/all"], "That file or folder is not there: /nowhere/at/all\n"),
-        (vec!["/"], "That folder is not a place for music: /\n"),
+        (vec!["/"], "Not opened: that folder is not a place for music: /\n"),
         (vec!["http://example.org/a"], "Paste a valid HTTPS music link\n"),
         (vec!["https://user:pw@example.org/"], "Chilpa cannot read this link\n"),
         (vec!["https://user:pw@example.org/", "x"], "That file or folder is not there: (a link) x\n"),
@@ -159,7 +159,7 @@ fn a_file_that_is_no_music_and_an_empty_folder_say_so() {
     session.keys(&["Escape", ":", &format!("open {}/music/Anna Bell/Morning Field/1 Dew.wav", session.root.display()), "Enter"]);
     session.wait("Opened Dew, one track");
     session.keys(&["Escape", ":", "open /", "Enter"]);
-    session.wait("That folder is not a place for music");
+    session.wait("Not opened: that folder is not a place for music");
     session.keys(&["C-q"]);
     session.wait("left with 0");
     assert_eq!(files(&session.root.join("music")), before, "a file was changed");
@@ -194,7 +194,7 @@ fn a_second_request_while_one_is_being_read_is_refused() {
     let mut app = common::app(false, false);
     app.open_paths(std::slice::from_ref(&folder));
     app.open_paths(&[folder]);
-    assert_eq!(app.notice, "Still reading the last one");
+    assert_eq!(app.notice, "Not opened: still reading the last one");
     common::wait(&mut app, "the first request opens", |app| app.notice == "Opened Morning Field, 3 tracks");
     let _ = std::fs::remove_dir_all(&root);
 }

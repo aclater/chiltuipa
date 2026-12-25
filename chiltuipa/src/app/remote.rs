@@ -68,7 +68,7 @@ fn blank(path: String, title: &str, artist: &str, album: &str, ms: u64) -> Track
         id: 0, path, title: clean(title), artist: clean(artist), album: clean(album), album_id: 0, disc: 0, number: 0,
         duration_ms: ms, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(), available: true,
         composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(),
-        groups: None, explicit: None, ai_generated: None, credits: None,
+        groups: None, explicit: None, ai_generated: None, credits: None, position: String::new(), root_work_id: 0, section: String::new(),
     }
 }
 

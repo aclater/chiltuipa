@@ -401,11 +401,11 @@ press W; record "W (save as a playlist)"
 spoken "W speaks the name that is typed already" 'Like Jazz song 1'
 press Return; record "Enter on the name"
 spoken "that it was saved is said in words" 'Added [0-9]+ tracks? to Like Jazz song 1'
-press Home; press j; press Return; press E; record "E (go on without end)"
-spoken "E says that it goes on without end" 'Song Swarm goes on without end'
+press E; record "E (infinite play)"
+spoken "E says that infinite play is on, and what it does" 'Infinite play is on: Chilpa adds songs like the last one'
 press E; record "E again"
-spoken "E again says that no more songs are added" 'no more songs are added'
-press space; press Escape; albums
+spoken "E again says that it is off" 'Infinite play is off'
+press Escape; albums
 
 section "Outputs page"
 # Last, because it leaves the output of the bench. The devices in the list are only names here: the container

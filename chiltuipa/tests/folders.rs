@@ -198,6 +198,156 @@ fn taking_out_a_folder_keeps_the_music_of_one_inside_it_that_is_in_the_library_t
     press(&mut app, "y");
     wait(&mut app, "the inner folder is read again", |a| a.notice.starts_with("The library was read again"));
     settle(&mut app, 100, 30);
-    assert!(names(&app).iter().any(|line| line.starts_with("Record 02 · 1 track")), "{:?}", names(&app));
-    assert!(!names(&app).iter().any(|line| line.starts_with("outer ")), "{:?}", names(&app));
+    let left: Vec<String> = names(&app).into_iter().filter(|line| line.starts_with("outer") || line.starts_with("Record")).collect();
+    assert_eq!(left, [format!("Record 02 · 1 track · {}", outer.join("Zed").join("Record 02").display())]);
+}
+
+/// What a listener has put into the library about a song and its record, and cannot get back from the files.
+#[derive(Clone, Debug, PartialEq)]
+struct Kept {
+    song: (i32, bool, usize),
+    record: (i32, bool),
+    /// The songs of the playlist by id, in its order.
+    playlist: Vec<i64>,
+}
+
+/// The song, its record and the playlist the marks were put on.
+#[derive(Clone, Copy)]
+struct Marked {
+    song: i64,
+    record: i64,
+    playlist: i64,
+}
+
+fn entries(app: &mut App, marked: Marked) -> Vec<chilpa_api::TrackRow> {
+    let (entries, _) = app.api.timed_playlist_entries(marked.playlist, "", true, "");
+    entries.into_iter().filter_map(|entry| if let chilpa_api::TrackEntry::Track(row) = entry { Some(row) } else { None }).collect()
+}
+
+fn kept(app: &mut App, marked: Marked) -> Kept {
+    let marks = app.api.marks().expect("the marks are read");
+    let (song, record) = (marked.song.to_string(), marked.record.to_string());
+    let plays = app.api.track_rows(&[marked.song]).into_iter().flatten().map(|row| row.plays).next().expect("the library knows the song");
+    Kept {
+        song: (marks.stars("track", marked.song), marks.favorite("track", &song), plays),
+        record: (marks.stars("album", marked.record), marks.favorite("album", &record)),
+        playlist: entries(app, marked).into_iter().map(|row| row.id).collect(),
+    }
+}
+
+/// Which songs of the playlist can be played.
+fn playable(app: &mut App, marked: Marked) -> Vec<bool> {
+    entries(app, marked).into_iter().map(|row| row.available).collect()
+}
+
+fn add(app: &mut App, folder: &Path) {
+    app.notice.clear();
+    press(app, &format!(":add {}\n", folder.display()));
+    wait(app, "the folder is read", |app| app.notice.starts_with("Finished reading"));
+}
+
+fn read_again(app: &mut App) {
+    if app.folders.is_none() {
+        press(app, "T");
+    }
+    app.notice.clear();
+    press(app, "r");
+    wait(app, "the library is read again", |app| app.notice.starts_with("The library was read again"));
+}
+
+fn songs_in(app: &mut App, folder: &Path) -> Vec<chilpa_api::TrackRow> {
+    app.api.reader().expect("the library").folder(&folder.to_string_lossy()).tracks
+}
+
+/// A folder of two records in the library: a song of the first one was played, rated 4 stars and hearted, its
+/// record 5 stars and hearted, and it stands in a playlist behind the song of the second.
+fn marked_folder(app: &mut App, folder: &Path) -> (Marked, Kept) {
+    common::many(folder, 2);
+    add(app, folder);
+    let row = songs_in(app, &folder.join("Zed").join("Record 01")).remove(0);
+    let other = songs_in(app, &folder.join("Zed").join("Record 02")).remove(0);
+    app.start_song(std::slice::from_ref(&row), 0);
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while app.api.track_rows(&[row.id]).into_iter().flatten().all(|row| row.plays == 0) {
+        assert!(std::time::Instant::now() < until, "the song was played to its end and is not counted");
+        app.tick();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(app.api.rate_as("track", row.id, 4) && app.api.rate_as("album", row.album_id, 5));
+    assert!(app.api.set_favorite("track", &row.id.to_string(), true) && app.api.set_favorite("album", &row.album_id.to_string(), true));
+    let playlist = app.api.create_playlist("Kept").expect("a playlist");
+    app.api.add_track_ids_to_playlist(playlist, &[other.id, row.id]);
+    let marked = Marked { song: row.id, record: row.album_id, playlist };
+    let before = kept(app, marked);
+    assert_eq!(before, Kept { song: (4, true, 1), record: (5, true), playlist: vec![other.id, row.id] });
+    assert_eq!(playable(app, marked), [true, true]);
+    (marked, before)
+}
+
+/// Taking a folder out loses nothing the listener made: stars, hearts, plays and the places in a playlist stay in
+/// the library (the songs cannot be played meanwhile, and the lists do not show them), also when the library is
+/// read again and the program is started again in between, and are those of the same songs when it is added again.
+#[test]
+fn a_folder_taken_out_and_added_again_has_its_stars_hearts_plays_and_playlist_places() {
+    let turn = turn();
+    let folder = turn.join("marked");
+    let mut first = app(false, false);
+    settle(&mut first, 100, 30);
+    let (marked, before) = marked_folder(&mut first, &folder);
+
+    press(&mut first, "T");
+    let at = names(&first).iter().position(|line| line.starts_with("marked ")).expect("the folder");
+    first.key(KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
+    press(&mut first, &"j".repeat(at));
+    press(&mut first, "d");
+    settle(&mut first, 100, 30);
+    press(&mut first, "y");
+    assert!(first.folders.as_ref().unwrap().notice.starts_with("Out of the library"));
+    assert_eq!(kept(&mut first, marked), before, "right after it was taken out");
+    assert_eq!(playable(&mut first, marked), [false, false], "its songs stay in the playlist and cannot be played");
+    read_again(&mut first);
+    assert_eq!(kept(&mut first, marked), before, "after the rest of the library was read again");
+    drop(first);
+
+    let mut app = app(false, false);
+    let list = settle(&mut app, 100, 30);
+    // The other record: the song that was played last is on the line at the bottom.
+    assert!(!list.contains("Record 02") && list.contains("Morning Field"), "the lists do not show it\n{list}");
+    assert_eq!(kept(&mut app, marked), before, "after the program was started again");
+    add(&mut app, &folder);
+    let back = songs_in(&mut app, &folder.join("Zed").join("Record 01")).remove(0);
+    assert_eq!((back.id, back.album_id), (marked.song, marked.record), "the same song and record, not new ones");
+    assert_eq!(kept(&mut app, marked), before, "after it was added again");
+    assert_eq!(playable(&mut app, marked), [true, true]);
+}
+
+/// A music share that is away, gone altogether or an empty mount point: reading again drops nothing, the folder
+/// says that it is not found, and all is as before when it is back.
+#[test]
+fn reading_again_while_a_folder_cannot_be_reached_drops_nothing() {
+    let turn = turn();
+    let (folder, away) = (turn.join("marked"), turn.join("away"));
+    let mut app = app(false, false);
+    settle(&mut app, 100, 30);
+    let (marked, before) = marked_folder(&mut app, &folder);
+    let gone = |app: &mut App, what: &str| {
+        assert_eq!(kept(app, marked), before, "{what}");
+        assert_eq!(playable(app, marked), [false, false], "{what}");
+        assert!(names(app).iter().any(|line| line.starts_with("marked · Not found on disk")), "{what}: {:?}", names(app));
+        assert_eq!(songs_in(app, &folder.join("Zed").join("Record 01")).len(), 1, "{what}: its songs are still in the library");
+    };
+
+    std::fs::rename(&folder, &away).unwrap();
+    read_again(&mut app);
+    gone(&mut app, "the folder is gone");
+    std::fs::create_dir(&folder).unwrap();
+    read_again(&mut app);
+    gone(&mut app, "the mount point is there and empty");
+
+    std::fs::remove_dir(&folder).unwrap();
+    std::fs::rename(&away, &folder).unwrap();
+    read_again(&mut app);
+    assert_eq!(kept(&mut app, marked), before, "the folder is back");
+    assert_eq!(playable(&mut app, marked), [true, true]);
+    assert!(names(&app).iter().any(|line| line.starts_with("marked · 2 tracks")), "{:?}", names(&app));
 }
