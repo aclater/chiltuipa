@@ -119,14 +119,14 @@ m h4-next || key C-Right; seen "H4 the next song" "Hour 2" 5
 u=$(( $(now) + 5000 )); while [ "$(mp_title)" != "Hour 2" ] && [ "$(now)" -lt "$u" ]; do sleep 0.1; done; [ "$(mp_title)" = "Hour 2" ]; check "H4 the player went on too" $? "$(mp_title)"
 m h4-vol || typeline ":vol 55"; seen "H4 the volume from the window" "volume 55%" 5
 m h4-seek || typeline ":seek 300"; sleep 1; s=$(prog); [ "${s:-0}" -ge 299 ] && [ "${s:-0}" -le 305 ]; check "H4 a jump in the song" $? "$s"
-if m h4-qa; then typeline ":qa"; else typeline ":q"; fi; seen "H4 :q says that the music plays on" "The music plays on" 10; mp_wait_status Playing 3; check "H4 :q leaves it playing" $?
+if m h4-qa; then typeline ":q"; else typeline ":detach"; fi; seen "H4 :detach says that the music plays on" "The music plays on" 10; mp_wait_status Playing 3; check "H4 :detach leaves it playing" $?
 
 note "== 4b: a window that joins late shows the player's time"
 sleep 21
 window
 seen "H4b the late window shows the song" "Hour 2" 15; sleep 1
 s=$(prog); m=$(( $(mp_position) / 1000000 )); d=$((m - ${s:-9999})); [ "${d#-}" -le 2 ]; check "H4b the time of a window that joins 20 s after the last change is the player's" $? "window ${s:-none}, player $m"
-typeline ":q"; seen "H4b :q leaves the music" "The music plays on" 10
+typeline ":detach"; seen "H4b :detach leaves the music" "The music plays on" 10
 
 note "== 5: two windows"
 window; wait_for "Hour 2" 15; m h5-no2 || window2; wait2 "Hour 2"; check "H5 the second window has the song" $?
@@ -143,7 +143,7 @@ bad=0 i=0; fd0=$(find "/proc/$PLAYER/fd" 2>/dev/null | wc -l); rss0=$(awk '/VmRS
 while [ $i -lt "$TIMES" ]; do
     i=$((i + 1)); window
     wait_for "Hour" 15 || { bad=$((bad + 1)); note "      round $i: no song on the screen"; snap "round-$i"; }
-    case $((i % 3)) in 0) T kill-server;; 1) typeline ":detach"; wait_for "The music plays on" 10 || { bad=$((bad + 1)); note "      round $i: detach"; };; 2) typeline ":q"; wait_for "The music plays on" 10 || { bad=$((bad + 1)); note "      round $i: q"; };; esac
+    case $((i % 3)) in 0) T kill-server;; 1) typeline ":detach"; wait_for "The music plays on" 10 || { bad=$((bad + 1)); note "      round $i: detach"; };; 2) typeline ":detach"; wait_for "The music plays on" 10 || { bad=$((bad + 1)); note "      round $i: q"; };; esac
     m h6-kill && [ $i = 2 ] && kill -9 "$(players)"; sleep 0.3
     [ "$(players)" = "$PLAYER" ] || { bad=$((bad + 1)); note "      round $i: players $(players | tr '\n' ' ')"; }
 done
@@ -187,7 +187,7 @@ u=$(( $(now) + 30000 )); while { [ -z "$(players)" ] || [ "$(players)" = "$OLD" 
 one_player "H9 :restart ended the old player and started a new one"; [ "$(players)" != "$OLD" ]; check "H9 it is another process" $? "$(players)"
 mp_wait_status Playing 15; check "H9 it plays again, because it played" $? "$(mp_status)"
 p2=$(mp_position); d=$(( (p2 - p1) / 1000000 )); [ "$d" -ge -1 ] && [ "$d" -le 30 ]; check "H9 at the same place" $? "$((p1 / 1000000)) s -> $((p2 / 1000000)) s"
-NEW=$(players); typeline ":q"; wait_for "The music plays on" 10
+NEW=$(players); typeline ":detach"; wait_for "The music plays on" 10
 window; seen "H9 a window of the new player" "Hour" 15; sleep 1
 ! screen | grep -qF "another build"; check "H9 the new player is of this build" $? "$(screen | grep -F 'another build')"
 # Restart of a paused player: it stays paused.
@@ -356,7 +356,7 @@ note "== 16: :q with the music paused, with nothing playing, and with --keep-pla
 in_profile "$BIN" player --stop >/dev/null 2>&1; sleep 1
 # Paused: the window says so and the player stays.
 window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; typeline ":detach"; seen "H16 the player runs" "The music plays on" 10
-window; wait_for "Hour" 15; key Space; mp_wait_status Paused 10; typeline ":q"; seen "H16 paused: the window says that the player waits" "Paused. The player waits in the background" 10
+window; wait_for "Hour" 15; key Space; mp_wait_status Paused 10; typeline ":detach"; seen "H16 paused: the window says that the player waits" "Paused. The player waits in the background" 10
 sleep 1; n=$(players | wc -l); [ "$n" = 1 ]; check "H16 paused: the player stays" $? "$n players"
 # Nothing plays and the queue is empty (no saved queue; a restored queue starts Paused, which stays): a window that was not
 # started to keep playing ends the player with it.
@@ -365,6 +365,11 @@ window --keep-playing; wait_for "Hour" 15; sleep 1; typeline ":q"; sleep 3
 n=$(players | wc -l); [ "$n" = 1 ]; check "H16 nothing plays, --keep-playing: the player stays" $? "$n players"
 window; wait_for "Hour" 15; typeline ":q"; sleep 3
 n=$(players | wc -l); [ "$n" = 0 ]; check "H16 nothing plays, an ordinary window: the player ends with it" $? "$n players"
+# :q in a window of the player ends the music and the player within 2 seconds (the next start goes on from the saved place).
+window; wait_for "Hour" 15; key Space; mp_wait_status Playing 10; typeline ":q"; sleep 2
+n=$(players | wc -l); [ "$n" = 0 ]; check "H16b :q in a window of the player ends the player" $? "$n players"
+window --keep-playing; wait_for "Hour" 15; key Space; mp_wait_status Playing 10; typeline ":q"; sleep 2
+n=$(players | wc -l); [ "$n" = 1 ]; check "H16c --keep-playing: :q leaves the music on" $? "$n players"
 in_profile "$BIN" player --stop >/dev/null 2>&1
 
 note "== $PASS good, $FAIL bad"

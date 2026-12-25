@@ -130,17 +130,21 @@ fn yes_ends_that_player_and_starts_one_of_this_window() {
 }
 
 /// The program in a pane of tmux, in this home.
-struct Pane<'a>(&'a Home);
+struct Pane<'a>(&'a Home, &'static str);
 
 impl Pane<'_> {
     fn run<'a>(home: &'a Home, extra: &str, args: &str) -> Pane<'a> {
+        Pane::named(home, "w", extra, args)
+    }
+
+    fn named<'a>(home: &'a Home, name: &'static str, extra: &str, args: &str) -> Pane<'a> {
         let h = &home.0;
         let command = format!(
             "env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 CHILPA_CAPTURE_REALTIME=1 {extra} HOME={0} XDG_CONFIG_HOME={0}/config XDG_DATA_HOME={0}/data XDG_CACHE_HOME={0}/cache XDG_STATE_HOME={0}/state XDG_RUNTIME_DIR={0}/runtime TMPDIR={0} {1} --log {0}/log {args}; echo left with $?; sleep 60",
             h.display(), env!("CARGO_BIN_EXE_chiltuipa")
         );
-        let pane = Pane(home);
-        let started = pane.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "w", "-x", "100", "-y", "30", &command]);
+        let pane = Pane(home, name);
+        let started = pane.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", name, "-x", "100", "-y", "30", &command]);
         assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
         pane
     }
@@ -150,7 +154,7 @@ impl Pane<'_> {
     }
 
     fn screen(&self) -> String {
-        String::from_utf8_lossy(&self.tmux(&["capture-pane", "-p", "-t", "w"]).stdout).into_owned()
+        String::from_utf8_lossy(&self.tmux(&["capture-pane", "-p", "-t", self.1]).stdout).into_owned()
     }
 
     fn wait(&self, word: &str) -> String {
@@ -163,8 +167,8 @@ impl Pane<'_> {
     }
 
     fn type_line(&self, line: &str) {
-        assert!(self.tmux(&["send-keys", "-t", "w", "-l", line]).status.success());
-        assert!(self.tmux(&["send-keys", "-t", "w", "Enter"]).status.success());
+        assert!(self.tmux(&["send-keys", "-t", self.1, "-l", line]).status.success());
+        assert!(self.tmux(&["send-keys", "-t", self.1, "Enter"]).status.success());
     }
 }
 
@@ -243,4 +247,47 @@ fn a_setting_of_a_window_of_the_player_and_at_once_q_is_not_lost() {
         files_saying(&h.0.join("data/chiltuipa/profile"), "appearance.density", &mut found);
         assert!(!found.is_empty(), "round {round}: the setting of the window is nowhere on the disk\n{}", pane.screen());
     }
+}
+
+/// `:q` in a window of the player ends the music and the player within 2 seconds, and says so in the other window of
+/// it; `:detach` closes the window and leaves the player; `--keep-playing` leaves it on with `:q`.
+#[test]
+fn q_in_a_window_of_the_player_ends_the_player_and_detach_does_not() {
+    let gone_in_2s = |h: &Home| {
+        let until = Instant::now() + Duration::from_secs(2);
+        while player_runs(&h.paths()) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        !player_runs(&h.paths())
+    };
+    let h = home();
+    let Outcome::Player(_) = h.start(&[], Limits::DEFAULT) else { panic!("no player") };
+    let first = Pane::run(&h, "", "");
+    first.wait("Connected to the player");
+    let second = Pane::named(&h, "w2", "", "");
+    second.wait("Connected to the player");
+    first.type_line(":q");
+    first.wait("left with 0");
+    assert!(gone_in_2s(&h), "the player runs after :q\n{}", first.screen());
+    second.wait("The player has stopped");
+
+    let h = home();
+    let Outcome::Player(_) = h.start(&[], Limits::DEFAULT) else { panic!("no player") };
+    // Nothing plays here, so the window is started to keep playing: then the idle player stays with `:detach` as well
+    // (a playing or paused one is in tests/daily/headless.sh, H4 and H16).
+    let pane = Pane::run(&h, "", "--keep-playing");
+    pane.wait("Connected to the player");
+    pane.type_line(":detach");
+    pane.wait("left with 0");
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(player_runs(&h.paths()), ":detach ended the player");
+
+    let h = home();
+    let Outcome::Player(_) = h.start(&[], Limits::DEFAULT) else { panic!("no player") };
+    let pane = Pane::run(&h, "", "--keep-playing");
+    pane.wait("Connected to the player");
+    pane.type_line(":q");
+    pane.wait("left with 0");
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(player_runs(&h.paths()), "--keep-playing: :q ended the player");
 }
