@@ -11,6 +11,12 @@
 # /usr/lib/chiltuipa with a SQLite of its own next to it, started by a small script at /usr/bin/chiltuipa; nothing of the
 # system is replaced. Only with --with prebuilt (the program built on AlmaLinux 9 by packaging/inside/old.sh).
 %bcond_with legacy
+# The COPR repository file (what "dnf copr enable aclater/chiltuipa" writes), so that a downloaded rpm gets its updates.
+# Only where the COPR project builds for the system: Fedora today. A system without that target must not get a source
+# that does not exist (it would break every "dnf update"): the rpms of packaging/inside/rpm-old.sh define no_copr_repo.
+%if 0%{?fedora} && !0%{?no_copr_repo}
+%global with_coprrepo 1
+%endif
 %{!?pkg_version:%global pkg_version 0.1.0}
 %{!?pkg_release:%global pkg_release 2}
 %{!?commit:%global commit unknown}
@@ -152,6 +158,21 @@ install -Dm644 chiltuipa.bash %{buildroot}%{_datadir}/bash-completion/completion
 install -Dm644 chiltuipa.zsh %{buildroot}%{_datadir}/zsh/site-functions/_chiltuipa
 install -Dm644 chiltuipa.fish %{buildroot}%{_datadir}/fish/vendor_completions.d/chiltuipa.fish
 desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.chiltuipa.Chiltuipa.desktop
+%if 0%{?with_coprrepo}
+install -d %{buildroot}%{_sysconfdir}/yum.repos.d
+cat > '%{buildroot}%{_sysconfdir}/yum.repos.d/_copr:copr.fedorainfracloud.org:aclater:chiltuipa.repo' <<'EOF'
+[copr:copr.fedorainfracloud.org:aclater:chiltuipa]
+name=Copr repo for chiltuipa owned by aclater
+baseurl=https://download.copr.fedorainfracloud.org/results/aclater/chiltuipa/fedora-$releasever-$basearch/
+type=rpm-md
+skip_if_unavailable=True
+gpgcheck=1
+gpgkey=https://download.copr.fedorainfracloud.org/results/aclater/chiltuipa/pubkey.gpg
+repo_gpgcheck=0
+enabled=1
+enabled_metadata=1
+EOF
+%endif
 
 %files
 %{_bindir}/chiltuipa
@@ -166,6 +187,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.chiltuipa.C
 %{_datadir}/fish/vendor_completions.d/chiltuipa.fish
 %{_datadir}/applications/io.github.chiltuipa.Chiltuipa.desktop
 %{_datadir}/icons/hicolor/*/apps/io.github.chiltuipa.Chiltuipa.*
+%if 0%{?with_coprrepo}
+%config(noreplace) %{_sysconfdir}/yum.repos.d/_copr:copr.fedorainfracloud.org:aclater:chiltuipa.repo
+%endif
 %dir %{_docdir}/%{name}
 %doc %{_docdir}/%{name}/README.md
 %dir %{_licensedir}/%{name}

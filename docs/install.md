@@ -35,3 +35,7 @@ The packages for Ubuntu 22.04 / Linux Mint 21 and for RHEL, AlmaLinux and Rocky 
 ## Beta
 
 Release candidates and builds between releases are in a second COPR repository for Fedora 44 and 45. To try it: `sudo dnf copr enable aclater/chiltuipa-beta` and `sudo dnf upgrade --refresh chiltuipa`. To go back to the releases: `sudo dnf copr disable aclater/chiltuipa-beta` and `sudo dnf distro-sync chiltuipa`.
+
+## The rpm brings the package source
+
+The Fedora rpm of a release (the file on the release page and the COPR build alike) installs the COPR repository file `/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:aclater:chiltuipa.repo`, the same file `sudo dnf copr enable aclater/chiltuipa` writes, so that updates come with your system's. `sudo dnf copr disable aclater/chiltuipa` switches it off, and the choice stays over updates (it is a configuration file the package does not overwrite). Removing the package removes the file. The rpms for RHEL, openSUSE and the others bring no such file: COPR has no proved target for them yet.

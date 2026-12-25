@@ -82,6 +82,8 @@ native() { # key regex install-command-format
 block fedora "Fedora"
 printf '<p>Tried on Fedora 44 and 45. The COPR repository follows every release, so <code>sudo dnf update</code> keeps chiltuipa current.</p>\n'
 printf 'sudo dnf copr enable %s\nsudo dnf install chiltuipa\n' "$COPR" | code
+printf '<p>Or the file from this release, for Fedora 45 (the COPR has the builds for Fedora 44 and 45). The rpm adds the package source, so that updates come with your system'"'"'s; <code>sudo dnf copr disable %s</code> switches it off.</p>\n' "$COPR"
+native rpmfedora '^chiltuipa-[0-9][0-9.~-]*-1\.x86_64\.rpm$' 'sudo dnf install ./%s'
 endblock
 
 block debian "Debian, Ubuntu, Linux Mint"

@@ -20,7 +20,7 @@ for variant in generic rhel9; do
         # the licence texts of the private library go with the licences
         cat /out/private/licenses/README >> $stage/THIRD-PARTY-LICENSES.txt
     fi
-    rpmbuild -bb --with prebuilt $with --define "_topdir /tmp/rpmbuild-$variant" --define "_sourcedir $stage" --define "dist .$variant" \
+    rpmbuild -bb --with prebuilt $with --define "_topdir /tmp/rpmbuild-$variant" --define "_sourcedir $stage" --define "dist .$variant" --define "no_copr_repo 1" \
       --define "pkg_version $RPM_VERSION" --define "pkg_release $RELEASE" --define "crate_licenses $(cat /out/licenses/expression.txt)" \
       /packaging/rpm/chiltuipa.spec
     want=$RPM_GENERIC_FILE; [ $variant = rhel9 ] && want=$RPM_RHEL9_FILE
