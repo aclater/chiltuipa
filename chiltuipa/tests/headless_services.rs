@@ -326,3 +326,23 @@ fn a_record_sent_to_the_player_plays_its_songs_and_what_is_not_allowed_is_refuse
     wait_for("it plays", || watcher.model().transport.mode == Mode::Playing);
     drop(app);
 }
+
+#[test]
+fn the_player_bar_of_a_window_of_the_player_has_the_cover_of_a_library_song() {
+    let _turn = common::turn();
+    let rig = Rig::start();
+    let _watcher = rig.client();
+    let mut app = window(rig.client());
+    app.run("list.play", &Value::Null);
+    common::settle(&mut app, 80, 24);
+    app.run("list.play", &Value::Null);
+    wait_for("a song plays in the player", || {
+        app.tick();
+        app.now.playing && !app.now.title.is_empty()
+    });
+    wait_for("its cover is in the bar", || {
+        app.tick();
+        !app.now.artwork.is_empty()
+    });
+    assert!(std::path::Path::new(&app.now.artwork).is_file(), "{}", app.now.artwork);
+}
