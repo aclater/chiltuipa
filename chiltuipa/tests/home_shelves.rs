@@ -199,7 +199,8 @@ fn a_blank_line_stands_between_a_heading_and_its_covers_and_the_text_stops_short
     // Long texts are cut one column before the end of the cover, with an ellipsis.
     one_shelf(&mut app, 5, true);
     let screen = settle(&mut app, 120, 40); // three whole shelves: tiles 11 columns wide, texts 9 columns
-    for word in ["A record", "An artis"] {
+    // A title goes on in a second line; the line of the artist is the one that is cut.
+    for word in ["An artis"] {
         let (_, line) = line_of(&screen, word);
         let cut = cells(line);
         assert_eq!(cut[11 + 8], '…', "{line:?}");

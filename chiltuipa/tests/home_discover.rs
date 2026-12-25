@@ -102,8 +102,9 @@ fn the_shelf_comes_first_and_every_record_has_its_reason() {
         assert!(found.iter().filter(|(_, a, _)| a == artist).count() <= 2, "{found:?}");
     }
     // The tile has the reason as its third line when three shelves fit.
+    app.page().cursor = 1;
     let screen = settle(&mut app, 100, 40);
-    assert!(screen.contains("Discover") && screen.contains("Not pla"), "the reason is cut one column short of the cover: {screen}");
+    assert!(screen.contains("Discover") && screen.contains("Not played yet"), "the whole reason is in the line at the bottom: {screen}");
 }
 
 #[test]
