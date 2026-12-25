@@ -156,7 +156,6 @@ jobs:
       matrix:
         include:
           - { name: macos-arm64, os: macos-15 }
-          - { name: macos-x86_64, os: macos-15-intel }
           - { name: linux-x86_64, os: ubuntu-24.04 }
     defaults:
       run:
@@ -189,6 +188,34 @@ jobs:
         if: "!cancelled()"
         run: |
           brew uninstall chiltuipa
+          # Uninstalling takes the trust in the formula away; an install by its full name gives it.
+          brew trust --formula chiltuipa/tap/chiltuipa
+          cp "$(brew --repository chiltuipa/tap)/Formula/chiltuipa.rb" formula.rb
+          time brew install ./chiltuipa--*.bottle.tar.gz
+          brew test --verbose chiltuipa/tap/chiltuipa
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: matrix.name == 'macos-arm64'
+        with:
+          name: bottle
+          path: |
+            formula.rb
+            *.bottle.tar.gz
+          retention-days: 1
+
+  # The bottle of macOS 15 on a newer macOS, without a compiler.
+  bottle:
+    name: bottle on macOS 26
+    needs: brew
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: bottle
+      - run: |
+          brew tap-new --no-git chiltuipa/tap
+          cp formula.rb "$(brew --repository chiltuipa/tap)/Formula/chiltuipa.rb"
+          brew trust --formula chiltuipa/tap/chiltuipa
           time brew install ./chiltuipa--*.bottle.tar.gz
           brew test --verbose chiltuipa/tap/chiltuipa
 
