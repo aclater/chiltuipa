@@ -99,4 +99,12 @@ git tag -d v0.3.0 >/dev/null
 for t in v0.2.01 v0.2.1.1 v0.2.-1; do
     git tag "$t"; check "tag $t is not a release tag" 0.2.1.2 "$(. "$here/version.sh" && echo "$PKG_VERSION")"; git tag -d "$t" >/dev/null
 done
+# a release tagged on another branch (main), not in the history of this one (pre-launch): the build is 0.M.P.N of that tag
+git branch -q side; git checkout -q side
+echo s > f; git commit -q -am side1; git tag v0.3.0; git checkout -q -
+echo 12 > f; git commit -q -am c12; echo 13 > f; git commit -q -am c13
+check "a build after a tag that is not in its history is 0.3.0.2" 0.3.0.2 "$(. "$here/version.sh" && echo "$PKG_VERSION")"
+git tag v0.4.0-rc1
+check "the candidate of the next minor is above those builds" '0.4.0~rc1' "$(. "$here/version.sh" && echo "$PKG_VERSION")"
+git tag -d v0.4.0-rc1 v0.3.0 >/dev/null
 if [ "$fail" = 0 ]; then echo "version.sh: all tests passed"; else echo "version.sh: tests failed"; exit 1; fi
