@@ -37,6 +37,15 @@ fn songs(root: &Path) {
     }
 }
 
+/// The jazz of `songs`, and one more song of it whose artist is a guest of a banned one.
+fn songs_with_a_guest(root: &Path) {
+    songs(root);
+    let place = root.join("Jazz Quintet feat. Ghost Singer").join("Blue Room");
+    std::fs::create_dir_all(&place).unwrap();
+    let tags = [("TIT2", "Blue Guest"), ("TPE1", "Jazz Quintet feat. Ghost Singer"), ("TPE2", "Jazz Quintet"), ("TALB", "Blue Room"), ("TRCK", "1"), ("TCON", "Jazz")];
+    playable_wav(&place.join("Blue Guest.wav"), &tags);
+}
+
 struct Runtime(PathBuf);
 
 impl Drop for Runtime {
@@ -164,6 +173,24 @@ fn leaving_queues_a_day_of_the_theme_and_a_window_that_comes_back_goes_on_withou
     run(&mut again, 1_500);
     assert_eq!(watcher.model().queue.len(), held, "the queue was doubled or restarted");
     assert!(again.now.playing);
+}
+
+#[test]
+fn a_banned_artist_as_a_guest_is_not_in_the_deck_the_window_leaves_behind() {
+    let _turn = turn_with(songs_with_a_guest);
+    std::fs::write(chiltuipa::config::Config::path().expect("a config folder"), "ban_strict = on\n").unwrap();
+    let rig = Rig::start();
+    let watcher = rig.client();
+    let mut app = started(&rig, "jazz", &watcher);
+    assert_eq!(app.api.blacklist_toggle_artist("Ghost Singer", ""), Some(true));
+    // At once, with no tick of the window between: the sweep of a window that stays has not looked yet.
+    app.leave_with_music().expect("the line that says how long the music plays on");
+    until(&mut app, "the player holds a day of songs", |_| watcher.model().queue.len() >= 300);
+    until(&mut app, "no banned guest in the player's queue", |app| {
+        let ids: Vec<i64> = watcher.model().queue.iter().map(|q| q.track as i64).collect();
+        let rows = app.api.track_rows(&ids);
+        watcher.model().queue.len() >= 100 && rows.into_iter().flatten().all(|row: TrackRow| !row.artist.contains("Ghost Singer"))
+    });
 }
 
 #[test]

@@ -30,19 +30,43 @@ fn file() -> Option<PathBuf> {
     crate::config::Config::path().map(|p| p.with_file_name("play-leave.json"))
 }
 
+/// The most the file may hold when it is read.
+const MOST_BYTES: u64 = 1 << 20;
+
 impl Saved {
     fn write(&self) {
-        let Some(path) = file() else { return };
+        if let Some(path) = file() {
+            self.write_to(&path);
+        }
+    }
+
+    fn write_to(&self, path: &std::path::Path) {
         let swarm = self.swarm.as_ref().map(|(seed, variation, recent)| serde_json::json!({"seed": seed, "variation": variation, "recent": recent}));
         let text = serde_json::json!({"words": self.words, "swarm": swarm, "line": self.line, "given": self.given}).to_string();
         let new = path.with_extension("json.new");
-        if std::fs::write(&new, text).is_ok() {
+        // Owner only: it holds what somebody listens to.
+        let written = {
+            use std::io::Write as _;
+            use std::os::unix::fs::OpenOptionsExt as _;
+            let _ = std::fs::remove_file(&new);
+            std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&new).and_then(|mut f| f.write_all(text.as_bytes()))
+        };
+        if written.is_ok() {
             let _ = std::fs::rename(new, path);
         }
     }
 
     fn read() -> Option<Saved> {
-        let value: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(file()?).ok()?).ok()?;
+        Saved::read_from(&file()?)
+    }
+
+    fn read_from(path: &std::path::Path) -> Option<Saved> {
+        // A file that is bigger than any this program writes is not ours: ignored and removed.
+        if std::fs::metadata(path).ok()?.len() > MOST_BYTES {
+            let _ = std::fs::remove_file(path);
+            return None;
+        }
+        let value: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
         let strings = |v: &serde_json::Value| -> Vec<String> { v.as_array().map(|a| a.iter().filter_map(|s| s.as_str().map(String::from)).collect()).unwrap_or_default() };
         let swarm = value.get("swarm").filter(|s| s.is_object()).and_then(|s| Some((s["seed"].as_i64()?, s["variation"].as_u64()?, strings(&s["recent"]))));
         Some(Saved { words: value["words"].as_str().map(String::from), swarm, line: value["line"].as_str()?.to_string(), given: strings(&value["given"]) })
@@ -50,6 +74,15 @@ impl Saved {
 }
 
 impl App {
+    /// What the window does when it goes and the music stays: the deck is filled, and then the ban's sweep goes over
+    /// the player's queue, so that what the deck queued (a banned artist as a guest, or in another spelling) is out
+    /// too. The other way round, such a song would play in the background hours later.
+    pub fn leave_with_music(&mut self) -> Option<String> {
+        let left = self.play_leave();
+        self.ban_leaving();
+        left
+    }
+
     /// The window leaves and the music stays: queues what an endless play would give in about a day, keeps what a
     /// window that comes back needs, and returns the line that says it (none when nothing was queued).
     pub fn play_leave(&mut self) -> Option<String> {
@@ -159,5 +192,24 @@ impl App {
         theme.given = given;
         theme.started = true;
         self.play.theme = Some(theme);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_file_is_the_owners_alone_and_a_big_one_is_not_read() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = std::env::temp_dir().join(format!("chiltuipa-leave-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("play-leave.json");
+        Saved { words: Some("jazz".into()), swarm: None, line: "jazz".into(), given: vec!["a".into()] }.write_to(&path);
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert!(Saved::read_from(&path).is_some(), "what was written is read back");
+        std::fs::write(&path, vec![b' '; (MOST_BYTES + 1) as usize]).unwrap();
+        assert!(Saved::read_from(&path).is_none() && !path.exists(), "a file bigger than the cap is ignored and removed");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

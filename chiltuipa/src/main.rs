@@ -634,12 +634,12 @@ fn silent_player(exe: &std::path::Path, ours: &(String, chilpa_remote::Version),
 /// The end of a window that is a client: the screen is given back, one line says that the music
 /// goes on, and the program leaves without dropping its facade. `:qa` ends the player first.
 fn leave_client(mut app: App, restore: Restore, looped: std::io::Result<()>) -> std::io::Result<()> {
-    app.ban_leaving();
     // Nothing plays and nothing is paused (an empty queue, or stopped): the player ends with the window, as a program of
     // its own would, unless the program was started to keep playing. Paused or playing, it stays.
     let idle = matches!(app.remote_mode(), Some(chilpa_remote::state::Mode::Stopped));
     let ending = (app.quit_player || idle && !app.keep_player) && app.end_player();
-    let left = if ending { None } else { app.play_leave() };
+    // The deck is filled and then the ban's sweep goes over the queue (in this order, see `leave_with_music`).
+    let left = if ending { None } else { app.leave_with_music() };
     let playing = app.remote_playing();
     let paused = matches!(app.remote_mode(), Some(chilpa_remote::state::Mode::Paused));
     let _ = write!(stdout(), "{}", app.gallery.kind().farewell());
