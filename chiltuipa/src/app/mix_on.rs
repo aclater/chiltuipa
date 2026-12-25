@@ -1,0 +1,208 @@
+//! Song Swarm without end: when few songs are left in the queue, more are added quietly.
+//!
+//! What comes next is decided in `chilpa-mix` (`Endless`), on a thread; this file watches what
+//! plays, tells it what was heard and what was skipped, and puts the answer at the end of the queue.
+//!
+//! Invariants: nothing is added unless something plays, so it never starts the music by itself; it
+//! ends by itself, and says so, when another queue takes the place of its own, when Chilpa's automix
+//! is switched on (two of them would pull at one queue), when nothing may come any more, and at
+//! [`MOST_ROWS`] rows, because played rows cannot be taken out of Chilpa's queue; it is never stored,
+//! so a new start of the program does not go on by itself; no thread is waited for.
+
+use super::mix::NAME;
+use super::App;
+use chilpa_mix::{Context, Endless, Everything, Library};
+use std::collections::VecDeque;
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
+use std::sync::Arc;
+
+/// With so many songs left after the one that plays, more are asked for.
+const FEW: usize = 10;
+const EACH_TIME: usize = 15;
+/// The queue is not made longer than this: about two weeks without a pause.
+const MOST_ROWS: usize = 5_000;
+/// A song counts as heard when so much of it was played, or when so little was left.
+const HEARD: f64 = 0.8;
+const LEFT_SECONDS: f64 = 10.0;
+/// Files that are not there (a server away) are asked for again so many times.
+const TRIES: u8 = 3;
+
+/// A list that goes on.
+pub(super) struct On {
+    endless: Endless,
+    job: Option<Receiver<(Endless, Vec<i64>)>>,
+    /// What was heard or skipped while the thread had the state.
+    meanwhile: Vec<(i64, bool)>,
+    /// Paths of the songs it put into the queue and their ids, the last ones.
+    ids: VecDeque<(String, i64)>,
+    /// The last row it knows of in the queue, and its place: gone when another queue is there.
+    tail: (usize, String),
+    /// What played at the last look: path, seconds, length.
+    played: (String, f64, f64),
+    /// Whether the number of songs left has to be looked at.
+    look: bool,
+    tries: u8,
+}
+
+impl App {
+    /// The key `E` on the page: goes on without end, or no longer.
+    pub(super) fn mix_on_key(&mut self) {
+        let said = if self.mix_on.is_some() { self.mix_off() } else { self.mix_goes_on() };
+        if let Err(why) = said {
+            self.notice = why;
+        }
+    }
+
+    /// Whether the open or playing Song Swarm goes on by itself.
+    pub fn mix_is_on(&self) -> bool {
+        self.mix_on.is_some()
+    }
+
+    pub(super) fn mix_off(&mut self) -> Result<(), String> {
+        if self.mix_on.take().is_none() {
+            return Err(self.api.t("No Song Swarm goes on by itself now"));
+        }
+        self.notice = self.api.t("Song Swarm: no more songs are added; the queue plays to its end");
+        Ok(())
+    }
+
+    /// Goes on from the open page: from what plays when that is this list, else it plays from the cursor.
+    pub(super) fn mix_goes_on(&mut self) -> Result<(), String> {
+        let Some((seed, list)) = self.mix_list() else {
+            return Err(self.api.t("Open a Song Swarm first: R on a song"));
+        };
+        let first = list.first().map_or(0, |(at, _, _)| *at);
+        let same = |app: &App| app.now.playing && app.api.queue_paths().iter().eq(list.iter().map(|(_, path, _)| path));
+        if !same(self) {
+            let cursor = self.page().cursor.max(first);
+            self.play_mix_from(cursor);
+        }
+        let paths = self.api.queue_paths();
+        let Some(last) = paths.last() else {
+            return Err(self.api.t("Nothing of this list can be played now"));
+        };
+        let tail = (paths.len() - 1, last.clone());
+        if self.api.automix_on() {
+            self.api.set_automix(false);
+        }
+        let ids: Vec<i64> = list.iter().map(|(_, _, id)| *id).collect();
+        self.mix_on = Some(On {
+            endless: Endless::new(seed, &ids),
+            job: None,
+            meanwhile: Vec::new(),
+            ids: list.into_iter().map(|(_, path, id)| (path, id)).collect(),
+            tail,
+            played: Default::default(),
+            look: true,
+            tries: 0,
+        });
+        self.notice = self.api.t("Song Swarm goes on without end; E on its page, or :swarm off, ends that");
+        Ok(())
+    }
+
+    fn mix_ends(&mut self, why: String) -> bool {
+        self.mix_on = None;
+        self.notice = format!("{NAME}: {why}");
+        true
+    }
+
+    /// Looks at what plays, on each tick. True when the window has something new to say.
+    pub(super) fn mix_on_tick(&mut self) -> bool {
+        let Some(on) = &mut self.mix_on else { return false };
+        if self.api.automix_on() {
+            let why = self.api.t("AutoMix orders the queue now, so no more songs are added");
+            return self.mix_ends(why);
+        }
+        if self.api.queue_paths().get(on.tail.0) != Some(&on.tail.1) {
+            let why = self.api.t("another queue plays now, so no more songs are added");
+            return self.mix_ends(why);
+        }
+        if on.played.0 != self.now.path {
+            let (path, at, total) = std::mem::take(&mut on.played);
+            if let Some((_, id)) = on.ids.iter().find(|(known, _)| !path.is_empty() && *known == path) {
+                let heard = total <= 0.0 || at >= total * HEARD || at + LEFT_SECONDS >= total;
+                if on.job.is_some() {
+                    on.meanwhile.push((*id, heard));
+                }
+                if heard { on.endless.heard(*id) } else { on.endless.skipped(*id) }
+            }
+            on.played.0.clone_from(&self.now.path);
+            on.look = true;
+        }
+        (on.played.1, on.played.2) = (self.now.seconds, self.now.total);
+        if let Some(job) = &on.job {
+            match job.try_recv() {
+                Ok((endless, ids)) => {
+                    on.endless = endless;
+                    for (id, heard) in std::mem::take(&mut on.meanwhile) {
+                        if heard { on.endless.heard(id) } else { on.endless.skipped(id) }
+                    }
+                    on.job = None;
+                    return self.mix_add(&ids);
+                }
+                Err(TryRecvError::Empty) => {}
+                Err(TryRecvError::Disconnected) => on.job = None,
+            }
+            return false;
+        }
+        if !on.look || !self.now.playing {
+            return false;
+        }
+        let rows = self.api.queue_order().len();
+        if rows > FEW + 1 {
+            on.look = false;
+            return false;
+        }
+        if self.api.queue_paths().len() + EACH_TIME > MOST_ROWS {
+            let why = self.api.t("the queue is as long as it can be, so no more songs are added");
+            return self.mix_ends(why);
+        }
+        match self.mix_library() {
+            Ok(Some(library)) => {
+                let Some(on) = &mut self.mix_on else { return false };
+                let (tell, told) = channel();
+                let mut endless = on.endless.clone();
+                std::thread::spawn(move || {
+                    let ids = next(&mut endless, &library);
+                    let _ = tell.send((endless, ids));
+                });
+                on.job = Some(told);
+                on.look = false;
+                false
+            }
+            Ok(None) => false,
+            Err(why) => self.mix_ends(why),
+        }
+    }
+
+    /// Puts the songs at the end of the queue.
+    fn mix_add(&mut self, ids: &[i64]) -> bool {
+        let rows: Vec<_> = self.api.track_rows(ids).into_iter().flatten().filter(|row| row.available).collect();
+        let Some(on) = &mut self.mix_on else { return false };
+        on.tries = if rows.is_empty() { on.tries + 1 } else { 0 };
+        on.look = true;
+        if ids.is_empty() || on.tries >= TRIES {
+            let why = self.api.t("nothing more of the library can come, so the queue plays to its end");
+            return self.mix_ends(why);
+        }
+        // Without something playing, adding would start the music.
+        if rows.is_empty() || !self.api.now_playing().playing {
+            return false;
+        }
+        let paths: Vec<String> = rows.iter().map(|row| row.path.clone()).collect();
+        self.api.enqueue_here(&paths);
+        on.ids.extend(rows.into_iter().map(|row| (row.path, row.id)));
+        while on.ids.len() > chilpa_mix::NO_REPEAT {
+            on.ids.pop_front();
+        }
+        let paths = self.api.queue_paths();
+        if let Some(last) = paths.last() {
+            on.tail = (paths.len() - 1, last.clone());
+        }
+        false
+    }
+}
+
+fn next(endless: &mut Endless, library: &Arc<Library>) -> Vec<i64> {
+    endless.next(library, &Context::default(), EACH_TIME, &Everything).into_iter().map(|pick| pick.id).collect()
+}

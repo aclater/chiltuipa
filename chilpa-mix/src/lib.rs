@@ -13,11 +13,13 @@
 //! list; another list ("again") comes from another
 //! [`Options::variation`].
 
+mod endless;
 mod index;
 mod key;
 mod score;
 mod why;
 
+pub use endless::{Endless, ARTIST_GAP, NO_REPEAT};
 pub use index::Library;
 pub use key::kind_of;
 pub use why::Why;
@@ -212,10 +214,7 @@ impl Library {
         let len = opts.len.min(MAX_LEN);
         let scoring = score::Seed::new(self, start, ctx);
         let skip: HashSet<i64> = opts.skip.iter().copied().collect();
-        let allowed = |r: &Row| {
-            let names: Vec<&str> = r.artists.iter().map(|&a| self.artist_names.shown[a as usize].as_str()).collect();
-            allow.may_be_chosen(r.id, &names)
-        };
+        let allowed = |r: &Row| self.allowed(r, allow);
         let fits = |r: &&Row| {
             r.id != seed
                 && r.kind == Kind::Music
@@ -287,6 +286,13 @@ impl Library {
             picks,
             considered: self.rows.len() - 1,
         })
+    }
+}
+
+impl Library {
+    fn allowed(&self, r: &Row, allow: &dyn Allow) -> bool {
+        let names: Vec<&str> = r.artists.iter().map(|&a| self.artist_names.shown[a as usize].as_str()).collect();
+        allow.may_be_chosen(r.id, &names)
     }
 }
 

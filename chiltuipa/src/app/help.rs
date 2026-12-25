@@ -56,7 +56,8 @@ impl App {
             return format!("{} · Esc back · ? keys · {quit}", self.api.t("Alt+↑↓ move · d remove · t next · u undo"));
         }
         if self.is_mix_page() {
-            return format!("↑↓ move · Enter play from here · X another list · W save as a playlist · Esc back · ? keys · {quit}");
+            let on = if self.mix_is_on() { "end after the queue" } else { "go on without end" };
+            return format!("↑↓ move · Enter play from here · X another list · E {on} · W save as a playlist · Esc back · ? keys · {quit}");
         }
         let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
         match self.tabs.current().screen {
