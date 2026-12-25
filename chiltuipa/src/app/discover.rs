@@ -122,11 +122,19 @@ pub struct Discover {
     job_since: Option<std::time::Instant>,
     /// How long a job may take before it is given up.
     limit: std::time::Duration,
+    /// Give-ups since the last list that was made; at `MOST_GIVE_UPS` Discover is closed for the session.
+    giveups: u8,
+    /// The job on its way is the second try (the never-played list).
+    fallback: bool,
+    /// Discover is closed for this session: its jobs took too long, again and again.
+    dead: bool,
+    /// For tests: the jobs sleep instead of reading.
+    hang: bool,
 }
 
 impl Default for Discover {
     fn default() -> Discover {
-        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0, job_since: None, limit: JOB_LIMIT }
+        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0, job_since: None, limit: JOB_LIMIT, giveups: 0, fallback: false, dead: false, hang: false }
     }
 }
 
@@ -138,6 +146,8 @@ const REMAKE: std::time::Duration = std::time::Duration::from_secs(180);
 /// A job of Discover (the making of a list, or a check) that takes longer is given up: the page gets the list of
 /// records never played, from the library's own album listing, and the query thread is started anew.
 const JOB_LIMIT: std::time::Duration = std::time::Duration::from_secs(20);
+/// Give-ups in a row after which Discover stays closed until `:discover again`.
+const MOST_GIVE_UPS: u8 = 3;
 const GATHER_BUDGET: std::time::Duration = std::time::Duration::from_secs(3);
 
 impl Discover {
@@ -314,6 +324,13 @@ fn gather(reader: &chilpa_api::Reader, taste: Vec<i64>) -> Read {
     Read { taste, names, candidates }
 }
 
+/// The second try: the ids of the records, no genres, no taste; the list of records never played comes from them.
+fn gather_plain(reader: &chilpa_api::Reader) -> Read {
+    let mut ids = reader.snapshot(&Filter::default(), TrackOrder::Title).album_ids;
+    ids.truncate(CANDIDATES);
+    Read { taste: Vec::new(), names: Vec::new(), candidates: ids.into_iter().map(|id| (id, Vec::new())).collect() }
+}
+
 impl App {
     /// Puts another rule of who may be chosen into every list of Discover (the Ban Hammer, when it is here).
     pub fn set_discover_allow(&mut self, allow: Arc<dyn Allow + Send + Sync>) {
@@ -354,7 +371,7 @@ impl App {
             self.discover.block_seen = blocks;
             self.discover.rest_until = None;
         }
-        if !self.config.home_discover || !matches!(self.discover.phase, Phase::Idle) || self.discover.check.is_some() || self.discover.failed.is_some_and(|at| at.elapsed().as_secs() < 60) {
+        if !self.config.home_discover || !matches!(self.discover.phase, Phase::Idle) || self.discover.check.is_some() || self.discover.dead || self.discover.failed.is_some_and(|at| at.elapsed().as_secs() < 60) {
             return;
         }
         if !self.discover.asked_read {
@@ -399,8 +416,12 @@ impl App {
         }
         let taste: Vec<i64> = self.played_albums(TASTE);
         let (tell, job) = channel();
+        let hang = self.discover.hang;
         let sent = self.worker.as_ref().is_some_and(|worker| {
             worker.submit_checked(move |reader| {
+                if hang {
+                    std::thread::sleep(std::time::Duration::from_secs(120));
+                }
                 let _ = tell.send(reader.ok().map(|reader| gather(reader, taste)));
             })
         });
@@ -525,26 +546,59 @@ impl App {
         stepped || new
     }
 
-    /// A job took longer than `limit`: it is dropped (its answer, if it ever comes, is not read), the query thread is
-    /// started anew so the next job does not wait behind it, and the page gets the list of records never played,
-    /// read by the library's own listing. One line in the program's log says why.
+    /// A job took longer than `limit`: it is dropped (its answer, if it ever comes, is not read) and the query thread
+    /// is started anew, so the next job does not wait behind it. A list that was being made gets a second try, a job
+    /// on the new thread that reads only the ids (never on the window's own loop); when that is late as well, or
+    /// when this is the third give-up in a row, Discover is closed for the session (the list on the page stays, if
+    /// there is one). One line in the log says what happened.
     fn discover_give_up(&mut self) {
-        let what = if matches!(self.discover.phase, Phase::Idle) { "a check of the list" } else { "the making of the list" };
+        let making = !matches!(self.discover.phase, Phase::Idle);
         let waited = self.discover.job_since.map_or(0, |at| at.elapsed().as_secs());
-        eprintln!("chiltuipa: Discover gave up {what} after {waited} s (the library did not answer); showing records never played");
+        let second = std::mem::take(&mut self.discover.fallback);
         self.discover.phase = Phase::Idle;
         self.discover.check = None;
         self.discover.job_since = None;
         self.worker = None;
-        if !self.config.home_discover {
+        self.discover.giveups += 1;
+        self.discover.rest();
+        if second || self.discover.giveups >= MOST_GIVE_UPS {
+            eprintln!("chiltuipa: Discover gave up after {waited} s, {} time(s) in a row: closed for this session (:discover again tries anew)", self.discover.giveups);
+            self.discover.dead = true;
+            self.discover.closed = self.discover.found.is_empty();
             return;
         }
-        let records: Vec<(Record, Album)> = self.api.albums_sorted(chilpa_api::AlbumSort::Added, CANDIDATES, 0).into_iter().filter(|a| a.play_count == 0).map(|album| {
-            (Record { id: album.id, title: album.title.clone(), artist: album.artist.clone(), genres: Vec::new(), year: album.year, plays: 0, last_played_day: None }, album)
-        }).collect();
-        // No taste: the list is shown for the session and made again later, as any list made without a taste.
-        self.discover_finish(today(), &[], records);
-        self.discover.rest();
+        if !making || !self.config.home_discover {
+            eprintln!("chiltuipa: Discover gave up a check of the list after {waited} s (the library did not answer)");
+            return;
+        }
+        eprintln!("chiltuipa: Discover gave up the making of the list after {waited} s (the library did not answer); trying the records never played");
+        self.worker = self.api.query_worker();
+        let (tell, job) = channel();
+        let hang = self.discover.hang;
+        let sent = self.worker.as_ref().is_some_and(|worker| {
+            worker.submit_checked(move |reader| {
+                if hang {
+                    std::thread::sleep(std::time::Duration::from_secs(120));
+                }
+                let _ = tell.send(reader.ok().map(gather_plain));
+            })
+        });
+        if sent {
+            self.discover.jobs += 1;
+            self.discover.fallback = true;
+            self.discover.job_since = Some(std::time::Instant::now());
+            self.discover.phase = Phase::Reading { day: today(), job };
+        } else {
+            self.worker = None;
+            self.discover.dead = true;
+            self.discover.closed = self.discover.found.is_empty();
+        }
+    }
+
+    /// For tests: every job of Discover sleeps instead of reading.
+    #[doc(hidden)]
+    pub fn discover_hang(&mut self) {
+        self.discover.hang = true;
     }
 
     /// For tests: the time a job may take before it is given up.
@@ -622,6 +676,8 @@ impl App {
         self.discover.check = None;
         self.discover.vetted = true;
         self.discover.rest();
+        self.discover.giveups = 0;
+        self.discover.fallback = false;
         self.discover.closed = saved.is_empty();
         self.discover.unkept_at = (taste.is_empty() && !saved.is_empty()).then(std::time::Instant::now);
         // A list made from nothing (an empty library that is still being read) is not
@@ -725,6 +781,8 @@ impl App {
                 }
                 self.discover.found.clear();
                 self.discover.day = None;
+                self.discover.dead = false;
+                self.discover.giveups = 0;
                 self.discover.failed = None;
                 self.discover.vetted = false;
                 self.discover.unkept_at = None;
