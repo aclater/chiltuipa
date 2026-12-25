@@ -154,6 +154,7 @@ impl App {
 
     /// The library changed underneath: every page is read again, in place.
     pub(super) fn reload(&mut self) {
+        self.discover_library_changed();
         self.every_album = None;
         self.torn_old = true;
         self.hunt = None;

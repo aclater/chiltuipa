@@ -1,2 +1,2 @@
 type: Fixed
-The home page keeps your chosen tile in its own shelf and on the same place of the screen when Discover or another shelf comes in above, instead of jumping to a copy of the record in another shelf.
+The home page starts on the first tile of the topmost shelf and stays there until a key or a click moves it, whatever shelf (Discover) comes in above, and a moved choice stays on its own tile in its own shelf; Discover also comes back after a visit when music was added while its first list was being made.
