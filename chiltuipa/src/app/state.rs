@@ -158,6 +158,7 @@ pub struct Verdict {
 
 impl Page {
     pub(super) fn move_to(&mut self, to: usize, direction: isize) {
+        self.home_at = None;
         self.cursor = to.min(self.rows.len().saturating_sub(1));
         self.settle(direction);
     }

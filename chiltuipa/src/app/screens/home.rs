@@ -234,9 +234,10 @@ impl App {
         if !matches!(&page.rows, Rows::Mixed(old) if old.len() == rows.len() && old.iter().zip(&rows).all(|(a, b)| same(a, b) || (matches!(a, Item::Heading(_)) && matches!(b, Item::Heading(_))))) {
             self.shelf.stale = true;
         }
-        let untouched = !matches!(&page.rows, Rows::Mixed(old) if !old.is_empty() && page.home_at != Some(page.cursor));
+        let untouched = is_untouched(page);
         let (old_titles, new_titles) = (shelf_titles(&page.rows), shelf_titles_of(&rows));
-        keep_cursor(page, rows);
+        let late = self.api.t("Discover");
+        keep_cursor_with(page, rows, &late);
         // The screen follows the shelves: what stood on top stays on top, and each shelf keeps its place along it.
         let scroll = &mut self.shelf.scroll;
         let offsets: Vec<usize> = new_titles.iter().map(|t| if untouched { 0 } else { old_titles.iter().position(|o| o == t).and_then(|n| scroll.offsets.get(n).copied()).unwrap_or(0) }).collect();
@@ -270,11 +271,28 @@ fn shelf_titles(rows: &Rows) -> Vec<Option<String>> {
 /// a shelf comes in above (Discover, ready a moment after the others), as one who has moved does: the same tile,
 /// the same shelf (by its heading) and the same record in it; gone, its nearest neighbour in that shelf.
 /// A record in two shelves is never taken from the shelf it was chosen in.
+#[cfg(test)]
 fn keep_cursor(page: &mut Page, rows: Vec<Item>) {
-    let untouched = match &page.rows {
-        Rows::Mixed(old) => old.is_empty(),
-        _ => true,
-    };
+    keep_cursor_with(page, rows, "\u{0}");
+    page.home_at = None; // what a test calls is a listener who moved
+}
+
+/// Whether a record is chosen and the listener has not moved it since the page put it there.
+fn is_untouched(page: &Page) -> bool {
+    !matches!(&page.rows, Rows::Mixed(old) if old.get(page.cursor).is_some_and(|i| !matches!(i, Item::Heading(_) | Item::Waiting(_)))) || page.home_at == Some(page.cursor)
+}
+
+/// The tiles of the shelf headed `title`.
+fn tiles_of(rows: &[Item], title: &str) -> usize {
+    rows.iter().position(|i| matches!(i, Item::Heading(h) if h == title)).map_or(0, |n| rows[n + 1..].iter().take_while(|i| !matches!(i, Item::Heading(_) | Item::Waiting(_))).count())
+}
+
+/// `late` is the heading of Discover: ready a moment after the others, it does not take the choice of a
+/// listener who has not moved (the picture may not jump); every other shelf that comes in above does.
+fn keep_cursor_with(page: &mut Page, rows: Vec<Item>, late: &str) {
+    let chosen = matches!(&page.rows, Rows::Mixed(old) if old.get(page.cursor).is_some_and(|i| !matches!(i, Item::Heading(_) | Item::Waiting(_))));
+    let untouched = is_untouched(page);
+    let skip = chosen && tiles_of(&rows, late) > 0 && !matches!(&page.rows, Rows::Mixed(old) if tiles_of(old, late) > 0);
     let at = match (&page.rows, untouched) {
         (Rows::Mixed(old), false) if page.cursor < old.len() => {
             let (first_old, title) = shelf_of(old, page.cursor);
@@ -293,7 +311,11 @@ fn keep_cursor(page: &mut Page, rows: Vec<Item>) {
                 None => page.cursor,
             }
         }
-        _ => 0,
+        // Not moved: the first tile of the topmost shelf (not Discover, while it is only just arriving).
+        _ => {
+            let from = if skip { rows.iter().position(|i| matches!(i, Item::Heading(h) if h == late)).map_or(0, |n| n + 1 + tiles_of(&rows, late)) } else { 0 };
+            (from..rows.len()).find(|&n| !matches!(rows[n], Item::Heading(_) | Item::Waiting(_))).unwrap_or(0)
+        }
     };
     page.rows = Rows::Mixed(rows);
     page.cursor = at.min(page.rows.len().saturating_sub(1));
@@ -421,7 +443,7 @@ mod start_tests {
 
     fn start(rows: Vec<Item>) -> Page {
         let mut page = Page::default();
-        keep_cursor(&mut page, rows);
+        keep_cursor_with(&mut page, rows, "Discover");
         page
     }
 
@@ -433,11 +455,21 @@ mod start_tests {
         // Discover comes in above, with a record that is also in Recently added (the last tile of Discover).
         let mut rows = vec![Item::Heading("Discover".into()), Item::Waiting("wait".into())];
         rows.extend(shelf("Recently added", &added));
-        keep_cursor(&mut page, rows);
+        keep_cursor_with(&mut page, rows, "Discover");
         let mut rows = shelf("Discover", &(10..=29).chain(std::iter::once(1)).collect::<Vec<_>>());
         rows.extend(shelf("Recently added", &added));
-        keep_cursor(&mut page, rows);
+        keep_cursor_with(&mut page, rows, "Discover");
         assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 1), "the same tile, in the shelf it was chosen in, not the copy in Discover");
+    }
+
+    #[test]
+    fn the_first_shelf_to_arrive_does_not_keep_the_choice_when_a_shelf_comes_in_above_it() {
+        let mut page = start(shelf("Playlists of the week", &[100, 101]));
+        keep_cursor_with(&mut page, [shelf("Recently added", &[1, 2, 3]), shelf("Playlists of the week", &[100, 101])].concat(), "Discover");
+        assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 1), "not moved: the topmost shelf");
+        page.cursor += 1; // moved
+        keep_cursor_with(&mut page, [shelf("Playlists of the week", &[100, 101]), shelf("Recently added", &[1, 2, 3])].concat(), "Discover");
+        assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 2), "moved: the same tile");
     }
 
     #[test]
@@ -447,7 +479,7 @@ mod start_tests {
         page.cursor = 3; // moved: record 3
         let mut rows = shelf("Discover", &[3, 20, 21]);
         rows.extend(shelf("Recently added", &added));
-        keep_cursor(&mut page, rows);
+        keep_cursor_with(&mut page, rows, "Discover");
         assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 3), "not the copy in Discover");
     }
 
