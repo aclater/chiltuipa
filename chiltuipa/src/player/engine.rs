@@ -506,6 +506,25 @@ impl FacadeEngine {
     }
 }
 
+fn depth(v: &serde_json::Value) -> usize {
+    match v {
+        serde_json::Value::Array(a) => 1 + a.iter().map(depth).max().unwrap_or(0),
+        serde_json::Value::Object(o) => 1 + o.values().map(depth).max().unwrap_or(0),
+        _ => 0,
+    }
+}
+
+/// Every string of what a service said, without control characters.
+fn clean_json(v: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match v {
+        Value::String(s) => Value::String(s.chars().filter(|c| !c.is_control()).collect()),
+        Value::Array(a) => Value::Array(a.into_iter().map(clean_json).collect()),
+        Value::Object(o) => Value::Object(o.into_iter().map(|(k, v)| (k.chars().filter(|c| !c.is_control()).collect(), clean_json(v))).collect()),
+        other => other,
+    }
+}
+
 /// A hit of a service as the window sent it, in the form Chilpa's facade takes. The type of the hit is not exported
 /// by chilpa-api, so the row is made empty and filled.
 fn found_of(card: chilpa_remote::FoundCard) -> chilpa_api::FoundRow {
@@ -518,11 +537,11 @@ fn found_of(card: chilpa_remote::FoundCard) -> chilpa_api::FoundRow {
         let plain = |t: String| t.chars().filter(|c| !c.is_control()).collect::<String>();
         f.title = plain(card.title);
         f.detail = plain(card.detail);
-        f.art = card.art.starts_with("https://").then_some(card.art).unwrap_or_default();
+        f.art = if card.art.starts_with("https://") { card.art } else { String::new() };
         f.duration_ms = card.duration_ms;
         f.collection = card.collection;
         f.entity = card.entity;
-        f.item = serde_json::from_str(&card.item).ok().filter(|v: &serde_json::Value| v.is_object());
+        f.item = serde_json::from_str(&card.item).ok().filter(|v: &serde_json::Value| v.is_object() && depth(v) <= 8).map(clean_json);
     }
     row
 }
@@ -637,7 +656,12 @@ impl Engine for FacadeEngine {
 
     fn found(&mut self, act: &str, rows: Vec<chilpa_remote::FoundCard>) -> Result<(), EngineError> {
         self.refresh();
-        let found: Vec<chilpa_api::FoundRow> = rows.into_iter().map(|c| found_of(c)).collect();
+        // Only a plugin this player has loaded and enabled; nothing of an unknown one is taken into the catalogue or the library.
+        let plugins = self.api.plugins();
+        if !rows.iter().all(|r| plugins.iter().any(|p| p.id == r.source && matches!(p.state.as_str(), "fine" | "stumbling"))) {
+            return Err(EngineError::NotFound);
+        }
+        let found: Vec<chilpa_api::FoundRow> = rows.into_iter().map(found_of).collect();
         // The first row of a play starts and replaces the queue; the rest of the list follows it. Songs for "next" go last to
         // first, so that they stand in the order they were given.
         let order: Vec<(usize, &str)> = match act {

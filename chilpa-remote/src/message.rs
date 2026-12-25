@@ -249,7 +249,7 @@ pub enum Cmd {
 pub const MAX_FOUND: usize = 100;
 
 /// A hit of a service as Chilpa's search lists it (its `RemoteFound`), on the wire. `item` is the hit's JSON as a string, empty when none
-/// (at most [`MAX_STRING`] bytes: a longer one is left out by the window).
+/// (at most [`crate::MAX_STRING`] bytes: a longer one is left out by the window).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FoundCard {
     pub source: String,

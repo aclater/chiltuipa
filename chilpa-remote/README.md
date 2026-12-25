@@ -173,3 +173,5 @@ Where Chilpa's own interface (`chilpa-api`) has a call, our command means the sa
 | `Ping`, `Pong`, hung-player question | none (ours: a player that hangs) | stays only if Chilpa's daemon can hang |
 | Coming back to the same page, the settings kept on every way out | none (ours) | stays, in the window |
 | Plain-terminal questions on a player of another build or library version | none (ours) | stays while two builds can meet |
+
+`Cmd::Found { act, rows }` (a window sends hits of a service: `act` is `play`, `queue`, `next` or `later`, at most `MAX_FOUND` = 100 rows, each a `FoundCard`) is part of 1.0: the protocol has not been in a release. A player that does not know the command answers `unsupported` (the tag decodes to `Cmd::Unknown`), and the window says so once and does not send it again.

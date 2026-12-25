@@ -739,7 +739,7 @@ impl<E: Engine> Core<E> {
                 answer(self.engine.queue(QueueCmd::PlayTracks { tracks, start: start as usize }))
             }
             Cmd::Found { act, rows } => {
-                if rows.is_empty() || rows.len() > chilpa_remote::MAX_FOUND || !matches!(act.as_str(), "play" | "queue" | "next" | "later") || rows.iter().any(|r| r.source.is_empty() || r.id.is_empty()) {
+                if rows.is_empty() || rows.len() > chilpa_remote::MAX_FOUND || !matches!(act.as_str(), "play" | "queue" | "next" | "later") || rows.iter().any(|r| r.source.is_empty() || r.id.is_empty() || !matches!(r.entity.as_str(), "" | "track" | "album" | "playlist" | "artist") || [&r.source, &r.id, &r.entity].iter().any(|t| t.chars().any(char::is_control))) {
                     return bad();
                 }
                 answer(self.engine.found(&act, rows))
