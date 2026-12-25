@@ -847,3 +847,41 @@ done
         silent(&app, "a song of a source");
     }
 }
+
+#[test]
+fn a_player_that_does_not_know_found_is_told_once_and_the_window_says_so() {
+    let _turn = common::turn();
+    let (_script, mut app, mut s) = Script::join("Song");
+    let mut row = chilpa_api::FoundRow::Remote(Default::default());
+    if let chilpa_api::FoundRow::Remote(r) = &mut row {
+        r.source = "com.test.service".into();
+        r.id = "track:1".into();
+        r.title = "Song of a service".into();
+    }
+    app.act_on_found(row, "play");
+    s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    let mut asked = 0;
+    loop {
+        match read_frame(&mut s).unwrap() {
+            Some(Message::Command { req, cmd: Cmd::Found { act, rows } }) => {
+                assert_eq!((act.as_str(), rows.len()), ("play", 1));
+                asked += 1;
+                write_frame(&mut s, &Message::Done { req, result: CmdResult::Err { code: Code::Unsupported, args: vec![] } }).unwrap();
+                break;
+            }
+            Some(_) => {}
+            None => panic!("the window never sent it"),
+        }
+    }
+    wait_for("the notice", || {
+        app.tick();
+        app.notice.contains("The player cannot do that yet")
+    });
+    // Once: nothing more comes without another key.
+    s.set_read_timeout(Some(Duration::from_millis(700))).unwrap();
+    while let Ok(Some(msg)) = read_frame(&mut s) {
+        assert!(!matches!(msg, Message::Command { cmd: Cmd::Found { .. }, .. }), "sent again");
+    }
+    assert_eq!(asked, 1);
+    silent(&app, "a command the player does not know");
+}

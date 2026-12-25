@@ -293,7 +293,7 @@ fn a_record_sent_to_the_player_plays_its_songs_and_what_is_not_allowed_is_refuse
     // Refused with an answer, nothing taken: an act that writes to an account, a plugin the player does not know, a row that
     // is no service's, an id with an escape sequence in it.
     let mut answers = Vec::new();
-    let mut ask = |act: &str, row: FoundCard| {
+    let ask = |act: &str, row: FoundCard| {
         watcher.send_all(vec![Cmd::Found { act: act.into(), rows: vec![row] }]).unwrap();
         let end = Instant::now() + Duration::from_secs(10);
         loop {
@@ -325,4 +325,24 @@ fn a_record_sent_to_the_player_plays_its_songs_and_what_is_not_allowed_is_refuse
     wait_for("the songs of the record are in the queue", || titles(&watcher.model()).iter().any(|t| t == "Service Song Two"));
     wait_for("it plays", || watcher.model().transport.mode == Mode::Playing);
     drop(app);
+}
+
+#[test]
+fn the_player_bar_of_a_window_of_the_player_has_the_cover_of_a_library_song() {
+    let _turn = common::turn();
+    let rig = Rig::start();
+    let _watcher = rig.client();
+    let mut app = window(rig.client());
+    app.run("list.play", &Value::Null);
+    common::settle(&mut app, 80, 24);
+    app.run("list.play", &Value::Null);
+    wait_for("a song plays in the player", || {
+        app.tick();
+        app.now.playing && !app.now.title.is_empty()
+    });
+    wait_for("its cover is in the bar", || {
+        app.tick();
+        !app.now.artwork.is_empty()
+    });
+    assert!(std::path::Path::new(&app.now.artwork).is_file(), "{}", app.now.artwork);
 }

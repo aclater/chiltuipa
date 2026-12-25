@@ -50,7 +50,8 @@ impl App {
         let now = chilpa_api::playback_view::PlaybackView::read(self.api.poll(), lyrics_seen);
         // A window that is a client shows the player's state; the facade's own is idle and ignored.
         let remote = self.remote_now();
-        let album_playing = now.album_id;
+        // A window of a player shows the cover of the player's song: its own cover, else the stand-in of its record.
+        let album_playing = if own_playback_is_remote(self) { self.playing_album() } else { now.album_id };
         let held = self.queue_held_tick();
         let own = remote.is_none();
         let mut shown = remote.unwrap_or_else(|| Playing {
@@ -72,9 +73,7 @@ impl App {
             count: now.queue_len,
             error: if !self.chilpa_said.is_empty() && now.error == self.chilpa_said { String::new() } else { now.error },
         });
-        if own {
-            shown.artwork = self.standin(album_playing, std::mem::take(&mut shown.artwork));
-        }
+        shown.artwork = self.standin(album_playing, std::mem::take(&mut shown.artwork));
         let moved = (shown.index, shown.count, shown.path != self.now.path) != (self.now.index, self.now.count, false);
         self.now = shown;
         self.lyric_at = if own { now.lyrics_line } else { -1 };
@@ -190,4 +189,8 @@ impl App {
     pub fn busy(&self) -> bool {
         self.gallery.waiting() || self.queue_held.is_some() || self.mix_busy() || self.hunt.is_some() || self.discover.busy() || (self.tabs.current().screen == chilpa_api::navigation::Screen::Home && self.home_waiting()) || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
     }
+}
+
+fn own_playback_is_remote(app: &App) -> bool {
+    app.is_client()
 }
