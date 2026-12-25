@@ -12,23 +12,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-const HELP: &str = "Chilpa in a terminal.
-
-With a screen reader: chiltuipa turns its screen reader mode on by itself when the desktop reports one.
-Over ssh or on a text console start it with --screen-reader on (or set CHILTUIPA_SCREEN_READER=on).
-
-  --add FOLDER    add a folder to the library and read it
-  --output ID     play to this output from now on
-  --outputs       list the outputs and leave
-  --art HOW       auto, kitty, iterm, sixel, cells or off
-  --screen-reader HOW  auto, on or off; say on over ssh and on a text console, where no desktop reports one
-  --upgrade-library  upgrade an older Chilpa library (asks first), then end: start chiltuipa again
-  --no-mouse      leave the mouse to the terminal in this run (also :mouse off)
-  --probe         say what the terminal can show and leave
-  --log FILE      where Chilpa's messages go
-
-In the window, ? shows the keys and : opens the command line.";
-
 /// How often the facade is asked what happened: the desktop's own tick.
 const TICK: Duration = Duration::from_millis(250);
 /// The same while a cover or a page is on its way.
@@ -50,14 +33,24 @@ struct Options {
     reader: Option<Wanted>,
     probe: bool,
     no_mouse: bool,
+    /// What was given to play: files and folders, or one link.
+    open: Option<chilpa_open::Target>,
     upgrade_library: bool,
     #[cfg_attr(not(unix), allow(dead_code))]
     log: Option<PathBuf>,
 }
 
+/// Text that is read by another program (`man`, a shell, a package build): a short write is an error, a reader that
+/// stops early (`| head`) is no reason to panic.
+fn print_and_leave(text: &str) -> ! {
+    let mut out = stdout();
+    std::process::exit(i32::from(out.write_all(text.as_bytes()).and_then(|()| out.flush()).is_err()))
+}
+
 fn options() -> Result<Options, String> {
     let mut found = Options::default();
     let mut args = std::env::args_os().skip(1);
+    let mut words: Vec<String> = Vec::new();
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{} needs a value", arg.to_string_lossy()));
         match arg.to_str() {
@@ -70,11 +63,21 @@ fn options() -> Result<Options, String> {
             Some("--no-mouse") => found.no_mouse = true,
             Some("--upgrade-library") => found.upgrade_library = true,
             Some("--log") => found.log = Some(value()?.into()),
-            Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
+            Some(word) if !word.starts_with('-') => words.push(word.to_string()),
+            Some("--man") => { print_and_leave(&chiltuipa::cli::man(env!("CHILTUIPA_VERSION"))) }
+            Some("--completion") => {
+                let shell = value()?;
+                match shell.to_str().and_then(chiltuipa::cli::completion) {
+                    Some(text) => print_and_leave(&text),
+                    None => return Err("--completion takes bash, zsh or fish".into()),
+                }
+            }
+            Some("--help" | "-h") => { println!("{}", chiltuipa::cli::help()); std::process::exit(0) }
             Some("--version") => { println!("chiltuipa {} ({})", env!("CHILTUIPA_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
-            _ => return Err(format!("unknown option {}\n\n{HELP}", arg.to_string_lossy())),
+            _ => return Err(format!("unknown option {}\n\n{}", chilpa_open::plain(&arg.to_string_lossy().escape_debug().to_string(), 100), chiltuipa::cli::help())),
         }
     }
+    found.open = given(&words)?;
     Ok(found)
 }
 
@@ -137,19 +140,19 @@ fn main() {
                 std::process::exit(1);
             }
             Gate::TooNew(have) => {
-                println!("chiltuipa: Chilpa's library is from a newer Chilpa (library version {have}; this chiltuipa understands up to {SCHEMA_WE_NEED}). Nothing was changed. Update chiltuipa.");
+                println!("chiltuipa: Chilpa's library is from a newer Chilpa (library version {have}; this chiltuipa understands up to {SCHEMA_WE_NEED}). Nothing was changed.\nUpdate chiltuipa to the newest version (your package manager, or the Flatpak), then start it again.");
                 std::process::exit(1);
             }
             Gate::TooOld(have) => {
                 if !options.upgrade_library {
-                    println!("chiltuipa: Chilpa's library is from an older Chilpa (library version {have}; this chiltuipa needs {SCHEMA_WE_NEED}).\nUpdate Chilpa, or run `chiltuipa --upgrade-library`: it asks first, Chilpa's own upgrade keeps a backup beside the library, and an older Chilpa cannot open the library afterwards.");
+                    println!("chiltuipa: Chilpa's library is from an older Chilpa (library version {have}; this chiltuipa needs {SCHEMA_WE_NEED}). Nothing was changed.\nTo go on, do one of these:\n  1. Start the desktop Chilpa 0.1.6 or newer once: it updates the library itself.\n  2. Run: chiltuipa --upgrade-library\n     It asks first, keeps a copy of the library beside it (library.db.before-upgrade) and ends with \"Start chiltuipa again.\"\nAfterwards an older desktop Chilpa (before 0.1.6) refuses the library and says to update it: it does not write to it.");
                     std::process::exit(1);
                 }
                 if chiltuipa::overlay::chilpa_running() {
                     println!("chiltuipa: Chilpa is running. Close it before the library is upgraded; nothing was changed.");
                     std::process::exit(1);
                 }
-                println!("Chilpa's library is version {have}. chiltuipa will upgrade it to {SCHEMA_WE_NEED}; an older Chilpa cannot open it afterwards. Chilpa's own upgrade keeps a backup of the library beside it (library.db.before-upgrade). Type yes to go on:");
+                println!("Chilpa's library is version {have}. chiltuipa will upgrade it to {SCHEMA_WE_NEED}.\nA copy of the library from before is kept at {}.\nA desktop Chilpa older than 0.1.6 will refuse the upgraded library and ask you to update it; to go back to it, put the copy back in place of library.db (with Chilpa closed).\nType yes to go on:", before_upgrade(&file).display());
                 let mut answer = String::new();
                 let _ = std::io::stdin().read_line(&mut answer);
                 if answer.trim() != "yes" {
@@ -176,6 +179,10 @@ fn main() {
     if upgrading {
         upgrade_and_leave(api);
     }
+    // The library is opened here, on this thread, before any thread of Chilpa starts; a new profile has its library made now.
+    // Otherwise the plugin thread and this thread both open a library that does not exist yet; the one that looks between two
+    // steps of its creation is refused ("this library has to be updated first") and the notice stays on the bottom line.
+    let _ = api.stats();
     // Not start_services: it also starts Chilpa's own media controls, which call themselves Chilpa.
     // The library is current here (the gate above); each of these returns at once while the facade says the library is upgrading.
     api.start_plugins();
@@ -184,7 +191,9 @@ fn main() {
     if let Some(output) = &options.output {
         api.use_output(output, false);
     }
-    if let Err(why) = window(api, &options, reader, started) {
+    let ended = window(api, &options, reader, started);
+    settle_settings();
+    if let Err(why) = ended {
         let _ = writeln!(stdout(), "chiltuipa: {why}");
         std::process::exit(1);
     }
@@ -217,6 +226,9 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
     }
     app.pointer.refused = options.no_mouse;
     app.mouse_start();
+    if let Some(given) = &options.open {
+        app.open_given(given);
+    }
     let mut media = chiltuipa::media::start();
     let mut drawn = Vec::new();
     let mut draw = true;
@@ -301,6 +313,7 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
     let _ = write!(stdout(), "{}", app.gallery.kind().farewell());
     let _ = stdout().flush();
     drop(restore);
+    settle_settings();
     // Closing waits for the player and the card; past three seconds the
     // process leaves anyway, as the desktop does.
     std::thread::spawn(|| {
@@ -309,6 +322,13 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
     });
     drop(app);
     Ok(())
+}
+
+/// Chilpa keeps a setting in memory at once and writes the file from a thread of its own; a process that ends
+/// first loses the last change (a volume set and `:q` at once). Every way out of the window waits for that
+/// thread, as Chilpa's own window does, but for no longer than two seconds.
+fn settle_settings() {
+    chilpa_api::settle_preferences(Duration::from_secs(2));
 }
 
 /// Waits for the terminal to say something. False when it is gone.
@@ -412,7 +432,9 @@ fn upgrade_and_leave(mut api: Chilpa) -> ! {
     loop {
         let view: serde_json::Value = serde_json::from_str(&api.library_upgrade_view()).unwrap_or_default();
         if view["failed"] == true {
-            println!("chiltuipa: the library upgrade failed: {}", view["message"].as_str().unwrap_or_default());
+            println!("chiltuipa: the library upgrade failed: {}", view["message"].as_str().unwrap_or_default().escape_debug());
+            let copy = chiltuipa::overlay::existing_library().map(|file| before_upgrade(&file));
+            println!("Nothing was lost: the library is as it was, or stopped at a step that Chilpa carries on from. Free disk space (the upgrade needs room for a second copy of the library), then run `chiltuipa --upgrade-library` again.{}", copy.filter(|copy| copy.exists()).map(|copy| format!(" The copy from before the upgrade is at {}.", copy.display())).unwrap_or_default());
             std::process::exit(1);
         }
         if view["active"] != true {
@@ -423,4 +445,32 @@ fn upgrade_and_leave(mut api: Chilpa) -> ! {
     chilpa_api::startup_chain::mark_healthy();
     println!("chiltuipa: the library is upgraded. Start chiltuipa again.");
     std::process::exit(0);
+}
+
+/// What the words that are no option ask for: one link, or files and folders. Checked here, before
+/// the terminal changes, so a wrong word is said on the plain screen.
+fn given(words: &[String]) -> Result<Option<chilpa_open::Target>, String> {
+    if words.is_empty() {
+        return Ok(None);
+    }
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    // A link is never echoed back: it may carry a password.
+    if let [one] = words {
+        if chilpa_open::looks_like_link(one) {
+            return chilpa_open::parse(one, home.as_deref()).map(Some).map_err(|why| why.to_string());
+        }
+    }
+    // Words that look like a link are left out of the message: they may carry a password.
+    let shown = |why: chilpa_open::OpenError| {
+        let seen: Vec<String> = words.iter().map(|w| if chilpa_open::looks_like_link(w) { "(a link)".to_string() } else { w.escape_debug().to_string() }).collect();
+        format!("{why}: {}", chilpa_open::plain(&seen.join(" "), 200))
+    };
+    chilpa_open::check_paths(words).map(|paths| Some(chilpa_open::Target::Paths(paths))).map_err(shown)
+}
+
+/// Where Chilpa's own upgrade keeps the copy of a library (`library.db.before-upgrade`, beside it).
+fn before_upgrade(library: &std::path::Path) -> std::path::PathBuf {
+    let mut name = library.file_name().unwrap_or_default().to_os_string();
+    name.push(".before-upgrade");
+    library.with_file_name(name)
 }

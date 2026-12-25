@@ -5,7 +5,7 @@ mod common;
 
 use chiltuipa::app::App;
 use chiltuipa::reader::{Reader, Wanted};
-use common::{app, settle, turn};
+use common::{app, settle, turn, wait};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::backend::TestBackend;
 
@@ -246,12 +246,9 @@ fn the_queue_and_the_playlist_picker_say_their_first_row() {
     let mut app = reading();
     keys(&mut app, "\n");
     keys(&mut app, "a");
-    // The player's own announcement "Playing: Dew." races with the sentence of the page (#216): either exact sentence is right.
-    let said = sentence(&mut app);
-    assert!(
-        matches!(said.as_str(), "Added to the queue: 1. 1, Dew, Playing, WAV 16-44.1, 0:30" | "Added to the queue: 1. Playing: Dew. 1, Dew, Playing, WAV 16-44.1, 0:30"),
-        "{said}"
-    );
+    // The queue was empty, so the song starts, a moment later; the player's own sentence comes with that (#216).
+    wait(&mut app, "it plays", |app| app.now.playing);
+    assert_eq!(sentence(&mut app), "Added to the queue: 1. Playing: Dew. 1, Dew, Playing, WAV 16-44.1, 0:30");
     keys(&mut app, "q");
     assert!(sentence(&mut app).ends_with("Dew, Anna Bell, Playing, WAV 16-44.1, 0:30"), "the queue");
     let (screen, _, _) = look(&mut app);
@@ -356,4 +353,50 @@ fn the_first_thing_said_is_the_volume() {
     let mut app = app(true, true);
     app.reader = Reader::new(Wanted::On);
     assert_eq!(sentence(&mut app), "Volume 100 %. Morning Field, Anna Bell, 2020");
+}
+
+#[test]
+fn the_servers_page_says_what_it_waits_for_and_never_what_is_typed_as_a_password() {
+    let _turn = turn();
+    let mut app = reading();
+    command(&mut app, "servers");
+    assert_eq!(sentence(&mut app), "No servers yet. Press a to add one.");
+    keys(&mut app, "a");
+    assert!(sentence(&mut app).starts_with("1 Navidrome or another OpenSubsonic server"), "{}", sentence(&mut app));
+    keys(&mut app, "1");
+    assert_eq!(sentence(&mut app), "Address of the server:");
+    // Letters that are steps in a list are text here: no end of a list is told.
+    keys(&mut app, "jk");
+    assert_eq!(sentence(&mut app), "");
+    app.servers_page.as_mut().unwrap().step.name = "signin".into();
+    app.servers_page.as_mut().unwrap().focus = 1;
+    app.key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::NONE));
+    app.key(KeyEvent::new(KeyCode::Char('9'), KeyModifiers::NONE));
+    let mut screen = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
+    screen.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
+    let screen = common::text(screen.backend());
+    assert!(!screen.contains("z9"), "{screen}");
+    keys(&mut app, "\u{1b}");
+    assert_eq!(sentence(&mut app), "No servers yet. Press a to add one.");
+    keys(&mut app, "\u{1b}");
+    assert_eq!(sentence(&mut app), FIRST_ROW);
+}
+
+#[test]
+fn a_fold_of_silent_tracks_and_the_answers_about_it_are_said() {
+    let _turn = turn();
+    let mut app = reading();
+    command(&mut app, "skipsilent on");
+    assert!(sentence(&mut app).starts_with("Runs of silent tracks are left out of playback"), "{}", sentence(&mut app));
+    command(&mut app, "skipsilent off");
+    assert!(sentence(&mut app).starts_with("Silent tracks are played like all others"), "{}", sentence(&mut app));
+}
+
+/// Without a colour it is the words that say that something did not work, and all of them are spoken (#223).
+#[test]
+fn a_notice_about_a_failure_is_said_whole() {
+    let _turn = turn();
+    let mut app = reading();
+    app.notice = "Reading the library stopped: the disk is full".into();
+    assert_eq!(sentence(&mut app), "Reading the library stopped: the disk is full");
 }

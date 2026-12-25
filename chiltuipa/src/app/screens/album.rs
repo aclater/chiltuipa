@@ -95,6 +95,6 @@ impl App {
                 heading => header = Some(heading),
             }
         }
-        items
+        super::super::silent::fold(items)
     }
 }

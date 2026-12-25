@@ -68,5 +68,6 @@ Each command was run on a clean checkout of this commit, in the builder image (`
     cargo test --locked -p chiltuipa --test deep_pure --test deep_app --test deep_cli   # odd input
     tests/screen_reader/run.sh                                               # Orca, about 20 minutes, needs podman
     .github/scripts/tests/testing-md-check-test.sh                           # the check of this page
+    .github/scripts/tests/lost-texts-test.sh                                 # the drop-in's check that no text of Chilpa's is lost
 
 The full list per risk, with the state of each test, is [docs/test-plan.md](docs/test-plan.md).

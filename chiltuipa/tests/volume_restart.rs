@@ -46,6 +46,7 @@ fn turn() -> (MutexGuard<'static, Folders>, ()) {
 
 /// A start of the program: its own settings rebuilt from Chilpa's, then the app.
 fn start(folders: &Folders) -> App {
+    settled();
     chiltuipa::overlay::sync(&folders.real, &folders.own).unwrap();
     let mut api = Chilpa::new();
     api.clear_queue();
@@ -54,7 +55,14 @@ fn start(folders: &Folders) -> App {
     app
 }
 
+/// Chilpa 0.1.6 writes a setting from a thread of its own, after it is kept. What is still on its way
+/// from an earlier case must be on the disk before a case reads or writes the file, or it lands in the next one.
+fn settled() {
+    chilpa_api::settle_preferences(std::time::Duration::from_secs(10));
+}
+
 fn own_file(folders: &Folders) -> String {
+    settled();
     std::fs::read_to_string(folders.own.join("settings.conf")).unwrap_or_default()
 }
 
@@ -100,6 +108,11 @@ fn a_kill_after_a_change_loses_nothing() {
     let mut app = start(&folders);
     type_line(&mut app, ":vol 55\n");
     wait(&mut app, "55 shown", |app| app.volume.percent == 55);
+    // Chilpa 0.1.6 keeps a setting at once in memory and writes the file from a thread of its own, so the file follows within moments.
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while saved(&folders).is_none() && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
     assert_eq!(saved(&folders).as_deref(), Some("55"), "written when set, not at quit");
     std::mem::forget(app); // kill -9: nothing runs at the end
     let app = start(&folders);

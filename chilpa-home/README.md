@@ -2,7 +2,7 @@
 
 The data of the home page: which sections it has, in which order and size, what to ask `chilpa-api` for each, and which page the program opens on. No terminal code, no I/O, no Chilpa crate; the only dependency is `serde_json` (Chilpa's lock has it). Named like Chilpa's core crates so that Chilpa could take it as it is; it is not Chilpa's and is not published (`publish = false`).
 
-## What chilpa-api offers at the pin (13cd9b4)
+## What chilpa-api offers at the pin (67dfb08)
 
 - `Chilpa::home_section(kind, limit, revision, arrived)` for `recentlyPlayed`, `recentlyPlayedEverywhere`, `recentlyAdded` (rows `HomeRows::Albums`) and `mostPlayed` (`HomeRows::Tracks`): cached rows at once, a refresh later on a reader of its own, so a key press is never held up. At most 128 rows come back whatever size is asked.
 - `Chilpa::recently_listened_playlists(all_sources, limit)`: recent playlists as JSON text (not used yet).

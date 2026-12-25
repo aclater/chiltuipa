@@ -27,17 +27,17 @@ impl App {
             "search.previous" => self.step_result(-1),
             "playback.play" => {
                 if self.now.paused {
-                    self.api.set_paused(false);
+                    self.hold_still(false);
                 } else if !self.now.playing {
-                    self.api.listen_command("play", "", "");
+                    self.start_queue();
                 }
             }
             "playback.pause" => {
                 if self.now.playing && !self.now.paused {
-                    self.api.set_paused(true);
+                    self.hold_still(true);
                 }
             }
-            "playback.toggle" => self.api.set_paused(self.now.playing && !self.now.paused),
+            "playback.toggle" => self.hold_still(self.now.playing && !self.now.paused),
             "playback.seek" => {
                 let from = if args["relative"] == true { self.api.now_playing().seconds } else { 0.0 };
                 self.api.seek((from + args["value"].as_f64().unwrap_or(0.0)).max(0.0));
@@ -56,16 +56,10 @@ impl App {
                     self.volume = self.api.player_volume();
                 }
             }
-            "playback.sleep" => {
-                self.api.sleep_in_minutes(argument.and_then(|a| a.parse().ok()).unwrap_or(0));
-                self.notice = self.api.sleep_left();
-            }
-            "playback.loop" => {}
-            "playback.next" => self.api.next_track(),
-            "playback.prev" => {
-                let (device, exact) = self.api.chosen_output();
-                self.api.back_pressed(&device, exact);
-            }
+            "playback.sleep" => self.sleep_action(argument),
+            "playback.loop" => self.loop_action(argument),
+            "playback.next" => self.go_next(),
+            "playback.prev" => self.go_back(),
             "playback.shuffle" => {
                 self.api.set_shuffle(!self.shuffle);
                 self.shuffle = self.api.shuffle();
@@ -136,17 +130,17 @@ impl App {
                 self.announce_tab();
             }
             "queue.next" | "queue.previous" => {
-                self.api.listen_command(if action == "queue.next" { "next" } else { "previous" }, "", "");
+                self.queue_turn(action == "queue.next");
                 self.read_queue();
             }
             "nav.quit" => self.quit = true,
             "ui.queue" => {
                 let target = args["target"].as_str().unwrap_or_default().to_string();
                 match argument {
-                    Some("clear") => self.api.listen_command("clear", &target, ""),
+                    Some("clear") => self.queue_command("clear", &target, ""),
                     Some(save) if save.starts_with("save ") => {
                         let name = save[5..].trim().trim_matches(['"', '\'']).to_string();
-                        self.api.listen_command("saveNamed", &target, &name);
+                        self.queue_command("saveNamed", &target, &name);
                     }
                     None if self.queue.is_some() => {
                         self.queue = None;

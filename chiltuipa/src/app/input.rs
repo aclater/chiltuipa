@@ -2,9 +2,10 @@
 //! answers to whatever the keymap, then the window's own double presses.
 //!
 //! Invariants: while a command line is open every key goes to it and
-//! nothing else, and then an open page (settings, outputs, plugins) takes
+//! nothing else, and then an open page (settings, outputs, plugins, servers, folders) takes
 //! every key but the global ones of `page_passes`; Escape never reaches the facade's table when nothing is
-//! open (it goes back a page instead); the keys added here are never
+//! open (it goes back a page instead); a printable character with Ctrl+Alt held (AltGr) is text while a line
+//! of text is typed; the keys added here are never
 //! written into Chilpa's keymap.
 
 use super::App;
@@ -15,9 +16,30 @@ use serde_json::Value;
 use std::time::{Duration, Instant};
 
 impl App {
+    /// Whether a line of text takes the keys: the command line, the name of a playlist, the search of the settings,
+    /// a field of the servers page.
+    fn types_text(&self) -> bool {
+        self.command.is_some()
+            || self.picker.is_some()
+            || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search)
+            || self.servers_page.as_ref().is_some_and(|page| page.typing())
+    }
+
+    /// AltGr is Ctrl+Alt to some terminals: `@`, `{` or `€` then come with both held. In a line of text such a
+    /// character is what was typed, unless the keymap has the chord for quitting.
+    fn without_altgr(&mut self, mut event: KeyEvent) -> KeyEvent {
+        let altgr = KeyModifiers::CONTROL | KeyModifiers::ALT;
+        let printable = matches!(event.code, KeyCode::Char(c) if !c.is_control());
+        if printable && event.modifiers.contains(altgr) && self.types_text() && !self.quits(&event) {
+            event.modifiers -= altgr;
+        }
+        event
+    }
+
     pub fn key(&mut self, event: KeyEvent) {
+        let event = self.without_altgr(event);
         if self.reader.on {
-            let typing = self.command.is_some() || self.picker.is_some() || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search);
+            let typing = self.types_text();
             self.reader.key(&event, typing);
             // What was said for the key before is over; a question that waits for a key stays.
             if !self.rating_waits() {
@@ -25,6 +47,7 @@ impl App {
             }
         }
         self.pointer.still = false;
+        let chord = std::mem::take(&mut self.chord);
         if self.command.is_some() {
             return self.type_command(event);
         }
@@ -34,6 +57,9 @@ impl App {
         }
         if self.playlist_asks() && !self.quits(&event) {
             return if self.picker.is_some() { self.picker_key(event) } else { self.confirm_key(event) };
+        }
+        if !chord && self.opens_folders(&event) {
+            return self.open_folders();
         }
         let pending_z = std::mem::take(&mut self.pending_z);
         if self.rating_chord(&event) {
@@ -52,6 +78,7 @@ impl App {
                 pressed = self.pressed(scope, &other);
             }
         }
+        self.chord = pressed == Pressed::Taken;
         match pressed {
             Pressed::Run(action) => {
                 self.notice.clear();
@@ -99,6 +126,10 @@ impl App {
             KeyCode::Char('P') if letter && self.sheet.is_none() => self.pick_playlist(),
             KeyCode::Char('c') if plain && self.sheet.is_none() => self.new_playlist_key(),
             KeyCode::Char('D') if letter && self.sheet.is_none() => self.delete_key(),
+            KeyCode::Char('R') if letter && self.sheet.is_none() => self.mix_key(),
+            KeyCode::Char('X') if letter && self.sheet.is_none() && self.is_mix_page() => self.mix_again_key(),
+            KeyCode::Char('E') if letter && self.sheet.is_none() && self.is_mix_page() => self.infinite_key(),
+            KeyCode::Char('W') if letter && self.sheet.is_none() && self.is_mix_page() => self.mix_save_key(),
             KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
                 self.rate_key(digit);
             }

@@ -13,8 +13,9 @@ use ratatui::{
     widgets::{Block, Borders, Clear, Paragraph},
     Frame,
 };
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 
+mod folders;
 mod playlists;
 
 /// Under this many columns there is no room beside the list.
@@ -53,17 +54,19 @@ pub(crate) fn is_format(c: char) -> bool {
     chilpa_playlists::is_invisible(c) && !matches!(c, '\u{200c}' | '\u{200d}')
 }
 
-/// `text` in exactly `width` columns, cut with an ellipsis.
+/// `text` in exactly `width` columns, cut with an ellipsis. Columns are counted for each grapheme, as ratatui's buffer
+/// and the terminals do: an emoji with a variation selector or joined from several is two columns, whatever its parts add up to.
 pub fn fit(text: &str, width: usize) -> String {
+    let pieces = pieces(text);
+    let whole = pieces.iter().map(|(_, wide)| wide).sum::<usize>() <= width;
+    let room = width.saturating_sub(usize::from(!whole));
     let mut out = String::new();
     let mut used = 0;
-    let whole = text.width() <= width;
-    for c in text.chars().filter(|c| !c.is_control() && !is_format(*c)) {
-        let wide = c.width().unwrap_or(0);
-        if used + wide > width.saturating_sub(usize::from(!whole)) {
+    for (piece, wide) in pieces {
+        if used + wide > room {
             break;
         }
-        out.push(c);
+        out.push_str(&piece);
         used += wide;
     }
     if !whole && width > 0 {
@@ -72,6 +75,19 @@ pub fn fit(text: &str, width: usize) -> String {
     }
     out.push_str(&" ".repeat(width.saturating_sub(used)));
     out
+}
+
+/// The graphemes of `text` without what must not reach the terminal, each with the columns it takes there.
+/// A joiner at the end of one joins nothing here, but a terminal could join the next one to it and shift the row.
+pub(crate) fn pieces(text: &str) -> Vec<(String, usize)> {
+    let text: String = text.chars().filter(|c| !c.is_control() && !is_format(*c)).collect();
+    let span = Span::raw(text);
+    let pieces = span
+        .styled_graphemes(Style::default())
+        .map(|g| g.symbol.trim_end_matches('\u{200D}'))
+        .map(|symbol| (symbol.to_string(), symbol.width()))
+        .collect();
+    pieces
 }
 
 /// Draws the window. The one place every frame passes: no text from outside (a tag, a playlist, a notice) gets a
@@ -162,6 +178,13 @@ fn page_over(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
     } else if let Some(plugins) = &mut app.plugins {
         let looks = chilpa_tui_plugins::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
         chilpa_tui_plugins::draw(frame, body, plugins, &looks, fit)
+    } else if let Some(servers) = &app.servers_page {
+        let looks = chilpa_tui_serverlist::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
+        let (list, lines) = chilpa_tui_serverlist::draw(frame, body, servers, &looks, fit);
+        app.servers_lines = lines;
+        list
+    } else if app.folders.is_some() {
+        folders::draw(frame, app, look, body)
     } else {
         return;
     };
@@ -295,6 +318,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         let row = Rect::new(area.x, area.y.saturating_add(line as u16), area.width, 1);
         let left;
         let (mut mark, mut under, mut right) = (" ", String::new(), String::new());
+        let mut explained = false;
         let mut style = Style::new();
         match item {
             Item::Heading(name) => {
@@ -309,15 +333,23 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 left = artist.name;
                 right = app.api.tf("{} album", "{} albums", artist.album_count as i64, &[&artist.album_count.to_string()]);
             }
-            Item::Track { row: track, .. } => {
+            Item::Track { .. } | Item::Pick { .. } => {
+                let (track, why) = match item {
+                    Item::Pick { row, why } => (row, why),
+                    Item::Track { row, .. } => (row, String::new()),
+                    _ => continue,
+                };
                 if track.path == playing { mark = "▶"; }
                 if !track.available { style = look.dim; }
                 left = if numbered && track.number > 0 { format!("{:>2}  {}", track.number, track.title) } else { track.title };
                 if !numbered || several { under = track.artist; }
+                // Why the song is in a Song Swarm, in words beside the artist; the format gives way to it.
+                explained = !why.is_empty();
+                if explained { under = if under.is_empty() { why } else { format!("{under} · {why}") }; }
                 let heart = if app.favorite(track.id) { if reads { "♥, " } else { "♥ " } } else { "" };
                 let stars = if reads { app.stars_said(track.id) } else { app.stars(track.id).compact() };
                 let stars = if stars.is_empty() { stars } else { format!("{stars} ") };
-                right = format!("{stars}{heart}{}  {:>5}", if width >= 44 { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
+                right = format!("{stars}{heart}{}  {:>5}", if width >= 44 && !explained { track.quality.brief() } else { String::new() }, clock(track.duration_ms));
                 if reads {
                     right = right.replace('♥', &favorite_word);
                     if track.path == playing { right = format!("{playing_word}  {right}"); }
@@ -326,6 +358,10 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
             Item::Playlist { name, detail, .. } => {
                 left = name;
                 right = detail;
+            }
+            Item::Silent(rows) => {
+                left = format!("▸ {}", app.silent_label(&rows));
+                right = clock(rows.iter().map(|row| row.duration_ms).sum());
             }
             Item::Edition { label, detail, .. } => {
                 left = label;
@@ -342,7 +378,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         }
         let room = width.saturating_sub(3 + right.width() + 1);
         // On such a page the artist keeps a third of the room (at least 10 cells) while the title is longer.
-        let kept = if several && !under.is_empty() && room >= 24 { (under.width() + 2).min((room / 3).max(10)) } else { 0 };
+        let kept = if explained && room >= 24 { (under.width() + 2).min(room / 2) } else if several && !under.is_empty() && room >= 24 { (under.width() + 2).min((room / 3).max(10)) } else { 0 };
         let name = left.width().min(room - kept);
         let rest = room.saturating_sub(name);
         let under = if rest > 6 && !under.is_empty() { format!("  {}", fit(&under, rest - 2)) } else { " ".repeat(rest) };
@@ -406,8 +442,11 @@ fn verdict(app: &App, look: &Look) -> Span<'static> {
 
 fn transport(app: &App) -> String {
     let volume = if app.volume.locked { "volume fixed".into() } else if app.volume.muted { "muted".into() } else { format!("volume {}%", app.volume.percent) };
+    // The timers come before the switches: on a narrow line the end is cut off.
     let mut parts = vec![volume];
+    parts.extend(app.timers_text());
     if app.shuffle { parts.push("shuffle".into()); }
+    if app.api.infinite() { parts.push("infinite".into()); }
     match app.repeat {
         Repeat::Off => {}
         Repeat::All => parts.push("repeat all".into()),
@@ -436,9 +475,13 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     }
     text = Rect { x: text.x + 1, width: text.width - 2, ..text };
     let width = usize::from(text.width);
-    let trouble = [if app.rating_waits() { &app.notice } else { &app.now.error }, &app.outputs_trouble, &app.notice, &app.scan].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_default();
+    // Only the player's error and the trouble of an output are known to be errors. A notice may say that something went
+    // well, so it has the plain colour, and says in words when something did not work (#223).
+    let failed = if app.rating_waits() { "" } else { app.now.error.as_str() };
+    let said = [(failed, look.bad), (app.outputs_trouble.as_str(), look.bad), (app.notice.as_str(), Style::new()), (app.scan.as_str(), Style::new())];
     // The screen reader mode says these in a place of their own, once.
-    let trouble = if app.reader.on { app.scan.clone() } else { trouble };
+    let said = if app.reader.on { &said[3..] } else { &said[..] };
+    let trouble = said.iter().find(|(words, _)| !words.is_empty()).map(|(words, style)| (words.to_string(), *style));
     let mut lines = vec![];
     if app.now.path.is_empty() {
         lines.push(Line::styled("Nothing playing", look.dim));
@@ -471,7 +514,7 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     lines.push(Line::from(path));
     let state = [transport(app), app.playing_marks()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
     let rest = width.saturating_sub(state.width() + 2);
-    let (last, style) = if trouble.is_empty() { (format!("{device} · {route}"), look.dim) } else { (trouble, look.bad) };
+    let (last, style) = trouble.unwrap_or_else(|| (format!("{device} · {route}"), look.dim));
     if app.rating_waits() && !app.reader.on {
         // A question that waits comes first and alone: the rest of the line gives way, so it fits in 40 columns.
         lines.push(Line::styled(fit(&app.notice, width), look.accent.add_modifier(Modifier::BOLD)));

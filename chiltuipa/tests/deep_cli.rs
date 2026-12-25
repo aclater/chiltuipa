@@ -35,7 +35,7 @@ fn run(args: &[String]) -> (Option<i32>, String, String) {
 fn word() -> impl Strategy<Value = String> {
     prop_oneof![
         8 => proptest::sample::select(vec![
-            "--add", "--output", "--art", "--log", "--help", "-h", "--version", "kitty", "iterm", "sixel", "cells", "off", "auto", "--", "-", "--art=kitty",
+            "--add", "--output", "--art", "--log", "--help", "-h", "--version", "--man", "--completion", "bash", "zsh", "fish", "kitty", "iterm", "sixel", "cells", "off", "auto", "--", "-", "--art=kitty",
             "--ART", "-x", "--add=", "",
         ]).prop_map(String::from),
         4 => "[ -~]{0,16}",

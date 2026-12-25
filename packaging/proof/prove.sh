@@ -63,6 +63,13 @@ case $kind in
   *) inapp() { return 0; } ;;
 esac
 case $kind in
+  rpm|deb)
+    zsh=/usr/share/zsh/site-functions; [ $kind = deb ] && zsh=/usr/share/zsh/vendor-completions
+    # Asked of the package: container images often leave manual pages out when they install (nodocs, path-exclude).
+    { rpm -ql chiltuipa || dpkg -L chiltuipa; } 2>/dev/null | grep -q "^/usr/share/man/man1/chiltuipa\.1" && ok "manual page in the package" || bad "manual page missing"
+    for f in /usr/share/bash-completion/completions/chiltuipa $zsh/_chiltuipa /usr/share/fish/vendor_completions.d/chiltuipa.fish; do [ -s "$f" ] && ok "$f installed" || bad "$f missing"; done ;;
+esac
+case $kind in
   rpm|deb|flatpak)
     if [ $kind = flatpak ]; then base=/app/share; else base=/usr/share; fi
     inapp "test -f $base/applications/$id.desktop" && ok "$id.desktop installed" || bad "$id.desktop missing"
