@@ -61,6 +61,12 @@ impl Kind {
         matches!(self, Kind::Pictures(picker) if picker.protocol_type() != ProtocolType::Kitty)
     }
 
+    /// Whether the picture is made of cells the terminal colours: kitty's pictures are text cells whose colour
+    /// carries the picture's number, so with no colour (`NO_COLOR`) they show nothing at all.
+    pub fn in_colour(&self) -> bool {
+        matches!(self, Kind::Pictures(picker) if picker.protocol_type() == ProtocolType::Kitty)
+    }
+
     /// Whether the picture may arrive after the cells it is shown in: kitty's
     /// protocol through tmux.
     pub fn overtaken(&self) -> bool {

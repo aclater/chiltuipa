@@ -367,9 +367,10 @@ impl App {
         if !self.config.home_discover {
             return;
         }
-        // A record played lately is never chosen (the last 100 played, the taste's own among them).
+        // A record played lately is never chosen (the last 100 played): left out here, except the taste's own, which
+        // shape the list and are left out of it by `discover` itself.
         let lately = self.played_lately();
-        let records: Vec<(Record, Album)> = records.into_iter().filter(|(record, _)| !lately.contains(&record.id)).collect();
+        let records: Vec<(Record, Album)> = records.into_iter().filter(|(record, _)| !lately.contains(&record.id) || taste.contains(&record.id)).collect();
         let plain_records: Vec<Record> = records.iter().map(|(record, _)| record.clone()).collect();
         let artists: Vec<&str> = plain_records.iter().map(|r| r.artist.as_str()).collect();
         let allow = self.discover_rule(&artists);

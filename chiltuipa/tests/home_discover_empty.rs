@@ -50,6 +50,7 @@ fn a_list_made_from_an_empty_library_is_made_again_when_music_has_come() {
     let screen = settle(&mut app, 100, 40);
     assert!(records(&mut app) > 0, "the shelf has its records after the visit\n{screen}");
     assert!(screen.contains("Discover"), "{screen}");
-    assert!(cache.exists(), "a list with records is kept for the day");
+    // Nothing was played, so there is no taste: the list is shown but not kept; the first play makes the real one.
+    assert!(!cache.exists(), "a list made with no taste is not kept for the day");
     let _ = std::fs::remove_dir_all(&root);
 }

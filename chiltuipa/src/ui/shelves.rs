@@ -41,7 +41,8 @@ pub(super) fn wanted(app: &App, body: Rect) -> Option<Tile> {
     if !matches!(&rows.rows, Rows::Mixed(items) if items.iter().any(|i| !matches!(i, Item::Heading(_)))) {
         return None;
     }
-    crate::shelf_layout::tile_for(body.width, body.height, app.gallery.kind().cell())
+    // The last line of the body is the line of the cursor's tile (`sentence_of`).
+    crate::shelf_layout::tile_for(body.width, body.height.saturating_sub(1), app.gallery.kind().cell())
 }
 
 /// The reason of a Discover tile: a third small line under it.
@@ -50,6 +51,21 @@ fn note_of(item: &Item) -> &str {
         Item::Found { why, .. } => why,
         _ => "",
     }
+}
+
+/// The tile under the cursor as one line, whole and in words: the shelf, the title, the artist, the reason.
+/// The terminal's cursor sits on this line, so a screen reader that follows the cursor speaks all of it.
+fn sentence_of(heading: &str, item: &Item) -> String {
+    let (_, title, under) = words(item);
+    let mut out = String::new();
+    if !heading.trim().is_empty() {
+        out.push_str(&format!("{}. ", heading.trim()));
+    }
+    out.push_str(&[title.trim(), under.trim()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(", "));
+    if !note_of(item).trim().is_empty() {
+        out.push_str(&format!(". {}.", note_of(item).trim()));
+    }
+    out
 }
 
 /// What a tile shows: the cover's file, the title and the line under it.
@@ -122,6 +138,11 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, look: &Look, body: Rect, ti
         _ => return,
     };
     let cursor = app.page().cursor;
+    // The last line of the body is for the line of the cursor's tile; the shelves have the rest.
+    let note_at = body.bottom().saturating_sub(1);
+    let body = Rect::new(body.x, body.y, body.width, body.height.saturating_sub(1));
+    // A picture that is text cells coloured to carry its number shows nothing without colour: a lettered frame then.
+    let pictures = !(app.gallery.kind().in_colour() && app.config.theme.shown(app.terminal.colors) == crate::ui::theme::Theme::None);
     let kinds: Vec<crate::shelf_layout::RowKind> = items.iter().map(|i| if matches!(i, Item::Heading(_)) { crate::shelf_layout::RowKind::Heading } else { crate::shelf_layout::RowKind::Tile }).collect();
     let shelves = crate::shelf_layout::shelves(&kinds);
     // Sixel and iTerm2 pictures are sent again whenever the page moves: those move by whole pages.
@@ -156,7 +177,7 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, look: &Look, body: Rect, ti
         }
         let (path, title, under) = words(item);
         let cover = Rect::new(x, y, tile.cover_cols, tile.cover_rows);
-        if picture(frame, app, &path, cover).is_none() {
+        if !pictures || picture(frame, app, &path, cover).is_none() {
             frame.render_widget(Paragraph::new(frame_of(&title, tile.cover_cols, tile.cover_rows)).style(look.dim), cover);
         }
         let chosen = p.row == cursor;
@@ -174,7 +195,12 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, look: &Look, body: Rect, ti
         }
         if chosen {
             mark(frame, look, body, tile, (x, y), spacer);
-            focus(frame, text(0));
         }
+    }
+    if let Some(item) = items.get(cursor) {
+        let heading = shelves.iter().find(|s| cursor >= s.heading && cursor < s.first + s.count).and_then(|s| match items.get(s.heading) { Some(Item::Heading(name)) => Some(name.clone()), _ => None }).unwrap_or_default();
+        let line = Rect::new(body.x, note_at, body.width, 1);
+        frame.render_widget(Line::styled(fit(&sentence_of(&heading, item), usize::from(body.width)), Modifier::BOLD), line);
+        focus(frame, line);
     }
 }

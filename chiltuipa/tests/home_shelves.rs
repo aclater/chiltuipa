@@ -241,8 +241,10 @@ fn the_lists_of_the_week_are_a_shelf_and_open_as_chilpas_own_list() {
     let first = items.iter().position(|i| matches!(i, Item::Weekly { .. })).expect("a list of the week");
     let Item::Weekly { id, name, .. } = items[first].clone() else { unreachable!() };
     assert!(id < 0, "Chilpa's ids of these lists are below zero");
-    assert!(screen.contains(&name), "{name}\n{screen}");
     app.page().cursor = first;
+    let screen = settle(&mut app, 120, 40);
+    assert!(screen.contains(&name), "the list is in view with the cursor on it: {name}\n{screen}");
+    assert!(screen.contains(&format!("Playlists of the week. {name}")), "the cursor's line says the shelf and the list\n{screen}");
     press(&mut app, "\n");
     let opened = settle(&mut app, 120, 40);
     assert!(opened.contains("Anna Bell"), "the songs of the list\n{opened}");

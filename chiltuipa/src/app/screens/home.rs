@@ -36,6 +36,8 @@ pub struct Home {
     seen: i32,
     /// Answers arrived that the page does not show yet.
     pub(in crate::app) dirty: bool,
+    /// When the sections were asked for.
+    asked: std::time::Instant,
     tell: Sender<(u64, usize, HomeRows)>,
     told: Receiver<(u64, usize, HomeRows)>,
 }
@@ -43,7 +45,7 @@ pub struct Home {
 impl Default for Home {
     fn default() -> Home {
         let (tell, told) = channel();
-        Home { sections: Vec::new(), shelves: Vec::new(), round: 0, revision: 0, seen: 0, dirty: false, tell, told }
+        Home { sections: Vec::new(), shelves: Vec::new(), round: 0, revision: 0, seen: 0, dirty: false, asked: std::time::Instant::now(), tell, told }
     }
 }
 
@@ -111,8 +113,15 @@ impl App {
         }
         self.home.sections = sections;
         self.home.shelves = shelves;
+        self.home.asked = std::time::Instant::now();
         self.discover_want(false);
         self.build_home(visit);
+    }
+
+    /// Whether a section was asked for and has not answered yet (for five seconds at most), so that the page is
+    /// not called ready, and its screen not read, before the shelves are in.
+    pub fn home_waiting(&self) -> bool {
+        self.home.shelves.iter().any(Option::is_none) && self.home.asked.elapsed().as_secs() < 5
     }
 
     /// Puts the answers that arrived into the page; true when it changed.
@@ -250,7 +259,7 @@ mod tests {
     #[test]
     fn a_new_profile_shows_the_library_sections_in_order() {
         let ids: Vec<&str> = shown("").iter().map(|s| s.spec.id).collect();
-        assert_eq!(ids, ["library.recentlyPlayed", "library.recentPlaylists", "library.recentlyAdded", "library.mostPlayed"]);
+        assert_eq!(ids, ["library.recentlyPlayed", "library.recentPlaylists", "library.recentlyAdded", "library.mostPlayed", "library.weekly"]);
     }
 
     #[test]
@@ -258,10 +267,10 @@ mod tests {
         let kept = r#"[{"id":"library.mostPlayed","enabled":true,"size":3,"mode":""},{"id":"library.recentlyPlayed","enabled":false,"size":0,"mode":""}]"#;
         let sections = shown(kept);
         let ids: Vec<&str> = sections.iter().map(|s| s.spec.id).collect();
-        assert_eq!(ids, ["library.mostPlayed", "library.recentPlaylists", "library.recentlyAdded"]);
+        assert_eq!(ids, ["library.mostPlayed", "library.recentPlaylists", "library.recentlyAdded", "library.weekly"]);
         assert_eq!(sections[0].limit(ROWS), 3);
         assert_eq!(sections[2].limit(ROWS), ROWS);
-        assert!(shown("not json").len() == 4, "a broken choice is a new profile");
+        assert!(shown("not json").len() == 5, "a broken choice is a new profile");
     }
 
     #[test]

@@ -36,8 +36,8 @@ fn lines(app: &mut App) -> Vec<String> {
     }).collect()
 }
 
-const EXPECT_FIRST: [&str; 3] = ["# Recently added albums", "album Morning Field", "album Stones"];
-const EXPECT_ONE: [&str; 2] = ["# Recently added albums", "album Morning Field"];
+const EXPECT_FIRST: [&str; 6] = ["# Recently added albums", "album Morning Field", "album Stones", "# Playlists of the week", "other", "other"];
+const EXPECT_ONE: [&str; 5] = ["# Recently added albums", "album Morning Field", "# Playlists of the week", "other", "other"];
 
 fn shows(screen: &str, words: &[&str]) {
     for word in words {
@@ -118,7 +118,7 @@ fn the_choice_of_chilpa_decides_the_sections_and_their_size() {
     assert_eq!(lines(&mut app), EXPECT_ONE, "one heading and one row of size 1");
     assert_eq!(app.api.preference(chilpa_home::PREFERENCE).as_deref(), Some(kept), "the choice was not written to");
     // Everything off: the page says so, in words.
-    let off = r#"[{"id":"library.recentlyAdded","enabled":false,"size":0,"mode":""},{"id":"library.recentlyPlayed","enabled":false,"size":0,"mode":""},{"id":"library.mostPlayed","enabled":false,"size":0,"mode":""},{"id":"library.recentPlaylists","enabled":false,"size":0,"mode":""}]"#;
+    let off = r#"[{"id":"library.recentlyAdded","enabled":false,"size":0,"mode":""},{"id":"library.recentlyPlayed","enabled":false,"size":0,"mode":""},{"id":"library.mostPlayed","enabled":false,"size":0,"mode":""},{"id":"library.weekly","enabled":false,"size":0,"mode":""},{"id":"library.recentPlaylists","enabled":false,"size":0,"mode":""}]"#;
     app.api.remember_preference(chilpa_home::PREFERENCE, off);
     drop(app);
     let mut app = app_again();
