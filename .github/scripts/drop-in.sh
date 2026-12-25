@@ -89,7 +89,9 @@ $c"; fi
         echo "$texts" >&2
         exit 1
     fi
-    if git -C "$chilpa" diff -U0 -- crates/chilpa-i18n/translations | grep -E "^-msgid" >&2; then
+    # The texts of Chilpa's own that the catalogs lost (by the set of texts: lost-texts.sh, with its own test).
+    if lost=$("$repo/.github/scripts/lost-texts.sh" "$chilpa"); then :; else
+        echo "$lost" >&2
         echo "drop-in: the catalogs lost texts of Chilpa's own" >&2
         exit 1
     fi

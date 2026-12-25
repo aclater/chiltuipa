@@ -226,7 +226,18 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         assert!(answers("127.0.0.1", port, WAIT));
         drop(listener);
-        assert!(!answers("127.0.0.1", port, WAIT));
+        // Tests run side by side and another one may bind the freed port at once: a closed port is one of a few.
+        let mut closed = !answers("127.0.0.1", port, WAIT);
+        for _ in 0..5 {
+            if closed {
+                break;
+            }
+            let l = TcpListener::bind("127.0.0.1:0").unwrap();
+            let p = l.local_addr().unwrap().port();
+            drop(l);
+            closed = !answers("127.0.0.1", p, WAIT);
+        }
+        assert!(closed);
     }
 
     #[test]

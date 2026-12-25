@@ -77,6 +77,8 @@ jobs:
       # The lock part of the patches is generated: a new dependency makes it stale.
       - name: patches/0002-lock.patch is current
         run: .github/scripts/drop-in-lock.sh --check
+      - name: the lost-texts check passes its own tests
+        run: .github/scripts/tests/lost-texts-test.sh
       # crates/* and the old root names (chiltuipa, chilpa-*), so this works before and after the move.
       - id: list
         run: |
