@@ -101,10 +101,19 @@ touch the same lines. `.github/scripts/changelog.sh` (tests: `.github/scripts/te
 | File | For |
 | --- | --- |
 | `chiltuipa-VERSION-1.x86_64.rpm` | Fedora |
-| `chiltuipa_VERSION-1_amd64.deb` | Debian, Ubuntu (built on Ubuntu 24.04 so its glibc is the oldest it must run on) |
+| `chiltuipa_VERSION-1_amd64.deb` | Debian, Ubuntu, Linux Mint (the program is built on AlmaLinux 9, glibc 2.34; see "The oldest system" below) |
 | `io.github.chiltuipa.Chiltuipa-VERSION.x86_64.flatpak` | Any distribution with Flatpak |
-| `chiltuipa-VERSION-x86_64-linux.tar.gz` | Any Linux with a new enough glibc |
+| `chiltuipa-VERSION-x86_64-linux.tar.gz` | Any x86_64 Linux with glibc 2.34 or newer (the same program as in the deb) |
 | `SHA256SUMS` | Checksums of the rpm, deb and Flatpak (written by `build.sh`); not the archive, see the checks below |
+
+## The oldest system
+
+The deb, the archive and the AppImage hold one and the same program, built by `packaging/inside/old.sh` in an AlmaLinux 9 container (`packaging/containers/old.Containerfile`). The rpm for Fedora is built on Fedora 45 and the Flatpak in its own runtime; neither is affected.
+
+- **glibc 2.34** is the lowest possible base: it is the glibc of RHEL 9, AlmaLinux 9 and Rocky 9, the oldest system on our list (Ubuntu 22.04 and Linux Mint 21 have 2.35, Debian 12 2.36, openSUSE Leap 15.6 2.38). A program built on glibc 2.34 runs on every newer glibc. `old.sh` stops the build if a symbol of a newer glibc or of OpenSSL newer than 3.0.0 gets in.
+- **Why not older**: Chilpa's PipeWire crate needs the PipeWire 1.0 headers to build (`crates/chilpa-pipewire/build.rs`), and AlmaLinux 9 is the oldest system that offers them in its own packages (pipewire-devel 1.4). Nothing was loosened: the build uses the same pins, flags and `--locked` as the rpm.
+- **The libraries are linked by name and found on the target system**: OpenSSL 3 (`libssl.so.3`; RHEL 9, Ubuntu 22.04 and Debian 12 all have 3.0), SQLite 3.34 or newer, ALSA, PulseAudio, D-Bus and PipeWire. The program calls `pw_stream_get_time_n`, which PipeWire has since 0.3.50, so **the lowest honest minimum for the run time is PipeWire 0.3.50 (glibc 2.34, OpenSSL 3.0)**. Ubuntu 22.04 and Linux Mint 21 have PipeWire 0.3.48: there the deb refuses to install (`Depends: libpipewire-0.3-0 (>= 0.3.50)`), the archive says `undefined symbol: pw_stream_get_time_n`, and the AppImage uses its own PipeWire client library (see below); the Flatpak has its own runtime.
+- The deb's `Depends` are written by hand (`libasound2t64 | libasound2` and so on, because the library names changed with the 64-bit time_t change of Debian 13 and Ubuntu 24.04).
 
 x86_64 only today. Every package carries Chilpa's licence and the licences of the Rust crates
 linked in (`THIRD-PARTY-LICENSES.txt`).

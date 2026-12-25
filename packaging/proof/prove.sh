@@ -21,13 +21,27 @@ say "system"
 . /etc/os-release; echo "$PRETTY_NAME"; ldd --version | head -1
 
 say "tools for the test (tmux)"
-case $kind in
-  rpm) dnf -y -q install tmux diffutils >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
-  deb) apt-get update -qq >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get -y -qq install tmux diffutils >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
-  tarrpm) dnf -y -q install tmux diffutils >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
-  tardeb) apt-get update -qq >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get -y -qq install tmux diffutils >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
-  flatpak) dnf -y -q install tmux diffutils flatpak >/dev/null 2>&1 && ok "tmux and flatpak installed" || bad "tmux/flatpak" ;;
+# The family of the system decides the tools: apt, dnf, zypper or pacman.
+if command -v apt-get >/dev/null 2>&1; then fam=apt; elif command -v dnf >/dev/null 2>&1; then fam=dnf; elif command -v zypper >/dev/null 2>&1; then fam=zypper; elif command -v pacman >/dev/null 2>&1; then fam=pacman; else fam=none; fi
+pick() { for p in "$@"; do apt-cache show "$p" >/dev/null 2>&1 && { echo "$p"; return; }; done; echo "$1"; }
+case $fam in
+  apt) apt-get update -qq >/dev/null 2>&1; export DEBIAN_FRONTEND=noninteractive; apt-get -y -qq install tmux diffutils ca-certificates >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
+  dnf) extra=; [ "$kind" = flatpak ] && extra=flatpak; dnf -y -q install tmux diffutils $extra >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
+  zypper) zypper -q --non-interactive install tmux diffutils >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
+  pacman) pacman -Sy --noconfirm --needed tmux diffutils >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
 esac
+# The sound and D-Bus libraries a tar or an AppImage finds on the system (the packages bring them by themselves).
+# OpenSSL and SQLite are installed too for the tar; the AppImage carries a fallback of both, so not for it.
+libs() { # with-ssl-and-sqlite or audio-only
+  case $fam in
+    apt) set -- $(pick libasound2t64 libasound2) $(pick libpipewire-0.3-0t64 libpipewire-0.3-0) libpulse0 libdbus-1-3 $([ "$1" = all ] && echo libsqlite3-0 $(pick libssl3t64 libssl3)); apt-get -y -qq install "$@" >/dev/null 2>&1 ;;
+    dnf) a=$1; set -- alsa-lib dbus-libs pipewire-libs pulseaudio-libs $([ "$a" = all ] && echo sqlite-libs); dnf -y -q install "$@" >/dev/null 2>&1
+         # Fedora 45 keeps OpenSSL 3 in openssl3-libs (its own is 4); everywhere else openssl-libs is OpenSSL 3.
+         [ "$a" = all ] && { dnf -y -q install openssl3-libs >/dev/null 2>&1 || dnf -y -q install openssl-libs >/dev/null 2>&1; } ;;
+    zypper) set -- libasound2 libpipewire-0_3-0 libpulse0 libdbus-1-3 $([ "$1" = all ] && echo libsqlite3-0 libopenssl3); zypper -q --non-interactive install "$@" >/dev/null 2>&1 ;;
+    pacman) set -- alsa-lib libpipewire libpulse dbus $([ "$1" = all ] && echo sqlite openssl); pacman -S --noconfirm --needed "$@" >/dev/null 2>&1 ;;
+  esac
+}
 rm -rf "$root"; mkdir -p "$root"
 cp -r /library/music "$root/music"
 
@@ -38,21 +52,19 @@ case $kind in
        rpm -ql chiltuipa; run="chiltuipa" ;;
   deb) apt-get -y install /pkg/$DEB_FILE 2>&1 | tail -15; dpkg -s chiltuipa | grep -E '^(Status|Version|Depends)' && ok "deb installed" || bad "install"
        dpkg -L chiltuipa; run="chiltuipa" ;;
-  tarrpm) tar -xzf "/pkg/$TAR_FILE" -C /opt; tardir=/opt/$(tar -tzf "/pkg/$TAR_FILE" | head -1 | cut -d/ -f1); run=$tardir/chiltuipa
+  tar) tar -xzf "/pkg/$TAR_FILE" -C /opt; tardir=/opt/$(tar -tzf "/pkg/$TAR_FILE" | head -1 | cut -d/ -f1); run=$tardir/chiltuipa
           echo "-- libraries missing before:"; ldd $run | grep "not found"
-          dnf -y -q install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs libgcc >/dev/null 2>&1
-          echo "-- libraries missing after installing them:"; ldd $run | grep "not found" || ok "all libraries found" ;;
-  tardeb) tar -xzf "/pkg/$TAR_FILE" -C /opt; tardir=/opt/$(tar -tzf "/pkg/$TAR_FILE" | head -1 | cut -d/ -f1); run=$tardir/chiltuipa
-          echo "-- libraries missing before:"; ldd $run | grep "not found"
-          DEBIAN_FRONTEND=noninteractive apt-get -y -qq install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64 >/dev/null 2>&1
-          echo "-- libraries missing after installing them:"; ldd $run | grep "not found" || ok "all libraries found" ;;
+          libs all; echo "-- libraries missing after installing them:"; ldd $run | grep "not found" || ok "all libraries found" ;;
+  appimage) cp "/pkg/$APPIMAGE_FILE" /opt/; chmod +x "/opt/$APPIMAGE_FILE"; run=/opt/$APPIMAGE_FILE; ls -l $run
+          libs audio; export APPIMAGE_EXTRACT_AND_RUN=1; [ -n "${AI_FUSE:-}" ] && unset APPIMAGE_EXTRACT_AND_RUN
+          ok "AppImage in place (${AI_FUSE:+FUSE}${AI_FUSE:-extract-and-run})" ;;
   flatpak) flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
        flatpak install --user -y --noninteractive --bundle /pkg/$FLATPAK_FILE 2>&1 | tail -15
        flatpak info --user io.github.chiltuipa.Chiltuipa | head -12 && ok "flatpak installed" || bad "install"
        flatpak info --user --show-permissions io.github.chiltuipa.Chiltuipa
        run="flatpak run --filesystem=$root --env=DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null --env=CHILPA_DEV=1 --env=CHILPA_CAPTURE_REALTIME=1 --env=TMPDIR=$root io.github.chiltuipa.Chiltuipa" ;;
 esac
-export TERM=xterm-256color
+export TERM=xterm-256color TMUX_TMPDIR=/tmp
 
 
 say "desktop entry and icon (the lock screen and media widget look them up by the name io.github.chiltuipa.Chiltuipa)"
@@ -83,11 +95,19 @@ case $kind in
     done ;;
 esac
 
+say "plugin sandbox (the program uses the system's /usr/bin/bwrap)"
+case $fam in apt) apt-get -y -qq install bubblewrap >/dev/null 2>&1;; dnf) dnf -y -q install bubblewrap >/dev/null 2>&1;; zypper) zypper -q --non-interactive install bubblewrap >/dev/null 2>&1;; pacman) pacman -S --noconfirm --needed bubblewrap >/dev/null 2>&1;; esac
+if [ ! -x /usr/bin/bwrap ]; then echo "NOT TRIED: no bubblewrap package here"
+elif /usr/bin/bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib64 /lib64 --symlink usr/lib /lib --proc /proc --dev /dev true 2>/tmp/bwrap.err; then ok "bwrap starts a sandbox (plugins can run)"
+else echo "NOT TRIED: this container does not let bwrap make a sandbox: $(head -c 200 /tmp/bwrap.err)"; fi
+
 say "version and probe"
+echo "PipeWire client library on this system: $(readlink -f $(ldconfig -p 2>/dev/null | sed -n "s/.*libpipewire-0.3.so.0 .*=> //p" | head -1) 2>/dev/null)"
 case $kind in flatpak) flatpak run io.github.chiltuipa.Chiltuipa --version ;; *) ${run:-chiltuipa} --version ;; esac | tee "$root/version.out"
 grep -q '^chiltuipa [0-9]' "$root/version.out" && ok "--version printed" || bad "--version"
 want="chiltuipa $PKG_VERSION (${EXPECT_COMMIT:-$PKG_COMMIT})"
 grep -qxF "$want" "$root/version.out" && ok "--version says: $want" || bad "--version is not: $want"
+[ $fail = 0 ] || { echo "RESULT: FAIL ($kind): the program does not start, so nothing after this was tried"; exit 1; }
 tmux -f /dev/null kill-server 2>/dev/null
 tmux -f /dev/null new-session -d -s probe -x 80 -y 24 "$run --probe > $root/probe.out 2>&1; echo done >> $root/probe.out; sleep 30"
 i=0; while ! grep -q '^done' "$root/probe.out" 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done
@@ -128,16 +148,17 @@ say "remove"
 case $kind in
   rpm) dnf -y remove chiltuipa 2>&1 | tail -5; rpm -q chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
   deb) apt-get -y purge chiltuipa 2>&1 | tail -3; apt-get -y autoremove --purge 2>&1 | tail -2; dpkg -s chiltuipa >/dev/null 2>&1 && bad "still installed" || ok "removed" ;;
-  tarrpm|tardeb) rm -rf "$tardir"; ok "removed (deleted the folder)" ;;
+  tar) rm -rf "$tardir"; ok "removed (deleted the folder)" ;;
+  appimage) rm -f "$run"; rm -rf /tmp/appimage_extracted_* /tmp/.mount_* "${XDG_RUNTIME_DIR:-/tmp}"/chiltuipa-appimage-*; ok "removed (deleted the file)" ;;
   flatpak) flatpak uninstall --user -y --noninteractive io.github.chiltuipa.Chiltuipa 2>&1 | tail -5; flatpak list --user --app | grep -q Chiltuipa && bad "still installed" || ok "removed" ;;
 esac
 snapshot /tmp/after.txt
 say "leftovers (files only in the after list, outside package manager and cache folders)"
-left=$(comm -13 /tmp/before.txt /tmp/after.txt | grep -Ev '^/(var/(cache|log|lib/(dnf|rpm|apt|dpkg|flatpak|systemd))|root/\.(cache|local/share/flatpak)|run|etc/ld\.so\.cache|etc/[a-z]+-$|etc/rc[0-9S]\.d/|var/lib/dbus/machine-id|usr/lib/sysimage|etc/systemd/)')
+left=$(comm -13 /tmp/before.txt /tmp/after.txt | grep -Ev '(/__pycache__/|\.pyc$)|^/(var/(cache|log|lib/(dnf|rpm|apt|dpkg|flatpak|systemd))|root/\.(cache|local/share/flatpak)|run|etc/ld\.so\.cache|etc/[a-z]+-$|etc/rc[0-9S]\.d/|var/lib/dbus/machine-id|usr/lib/sysimage|etc/systemd/)')
 leftfiles=$(printf "%s\n" "$left" | while IFS= read -r p; do [ -d "$p" ] || echo "$p"; done)
 leftdirs=$(printf "%s\n" "$left" | while IFS= read -r p; do [ -d "$p" ] && echo "$p"; done)
 # Files that another installed package owns are that package's, not ours.
-owner() { case $kind in deb|tardeb) { dpkg -S "$1" || dpkg -S "${1#/usr}"; } 2>/dev/null | head -1 | sed 's/:.*//' ;; rpm|tarrpm) rpm -qf "$1" 2>/dev/null | grep -v 'not owned' | head -1 ;; esac; }
+owner() { case $fam in apt) { dpkg -S "$1" || dpkg -S "${1#/usr}"; } 2>/dev/null | head -1 | sed "s/:.*//" ;; dnf|zypper) rpm -qf "$1" 2>/dev/null | grep -v "not owned" | head -1 ;; pacman) pacman -Qqo "$1" 2>/dev/null | head -1 ;; esac; }
 owned=$(printf "%s\n" "$leftfiles" | while IFS= read -r p; do owner "$p"; done | sort | uniq -c)
 [ -n "$owned" ] && { echo "left files owned by other installed packages (not ours):"; echo "$owned"; }
 leftfiles=$(printf "%s\n" "$leftfiles" | while IFS= read -r p; do [ -n "$(owner "$p")" ] || echo "$p"; done)

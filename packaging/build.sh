@@ -5,7 +5,7 @@
 #
 #   packaging/build.sh
 #
-# Steps: rpm, deb, flatpak (default: all). Results: build/out/*.rpm, *.deb, *.flatpak and SHA256SUMS.
+# Steps: rpm, old (the program on glibc 2.34), deb (also makes the archive; runs old first), flatpak, licenses (default: all). Results: build/out/*.rpm, *.deb, *.flatpak and SHA256SUMS.
 # WORK=/some/folder moves the build folder; JOBS=n sets the compiler jobs;
 # CPUS=n and MEMORY=size (default 8 and 8g) limit each container.
 # The version is 0.1.N, made by version.sh from the commit count; RELEASE sets the package release;
@@ -17,7 +17,7 @@ jobs=${JOBS:-8}
 cpus=${CPUS:-8}
 memory=${MEMORY:-8g}
 chilpa_url=${CHILPA_URL:-https://github.com/vicrodh/chilpa.git}
-mkdir -p "$work"/{cargo,out,target-rpm,target-deb,flatpak}
+mkdir -p "$work"/{cargo,out,target-rpm,target-deb,target-old,flatpak}
 cd "$repo"
 packaging=$repo/packaging
 . "$packaging/version.sh"
@@ -57,6 +57,10 @@ if wants rpm; then
     run chiltuipa-builder library.sh "$work/target-rpm"
     run chiltuipa-builder rpm.sh "$work/target-rpm"
 fi
+# The program for the deb, the archive and the AppImage: built once on the oldest glibc (AlmaLinux 9, 2.34).
+# The step "licenses" makes the licence list alone (the rpm step makes it too).
+if [ "$steps" != all ] && wants licenses; then image chiltuipa-builder builder.Containerfile; run chiltuipa-builder licenses.sh "$work/target-rpm"; fi
+if wants old || wants deb; then image chiltuipa-old old.Containerfile; run chiltuipa-old old.sh "$work/target-old"; [ -d "$work/out/library" ] || run chiltuipa-old library.sh "$work/target-old"; fi
 if wants deb; then image chiltuipa-deb deb.Containerfile; run chiltuipa-deb deb.sh "$work/target-deb"; fi
 if wants flatpak; then
     image chiltuipa-flatpak flatpak.Containerfile

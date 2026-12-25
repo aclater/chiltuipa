@@ -1,13 +1,9 @@
 #!/bin/sh
-# In the Ubuntu 24.04 container: the program and the deb.
+# In the Ubuntu 24.04 container: the deb and the plain archive, from the program built by old.sh (glibc 2.34).
 set -eu
 . /packaging/version.sh
-cd /src
-export RUSTFLAGS="--remap-path-prefix=/src=. --remap-path-prefix=/cargo=/cargo"
-cargo build --release --locked -p chiltuipa -j "$JOBS"
 root=/tmp/deb; rm -rf $root /tmp/shl; mkdir -p $root/usr/bin $root/usr/share/doc/chiltuipa $root/DEBIAN /tmp/shl/debian
-install -m755 /target/release/chiltuipa $root/usr/bin/chiltuipa
-strip --strip-unneeded $root/usr/bin/chiltuipa
+install -m755 /out/old/chiltuipa $root/usr/bin/chiltuipa
 # The program prints its manual page and completions itself. Through files and not a pipe, so a program that fails stops the build.
 $root/usr/bin/chiltuipa --man > /tmp/shl/chiltuipa.1
 for sh in bash zsh fish; do $root/usr/bin/chiltuipa --completion $sh > /tmp/shl/chiltuipa.$sh; done
@@ -37,9 +33,9 @@ License: MIT
  /usr/share/doc/chiltuipa/THIRD-PARTY-LICENSES.txt.
 EOT
 cd /tmp/shl
-printf 'Source: chiltuipa\n\nPackage: chiltuipa\nArchitecture: any\n' > debian/control
-dpkg-shlibdeps -O -e$root/usr/bin/chiltuipa > /tmp/shlibs.out
-deps=$(sed 's/^shlibs:Depends=//' /tmp/shlibs.out)
+# Written by hand, not by dpkg-shlibdeps: the program is built on another system, and the names differ between
+# releases (the t64 libraries of Debian 13 and Ubuntu 24.04, the plain names before). Each is an alternative.
+deps="libc6 (>= 2.34), libasound2t64 | libasound2, libdbus-1-3, libpipewire-0.3-0t64 | libpipewire-0.3-0 (>= 0.3.50), libpulse0, libsqlite3-0, libssl3t64 | libssl3, libgcc-s1"
 echo "Depends: $deps"
 size=$(du -sk --exclude=DEBIAN $root | cut -f1)
 cat > $root/DEBIAN/control <<EOT
