@@ -31,6 +31,7 @@ mod servers;
 mod screens;
 mod settings;
 mod silent;
+pub mod start;
 mod server_playlists;
 mod state;
 mod tabsay;

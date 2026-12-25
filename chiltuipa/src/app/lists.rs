@@ -6,8 +6,10 @@
 //! a row either goes to a page or plays, and playing a row hands the facade
 //! the paths around it as the queue.
 
+use super::start::Place;
 use super::{route, App, Item, Menu, Rows};
 use chilpa_api::navigation::Screen;
+use chilpa_api::TrackRow;
 
 impl App {
     /// To the first row of the next group (artists, albums, tracks, an
@@ -61,13 +63,14 @@ impl App {
             "last" => page.move_to(last, -1),
             "play" => self.open_row(),
             "queue" => {
-                let paths = self.chosen_paths();
-                if !paths.is_empty() {
+                let rows = self.chosen_rows();
+                if !rows.is_empty() {
+                    let paths: Vec<String> = rows.iter().map(|row| row.path.clone()).collect();
                     if self.hold(&paths, crate::reach::Again::Queue) {
                         return;
                     }
-                    self.api.enqueue_here(&paths);
-                    self.notice = format!("Added to the queue: {}", paths.len());
+                    let went = self.add_songs(&rows, Place::End);
+                    self.notice = went.and(format!("Added to the queue: {}", went.songs));
                     if self.queue.is_some() {
                         self.read_queue();
                     }
@@ -121,32 +124,29 @@ impl App {
                     self.notice = "That source does not deliver audio".into();
                     return;
                 }
-                let act = if matches!(&row, chilpa_api::FoundRow::Remote(r) if r.collection) { "open" } else { "play" };
                 // An album or a playlist opens its page; a song plays. Whatever else
                 // the row leads to (an artist, a source's own page) has no place here yet.
-                if let chilpa_api::Leads::Screen("album" | "playlist", id) = self.api.act_on_found(&[row], 0, act) {
+                if let chilpa_api::Leads::Screen("album" | "playlist", id) = self.start_found(row) {
                     self.go(route(Screen::Album, id, ""));
                 }
             }
             Item::Hit { at, playable, .. } => {
                 if playable {
-                    let (device, exact) = self.api.chosen_output();
-                    self.api.play_hit(at, &device, exact);
+                    self.start_hit(at);
                 }
             }
             Item::Track { key, .. } if !key.is_empty() => {
-                self.api.listen_row_action(&key, "play", "");
+                self.queue_act(&key, "play", "");
             }
             Item::Track { .. } => {
                 let in_search = self.tabs.current().screen == Screen::Search;
-                let skip = { let at = self.tabs.current(); super::silent::skips_here(self.config.skip_silent, at.screen, &at.key) };
-                let (paths, start) = match &self.page().rows {
+                let place = self.tabs.current();
+                let skip = super::silent::skips_here(self.config.skip_silent, place.screen, &place.key);
+                let (songs, start) = match &self.page().rows {
                     Rows::Tracks(ids) => {
                         let ids = ids.clone();
-                        match self.api.reader() {
-                            Some(reader) => reader.paths_with_start(&ids, cursor),
-                            None => return,
-                        }
+                        self.start_id(&ids, cursor);
+                        return;
                     }
                     Rows::Mixed(items) => {
                         // In a search the songs of the record the row is
@@ -159,27 +159,27 @@ impl App {
                             (0, items.len())
                         };
                         let rows = &items[from..to];
-                        let (paths, start) = super::silent::queue(rows, cursor.saturating_sub(from), skip);
-                        (paths, start)
+                        super::silent::queue(rows, cursor.saturating_sub(from), skip)
                     }
                     _ => return,
                 };
                 if let Some(start) = start {
-                    self.api.play_from(&paths, start);
+                    self.start_song(&songs, start);
                 }
             }
         }
     }
 
-    pub(crate) fn chosen_paths(&mut self) -> Vec<String> {
+    /// The songs the row under the cursor stands for: itself, or those of its record or artist.
+    pub(crate) fn chosen_rows(&mut self) -> Vec<TrackRow> {
         let cursor = self.page().cursor;
         match self.item(cursor) {
-            Some(Item::Track { row, .. }) => vec![row.path],
-            Some(Item::Album(album)) if self.is_compilation(album.id) => self.compilation_rows(album.id).into_iter().map(|r| r.path).collect(),
+            Some(Item::Track { row, .. }) => vec![row],
+            Some(Item::Album(album)) if self.is_compilation(album.id) => self.compilation_rows(album.id),
             Some(Item::Album(album)) => self.best_edition(album.id),
             Some(Item::Edition { album_id, part, .. }) => {
                 let all = self.editions_of(album_id);
-                all.into_iter().find(|(id, p, _)| *id == album_id && *p == part).map(|(_, _, rows)| rows.into_iter().map(|r| r.path).collect()).unwrap_or_default()
+                all.into_iter().find(|(id, p, _)| *id == album_id && *p == part).map(|(_, _, rows)| rows).unwrap_or_default()
             }
             Some(Item::Artist(artist)) => {
                 let ids: Vec<i64> = self.api.artist_albums(&artist.name).iter().map(|a| a.id).collect();
@@ -189,10 +189,15 @@ impl App {
         }
     }
 
-    /// The files of the best edition of a record, which is what a record
+    /// Their files.
+    pub(crate) fn chosen_paths(&mut self) -> Vec<String> {
+        self.chosen_rows().into_iter().map(|row| row.path).collect()
+    }
+
+    /// The songs of the best edition of a record, which is what a record
     /// stands for when it is played or queued as a whole.
-    fn best_edition(&mut self, album: i64) -> Vec<String> {
-        self.editions_of(album).into_iter().next().map(|(_, _, rows)| rows.into_iter().map(|r| r.path).collect()).unwrap_or_default()
+    fn best_edition(&mut self, album: i64) -> Vec<TrackRow> {
+        self.editions_of(album).into_iter().next().map(|(_, _, rows)| rows).unwrap_or_default()
     }
 
     // --- the track's menu -------------------------------------------------
@@ -220,8 +225,7 @@ impl App {
         let mut entries = entries;
         entries.push(("info".to_string(), self.api.t("Information")));
         if !entries.is_empty() {
-            let path = if key.is_empty() { row.path } else { key };
-            self.menu = Some(Menu { entries, cursor: 0, path, album_id: row.album_id, artist: row.artist });
+            self.menu = Some(Menu { entries, cursor: 0, key, row });
         }
     }
 
@@ -238,19 +242,21 @@ impl App {
             "play" => {
                 let Some(menu) = self.menu.take() else { return };
                 let (act, _) = &menu.entries[menu.cursor];
-                let paths = [menu.path.clone()];
+                let song = std::slice::from_ref(&menu.row);
+                // What the facade names the row by: its key in a queue, else its file.
+                let path = if menu.key.is_empty() { &menu.row.path } else { &menu.key };
                 match act.as_str() {
-                    "play" if self.queue.is_some() => { self.api.listen_row_action(&menu.path, "play", ""); }
-                    "play" => self.api.play_from(&paths, 0),
-                    "queue" => self.api.enqueue_here(&paths),
-                    "next" => self.api.play_next_here(&paths),
-                    "later" => { self.api.play_later_here(&paths, ""); }
-                    "info" => self.open_info(Some(menu.path.clone())),
-                    "album" => self.go(route(Screen::Album, menu.album_id, "")),
-                    "artist" => self.go(route(Screen::Artist, 0, &menu.artist)),
+                    "play" if self.queue.is_some() => { self.queue_act(path, "play", ""); }
+                    "play" => { self.start_song(song, 0); }
+                    "queue" => { self.add_songs(song, Place::End); }
+                    "next" => { self.add_songs(song, Place::Next); }
+                    "later" => { self.add_songs(song, Place::Later); }
+                    "info" => self.open_info(Some(path.clone())),
+                    "album" => self.go(route(Screen::Album, menu.row.album_id, "")),
+                    "artist" => self.go(route(Screen::Artist, 0, &menu.row.artist)),
                     "pick" => self.pick_playlist(),
                     act => {
-                        self.api.listen_row_action(&menu.path, act.trim_start_matches("listen:"), "");
+                        self.queue_act(path, act.trim_start_matches("listen:"), "");
                         self.read_queue();
                     }
                 }
