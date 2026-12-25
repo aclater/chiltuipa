@@ -10,7 +10,7 @@ One rootless podman container (Fedora 45, no network) holding:
 - a session D-Bus and the AT-SPI bus (`at-spi2-core`);
 - xfce4-terminal, a VTE terminal, running chiltuipa with a small library (`--art off`; `BENCH_ART=auto` for covers);
 - Orca 51 as the screen reader;
-- speech-dispatcher with its `generic` module set to append every utterance to `/run/bench/speech.log`, so what would be spoken is a text file, and nothing needs a sound card.
+- speech-dispatcher with a small module of our own (`conf/log-module.sh`) that appends every utterance to `/run/bench/speech.log`, so what would be spoken is a text file, and nothing needs a sound card. Its own `generic` module crashed under load and left the rest of a run silent.
 
 `xdotool` sends real key events to the terminal. After each key the driver waits until the speech log is quiet, takes what was added, and checks it. The terminal's own accessibility tree is read with `busctl` calls to `org.a11y.atspi` (the text caret and the line it is on), which is where a screen reader's cursor follows the program's cursor. Orca's key echo is turned off so only the program's output is judged. No Python is in our code (Orca itself is Python, in the container).
 

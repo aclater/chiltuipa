@@ -299,5 +299,8 @@ albums; press Return; press Return; settle 3 20; collect; record "playing on a d
 spoken "an output that fails is an error in words" 'the device is gone'
 not_spoken "and not a code" 'os error|ENOENT|errno'
 
+section "The log of what was spoken"
+if grep -q "module terminated abnormally\|module failed" /run/bench/speechd/speech-dispatcher.log; then broke=1; else broke=0; fi
+_result "the module that writes the log ran to the end (claims no speech; red means this run proves nothing)" "$broke" "" "see speech-dispatcher.log"
 
 finish

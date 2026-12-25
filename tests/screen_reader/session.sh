@@ -7,9 +7,8 @@ set -u
 mkdir -p /run/bench /run/bench/speechd /run/bench/home
 export HOME=/run/bench/home XDG_RUNTIME_DIR=/run/bench/xdg DISPLAY=:99
 mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
-mkdir -p "$HOME/.config/speech-dispatcher/modules"
+mkdir -p "$HOME/.config/speech-dispatcher"
 cp /bench/conf/speechd.conf "$HOME/.config/speech-dispatcher/speechd.conf"
-cp /bench/conf/file.conf "$HOME/.config/speech-dispatcher/modules/file.conf"
 printf "pcm.!default { type null }\nctl.!default { type null }\n" > "$HOME/.asoundrc"
 : > /run/bench/speech.log
 export GSETTINGS_BACKEND=keyfile
