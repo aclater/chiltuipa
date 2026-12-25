@@ -1,6 +1,6 @@
 # How far the program is from macOS and Windows: real builds, only on the branch agent/platforms.
 # The words in brackets in the subject of the last commit say which jobs run: [mac] [intel] [win] [arm]
-# [arm-packages] [brew]. A newer push replaces a job of the same kind only. Nothing is published; the
+# [arm-packages] [brew] [linux]. A newer push replaces a job of the same kind only. Nothing is published; the
 # artifacts are logs, and packages for one day where a later job needs them.
 name: platforms
 
@@ -17,6 +17,26 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  # What the other jobs must not change: the test job of ci.yml, which runs on pull requests only.
+  linux:
+    name: linux-x86_64 (tests)
+    if: contains(github.event.head_commit.message, '[linux]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    concurrency: { group: platforms-linux, cancel-in-progress: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --component clippy --no-self-update && rustup default "$RUST_STABLE"
+      - run: packaging/proof/version-test.sh
+      - run: cargo test --locked
+      - if: "!cancelled()"
+        run: cargo build --locked --example headless && cargo test --locked --test sound_path --test library_safety -- --ignored --test-threads=1
+      - if: "!cancelled()"
+        run: cargo clippy --locked --all-targets -- -D warnings
+
   arm:
     name: linux-arm64 (tests)
     if: contains(github.event.head_commit.message, '[arm]')
@@ -210,15 +230,6 @@ jobs:
       - name: unit tests
         if: "!cancelled()"
         run: cargo test --locked --workspace --lib --bins --no-fail-fast 2>&1 | tee logs/unit.log
-      - name: where the plugin page waits
-        if: runner.os == 'macOS' && !cancelled()
-        run: |
-          cargo test --locked --test plugins --no-run
-          cargo test --locked --test plugins the_page_lists > logs/diag-test.log 2>&1 &
-          sleep 14
-          ps -axo pid,ppid,etime,command | grep -vE 'System/Library|/usr/libexec' | tail -25 > logs/diag-ps.log
-          for p in $(pgrep -f 'out/plugins-'); do sample "$p" 2 -mayDie > "logs/diag-$p.log" 2>&1 || true; done
-          wait || true
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
         if: "!cancelled()"
         with:
@@ -229,7 +240,13 @@ jobs:
         if: "!cancelled()"
         run: |
           printf "[profile.default]\nslow-timeout = { period = '60s', terminate-after = 2 }\n" > "$RUNNER_TEMP/nextest.toml"
-          [ "$RUNNER_OS" != macOS ] || export TMPDIR=$(cd "$TMPDIR" && pwd -P)
+          if [ "$RUNNER_OS" = macOS ]; then
+            export TMPDIR=$(cd "$TMPDIR" && pwd -P)
+            # A key in the login keychain belongs to the program that made it. Each test program is another
+            # one, and macOS would ask a person who is not there. A home without a keychain has none.
+            export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup} HOME=$RUNNER_TEMP/home
+            mkdir -p "$HOME"
+          fi
           cargo nextest run --locked --no-fail-fast --config-file "$RUNNER_TEMP/nextest.toml" 2>&1 | tee logs/test.log
       - name: sound path
         if: "!cancelled()"

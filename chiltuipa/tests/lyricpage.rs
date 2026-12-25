@@ -92,6 +92,8 @@ fn wide_and_long_lines_fit_the_screen() {
     play(&mut app, &root, "1 Dew", "Dew");
     press(&mut app, ":lyrics\n");
     wait(&mut app, "the last line is sung", |app| app.lyric_at == 3);
+    // The rows are fitted to the width of the draw before (#187).
+    settle(&mut app, 60, 20);
     let screen = settle(&mut app, 60, 20);
     assert!(screen.contains("> 00:09"), "{screen}");
     for (key, said) in &app.sheet.as_ref().unwrap().lines {

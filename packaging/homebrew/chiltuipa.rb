@@ -36,7 +36,8 @@ class Chiltuipa < Formula
     # Five seconds of a tone, played to a file in a pseudo-terminal and compared sample for sample.
     tone = (0...(44_100 * 5)).flat_map { |i| [(Math.sin(i * 0.0627) * 3000).to_i] * 2 }
     samples = tone.pack("s<*")
-    header = ["RIFF", samples.bytesize + 36, "WAVE", "fmt ", 16, 1, 2, 44_100, 176_400, 4, 16, "data", samples.bytesize]
+    size = samples.bytesize
+    header = ["RIFF", size + 36, "WAVE", "fmt ", 16, 1, 2, 44_100, 176_400, 4, 16, "data", size]
     (testpath/"music/Tone").mkpath
     (testpath/"music/Tone/Tone.wav").binwrite(header.pack("a4Va4a4VvvVVvva4V") + samples)
     ENV["CHILPA_DEV"] = "1"
