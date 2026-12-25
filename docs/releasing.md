@@ -19,12 +19,12 @@ environment; the workflows that build previews and releases will read the same f
 script (`packaging/proof/version-test.sh`, run by the job `workflow lint` of `ci.yml`) checks the
 count, the refusal of a shallow clone, the override from the environment and the file names.
 
-A release is the build of the commit that is tagged `v0.M.0` (an annotated tag on a green commit of
+A release is the build of the commit that is tagged `v0.M.P` (an annotated tag on a green commit of
 main that all packages were built from), so the COPR rpm and the release page have the same version.
 (The older tags `v0.1.N` are checked by `.copr/srpm.sh`: the number must be the commit count of the tagged commit.) The release page is
-called "Chiltuipa 0.M.0" (see Release tags below):
-the tag decides the base and `0.2.N` sorts above every
-`0.1.N`.
+called "Chiltuipa 0.M.P" (see Release tags below):
+the tag decides the base and `0.2.0` sorts above every
+`0.1.N`. `P` is 0 for the first release of a minor; a repair release is `v0.M.1`, `v0.M.2`, ...
 
 Pull requests are merged with a merge commit, and N counts every commit of the history, so it rises
 with each change. Releases and tags are made on `main` only: the count of a side branch is not the
@@ -58,9 +58,12 @@ Before 0.2.0 every build was `0.1.N`. The release tags then change the number
 | no tag (before 0.2.0) | `0.1.N` | below every candidate |
 | tag `v0.2.0-rcN` | `0.2.0~rcN` | the tilde sorts below `0.2.0` in rpm and dpkg, above every `0.1.N` |
 | tag `v0.2.0` | `0.2.0` | above every candidate |
-| main after `v0.2.0` | `0.2.N` | N is the number of commits since the tag: `0.2.1`, `0.2.2`, ... |
+| build after `v0.2.0`, no tag | `0.2.0.N` | N is the number of commits since the tag: `0.2.0.1`, `0.2.0.2`, ...; above `0.2.0`, below every `0.2.1~rcN` |
+| tag `v0.2.1-rcN`, `v0.2.1` | `0.2.1~rcN`, `0.2.1` | a repair release: above all `0.2.0.N`, below `0.3.0~rc1` |
 
-The same holds for a later `v0.3.0`. A candidate is a GitHub pre-release; the final tag goes on the
+The whole order is `0.2.0~rc1` < `0.2.0` < `0.2.0.1` < `0.2.1~rc1` < `0.2.1` < `0.2.1.1` < `0.3.0~rc1` < `0.3.0`.
+A candidate on a commit that already contains a final tag of the same or a later version is refused.
+Builds without a tag do not go to the COPR (it builds release tags only, see below); they are the builds of the CI, of `packaging/build.sh` and of a clone. A candidate is a GitHub pre-release; the final tag goes on the
 same commit when no repair was needed, otherwise on the repaired commit after a new candidate.
 The tag must be an ancestor of main: tags on a squash-merged release branch are never merged into main, so the number would not follow. Tags with minor below 2 (`v0.1.0`) are not release tags, and a candidate made after its final is refused. File names say `-rcN` (`chiltuipa-0.2.0-rc1-1.x86_64.rpm`) because GitHub may rewrite a tilde in an asset name; the package version inside keeps the tilde.
 
@@ -164,13 +167,13 @@ The rpm for Fedora is built from source in COPR (`aclater/chiltuipa`, chroots `f
 `fedora-45-x86_64`, package type SCM, build method `make_srpm`, committish `main`, spec `packaging/rpm/chiltuipa.spec`; `.copr/Makefile` makes
 the source rpm). Only release tags are built, and only commits of `main`:
 
-- When a tag `v0.M.0` or `v0.M.0-rcN` is pushed, `.github/workflows/copr.yml` calls the COPR webhook
+- When a tag `v0.M.P` or `v0.M.P-rcN` is pushed, `.github/workflows/copr.yml` calls the COPR webhook
   (secret `COPR_WEBHOOK` in the environment `copr`, which only `v*` tags may use) with the tagged
   commit. The workflow refuses a commit that is not in `main`. A merge to `pre-launch` or `main` builds
   nothing in the COPR.
 - Every build has the version `VERSION-1` that `packaging/version.sh` makes (see
-  Version numbers above; `VERSION` is `0.1.N` before 0.2.0 and `0.2.N` after the tag `v0.2.0`). The
+  Version numbers above; `VERSION` is `0.1.N` before 0.2.0, then the tag decides: `0.2.0`, `0.2.1~rc1`, ...). The
   workflow refuses a tag whose commit has no successful `ci` run on `pre-launch` or `main`. `.copr/srpm.sh` refuses
-  a tag `v0.1.N` whose N is not the commit count of the tagged commit, and a tag `v0.M.0` or
-  `v0.M.0-rcN` that is not the tag the version came from (`v0.2.0-rc1` is built as `0.2.0~rc1`, `v0.2.0` as `0.2.0`).
+  a tag `v0.1.N` whose N is not the commit count of the tagged commit, and a tag `v0.M.P` or
+  `v0.M.P-rcN` that is not the tag the version came from (`v0.2.0-rc1` is built as `0.2.0~rc1`, `v0.2.0` as `0.2.0`).
 - A build takes 16 to 26 minutes (cargo-about and the program are built in the COPR builder, the chroots in parallel).

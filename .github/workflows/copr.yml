@@ -1,4 +1,4 @@
-# The Fedora package: for every release tag (v0.M.0 and its candidates v0.M.0-rcN), COPR
+# The Fedora package: for every release tag (v0.M.P and its candidates v0.M.P-rcN), COPR
 # (aclater/chiltuipa) builds the rpm for Fedora 45 and 44 (x86_64). Users get
 # it with "dnf update". A release is a tested commit of pre-launch that is moved to main
 # and tagged; the commits in between are not built here. COPR clones this repository itself and builds

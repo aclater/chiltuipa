@@ -7,12 +7,13 @@
 # same commit has the same version everywhere (the COPR rpm, the release page, the preview).
 #
 # Release tags change the base:
-#   tag v0.2.0-rcN on the commit   0.2.0~rcN  (the tilde sorts below 0.2.0 and above every 0.1.N, in rpm and dpkg)
-#   tag v0.2.0 on the commit       0.2.0
-#   later builds of main           0.2.N, N the number of commits since the newest final tag v0.M.0 (0.2.1, 0.2.2, ...)
+#   tag v0.M.P-rcN on the commit   0.M.P~rcN  (the tilde sorts below 0.M.P and above every earlier release, in rpm and dpkg)
+#   tag v0.M.P on the commit       0.M.P      (P is 0 for the first release of a minor, a repair release is v0.M.1, v0.M.2, ...)
+#   later builds of main           0.M.P.N, N the number of commits since the newest final tag v0.M.P (0.2.0.1, 0.2.0.2, ...);
+#                                  above 0.M.P and below the next release 0.M.(P+1)~rc1 and 0.(M+1).0~rc1
 # The tag must be an ancestor of main (squash-merged release branches never are). Tags with M below 2, a candidate
-# after its final (same or later minor merged), are not release tags: the first is ignored, the second refused.
-# The same rule holds for a later v0.3.0: the newest final tag v0.M.0 reachable from the commit is the base.
+# after its final (same or later version merged), are not release tags: the first is ignored, the second refused.
+# The same rule holds for every later tag: the newest final tag v0.M.P reachable from the commit is the base.
 # No date and no commit are in the version; the commit is shown by "chiltuipa --version" and kept in
 # the package text. The rpm and the deb are VERSION-1.
 #
@@ -23,31 +24,31 @@ if [ -z "${PKG_VERSION:-}" ]; then
     echo "version.sh: the clone is shallow, the commit count would be wrong" >&2
     return 1 2>/dev/null || exit 1
   fi
-  # Release tags are v0.M.0 and v0.M.0-rcN with M of 2 or more (0.1.N is the number scheme before 0.2.0,
+  # Release tags are v0.M.P and v0.M.P-rcN with M of 2 or more (0.1.N is the number scheme before 0.2.0,
   # so v0.1.0 must never count as a release).
   _m='([2-9]|[1-9][0-9]+)'
-  _rc=$(git tag --points-at HEAD | grep -E "^v0\\.$_m\\.0-rc[1-9][0-9]*\$" | sort -V | tail -n 1 || true)
-  _final=$(git tag --points-at HEAD | grep -E "^v0\\.$_m\\.0\$" | sort -V | tail -n 1 || true)
-  _merged=$(git tag --merged HEAD | grep -E "^v0\\.$_m\\.0\$" | sort -V | tail -n 1 || true)
+  _p='(0|[1-9][0-9]*)'
+  _rc=$(git tag --points-at HEAD | grep -E "^v0\\.$_m\\.$_p-rc[1-9][0-9]*\$" | sort -V | tail -n 1 || true)
+  _final=$(git tag --points-at HEAD | grep -E "^v0\\.$_m\\.$_p\$" | sort -V | tail -n 1 || true)
+  _merged=$(git tag --merged HEAD | grep -E "^v0\\.$_m\\.$_p\$" | sort -V | tail -n 1 || true)
   if [ -n "$_final" ]; then
     PKG_VERSION=${_final#v}
   elif [ -n "$_rc" ]; then
-    # A candidate made after a final tag of the same or a later minor is below a published version: refuse.
-    _rcminor=${_rc#v0.}; _rcminor=${_rcminor%%.*}
-    _mergedminor=${_merged#v0.}; _mergedminor=${_mergedminor%%.*}
-    if [ -n "$_merged" ] && [ "$_mergedminor" -ge "$_rcminor" ]; then
+    # A candidate made after a final tag of the same or a later version is below a published version: refuse.
+    _rcbase=${_rc#v}; _rcbase=${_rcbase%-rc*}
+    _mergedbase=${_merged#v}
+    if [ -n "$_merged" ] && [ "$(printf '%s\n%s\n' "$_rcbase" "$_mergedbase" | sort -V | tail -n 1)" = "$_mergedbase" ]; then
       echo "version.sh: the tag $_rc is on a commit that already contains $_merged: a candidate after its final is below a published version" >&2
       return 1 2>/dev/null || exit 1
     fi
     PKG_VERSION=${_rc#v}
     PKG_VERSION=${PKG_VERSION%-rc*}~rc${_rc##*-rc}
   elif [ -n "$_merged" ]; then
-    PKG_VERSION=${_merged#v}
-    PKG_VERSION=${PKG_VERSION%.0}.$(git rev-list --count "$_merged..HEAD")
+    PKG_VERSION=${_merged#v}.$(git rev-list --count "$_merged..HEAD")
   else
     PKG_VERSION=0.1.$(git rev-list --count HEAD)
   fi
-  unset _m _rc _final _merged _rcminor _mergedminor
+  unset _m _p _rc _final _merged _rcbase _mergedbase
   PKG_COMMIT=$(git rev-parse --short=8 HEAD)
 fi
 # File names: GitHub may rewrite a tilde in an asset name, so the files say -rcN, the package version keeps the tilde.
