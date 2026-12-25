@@ -392,6 +392,10 @@ pub fn styles_in_copies(root: &Path) {
             let folder = root.join(artist).join(format!("{album} copy {}", n + 1));
             std::fs::create_dir_all(&folder).unwrap();
             wav_as(&folder.join("1 song.wav"), 45, *rate, *bits, &[("TIT2", song), ("TPE1", artist), ("TPE2", artist), ("TALB", album), ("TCON", "Jazz\u{1b}[31m"), ("TYER", "1962"), ("TRCK", "1")]);
+        }
+    }
+}
+
 /// "Untidy covers": records a real library has and a tidy fixture does not. One record each, one song each,
 /// named "Untidy NAME": no picture at all; photos only in subfolders; a very wide, a tall and a tiny cover; a
 /// broken `cover.jpg`; an empty one; a huge one (42 MB of nothing a decoder can read); one that cannot be read.

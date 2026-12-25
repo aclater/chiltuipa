@@ -109,7 +109,11 @@ fn late_songs_with(key: KeyCode) {
     }
     press(&mut app, key);
     assert_eq!(app.tabs.current().screen, chilpa_api::navigation::Screen::Album);
-    let screen = settle(&mut app, 100, 30);
+    // One frame right after the key, not a wait until nothing is on its way: the page says it waits for as long as the
+    // source is slow, and a wait that ends first would never show it.
+    let mut frame = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+    frame.draw(|f| chiltuipa::ui::draw(f, &mut app)).unwrap();
+    let screen = common::text(frame.backend());
     assert!(screen.contains("Reading it from Late fixture"), "the page does not say that it waits\n{screen}");
     assert!(!screen.contains("Nothing here"), "{screen}");
     // The songs come by themselves, with the cursor on the first.
