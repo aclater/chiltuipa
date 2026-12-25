@@ -151,10 +151,26 @@ fn volume_after(way: Way, round: u32, base: &Path) -> String {
     screen.split("volume ").nth(1).map(|rest| format!("volume {}", rest.split_whitespace().next().unwrap_or(""))).unwrap_or_default()
 }
 
+/// A new folder only this user can enter, with a name nobody can guess: the compiled `slow.so` is loaded with `LD_PRELOAD`,
+/// so another user must not be able to create the folder first or put a link in its place. `create` fails if the name exists.
+fn private_dir(way: Way) -> PathBuf {
+    use std::os::unix::fs::DirBuilderExt;
+    static COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    for _ in 0..100 {
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let count = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("chiltuipa-quit-{}-{nanos:x}-{count}-{way:?}", std::process::id()));
+        match std::fs::DirBuilder::new().mode(0o700).create(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("cannot create {}: {error}", path.display()),
+        }
+    }
+    panic!("no free folder name for the test")
+}
+
 fn kept_in_every_round(way: Way) {
-    let base = std::env::temp_dir().join(format!("chiltuipa-quit-{}-{way:?}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).unwrap();
+    let base = private_dir(way);
     let _cleanup = Cleanup(base.clone());
     let seen: Vec<String> = (1..=ROUNDS).map(|round| volume_after(way, round, &base)).collect();
     assert!(seen.iter().all(|shown| shown == "volume 20%"), "{way:?}: what the next start showed in each of {ROUNDS} rounds, after a volume and infinite play were set just before the end: {seen:?}");

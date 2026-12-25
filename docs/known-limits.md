@@ -13,6 +13,7 @@ What chiltuipa 0.3.0 cannot do or has not been tried on. Each line links the ope
 - Running in the background and coming back to it ([#38](https://github.com/chiltuipa/chiltuipa/issues/38)).
 - Genres, years and saved filters, other languages ([#14](https://github.com/chiltuipa/chiltuipa/issues/14), [#27](https://github.com/chiltuipa/chiltuipa/issues/27)); the new pages show English in every language until their texts are translated.
 - Playing on Sonos or Roon, in sync on several machines, or as a speaker in the Spotify app ([#47](https://github.com/chiltuipa/chiltuipa/issues/47), [#48](https://github.com/chiltuipa/chiltuipa/issues/48), [#43](https://github.com/chiltuipa/chiltuipa/issues/43), [#122](https://github.com/chiltuipa/chiltuipa/issues/122)).
+- A panic, SIGKILL and a power cut still lose the last change of a setting (volume, infinite play). Every other way out (`:q`, Ctrl+Q, a closed terminal, a stop from outside) waits up to 2 seconds for Chilpa's writer first.
 
 ## Sound
 

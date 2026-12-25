@@ -19,7 +19,7 @@ fresh() { # a git folder holding one catalog
     rm -rf "$work/c"; mkdir -p "$work/c/$(dirname "$po")"
     printf 'msgid "Played in the last 7 days"\nmsgstr ""\n\nmsgid "Player"\nmsgstr ""\n\nmsgid "Player bar"\nmsgstr ""\n' > "$work/c/$po"
     git -C "$work/c" init -q; git -C "$work/c" add -A
-    git -C "$work/c" -c user.name=t -c user.email=t@example.invalid commit -q -m base
+    git -C "$work/c" -c commit.gpgsign=false -c user.name=t -c user.email=t@example.invalid commit -q -m base
 }
 fresh; expect "nothing changed" 0 "" "$tool" "$work/c"
 fresh; printf 'msgid "Played together once"\nmsgstr ""\n\n' >> "$work/c/$po"; expect "a text of ours added" 0 "" "$tool" "$work/c"
@@ -27,4 +27,5 @@ fresh; printf 'msgid "Played in the last 7 days"\nmsgstr ""\n\nmsgid "Played tog
 fresh; printf 'msgid "Player bar"\nmsgstr ""\n\nmsgid "Player"\nmsgstr ""\n\nmsgid "Played in the last 7 days"\nmsgstr ""\n' > "$work/c/$po"; expect "reordered" 0 "" "$tool" "$work/c"
 fresh; printf 'msgid "Played in the last 7 days"\nmsgstr ""\n\nmsgid "Player bar"\nmsgstr ""\n' > "$work/c/$po"; expect "a text of Chilpa's removed" 1 'msgid "Player"' "$tool" "$work/c"
 fresh; rm "$work/c/$po"; expect "a catalog gone" 1 'msgid "Player bar"' "$tool" "$work/c"
+rm -rf "$work/c"; mkdir -p "$work/c"; git -C "$work/c" init -q; expect "no catalog at all: an error, not nothing lost" 1 "nothing was checked" "$tool" "$work/c"
 [ "$failures" = 0 ] && echo "lost-texts-test: all ok" || { echo "lost-texts-test: $failures failed"; exit 1; }
