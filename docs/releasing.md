@@ -70,7 +70,10 @@ The tag must be an ancestor of main: tags on a squash-merged release branch are 
 ## Steps
 
 1. **Content.** Everything for the release is merged into `pre-launch` and its checks are green. The README and the roadmap
-   say "Unreleased" until the number is known. `changelog.sh check` passes (see
+   say "Unreleased" until the number is known. **The roadmap is part of the release's pull request**: `docs/roadmap.md`
+   as it will be true at the release (what came in is ticked with "since V" and moved to Done, what is next is under
+   Now, and no closed issue stands under Next or Later), and `roadmap-release.sh` is run on it. (A check that the roadmap
+   has a line for the version being tagged, and that no closed issue is left under Next or Later, is planned for 0.4.1.) `changelog.sh check` passes (see
    [Changelog fragments](#changelog-fragments)).
 2. **Build.** Packages are built from exactly the commit that will be tagged, with
    `packaging/build.sh` (rpm, deb with the plain archive, AppImage, Flatpak), and proved on fresh systems.
