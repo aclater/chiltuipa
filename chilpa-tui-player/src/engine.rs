@@ -121,6 +121,11 @@ pub trait Engine: 'static {
     fn observe(&mut self) -> Observed;
     fn player(&mut self, cmd: PlayerCmd) -> Result<(), EngineError>;
     fn queue(&mut self, cmd: QueueCmd) -> Result<(), EngineError>;
+    /// Plays or queues hits of a service (`act` is `play`, `queue`, `next` or `later`, already checked by the host). An engine
+    /// with no services says `Unsupported`.
+    fn found(&mut self, _act: &str, _rows: Vec<chilpa_remote::FoundCard>) -> Result<(), EngineError> {
+        Err(EngineError::Unsupported)
+    }
     /// Writes the queue and settings so that the next player starts where this one stopped.
     fn save(&mut self) -> Result<(), EngineError>;
     /// The revision of the library; it goes up when the library changes under a window's lists.

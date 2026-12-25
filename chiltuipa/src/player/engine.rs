@@ -506,6 +506,27 @@ impl FacadeEngine {
     }
 }
 
+/// A hit of a service as the window sent it, in the form Chilpa's facade takes. The type of the hit is not exported
+/// by chilpa-api, so the row is made empty and filled.
+fn found_of(card: chilpa_remote::FoundCard) -> chilpa_api::FoundRow {
+    let mut row = chilpa_api::FoundRow::Remote(Default::default());
+    if let chilpa_api::FoundRow::Remote(f) = &mut row {
+        f.name = card.source.clone();
+        f.source = card.source;
+        f.id = card.id;
+        // What a service says is untrusted: no control characters, and a picture only from http(s).
+        let plain = |t: String| t.chars().filter(|c| !c.is_control()).collect::<String>();
+        f.title = plain(card.title);
+        f.detail = plain(card.detail);
+        f.art = card.art.starts_with("https://").then_some(card.art).unwrap_or_default();
+        f.duration_ms = card.duration_ms;
+        f.collection = card.collection;
+        f.entity = card.entity;
+        f.item = serde_json::from_str(&card.item).ok().filter(|v: &serde_json::Value| v.is_object());
+    }
+    row
+}
+
 impl Engine for FacadeEngine {
     fn observe(&mut self) -> Observed {
         self.refresh();
@@ -612,6 +633,24 @@ impl Engine for FacadeEngine {
         self.dirty = true;
         self.let_go();
         result
+    }
+
+    fn found(&mut self, act: &str, rows: Vec<chilpa_remote::FoundCard>) -> Result<(), EngineError> {
+        self.refresh();
+        let found: Vec<chilpa_api::FoundRow> = rows.into_iter().map(|c| found_of(c)).collect();
+        // The first row of a play starts and replaces the queue; the rest of the list follows it. Songs for "next" go last to
+        // first, so that they stand in the order they were given.
+        let order: Vec<(usize, &str)> = match act {
+            "play" => found.iter().enumerate().map(|(i, _)| (i, if i == 0 { "play" } else { "queue" })).collect(),
+            "next" => (0..found.len()).rev().map(|i| (i, "next")).collect(),
+            "later" => (0..found.len()).map(|i| (i, "queue")).collect(),
+            _ => (0..found.len()).map(|i| (i, "queue")).collect(),
+        };
+        for (i, what) in order {
+            self.api.act_on_found(&found, i, what);
+        }
+        self.dirty = true;
+        Ok(())
     }
 
     fn save(&mut self) -> Result<(), EngineError> {

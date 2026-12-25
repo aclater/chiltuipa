@@ -235,7 +235,10 @@ impl App {
         if self.is_remote() {
             match self.remote_found(at) {
                 Some(path) => self.remote_play(&[path], 0),
-                None => self.not_yet(),
+                None => match self.api.found().get(at).filter(|hit| hit.source != "local").map(super::remote::card_of_hit) {
+                    Some(card) => self.send_found("play", vec![card]),
+                    None => self.not_yet(),
+                },
             }
             return;
         }
@@ -247,9 +250,22 @@ impl App {
     pub fn act_on_found(&mut self, row: chilpa_api::FoundRow, act: &str) -> Leads {
         // Opening a record or a playlist of a source makes no sound: its page is the window's own, and a song of it
         // goes to the player when it is chosen there. Only a song played from here is the player's to start.
-        if self.is_remote() && act != "open" {
-            let _ = row;
-            self.not_yet();
+        if self.is_remote() {
+            let collection = matches!(&row, chilpa_api::FoundRow::Remote(r) if r.collection);
+            if act == "open" && collection {
+                return self.api.act_on_found(&[row], 0, act);
+            }
+            // A song, a record, a playlist or a station of a service: the player's to start.
+            let wanted = match act {
+                "open" | "play" => Some("play"),
+                "queue" | "later" => Some("queue"),
+                "next" => Some("next"),
+                _ => None,
+            };
+            match (wanted, super::remote::card_of_row(&row)) {
+                (Some(wanted), Some(card)) => self.send_found(wanted, vec![card]),
+                _ => self.not_yet(),
+            }
             return Leads::Nowhere;
         }
         self.api.act_on_found(&[row], 0, act)
