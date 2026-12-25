@@ -29,6 +29,7 @@ mod rating;
 mod screens;
 mod settings;
 mod silent;
+mod server_playlists;
 mod state;
 mod tabsay;
 mod theme;

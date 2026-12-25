@@ -9,14 +9,13 @@
 //! Invariants: nothing is written to a music file; only playlists the facade
 //! says are writable are changed, and a refusal is said in words; a delete
 //! asks once and only `y` answers yes; the list of playlists shows the
-//! library's own playlists (a source's own, which Chilpa keeps by name and
-//! opens through its plugin, are not listed yet); while the picker or the
-//! question is open every key but the ones that quit goes to it; a yes counts
+//! library's own playlists and, from `server_playlists.rs`, those of servers
+//! and plugins; while the picker or the question is open every key but the ones that quit goes to it; a yes counts
 //! only after the question was drawn (`may_answer`).
 
 use super::{App, Item, Rows};
 use chilpa_api::navigation::{Route, Screen};
-use chilpa_playlists::{parse, Choice, Command, CommandError, Confirm, NameError, PickError, Picker, Target};
+use chilpa_playlists::{parse, Choice, Command, CommandError, Confirm, NameError, PickError, Picker, Why};
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 impl App {
@@ -60,45 +59,19 @@ impl App {
     fn pick_wrong(&self, why: &PickError) -> String {
         match why {
             PickError::NoRow => self.api.t("No playlist matches; type a name to make one"),
-            PickError::NotAccepted(_) => self.api.t("That playlist cannot take these tracks"),
+            PickError::NotAccepted(_, Why::ReadOnly) => self.api.t("That playlist is read only"),
+            PickError::NotAccepted(_, Why::NotNow) => self.api.t("That playlist's server cannot take changes now"),
+            PickError::NotAccepted(_, Why::NotHere) => self.api.t("That playlist is not changed from here yet"),
+            PickError::NotAccepted(_, Why::OtherSource) => self.api.t("That playlist takes only tracks of its own source"),
             PickError::Name(why) => self.name_wrong(why),
         }
     }
 
-    // --- reading ------------------------------------------------------------
-
-    /// The rows of the list of playlists, by name.
-    pub(super) fn playlist_list_items(&mut self) -> Vec<Item> {
-        let mut lists: Vec<_> = self.api.cached_playlists().into_iter().filter(|p| p.id >= 0).collect();
-        lists.sort_by_key(|p| (p.name.to_lowercase(), p.id));
-        lists
-            .into_iter()
-            .map(|p| {
-                let mut detail = self.api.tf("{} track", "{} tracks", p.track_count as i64, &strs(&counted(p.track_count, &[])));
-                if !p.writable {
-                    detail = format!("{detail} · {}", self.api.t("read only"));
-                }
-                Item::Playlist { id: p.id, name: p.name, detail }
-            })
-            .collect()
-    }
-
-    /// The rows of one playlist: a heading and its tracks in its order.
-    pub(super) fn playlist_track_items(&mut self, id: i64) -> Rows {
-        let Some(playlist) = self.api.playlist(id) else {
-            return Rows::Failed(self.api.t("That playlist is gone"));
-        };
-        let rows = self.api.playlist_rows(id);
-        let mut items = vec![Item::Heading(format!("{} · {}", playlist.name, self.api.tf("{} track", "{} tracks", rows.len() as i64, &strs(&counted(rows.len(), &[])))))];
-        items.extend(rows.into_iter().map(|row| Item::Track { row, key: String::new() }));
-        Rows::Mixed(items)
-    }
-
     /// The playlist the cursor is on, or the one that is open: its id and name.
-    fn selected_playlist(&mut self) -> Option<(i64, String)> {
+    pub(super) fn selected_playlist(&mut self) -> Option<(i64, String)> {
         let at = self.tabs.current();
         if self.queue.is_none() && at.screen == Screen::Playlist {
-            return self.api.playlist(at.id).map(|p| (p.id, p.name));
+            return self.api.playlist(at.id).map(|p| (p.id, Self::shown_name(&p)));
         }
         let cursor = self.page().cursor;
         match self.item(cursor) {
@@ -108,18 +81,6 @@ impl App {
     }
 
     // --- play, make, delete -------------------------------------------------
-
-    fn play_playlist(&mut self) -> Result<(), String> {
-        let Some((id, name)) = self.selected_playlist() else {
-            return Err(self.api.t("Open a playlist, or put the cursor on one, to play it"));
-        };
-        let (device, exact) = self.api.chosen_output();
-        if self.api.play_saved_playlist(id, &device, exact).is_empty() {
-            return Err(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&name]));
-        }
-        self.notice = self.api.tf("Playing {}", "Playing {}", 1, &[&name]);
-        Ok(())
-    }
 
     /// Makes an empty playlist. Returns its id.
     fn make_playlist(&mut self, name: &str) -> Result<i64, String> {
@@ -154,8 +115,8 @@ impl App {
         let Some((id, name)) = self.selected_playlist() else {
             return Err(self.api.t("Open a playlist, or put the cursor on one, to delete it"));
         };
-        if !self.api.playlist(id).is_some_and(|p| p.writable) {
-            return Err(self.api.tf("{} belongs to its source and cannot be deleted here", "{} belongs to its source and cannot be deleted here", 1, &[&name]));
+        if let Some(why) = self.not_deleted_here(id, &name) {
+            return Err(why);
         }
         self.leave_page();
         self.confirm = Some(Confirm::new(id, &name));
@@ -199,26 +160,25 @@ impl App {
             }
             chilpa_playlists::confirm::Answer::Yes => {
                 self.confirm = None;
-                // A playlist of Chilpa's own is deleted at once; a server's or a source's is sent and
-                // goes when the other side answers, so it is still there right after.
-                let local = ask.id >= 0 && self.api.playlist(ask.id).is_some_and(|p| p.source.is_empty());
+                // Asked a while ago: check again before the call, which cannot be taken back.
+                if let Some(why) = self.not_deleted_here(ask.id, &ask.name) {
+                    self.notice = why;
+                    return;
+                }
                 self.api.delete_playlist(ask.id);
-                if !local {
-                    self.notice = self.api.tf("Asked to delete {}", "Asked to delete {}", 1, &[&ask.name]);
-                    self.pages.clear();
-                    self.load();
-                    return;
+                // The call returns nothing: say "Deleted" only when the playlist is gone.
+                let gone = self.api.playlist(ask.id).is_none();
+                if gone {
+                    // A tab that was on it goes back to where it came from.
+                    self.tabs.forget(&Route { screen: Screen::Playlist, id: ask.id, key: String::new() });
                 }
-                if self.api.playlist(ask.id).is_some() {
-                    // The facade did not remove it: say so, and leave the page as it is.
-                    self.notice = self.api.tf("The playlist could not be deleted", "The playlist could not be deleted", 1, &[]);
-                    return;
-                }
-                // A tab that was on it goes back to where it came from.
-                self.tabs.forget(&Route { screen: Screen::Playlist, id: ask.id, key: String::new() });
                 self.pages.clear();
                 self.load();
-                self.notice = self.api.tf("Deleted the playlist {}", "Deleted the playlist {}", 1, &[&ask.name]);
+                self.notice = if gone {
+                    self.api.tf("Deleted the playlist {}", "Deleted the playlist {}", 1, &[&ask.name])
+                } else {
+                    self.api.tf("{} was not deleted; it is still there", "{} was not deleted; it is still there", 1, &[&ask.name])
+                };
             }
         }
     }
@@ -255,13 +215,7 @@ impl App {
         if ids.is_empty() {
             return Err(self.api.t("Put the cursor on a track or a record to add it to a playlist"));
         }
-        let targets: Vec<Target> = self
-            .api
-            .playlist_targets(&ids, "")
-            .into_iter()
-            .filter(|t| t.playlist.id >= 0)
-            .map(|t| Target { id: t.playlist.id, name: t.playlist.name, present: t.exact, accepts: t.accepts })
-            .collect();
+        let targets = self.picker_targets(&ids);
         self.leave_page();
         self.menu = None;
         self.picker = Some((Picker::new(targets, text), ids));
@@ -314,17 +268,18 @@ impl App {
     }
 
     fn add_to(&mut self, id: i64, ids: &[i64]) {
-        let (name, source) = self.api.playlist(id).map(|p| (p.name, p.source)).unwrap_or_default();
+        let name = self.api.playlist(id).map(|p| Self::shown_name(&p)).unwrap_or_default();
+        let owner = self.owner_of_playlist(id);
         let result = self.api.add_track_ids_to_playlist(id, ids);
         self.notice = if result.rejected {
             self.api.tf("{} cannot take these tracks", "{} cannot take these tracks", 1, &[&name])
-        } else if !source.is_empty() {
-            // The other side answers later: nothing is there yet, so nothing is claimed.
-            self.api.tf("Asked to add {} track to {}", "Asked to add {} tracks to {}", ids.len() as i64, &strs(&counted(ids.len(), &[&name])))
         } else if result.added == 0 && result.exact == 0 {
             self.api.tf("Nothing was added to {}: it has tracks like these", "Nothing was added to {}: it has tracks like these", 1, &[&name])
         } else if result.added == 0 {
             self.api.tf("{} track is already in {}", "{} tracks are already in {}", ids.len() as i64, &strs(&counted(ids.len(), &[&name])))
+        } else if let Some((name, origin)) = owner {
+            // The server answers later: nothing is there yet, so nothing is claimed.
+            self.api.tf("Sent {} track to {} on {}; it shows once the server has taken it", "Sent {} tracks to {} on {}; they show once the server has taken them", result.added as i64, &strs(&counted(result.added, &[&name, &origin])))
         } else {
             let said = self.api.tf("Added {} track to {}", "Added {} tracks to {}", result.added as i64, &strs(&counted(result.added, &[&name])));
             match ids.len() - result.added.min(ids.len()) {
@@ -337,12 +292,12 @@ impl App {
 }
 
 /// The holes of a counted message: the count first, then the rest, as the strings `tf` wants.
-fn counted(n: usize, rest: &[&str]) -> Vec<String> {
+pub(super) fn counted(n: usize, rest: &[&str]) -> Vec<String> {
     let mut all = vec![n.to_string()];
     all.extend(rest.iter().map(|r| (*r).to_string()));
     all
 }
 
-fn strs(all: &[String]) -> Vec<&str> {
+pub(super) fn strs(all: &[String]) -> Vec<&str> {
     all.iter().map(String::as_str).collect()
 }
