@@ -50,9 +50,10 @@ impl App {
         let now = chilpa_api::playback_view::PlaybackView::read(self.api.poll(), lyrics_seen);
         // A window that is a client shows the player's state; the facade's own is idle and ignored.
         let remote = self.remote_now();
+        let album_playing = now.album_id;
         let held = self.queue_held_tick();
         let own = remote.is_none();
-        let shown = remote.unwrap_or_else(|| Playing {
+        let mut shown = remote.unwrap_or_else(|| Playing {
             source: now.quality.long(),
             path: now.path,
             title: now.title,
@@ -71,6 +72,9 @@ impl App {
             count: now.queue_len,
             error: if !self.chilpa_said.is_empty() && now.error == self.chilpa_said { String::new() } else { now.error },
         });
+        if own {
+            shown.artwork = self.standin(album_playing, std::mem::take(&mut shown.artwork));
+        }
         let moved = (shown.index, shown.count, shown.path != self.now.path) != (self.now.index, self.now.count, false);
         self.now = shown;
         self.lyric_at = if own { now.lyrics_line } else { -1 };
