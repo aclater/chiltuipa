@@ -130,11 +130,14 @@ pub struct Discover {
     dead: bool,
     /// For tests: the jobs sleep instead of reading.
     hang: bool,
+    /// The query thread of Discover alone: pages and the mix have the window's own, so a job of Discover that hangs
+    /// and is given up never holds a page behind it or takes its reads along.
+    worker: Option<chilpa_api::QueryWorker>,
 }
 
 impl Default for Discover {
     fn default() -> Discover {
-        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0, job_since: None, limit: JOB_LIMIT, giveups: 0, fallback: false, dead: false, hang: false }
+        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0, job_since: None, limit: JOB_LIMIT, giveups: 0, fallback: false, dead: false, hang: false, worker: None }
     }
 }
 
@@ -411,13 +414,13 @@ impl App {
         } else if !again && !rested {
             return;
         }
-        if self.worker.is_none() {
-            self.worker = self.api.query_worker();
+        if self.discover.worker.is_none() {
+            self.discover.worker = self.api.query_worker();
         }
         let taste: Vec<i64> = self.played_albums(TASTE);
         let (tell, job) = channel();
         let hang = self.discover.hang;
-        let sent = self.worker.as_ref().is_some_and(|worker| {
+        let sent = self.discover.worker.as_ref().is_some_and(|worker| {
             worker.submit_checked(move |reader| {
                 if hang {
                     std::thread::sleep(std::time::Duration::from_secs(120));
@@ -430,19 +433,19 @@ impl App {
             self.discover.job_since = Some(std::time::Instant::now());
             self.discover.phase = Phase::Reading { day, job };
         } else {
-            self.worker = None;
+            self.discover.worker = None;
         }
     }
 
     /// Asks the library which records of the list it still shows. Its listing leaves out what the blacklist hides
     /// by artist, album or genre, which a record asked for by its id does not; so the rule is Chilpa's own.
     fn discover_check(&mut self) {
-        if self.worker.is_none() {
-            self.worker = self.api.query_worker();
+        if self.discover.worker.is_none() {
+            self.discover.worker = self.api.query_worker();
         }
         let wanted: HashSet<i64> = self.discover.found.iter().map(|f| f.album.id).collect();
         let (tell, answer) = channel();
-        let sent = self.worker.as_ref().is_some_and(|worker| {
+        let sent = self.discover.worker.as_ref().is_some_and(|worker| {
             worker.submit_checked(move |reader| {
                 if let Ok(reader) = reader {
                     let _ = tell.send(reader.snapshot(&Filter::default(), TrackOrder::Title).album_ids.into_iter().filter(|id| wanted.contains(id)).collect());
@@ -455,7 +458,7 @@ impl App {
             self.discover.check_blocks = self.discover.block_seen.clone();
             self.discover.check = Some(answer);
         } else {
-            self.worker = None;
+            self.discover.worker = None;
         }
     }
 
@@ -558,7 +561,7 @@ impl App {
         self.discover.phase = Phase::Idle;
         self.discover.check = None;
         self.discover.job_since = None;
-        self.worker = None;
+        self.discover.worker = None;
         self.discover.giveups += 1;
         self.discover.rest();
         if second || self.discover.giveups >= MOST_GIVE_UPS {
@@ -572,10 +575,10 @@ impl App {
             return;
         }
         eprintln!("chiltuipa: Discover gave up the making of the list after {waited} s (the library did not answer); trying the records never played");
-        self.worker = self.api.query_worker();
+        self.discover.worker = self.api.query_worker();
         let (tell, job) = channel();
         let hang = self.discover.hang;
-        let sent = self.worker.as_ref().is_some_and(|worker| {
+        let sent = self.discover.worker.as_ref().is_some_and(|worker| {
             worker.submit_checked(move |reader| {
                 if hang {
                     std::thread::sleep(std::time::Duration::from_secs(120));
@@ -589,7 +592,7 @@ impl App {
             self.discover.job_since = Some(std::time::Instant::now());
             self.discover.phase = Phase::Reading { day: today(), job };
         } else {
-            self.worker = None;
+            self.discover.worker = None;
             self.discover.dead = true;
             self.discover.closed = self.discover.found.is_empty();
         }
