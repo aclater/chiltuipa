@@ -198,6 +198,6 @@ fn taking_out_a_folder_keeps_the_music_of_one_inside_it_that_is_in_the_library_t
     press(&mut app, "y");
     wait(&mut app, "the inner folder is read again", |a| a.notice.starts_with("The library was read again"));
     settle(&mut app, 100, 30);
-    assert!(names(&app).iter().any(|line| line.starts_with("Record 02 · 1 track")), "{:?}", names(&app));
-    assert!(!names(&app).iter().any(|line| line.starts_with("outer ")), "{:?}", names(&app));
+    let left: Vec<String> = names(&app).into_iter().filter(|line| line.starts_with("outer") || line.starts_with("Record")).collect();
+    assert_eq!(left, ["Record 02 · 1 track"]);
 }

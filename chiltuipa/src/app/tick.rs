@@ -66,7 +66,7 @@ impl App {
             } else if error.is_empty() {
                 String::new()
             } else {
-                chilpa_i18n::t_args("Reading the library stopped: {}", &[&error])
+                super::folders::reading_stopped(&error)
             };
             // The end of a scan is said in words, as a sentence a screen reader reads whole, and the
             // change is drawn without a key.

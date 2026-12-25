@@ -69,7 +69,9 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | `silent.rs` | The one rule for silent filler tracks before a hidden song: title `[silence]`, under ten seconds, at least three in a row. Page, queue and skip all use it. |
 | `copies.rs` | Joins the rows a library keeps for one record in several folders (same artist and title) into one list entry, and finds the file that holds a whole disc. |
 | `editions.rs` | Tells apart editions of one record that sit in the same folder (by folder, format and a track that comes again with another length), so a list does not play songs twice. |
+| `torn.rs` | Finds the compilations a music server tore into one album for each artist (the rule is in `chilpa-copies`), reading the library in small slices, and joins lists and search results by it. |
 | `config.rs` | The program's own settings, `key = value` a line, in its own folder. |
+| `cli.rs` | The options as one table: `--help`, the manual page (`--man`) and the completion for bash, zsh and fish are made from it. |
 | `media.rs` | The desktop's media controls (the lock screen, the media widget, the media keys) under the name `chiltuipa`, through `chilpa-media`: the desktop's commands run the actions of the keys, and what plays, its status, its position and the volume are told back on each tick. `main` starts it; Chilpa's own media controls are not started (see Media controls below). |
 
 ## Other crates

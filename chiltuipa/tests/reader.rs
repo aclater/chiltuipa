@@ -246,12 +246,9 @@ fn the_queue_and_the_playlist_picker_say_their_first_row() {
     let mut app = reading();
     keys(&mut app, "\n");
     keys(&mut app, "a");
-    // The player's own announcement "Playing: Dew." races with the sentence of the page (#216): either exact sentence is right.
-    let said = sentence(&mut app);
-    assert!(
-        matches!(said.as_str(), "Added to the queue: 1. 1, Dew, Playing, WAV 16-44.1, 0:30" | "Added to the queue: 1. Playing: Dew. 1, Dew, Playing, WAV 16-44.1, 0:30"),
-        "{said}"
-    );
+    // The queue was empty, so the song starts, a moment later; the player's own sentence comes with that (#216).
+    wait(&mut app, "it plays", |app| app.now.playing);
+    assert_eq!(sentence(&mut app), "Added to the queue: 1. Playing: Dew. 1, Dew, Playing, WAV 16-44.1, 0:30");
     keys(&mut app, "q");
     assert!(sentence(&mut app).ends_with("Dew, Anna Bell, Playing, WAV 16-44.1, 0:30"), "the queue");
     let (screen, _, _) = look(&mut app);
@@ -393,4 +390,14 @@ fn a_fold_of_silent_tracks_and_the_answers_about_it_are_said() {
     assert!(sentence(&mut app).starts_with("Runs of silent tracks are left out of playback"), "{}", sentence(&mut app));
     command(&mut app, "skipsilent off");
     assert!(sentence(&mut app).starts_with("Silent tracks are played like all others"), "{}", sentence(&mut app));
+}
+
+/// Without a colour it is the words that say that something did not work, and all of them are spoken (#223).
+#[test]
+fn a_notice_about_a_failure_is_said_whole() {
+    let _turn = turn();
+    let mut app = reading();
+    app.notice = "Reading the library stopped: the disk is full".into();
+    let said = sentence(&mut app);
+    assert!(said.starts_with("Reading the library stopped: the disk is full. "), "{said}");
 }
