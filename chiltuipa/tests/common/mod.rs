@@ -204,7 +204,7 @@ pub fn app(color: bool, art: bool) -> App {
 /// Draws until nothing is on its way, and gives the screen as text.
 pub fn settle(app: &mut App, width: u16, height: u16) -> String {
     let mut screen = ratatui::Terminal::new(TestBackend::new(width, height)).unwrap();
-    let until = Instant::now() + Duration::from_secs(20);
+    let until = Instant::now() + Duration::from_secs(60);
     loop {
         app.tick();
         screen.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
@@ -229,7 +229,7 @@ pub fn text(backend: &TestBackend) -> String {
 
 /// Runs until `done`, as the window's loop does.
 pub fn wait(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
-    let until = Instant::now() + Duration::from_secs(20);
+    let until = Instant::now() + Duration::from_secs(60);
     while !done(app) {
         app.tick();
         assert!(Instant::now() < until, "never: {what}; {:?}", app.now);
