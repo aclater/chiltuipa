@@ -30,6 +30,8 @@ const TRIES: u8 = 3;
 
 /// A list that goes on.
 pub(super) struct On {
+    /// The page it was switched on from.
+    page: String,
     endless: Endless,
     job: Option<Receiver<(Endless, Vec<i64>)>>,
     /// What was heard or skipped while the thread had the state.
@@ -84,7 +86,8 @@ impl App {
     }
 
     pub(super) fn mix_off(&mut self) -> Result<(), String> {
-        if self.mix_on.take().is_none() {
+        self.mix_rests = self.mix_on.take();
+        if self.mix_rests.is_none() {
             return Err(self.api.t("No Song Swarm goes on by itself now"));
         }
         self.notice = self.api.t("Song Swarm: no more songs are added; the queue plays to its end");
@@ -98,6 +101,17 @@ impl App {
             return Err(self.api.t("Open a Song Swarm first: R on a song"));
         };
         let first = list.first().map_or(0, |(at, _, _)| *at);
+        let page = self.tabs.current().key.clone();
+        if self.mix_on.is_some() {
+            return Err(self.api.t("Song Swarm goes on without end already; :swarm off ends that"));
+        }
+        // Switched off and on again: the songs it added are not in the list, but the queue is its own.
+        if let Some(mut on) = self.mix_rests.take().filter(|on| on.page == page && self.now.playing && self.api.queue_paths().get(on.tail.0) == Some(&on.tail.1)) {
+            (on.job, on.look, on.played) = (None, true, Default::default());
+            self.mix_on = Some(on);
+            self.notice = self.api.t("Song Swarm goes on without end; E on its page, or :swarm off, ends that");
+            return Ok(());
+        }
         // Songs that may not play are not in the queue, so it may be shorter than the list.
         let listed: HashSet<&String> = list.iter().map(|(_, path, _)| path).collect();
         if self.now.playing && !self.api.queue_paths().iter().all(|path| listed.contains(path)) {
@@ -119,6 +133,7 @@ impl App {
         }
         let ids: Vec<i64> = list.iter().map(|(_, _, id)| *id).collect();
         self.mix_on = Some(On {
+            page,
             endless: Endless::new(seed, &ids),
             job: None,
             meanwhile: Vec::new(),

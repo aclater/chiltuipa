@@ -299,6 +299,22 @@ fn without_end_it_adds_songs_while_few_are_left_and_stops_with_the_same_key() {
         until(&mut app, "the next song", |app| app.now.index != index);
     }
     assert_eq!((queue(&app), app.now.playing), (long, true));
+    // And on again, in the same queue, which holds more than the list by now.
+    let title = app.now.title.clone();
+    press(&mut app, "E");
+    shows(&settle(&mut app, 100, 24), &["goes on without end"]);
+    assert_eq!(app.now.title, title, "what plays was left alone");
+    for _ in 0..30 {
+        if queue(&app) > long { break }
+        let index = app.now.index;
+        app.api.next_track();
+        until(&mut app, "the next song", |app| app.now.index != index && app.now.playing);
+        until(&mut app, "ten songs left, or more", |app| app.api.queue_order().len() > 10);
+    }
+    assert!(queue(&app) > long, "nothing came after it was switched on again");
+    press(&mut app, ":swarm on\n");
+    shows(&settle(&mut app, 100, 24), &["goes on without end already"]);
+    press(&mut app, "\u{1b}");
 }
 
 #[test]
