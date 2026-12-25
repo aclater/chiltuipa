@@ -329,6 +329,39 @@ spoken "Page Up speaks the row it went to" 'Record [0-9]+|Stones|Morning Field'
 press End; record "End in the long list"
 spoken "End in the long list speaks its last rows" 'Record 40'
 
+section "Song Swarm"
+# Songs in four styles, eight songs each; a list from a jazz song holds the other jazz songs.
+press Escape; albums
+command_line "swarm 500"; record ":swarm 500"
+spoken "a length that is too much is an error in words" 'A Song Swarm has 1 to 100 songs'
+press Escape
+command_line "swarm again"; record ":swarm again without a list"
+spoken "another list where none is open is an error in words" 'Open a Song Swarm first'
+press Escape
+command_line "add /styles"; press Escape
+for _ in $(seq 60); do command_line "search Jazz song 1"; settle 1 5; caret_line_text | grep -q 'Jazz song 1' && break; press Escape; sleep 1; done
+press R; wait_said 'songs that fit' 60; collect; record "R on a song"
+said_once "the name of the page is spoken once" 'Song Swarm'
+spoken "and what it holds" 'songs that fit Jazz song 1'
+cursor_on "the cursor is on the song it started from" 'Jazz song 1 .*The song you started from'
+for key in j Down; do
+  press "$key"; record "$key on a Song Swarm"
+  spoken "$key speaks title, artist and reason" 'Jazz song [2-8],? [A-Z][a-z]+ .*Same genre'
+  cursor_on "the cursor is on that row ($key)" 'Jazz song [2-8] .*Same genre'
+done
+for key in k Up; do
+  press "$key"; record "$key on a Song Swarm"
+  spoken "$key speaks title, artist and reason" 'Jazz song [1-8],? [A-Z][a-z]+ .*(Same genre|The song you started from)'
+done
+no_garbage "no drawing characters on the page"
+press X; record "X (another list)"
+spoken "X says that it is another list" 'Another list from the same song'
+press W; record "W (save as a playlist)"
+spoken "W speaks the name that is typed already" 'Like Jazz song 1'
+press Return; record "Enter on the name"
+spoken "that it was saved is said in words" 'Added [0-9]+ tracks? to Like Jazz song 1'
+press Escape; albums
+
 section "Outputs page"
 # Last, because it leaves the output of the bench. The devices in the list are only names here: the container
 # has no sound device, so playing on one is the error a person gets when a device is gone.

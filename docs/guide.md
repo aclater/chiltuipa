@@ -280,7 +280,7 @@ Put the cursor on a song and press `R` (or type `:swarm`): you get 25 songs of y
 | `X` or `:swarm again` | another list from the same song; songs of the lists before are left out until too few are left |
 | `W` or `:swarm save` | save it as a playlist: a name is typed already, change it or press Enter |
 
-The other keys work as on every list: `P` adds the song to a playlist, `m` opens its menu, `*` and a digit rate it. `:mix` is the same command.
+The other keys work as on every list: `P` adds the song to a playlist, `o` opens its menu, `*` and a digit rate it. `:mix` is the same command.
 
 The first list reads the whole library, which takes a moment on a big one; the keys work meanwhile. Nothing leaves your computer: genres, years, records shared by artists, composers, your favorites and your ratings decide. The rules are in [more-like-this.md](more-like-this.md).
 

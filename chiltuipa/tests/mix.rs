@@ -190,7 +190,7 @@ fn the_everyday_keys_work_on_its_rows() {
     press(&mut app, "j");
     settle(&mut app, 100, 24);
     // The menu of the song, a rating, the choice of a playlist, and back.
-    press(&mut app, "m");
+    press(&mut app, "o");
     assert!(app.menu.is_some(), "a song of the list has a menu");
     press(&mut app, "\u{1b}");
     press(&mut app, "P");
