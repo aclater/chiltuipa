@@ -234,6 +234,7 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
     let mut draw = true;
     let mut first = true;
     let mut again = None;
+    let mut picture_again = chiltuipa::whole::Again::default();
     let mut adding: std::collections::VecDeque<PathBuf> = options.add.iter().cloned().collect();
     while !app.quit && !LEAVE.load(Ordering::Relaxed) {
         if draw {
@@ -247,7 +248,9 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
                 }
                 drawn.clone_from(&app.drawn);
             }
-            whole.send(&mut out)?;
+            let carried = whole.send(&mut out)?;
+            // kitty draws the cells of a new picture only when they are written once more.
+            picture_again.sent(carried, Instant::now());
             // tmux may pass a picture on after the cells that show it, and
             // kitty looks for one only when it draws a cell.
             if app.gallery.kind().overtaken() && app.drawn != drawn {
@@ -265,11 +268,14 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
             term::refresh_tmux();
         }
         draw = false;
+        if picture_again.due(Instant::now()) {
+            draw = true;
+        }
         let mut size_changed = false;
         // Keys typed while the terminal was asked something were read by `term`.
         let replayed = chiltuipa::typed::replay(&mut app);
         draw |= replayed;
-        let wait = if replayed { Duration::ZERO } else if app.busy() { SOON } else { TICK };
+        let wait = if replayed { Duration::ZERO } else if app.busy() || picture_again.waiting() { SOON } else { TICK };
         // Every key that is waiting is taken before anything is drawn.
         // Waited for here and not in crossterm, which reads a terminal that
         // went away for ever.
