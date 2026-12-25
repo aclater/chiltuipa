@@ -56,10 +56,20 @@ pub fn real_config_base() -> Option<&'static Path> {
 /// Moves the program onto its own configuration for this run. Call it before
 /// anything reads `chilpa_api`'s folders and before any thread starts.
 pub fn enter() -> Result<ProfileLock, String> {
+    enter_when(false)
+}
+
+/// [`enter`] for a window that finds no player: the lock may still be held by a player that is ending (its socket
+/// is gone first), so it is waited for a moment.
+pub fn enter_waiting() -> Result<ProfileLock, String> {
+    enter_when(true)
+}
+
+fn enter_when(wait: bool) -> Result<ProfileLock, String> {
     let (data, config) = (base("XDG_DATA_HOME", ".local/share").map_err(|e| e.to_string())?, base("XDG_CONFIG_HOME", ".config").map_err(|e| e.to_string())?);
     let root = data.join("chiltuipa").join("profile");
     // The lock first: a second program on this profile must not touch it.
-    let lock = lock_when_free(&root)?;
+    let lock = if wait { lock_when_free(&root)? } else { lock_at(&root)? };
     sync(&config.join(NAME), &root.join("config").join(NAME)).map_err(|e| chilpa_i18n::t_args("chiltuipa: its own settings could not be made: {}", &[&e.to_string()]))?;
     let _ = REAL_CONFIG.set(config);
     std::env::set_var("XDG_CONFIG_HOME", root.join("config"));

@@ -15,8 +15,8 @@ over real sockets in a temporary folder.
   bounded channel, so commands run in the order they arrive. For a command it observes the engine, checks
   the ids it names against the model (a gone or no longer current id answers `Stale` and does nothing; two
   windows' `Next` for one entry move on once), calls the engine, observes again, sends the changes to every
-  subscribed window, then answers the one who asked. `Query`, `Cover`, `AddLocal` and `SetOutput`
-  answer `unsupported` in this version; topics are accepted and ignored.
+  subscribed window, then answers the one who asked. `Query`, `Cover` and `AddLocal`
+  answer `unsupported` in this version (`SetOutput` goes to the engine); topics are accepted and ignored.
 - An error of `accept` (no free descriptors, no memory, a broken socket) never ends the host or the music: it is logged once and tried again after a pause of 100 ms growing to 5 s. The end saves first and then wakes the accept thread through a pipe, not through the socket path, so a path that is gone (a logout clears the runtime directory) cannot hold it up; the wait for that thread is bounded (2 s).
 - A change that cannot be put on the wire is never skipped: every subscribed window gets a fresh snapshot instead, so `seq` has no gap.
 - After a command that starts playing (`Play`, `Toggle`, `Next`, `Previous`, `PlayFrom`) the engine is asked every 250 ms for 3 s, also while it still says stopped.

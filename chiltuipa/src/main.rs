@@ -154,7 +154,7 @@ fn main() {
             std::process::exit(1);
         }));
     } else {
-        lock = Some(chiltuipa::overlay::enter().unwrap_or_else(|why| {
+        lock = Some(chiltuipa::overlay::enter_waiting().unwrap_or_else(|why| {
             println!("{why}");
             std::process::exit(1);
         }));

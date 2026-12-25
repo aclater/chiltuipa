@@ -39,7 +39,7 @@
 //!
 //! # Not yet
 //!
-//! `Query`, `Cover`, `AddLocal` and `SetOutput` answer `unsupported`. Topics are accepted and
+//! `Query`, `Cover` and `AddLocal` answer `unsupported`; `SetOutput` is the engine's. Topics are accepted and
 //! ignored: a subscribed client gets everything.
 
 use std::collections::HashMap;
@@ -611,7 +611,15 @@ impl<E: Engine> Core<E> {
                 let writer = c.stream.try_clone().and_then(|s| ClientWriter::spawn(s, snapshot));
                 match writer {
                     Ok(writer) if writer.send(welcome).is_ok() => c.phase = Phase::Welcomed { writer, subscribed: false },
-                    _ => self.clients.remove(id),
+                    // A window that was let in and cannot be written to is gone without a word: the log says so.
+                    Ok(_) => {
+                        eprintln!("chiltuipa player: a window was let go: its welcome could not be sent");
+                        self.clients.remove(id)
+                    }
+                    Err(why) => {
+                        eprintln!("chiltuipa player: a window was let go: its writer could not be made: {why}");
+                        self.clients.remove(id)
+                    }
                 }
             }
         }

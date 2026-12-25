@@ -203,7 +203,8 @@ fn hard_limit() {
 fn to_the_end(host: Host, lock: overlay::ProfileLock) -> ! {
     let handle = host.handle();
     while !host.has_ended() && !STOP.load(Ordering::Relaxed) {
-        std::thread::sleep(Duration::from_millis(50));
+        // Looked at four times a second: a stop from outside waits at most that long, and an idle player is not woken 20 times a second for it.
+        std::thread::sleep(Duration::from_millis(250));
     }
     // The end begins: the hard limit first, then the save (before anything that can hang).
     hard_limit();
