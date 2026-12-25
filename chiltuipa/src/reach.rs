@@ -57,6 +57,8 @@ pub fn answers(host: &str, port: u16, wait: Duration) -> bool {
 pub enum Again {
     Play,
     Queue,
+    /// The playlist that is open or under the cursor, from its start.
+    Playlist,
 }
 
 /// The question to one server, and the action that waits for its answer.
@@ -170,14 +172,16 @@ impl App {
         let now = match pending.again {
             Again::Play => self.item(cursor).as_ref().and_then(track_path).into_iter().collect(),
             Again::Queue => self.chosen_paths(),
+            Again::Playlist => self.playlist_paths_now(),
         };
         // The user may have moved on while it was asked: then it is not what they meant.
         if pending.still_wanted(&self.tabs.current(), cursor, &now) {
             self.reach.passed = true;
-            self.list(match pending.again {
-                Again::Play => "play",
-                Again::Queue => "queue",
-            });
+            match pending.again {
+                Again::Play => self.list("play"),
+                Again::Queue => self.list("queue"),
+                Again::Playlist => self.play_playlist_again(),
+            }
             self.reach.passed = false;
         }
         true

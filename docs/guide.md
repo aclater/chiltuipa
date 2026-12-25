@@ -18,11 +18,12 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 10. [Music servers](#music-servers)
 11. [Keys](#keys)
 12. [The command line](#the-command-line)
-13. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
-14. [Problems](#problems)
-15. [Back up](#back-up)
-16. [Remove everything](#remove-everything)
-17. [With a screen reader](#with-a-screen-reader)
+13. [Song Swarm](#song-swarm)
+14. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
+15. [Problems](#problems)
+16. [Back up](#back-up)
+17. [Remove everything](#remove-everything)
+18. [With a screen reader](#with-a-screen-reader)
 
 ## Do I need Chilpa installed?
 
@@ -41,7 +42,7 @@ If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or a
 
 The Flatpak is different: it has its own profile and shares nothing with desktop Chilpa.
 
-Some things cannot be done from chiltuipa yet and need desktop Chilpa once: approving a plugin, adding a music server, removing a library folder. They are marked below. Desktop Chilpa is at <https://github.com/vicrodh/chilpa> and its install page is <https://github.com/vicrodh/chilpa/blob/main/INSTALL.md>.
+Some things cannot be done from chiltuipa yet and need desktop Chilpa once, such as removing a library folder. They are marked below. Desktop Chilpa is at <https://github.com/vicrodh/chilpa> and its install page is <https://github.com/vicrodh/chilpa/blob/main/INSTALL.md>.
 
 ## Where is everything stored?
 
@@ -104,9 +105,11 @@ The key is completed with Tab. A value that is not allowed is refused with "Inva
 
 **Edit the file by hand:** it is plain text and can be edited while chiltuipa (and desktop Chilpa) is closed. I changed `ui.keys.own` this way and the change was there, and kept, at the next start. Edit with the program closed, because the running program writes the file back.
 
-Settings that only chiltuipa knows (the key line) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`. The mouse is `:mouse off` and `:mouse on` (or `--no-mouse` for one run; `mouse = off` in the file); `double_click = 400` is the time for a double click in milliseconds. If the program is killed without a chance to clean up (`kill -9`, a power cut of the terminal), the terminal may go on sending mouse reports as odd characters: type `reset` and Enter, or `printf "\033[?1000l\033[?1006l"`, to switch it off.
+Settings that only chiltuipa knows (the key line, the mouse, the colours, the first page, skipping silent tracks) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`. The mouse is `:mouse off` and `:mouse on` (or `--no-mouse` for one run; `mouse = off` in the file); `double_click = 400` is the time for a double click in milliseconds. If the program is killed without a chance to clean up (`kill -9`, a power cut of the terminal), the terminal may go on sending mouse reports as odd characters: type `reset` and Enter, or `printf "\033[?1000l\033[?1006l"`, to switch it off.
 
 The colours are `:theme terminal`, `dark`, `light`, `high-contrast` or `none`; the choice is kept as `theme = NAME` in the same file. It is separate from the theme of desktop Chilpa: `:set appearance.theme dark` is refused. The page the program opens on is `:start home` or `:start albums` (`start = albums` in the file).
+
+`:skipsilent on` (`skip_silent = on` in the file, off by default) leaves runs of silent filler tracks out of playback. It applies only when a track is started on a record's page; playing a whole record (the record's row in a list, or the play and queue actions of the whole record) does not honour it.
 
 ## Useful settings
 
@@ -201,11 +204,11 @@ Plugins that run as separate programs need `bubblewrap` and user namespaces, as 
 
 Navidrome, Jellyfin, Plex and Subsonic servers (and DLNA) are Chilpa sources. Their albums show in chiltuipa's library next to your files and play like them (reported by a user, with desktop and chiltuipa on one rpm setup).
 
-**Add one:** not from chiltuipa yet ([#19](https://github.com/chiltuipa/chiltuipa/issues/19)). In desktop Chilpa: Settings, Servers (**not tried**). Close desktop Chilpa afterwards and start chiltuipa; the server is in the shared setup.
+**Add one:** `:servers`, then `a`, then `1` for Navidrome or another OpenSubsonic server, `2` for Jellyfin, `3` for Plex; type the address, then user and password, and choose the libraries. On the list `s` syncs a server, `d` turns it off or on, and `x` removes it after a question that says what leaves the library with it (`y` removes, any other key keeps it). Tried with a Navidrome; Jellyfin and Plex are **not tried**. DLNA servers and offline copies of albums cannot be set up here yet ([#19](https://github.com/chiltuipa/chiltuipa/issues/19)); use desktop Chilpa: Settings, Servers.
 
 **Where the password goes:** into the system's key store (libsecret on Linux), not into a file. Where no key store is running (as in my container, where the log said so), Chilpa derives the key from the machine instead, so stored passwords cannot be copied to another computer. After you restore a backup on another machine, you sign in to each server again.
 
-**Sync:** Chilpa copies a server's catalogue into the library. A sync that was cut short removes nothing (from Chilpa's code, **not tried**). Whether chiltuipa starts a sync by itself: **not tried**; start it in desktop Chilpa.
+**Sync:** Chilpa copies a server's catalogue into the library. A sync that was cut short removes nothing (from Chilpa's code, **not tried**). Whether chiltuipa starts a sync by itself: **not tried**; start it with `s` on `:servers`.
 
 **Server away:** **not tried** with chiltuipa; this is part of [#10](https://github.com/chiltuipa/chiltuipa/issues/10).
 
@@ -250,18 +253,38 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:like` | like the track |
 | `:loop a`, `:loop b`, `:loop off` | repeat part of a track |
 | `:add FOLDER` | add a folder and read it |
-| `:playlists` | open the list of playlists (Enter opens one, Enter on a track plays the list from there) |
+| `:open PATH` or `:open LINK` | play files or a folder without adding them to the library, or open an https music link; the same words can be given on the command line (`chiltuipa ~/Music/Album`). What is opened this way takes no stars and goes into no playlist |
+| `:servers` | add, sync, turn off and remove [music servers](#music-servers) |
+| `:playlists` | open the list of playlists, the library's own and those of your servers and plugins (marked with the server's name as you gave it; "read only" when you may not change it). Enter opens one, Enter on a track plays the list from there |
 | `:playlist new NAME` | make an empty playlist (`c` on the list of playlists) |
 | `:playlist add` | choose a playlist for the track or record under the cursor (`P`, or "Add to playlist" in the track menu); type to narrow the list, or type a new name to make one |
-| `:playlist play`, `:playlist delete` | play the open or selected playlist; delete it after one question (`D`, then `y`; on the page of an open playlist `D` deletes that playlist, never the track under the cursor) |
-| `:mix`, `:mix 50`, `:mix 100`, `:mix again` | a playlist of 25, 50 or 100 songs that fit the song under the cursor (or the one that plays), each with the reason it was picked; `R` does the same. On the page, `X` or `:mix again` gives another list (songs of the earlier lists are left out until too few are left), `W` saves it as a playlist named "Like TITLE" in the list's order, Enter plays from the row. The first time it reads the whole library, which takes a moment on a big one, and the keys work meanwhile. "Nothing played in the last 6 hours" is not applied yet: the facade gives no time of the last play. Songs played together, similar artists, label and album artist are not read either, so the list rests on tags, likes and ratings |
+| `:playlist play`, `:playlist delete` | play the open or selected playlist (a server that does not answer is named and nothing changes; the queue stays); delete one of your own after one question (`D`, then `y`; on the page of an open playlist `D` deletes that playlist, never the track under the cursor). A server's or plugin's playlist is not deleted from here |
+| `:info` | a page about the track under the cursor (or the one that plays) and its album; opening it may ask MusicBrainz and other text sources over the network, in the background |
+| `:swarm`, `:swarm 50`, `:swarm again`, `:swarm save` | [Song Swarm](#song-swarm): songs that fit the one under the cursor, 25 or the number you give (`R`); another list; save it as a playlist. `:mix` is the same command |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
 | `:mouse off` | leave the mouse to the terminal, to select text |
 | `:outputs`, `:plugins`, `:lyrics` | open the page for the sound output, the plugins, the words of the song |
 | `:theme high-contrast` | the colours of the window |
 | `:start albums` | open the program on the albums, or `home` |
+| `:skipsilent on` | leave runs of silent filler tracks (`[silence]`, under ten seconds) out of playback; they are one folded line on a record's page that Enter opens; it applies only when a track is started on a record's page, not when a whole record is played |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
+
+## Song Swarm
+
+Put the cursor on a song and press `R` (or type `:swarm`): you get 25 songs of your library that fit it, each with the reason in words, for example "Same genre (Jazz), same year (1962)". On a record, an artist or a playlist it starts from the first song there; anywhere else from the song that plays. `:swarm 50` makes a longer list, up to 100 songs.
+
+| Key on its page | What it does |
+| --- | --- |
+| Enter | play from this song, the list as the queue |
+| `X` or `:swarm again` | another list from the same song; songs of the lists before are left out until too few are left |
+| `W` or `:swarm save` | save it as a playlist: a name is typed already, change it or press Enter |
+
+The other keys work as on every list: `P` adds the song to a playlist, `m` opens its menu, `*` and a digit rate it. `:mix` is the same command.
+
+The first list reads the whole library, which takes a moment on a big one; the keys work meanwhile. Nothing leaves your computer: genres, years, records shared by artists, composers, your favorites and your ratings decide. The rules are in [more-like-this.md](more-like-this.md).
+
+What it cannot do yet: songs you heard in the last hours are not left out, because Chilpa does not tell chiltuipa when a song was played. What you played together, similar artists and the label are not used. It takes songs from your library only, servers included, not from streaming services. A library with few genre tags gives short lists.
 
 ## Covers in your terminal, tmux and ssh
 

@@ -164,11 +164,9 @@ fn text_from_tags_and_names_leaves_no_control_character_on_any_screen() {
     hostile_screens(char::is_control);
 }
 
-/// Fault found by this test: the bidirectional controls of a tag, a file
-/// name, or what is pasted into the command line are drawn as they are. Kept
-/// failing on purpose; see the PR.
+/// Fault this test found: the bidirectional controls of a tag, a file name, or what is pasted into the command
+/// line were drawn as they are.
 #[test]
-#[ignore = "fault: bidirectional controls reach the screen"]
 fn text_from_tags_and_names_leaves_no_bidi_control_on_any_screen() {
     hostile_screens(is_bidi);
 }

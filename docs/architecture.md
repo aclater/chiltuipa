@@ -29,15 +29,27 @@ terminal's keys into the ones the facade reads.
   ([README](../chilpa-plugins/README.md)). A step is returned as a request.
 - `chilpa-tui-plugins` (terminal crate): draws that page and reads its keys
   ([README](../chilpa-tui-plugins/README.md)). The connecting part is `chiltuipa/src/app/plugins.rs`.
+- `chilpa-serverlist` (core crate, no terminal code): the music servers page as data: the servers, the steps of adding
+  one, the question before one is removed, and a typed password that is wiped ([README](../chilpa-serverlist/README.md)).
+  A step is returned as a request.
+- `chilpa-tui-serverlist` (terminal crate): draws that page and reads its keys
+  ([README](../chilpa-tui-serverlist/README.md)). The connecting part is `chiltuipa/src/app/servers.rs`.
 - `chilpa-lyricview` (core crate, no terminal code): Chilpa's lyrics answer as rows for a sheet, with the sung line
   marked; it reads the answer and fetches nothing. The connecting part is `chiltuipa/src/app/lyricpage.rs`.
+- `chilpa-info` (core crate, no terminal code): Chilpa's answers about a track and its album (tags, credits,
+  quality, signal path, the fetched text) as rows for a sheet; it reads the answers and fetches nothing. The
+  connecting part is `chiltuipa/src/app/info.rs`.
+- `chilpa-open` (core crate, no terminal code; depends on `url` only): what a launch or `:open` asks to open,
+  files and folders or an https music link, checked before anything is read, and `plain`, which cleans a text
+  from outside for a notice ([README](../chilpa-open/README.md)). The terminal part is
+  `chiltuipa/src/app/open.rs`; the files are read and the link resolved through `chilpa-api`.
 - `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
   the caller gives, so that the lock screen and the media widget do not say "Chilpa"
   ([README](../chilpa-media/README.md)).
 - `chilpa-remote` (core crate, no terminal code, no Chilpa crate): the control protocol of the player
   process of [#38](https://github.com/chiltuipa/chiltuipa/issues/38): JSON messages, length-prefixed
-  frames, limits and the version rule, the state model and the mirror (snapshot plus changes, stable item ids, stale answers; the socket comes in a later change). It
-  depends on `serde`, `serde_json` and `base64`, all in Chilpa's lock ([README](../chilpa-remote/README.md)).
+  frames, limits and the version rule, the state model and the mirror (snapshot plus changes, stable item ids, stale answers; and the Unix socket transport with one writer thread per client). It
+  depends on `serde`, `serde_json`, `base64` and, on Unix, `libc`, all in Chilpa's lock ([README](../chilpa-remote/README.md)).
 
 ## Modules
 
@@ -53,6 +65,7 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | `art.rs` | Covers: read, resized and encoded on a thread of its own at a lower priority than the player, kept in memory (32 at most). The window draws only what is ready. |
 | `cells.rs` | A cover as coloured characters (octants, quadrants, half blocks) for terminals with no picture protocol. |
 | `scale.rs` | Resizing in linear light with Lanczos. |
+| `silent.rs` | The one rule for silent filler tracks before a hidden song: title `[silence]`, under ten seconds, at least three in a row. Page, queue and skip all use it. |
 | `copies.rs` | Joins the rows a library keeps for one record in several folders (same artist and title) into one list entry, and finds the file that holds a whole disc. |
 | `editions.rs` | Tells apart editions of one record that sit in the same folder (by folder, format and a track that comes again with another length), so a list does not play songs twice. |
 | `config.rs` | The program's own settings, `key = value` a line, in its own folder. |
@@ -74,11 +87,10 @@ A core crate is copied into Chilpa by `setup.sh` and added to the workspace and 
 
 1. **Tag text does not steer the terminal.** Titles, artists, album names and file names are cut
    to the column width and lose their control characters before drawing (`ui::fit`); text
-   pasted into the command line is filtered the same way. Other text drawn (the source line,
-   notices and errors, the verdict summary, the search filter) does not go through `ui::fit`;
-   ratatui's buffer drops control characters from everything it draws. Bidirectional overrides
-   (such as U+202E) are not removed, so a tag can reorder the text shown; that is display
-   spoofing only.
+   pasted into the command line is filtered the same way. Everything else drawn (the source line,
+   notices and errors, the verdict summary, the search filter) passes `ui::draw`, which takes control characters and
+   the invisible ones that turn or hide text (such as U+202E) out of every cell but those of the pictures; the two
+   joiners stay, because Persian and emoji are written with them.
 2. **No write to a music file.** Chiltuipa reads the library through the facade and writes no
    music file. Its own files are `chiltuipa/config` in the config folder and its log file;
    covers are kept in memory only. Everything else it changes (the queue, what is added with

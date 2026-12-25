@@ -11,8 +11,8 @@
 //! tick a few thousand songs at a time, so the window never waits; a page is
 //! a pure function of its route key (`mix:SEED:LENGTH:VARIATION`) and of what
 //! was seen before it; reasons are worded from the `Why` data through the
-//! catalogs, never from the English `reason` string; titles and
-//! artists are stripped of control characters before they are kept, the reasons in `chilpa-mix`; nothing is stored.
+//! catalogs, never from the English `reason` string; tag text
+//! goes through the one filter of the window like all text, and the name of a saved list through `clean`; nothing is stored.
 
 use crate::reader::clean;
 use super::{route, App, Item, Rows};
@@ -340,6 +340,7 @@ impl App {
         for (visit, _) in std::mem::take(&mut self.mix.waiting) {
             self.fill(visit, Rows::Failed(why.clone()));
         }
+        self.notice.clone_from(&why);
         self.mix.phase = Phase::Failed(why);
         true
     }
@@ -400,9 +401,7 @@ impl App {
         let rows = self.api.track_rows(&ids);
         let mut items = Vec::new();
         for (pick, row) in mix.picks.iter().zip(rows) {
-            let Some(mut row) = row else { continue };
-            row.title = clean(&row.title);
-            row.artist = clean(&row.artist);
+            let Some(row) = row else { continue };
             items.push(Item::Pick { row, why: self.mix_why(&pick.why) });
         }
         let Some(Item::Pick { row, .. }) = items.first() else {
@@ -410,6 +409,10 @@ impl App {
         };
         let title = row.title.clone();
         let heading = format!("{NAME} · {} · {}", self.api.tf("Songs that fit {}", "Songs that fit {}", 1, &[&title]), self.api.tf("{} song", "{} songs", items.len() as i64, &[&items.len().to_string()]));
+        // The name of the page and what it holds, in the line of messages, which is what a screen reader says.
+        if variation == 0 {
+            self.notice = format!("{NAME}: {}", self.api.tf("{} song that fits {}", "{} songs that fit {}", items.len() as i64, &[&items.len().to_string(), &title]));
+        }
         items.insert(0, Item::Heading(heading));
         Rows::Mixed(items)
     }
@@ -420,17 +423,17 @@ impl App {
             Why::Seed => self.api.t("The song you started from"),
             Why::SameArtist => self.api.t("Same artist"),
             Why::SimilarArtist => self.api.t("Similar artist"),
-            Why::SharedAlbum(album) => self.api.tf("Artists share an album ({})", "Artists share an album ({})", 1, &[&clean(album)]),
-            Why::SameComposer(name) => self.api.tf("Same composer ({})", "Same composer ({})", 1, &[&clean(name)]),
-            Why::SameGenre(genre) => self.api.tf("Same genre ({})", "Same genre ({})", 1, &[&clean(genre)]),
-            Why::NearGenre(genre) => self.api.tf("Related genre ({})", "Related genre ({})", 1, &[&clean(genre)]),
-            Why::ArtistGenre(genre) => self.api.tf("Artist plays {}", "Artist plays {}", 1, &[&clean(genre)]),
+            Why::SharedAlbum(album) => self.api.tf("Artists share an album ({})", "Artists share an album ({})", 1, &[album]),
+            Why::SameComposer(name) => self.api.tf("Same composer ({})", "Same composer ({})", 1, &[name]),
+            Why::SameGenre(genre) => self.api.tf("Same genre ({})", "Same genre ({})", 1, &[genre]),
+            Why::NearGenre(genre) => self.api.tf("Related genre ({})", "Related genre ({})", 1, &[genre]),
+            Why::ArtistGenre(genre) => self.api.tf("Artist plays {}", "Artist plays {}", 1, &[genre]),
             Why::PlayedTogether(1) => self.api.t("Played together once"),
             Why::PlayedTogether(n) => self.api.tf("Played together {} times", "Played together {} times", 1, &[&n.to_string()]),
             Why::SameYear(year) => self.api.tf("Same year ({})", "Same year ({})", 1, &[&year.to_string()]),
             Why::NearYear { year, .. } => self.api.tf("From {}", "From {}", 1, &[&year.to_string()]),
             Why::ArtistYear(year) => self.api.tf("From around {}", "From around {}", 1, &[&year.to_string()]),
-            Why::SameLabel(label) => self.api.tf("Same label ({})", "Same label ({})", 1, &[&clean(label)]),
+            Why::SameLabel(label) => self.api.tf("Same label ({})", "Same label ({})", 1, &[label]),
             Why::Liked => self.api.t("You liked it"),
             Why::Rated(stars) => self.api.tf("You rated it {} of 5", "You rated it {} of 5", 1, &[&stars.to_string()]),
         };

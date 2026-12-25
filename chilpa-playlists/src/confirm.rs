@@ -20,7 +20,7 @@ pub enum Answer {
 
 impl Confirm {
     pub fn new(id: i64, name: &str) -> Confirm {
-        Confirm { id, name: name.to_string() }
+        Confirm { id, name: crate::origin::plain(name, 120) }
     }
 
     pub fn answer(&self, key: char) -> Answer {
@@ -35,6 +35,13 @@ impl Confirm {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_question_holds_no_control_character() {
+        let ask = Confirm::new(3, "Mix\u{1b}[2J\n\u{7}x");
+        assert!(!ask.name.chars().any(char::is_control), "{:?}", ask.name);
+        assert_eq!(ask.name, "Mix[2Jx");
+    }
 
     #[test]
     fn only_y_deletes() {

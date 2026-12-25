@@ -6,7 +6,7 @@
 
 use super::{fit, focus, Look};
 use crate::app::App;
-use chilpa_playlists::Row;
+use chilpa_playlists::{marked, Row, Why};
 use ratatui::{
     layout::Rect,
     style::Style,
@@ -34,9 +34,9 @@ pub fn draw(frame: &mut Frame, app: &App, look: &Look, area: Rect) {
         let first = picker.cursor().saturating_sub(room.saturating_sub(1));
         for (at, row) in rows.iter().enumerate().skip(first).take(room) {
             let text = match row {
-                Row::Target(target) if !target.accepts => format!(" {} · {}", target.name, app.api.t("read only")),
-                Row::Target(target) if target.present > 0 => format!(" {} · {}", target.name, app.api.tf("{} already in it", "{} already in it", target.present as i64, &[&target.present.to_string()])),
-                Row::Target(target) => format!(" {}", target.name),
+                Row::Target(target) if !target.accepts => format!(" {} · {}", marked(&target.name, &target.origin), app.why_not(target.why.unwrap_or(Why::ReadOnly))),
+                Row::Target(target) if target.present > 0 => format!(" {} · {}", marked(&target.name, &target.origin), app.api.tf("{} already in it", "{} already in it", target.present as i64, &[&target.present.to_string()])),
+                Row::Target(target) => format!(" {}", marked(&target.name, &target.origin)),
                 Row::Create(name) => format!(" {}", app.api.tf("Make a playlist named {}", "Make a playlist named {}", 1, &[name])),
             };
             let line = Rect::new(inside.x, inside.y.saturating_add(1).saturating_add(u16::try_from(at - first).unwrap_or(u16::MAX)), inside.width, 1);

@@ -184,6 +184,11 @@ impl App {
             self.notice = self.api.t("Select a track to rate it");
             return true;
         };
+        if id == 0 {
+            // A file opened from outside (`:open`) has no row in the library to hold the stars.
+            self.notice = self.api.t("Only tracks in the library can be rated");
+            return true;
+        }
         let want = self.stars(id).after(pressed);
         if self.api.rate_as("track", id, i32::from(want.count())) {
             self.marks = None;

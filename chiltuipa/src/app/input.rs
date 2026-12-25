@@ -2,7 +2,7 @@
 //! answers to whatever the keymap, then the window's own double presses.
 //!
 //! Invariants: while a command line is open every key goes to it and
-//! nothing else, and then an open page (settings, outputs, plugins) takes
+//! nothing else, and then an open page (settings, outputs, plugins, servers) takes
 //! every key but the global ones of `page_passes`; Escape never reaches the facade's table when nothing is
 //! open (it goes back a page instead); the keys added here are never
 //! written into Chilpa's keymap.
@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 impl App {
     pub fn key(&mut self, event: KeyEvent) {
         if self.reader.on {
-            let typing = self.command.is_some() || self.picker.is_some() || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search);
+            let typing = self.command.is_some() || self.picker.is_some() || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search) || self.servers_page.as_ref().is_some_and(|page| page.typing());
             self.reader.key(&event, typing);
             // What was said for the key before is over; a question that waits for a key stays.
             if !self.rating_waits() {

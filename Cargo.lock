@@ -732,6 +732,14 @@ version = "0.1.5"
 source = "git+https://github.com/vicrodh/chilpa?rev=13cd9b4b#13cd9b4be0fd343bddad79946e54d919532e84f4"
 
 [[package]]
+name = "chilpa-info"
+version = "0.1.0"
+dependencies = [
+ "chilpa-i18n",
+ "serde_json",
+]
+
+[[package]]
 name = "chilpa-jack"
 version = "0.1.5"
 source = "git+https://github.com/vicrodh/chilpa?rev=13cd9b4b#13cd9b4be0fd343bddad79946e54d919532e84f4"
@@ -839,6 +847,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-open"
+version = "0.1.0"
+dependencies = [
+ "url",
+]
+
+[[package]]
 name = "chilpa-outputs"
 version = "0.1.0"
 dependencies = [
@@ -922,6 +937,7 @@ name = "chilpa-remote"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "libc",
  "proptest",
  "serde",
  "serde_json",
@@ -959,6 +975,15 @@ dependencies = [
  "thiserror 2.0.20",
  "uuid",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "chilpa-serverlist"
+version = "0.1.0"
+dependencies = [
+ "chilpa-api",
+ "chilpa-i18n",
+ "serde_json",
 ]
 
 [[package]]
@@ -1052,6 +1077,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-tui-serverlist"
+version = "0.1.0"
+dependencies = [
+ "chilpa-i18n",
+ "chilpa-serverlist",
+ "crossterm",
+ "ratatui",
+ "unicode-width",
+]
+
+[[package]]
 name = "chilpa-tui-settings"
 version = "0.1.0"
 dependencies = [
@@ -1089,17 +1125,21 @@ dependencies = [
  "chilpa-copies",
  "chilpa-home",
  "chilpa-i18n",
+ "chilpa-info",
  "chilpa-lyricview",
  "chilpa-media",
  "chilpa-mix",
  "chilpa-mouse",
+ "chilpa-open",
  "chilpa-outputs",
  "chilpa-playlists",
  "chilpa-plugins",
  "chilpa-ratings",
+ "chilpa-serverlist",
  "chilpa-settings",
  "chilpa-tui-outputs",
  "chilpa-tui-plugins",
+ "chilpa-tui-serverlist",
  "chilpa-tui-settings",
  "crossterm",
  "image",

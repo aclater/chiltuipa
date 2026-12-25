@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 const HELP: &str = "Chilpa in a terminal.
 
+  FILE-OR-FOLDER...  play files or folders without adding them (or one https music link)
 With a screen reader: chiltuipa turns its screen reader mode on by itself when the desktop reports one.
 Over ssh or on a text console start it with --screen-reader on (or set CHILTUIPA_SCREEN_READER=on).
 
@@ -50,6 +51,8 @@ struct Options {
     reader: Option<Wanted>,
     probe: bool,
     no_mouse: bool,
+    /// What was given to play: files and folders, or one link.
+    open: Option<chilpa_open::Target>,
     upgrade_library: bool,
     #[cfg_attr(not(unix), allow(dead_code))]
     log: Option<PathBuf>,
@@ -58,6 +61,7 @@ struct Options {
 fn options() -> Result<Options, String> {
     let mut found = Options::default();
     let mut args = std::env::args_os().skip(1);
+    let mut words: Vec<String> = Vec::new();
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{} needs a value", arg.to_string_lossy()));
         match arg.to_str() {
@@ -70,11 +74,13 @@ fn options() -> Result<Options, String> {
             Some("--no-mouse") => found.no_mouse = true,
             Some("--upgrade-library") => found.upgrade_library = true,
             Some("--log") => found.log = Some(value()?.into()),
+            Some(word) if !word.starts_with('-') => words.push(word.to_string()),
             Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
             Some("--version") => { println!("chiltuipa {} ({})", env!("CHILTUIPA_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
-            _ => return Err(format!("unknown option {}\n\n{HELP}", arg.to_string_lossy())),
+            _ => return Err(format!("unknown option {}\n\n{HELP}", chilpa_open::plain(&arg.to_string_lossy().escape_debug().to_string(), 100))),
         }
     }
+    found.open = given(&words)?;
     Ok(found)
 }
 
@@ -217,6 +223,9 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
     }
     app.pointer.refused = options.no_mouse;
     app.mouse_start();
+    if let Some(given) = &options.open {
+        app.open_given(given);
+    }
     let mut media = chiltuipa::media::start();
     let mut drawn = Vec::new();
     let mut draw = true;
@@ -423,4 +432,25 @@ fn upgrade_and_leave(mut api: Chilpa) -> ! {
     chilpa_api::startup_chain::mark_healthy();
     println!("chiltuipa: the library is upgraded. Start chiltuipa again.");
     std::process::exit(0);
+}
+
+/// What the words that are no option ask for: one link, or files and folders. Checked here, before
+/// the terminal changes, so a wrong word is said on the plain screen.
+fn given(words: &[String]) -> Result<Option<chilpa_open::Target>, String> {
+    if words.is_empty() {
+        return Ok(None);
+    }
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    // A link is never echoed back: it may carry a password.
+    if let [one] = words {
+        if chilpa_open::looks_like_link(one) {
+            return chilpa_open::parse(one, home.as_deref()).map(Some).map_err(|why| why.to_string());
+        }
+    }
+    // Words that look like a link are left out of the message: they may carry a password.
+    let shown = |why: chilpa_open::OpenError| {
+        let seen: Vec<String> = words.iter().map(|w| if chilpa_open::looks_like_link(w) { "(a link)".to_string() } else { w.escape_debug().to_string() }).collect();
+        format!("{why}: {}", chilpa_open::plain(&seen.join(" "), 200))
+    };
+    chilpa_open::check_paths(words).map(|paths| Some(chilpa_open::Target::Paths(paths))).map_err(shown)
 }

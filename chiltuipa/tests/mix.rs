@@ -168,9 +168,10 @@ fn a_record_an_artist_and_a_playlist_start_one_from_their_first_song() {
     press(&mut app, "R");
     let page = settle(&mut app, 100, 24);
     shows(&page, &[&format!("Songs that fit {}", list[0])]);
-    for place in ["library", "artists"] {
+    for place in ["albums", "artists"] {
         go(&mut app, place);
-        app.page().cursor = 0;
+        press(&mut app, "g");
+        settle(&mut app, 100, 24);
         let under = app.beside();
         press(&mut app, "R");
         settle(&mut app, 100, 24);
@@ -227,7 +228,7 @@ fn a_click_selects_a_song_of_the_list_and_a_second_one_plays_from_it() {
     assert!(matches!({ let at = app.page().cursor; app.item(at) }, Some(Item::Pick { row, .. }) if row.title == list[2]));
     settle(&mut app, 100, 24);
     assert!(click(&mut app));
-    wait(&mut app, "the second click plays", |app| app.now.playing);
+    wait(&mut app, "the second click plays", |app| app.now.playing && !app.now.title.is_empty());
     assert_eq!((app.now.title.clone(), app.now.count), (list[2].clone(), 5));
 }
 

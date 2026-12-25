@@ -1,6 +1,6 @@
 # A playlist from one song
 
-`chilpa-mix` makes a list of songs that fit one song you pick (the seed), from your own library and your own listening, on your own computer. Nothing is sent anywhere. Music servers are not asked for "similar songs": songs that live on a server take part with their tags and history like all others. This page is the written rule and what was measured. The screen is the page opened by `R` or `:mix` ([#143](https://github.com/chiltuipa/chiltuipa/issues/143)).
+`chilpa-mix` makes a list of songs that fit one song you pick (the seed), from your own library and your own listening, on your own computer. Nothing is sent anywhere. Music servers are not asked for "similar songs": songs that live on a server take part with their tags and history like all others. This page is the written rule and what was measured. The page that shows it is called Song Swarm (`R` or `:swarm`, see the [guide](guide.md#song-swarm), [#143](https://github.com/chiltuipa/chiltuipa/issues/143)).
 
 ## What it reads
 
@@ -55,6 +55,7 @@ On a copy of one real library: 93,263 songs of 3,767 artists, 197 genres, 79 % o
 - **Genre, hidden**: for 111 songs of as many artists, all genre tags of the seed's artist are taken away; the share of the list that has one of the hidden genres.
 - Reading lists found what the numbers do not show: one person under four spellings, and songs that only shared the year. The rules against both cost 0.01 of the first measure, less than it can tell apart with 11 artists.
 - Likes, ratings and "played together" could not be measured without a history. Their points are careful guesses.
+- The limits of 32 genres and names for a song, 32 genres for an artist and 256 characters for a text came after this measurement, and the numbers were not taken again.
 - **Time**, 100,000 songs, release build: about 0.2 seconds to read the library once, 3 milliseconds for each list.
 
 **What the tests hold**: `tests/quality.rs` makes the same comparison on a made-up library with the same faults (chance 0.08, same genre 0.24, this score 0.83 of the places from the seed's scene) and fails below 0.78 or below twice "same genre". `tests/scale.rs` has wide limits only, because tests run unoptimised on shared machines; it prints the times.
@@ -75,4 +76,6 @@ So sound helps where a song has no genre, and adds nothing where it has one. In 
 
 ## What it does not do
 
-It does not know what other listeners like, and cannot tell a genre the tags do not name. It does not listen to the sound, and it reads no files and asks no server or database. Nothing is stored.
+It does not know what other listeners like, and cannot tell a genre the tags do not name. It does not listen to the sound, and it reads no files and asks no server or database. Nothing is stored. It keeps no list of songs or artists that must never come, but asks one, if the caller has it (`Allow`).
+
+What the crate can use and the page does not give it yet, because the interface of Chilpa does not pass it on: when a song was last played (so songs of the last 6 hours are **not** left out), what was played in the same session, the label and the album artist. Similar artists need a plug-in that does not exist yet.

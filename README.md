@@ -82,7 +82,7 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `Space` | play or pause |
 | `a`, `o`, `f` | for the marked track: add to the queue, menu, like |
 | `*` then `0` to `5` | rate the track (0 or the same number again clears it; Esc cancels) |
-| `R` | a playlist ("more like this") from the song under the cursor, or the one that plays; on that page `X` gives another list from the same song, `W` saves it as a playlist named "Like TITLE" |
+| `R` | [Song Swarm](docs/guide.md#song-swarm): 25 songs that fit the one under the cursor, or the one that plays, each with the reason; on its page `X` gives another list and `W` saves it as a playlist |
 | `q`, `z` | show the queue, full-screen view |
 | `Alt+Up` / `Alt+Down`, `d`, `t`, `u` | in the queue: move the song, remove it, play it next, undo |
 | `?` | all keys |
@@ -90,6 +90,7 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `:q`, `:quit`, `:q!`, `:qa`, `:wq`, `:x`, `ZZ`, `Ctrl+Q`, `Ctrl+C` twice | quit |
 | `:tabclose` or `Ctrl+W` | close the tab |
 | `:add ~/Music` | add a folder of music and read it |
+| `:info` | page about the track and its album (may ask MusicBrainz over the network) |
 | `:keyline off` | hide the line with the keys at the bottom |
 | `:mouse off` | leave the mouse to the terminal (`:mouse on` reads it again) |
 | `:go settings`, `:outputs`, `:plugins`, `:lyrics` | the pages for the settings, the sound output, the plugins and the words of the song; `Esc` closes them |
@@ -112,8 +113,7 @@ The rpm and deb version uses Chilpa's own data folder in place, so it shows the 
 
 ## What is missing
 
-<!-- RELEASE 0.2.0: server playlists #140, track info #175 and genres #157 were not in when this was written. -->
-Folders, genres, the playlists of music servers and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track. Playlists can be made, filled, played and deleted (`:playlists`). The program opens on a home page and has pages for the settings (`:go settings`), the sound output (`:outputs`), the plugins (`:plugins`) and the lyrics (`:lyrics`).
+Folders, genres and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track. Playlists can be made, filled, played and deleted (`:playlists`), and those of your servers are listed and played beside them. The program opens on a home page and has pages for the settings (`:go settings`), the sound output (`:outputs`), the plugins (`:plugins`), the music servers (`:servers`), the lyrics (`:lyrics`) and everything about a track (`:info`). `:open` plays a file, a folder or a link without adding it.
 
 ## Made for everybody
 

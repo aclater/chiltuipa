@@ -18,7 +18,7 @@ use chiltuipa::{art, term, ui};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MediaKeyCode, ModifierKeyCode};
 use proptest::prelude::*;
 use ratatui::{buffer::Buffer, layout::Rect, text::Line, widgets::Widget};
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 
 fn config() -> ProptestConfig {
     ProptestConfig {
@@ -74,12 +74,12 @@ proptest! {
     // --- the text that is drawn ------------------------------------------
 
     /// No control character, so no ESC, no C1 and no BEL, comes out of `fit`,
-    /// and the result fills its columns exactly, as characters count them.
+    /// and the result fills its columns exactly, as the terminal counts them.
     #[test]
     fn fit_drops_every_control_character_and_fills_its_width(text in hostile_text(), width in small_width()) {
         let out = ui::fit(&text, width);
         prop_assert!(!out.chars().any(char::is_control), "{out:?}");
-        let columns: usize = out.chars().map(|c| c.width().unwrap_or(0)).sum();
+        let columns = out.width();
         prop_assert_eq!(columns, width, "{:?} in {} columns gave {:?}", text, width, out);
     }
 
@@ -117,9 +117,8 @@ proptest! {
     /// drop what `char::is_control` calls a control character and nothing
     /// else, so U+202E (right-to-left override) and the other bidirectional
     /// controls of tags, file names and server texts reach the screen and
-    /// reorder what follows. Kept failing on purpose; see the PR.
+    /// reorder what follows. Both drop them now.
     #[test]
-    #[ignore = "fault: bidirectional controls are not dropped by ui::fit"]
     fn a_drawn_line_has_no_bidi_control_in_any_cell(text in hostile_text(), width in 1usize..80) {
         let buffer = draw_line(&text, width);
         for symbol in cells_of(&buffer) {
@@ -131,12 +130,11 @@ proptest! {
     /// selector is two cells wide where its base character alone is one), so
     /// the line must not be wider than the room as the string counts it.
     ///
-    /// Fault found by this property: `fit` adds up the width of single
+    /// Fault this property found: `fit` added up the width of single
     /// characters, which is narrower than the string's for "❤\u{fe0f}" and
     /// the like, so a line of them is drawn wider than the room it was cut
-    /// for. Kept failing on purpose; see the PR.
+    /// for..
     #[test]
-    #[ignore = "fault: ui::fit counts characters, not graphemes"]
     fn fit_never_draws_wider_than_its_room(text in hostile_text(), width in small_width()) {
         let out = ui::fit(&text, width);
         prop_assert!(out.width() <= width, "{:?} is {} columns for {}: {:?}", text, out.width(), width, out);
@@ -406,19 +404,16 @@ fn song() -> impl Strategy<Value = Song> {
         .prop_map(|(folder, format, rank, ms, disc, number, title)| Song { folder: folder.into(), format: format.into(), rank, disc, number, title: title.into(), ms })
 }
 
-// The two known faults, pinned with the exact input that shows each, so that
-// they can be replayed without a random run. Ignored until fixed; deep.yml
-// checks that they still fail.
+// Two faults these properties found, pinned with the exact input that showed each, so that no
+// random run decides whether they are back.
 
 #[test]
-#[ignore = "fault: bidirectional controls are not dropped by ui::fit"]
 fn pinned_fit_drops_a_right_to_left_override() {
     let out = ui::fit("a\u{202e}b", 3);
     assert!(!out.contains('\u{202e}'), "{out:?}");
 }
 
 #[test]
-#[ignore = "fault: ui::fit counts characters, not graphemes"]
 fn pinned_fit_counts_an_emoji_presentation_sequence_as_two_columns() {
     let out = ui::fit("\u{2764}\u{fe0f}", 2);
     assert!(out.width() <= 2, "{out:?} is {} columns", out.width());

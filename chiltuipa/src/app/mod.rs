@@ -14,6 +14,7 @@ mod command;
 mod compilations;
 mod focus;
 mod help;
+mod info;
 mod input;
 mod lists;
 mod lyricpage;
@@ -21,13 +22,17 @@ mod mix;
 mod mouse;
 mod outputs;
 mod pagemouse;
+mod open;
 mod pages;
 mod plugins;
 mod queue_edit;
 mod playlists;
 mod rating;
+mod servers;
 mod screens;
 mod settings;
+mod silent;
+mod server_playlists;
 mod state;
 mod tabsay;
 mod theme;
@@ -35,6 +40,7 @@ mod tick;
 mod volume_start;
 
 pub use focus::Focus;
+pub use servers::asked_to_sync;
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use mouse::{area_of, Capture, Release};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
@@ -83,6 +89,12 @@ pub struct App {
     pub confirm: Option<chilpa_playlists::Confirm>,
     /// Whether the open question was drawn since the last key: only then a key may say yes to it (`may_answer`).
     pub question_seen: bool,
+    /// The track the information page is about, while it is open.
+    pub(super) info: Option<info::Info>,
+    /// The music servers page while it is open; it takes every key.
+    pub servers_page: Option<chilpa_serverlist::Model>,
+    /// Which server or choice each line of that page belongs to, as it was drawn last; for the mouse.
+    pub(crate) servers_lines: Vec<Option<usize>>,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -145,6 +157,8 @@ pub struct App {
     scan_seen: u64,
     /// The folder `:add` is reading, until the scan ends and the bar says so.
     reading: Option<std::path::PathBuf>,
+    /// What `open.rs` keeps: files and links opened from outside.
+    opening: open::Opening,
 }
 
 fn route(screen: Screen, id: i64, key: &str) -> Route {
@@ -194,6 +208,9 @@ impl App {
             picker: None,
             confirm: None,
             question_seen: false,
+            info: None,
+            servers_page: None,
+            servers_lines: Vec::new(),
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),
@@ -233,6 +250,7 @@ impl App {
             plugins_seen: None, plugins_updates: None,
             scan_seen: u64::MAX,
             reading: None,
+            opening: Default::default(),
         };
         if let Some(said) = volume_notice {
             app.notice = said;

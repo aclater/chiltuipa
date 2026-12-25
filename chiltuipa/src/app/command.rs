@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mix", "mix 50", "mix 100", "mix again", "mouse off", "mouse on", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "start albums", "start home", "swarm", "swarm 50", "swarm 100", "swarm again", "swarm save", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
+const OWN_COMMANDS: &[&str] = &["add ", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mix", "mix 50", "mix 100", "mix again", "mix save", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "servers", "skipsilent off", "skipsilent on", "start albums", "start home", "swarm", "swarm 50", "swarm 100", "swarm again", "swarm save", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -142,9 +142,12 @@ impl App {
                 (":q :quit :q! :qa :qa! :wq :x, ZZ".to_string(), "Quit".to_string()),
                 (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
                 (":outputs".to_string(), chilpa_i18n::t("Choose the audio output")),
+                (":servers".to_string(), chilpa_i18n::t("Add, sync and remove music servers")),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
                 (":lyrics [reject|source]".to_string(), "Show the words of the song; ask for other lyrics".to_string()),
                 (":plugins".to_string(), chilpa_i18n::t("Manage the plugins")),
+                (":open file, folder or link".to_string(), "Play files or a folder without adding them to the library, or open a music link".to_string()),
+                (":info".to_string(), self.api.t("Show everything about the track and its album; may ask MusicBrainz over the network")),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
                 (":playlists".to_string(), "Open the list of playlists".to_string()),
                 (":playlist new name".to_string(), "Make an empty playlist (c on the list of playlists)".to_string()),
@@ -155,6 +158,7 @@ impl App {
                 (":mouse on | off".to_string(), "Read the mouse, or leave it to the terminal (to select text)".to_string()),
                 (":theme terminal | dark | light | high-contrast | none".to_string(), self.api.t("Choose the colors of the window")),
                 (":start home | albums".to_string(), self.api.t("Choose the page the program opens on")),
+                (":skipsilent on | off".to_string(), chilpa_i18n::t("Leave runs of silent filler tracks out of playback (off by default)")),
             ]);
             self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0, mark: None });
             return;
@@ -195,10 +199,19 @@ impl App {
                 self.open_plugins();
                 Some(Ok(()))
             }
+            "info" if rest.is_empty() => {
+                self.open_info(None);
+                Some(Ok(()))
+            }
+            "servers" if rest.is_empty() => {
+                self.open_servers();
+                Some(Ok(()))
+            }
             "add" => Some(self.add_folder(rest)),
             "swarm" | "mix" => Some(self.mix_command(rest)),
             "theme" => Some(self.set_theme(rest)),
             "playlist" | "playlists" => self.playlist_command(typed),
+            "open" => Some(self.open_typed(rest)),
             "keyline" => match rest {
                 "on" | "off" => {
                     self.config.keyline = rest == "on";
@@ -219,6 +232,7 @@ impl App {
                 }
                 None => Some(Err(self.api.t("start home or start albums"))),
             },
+            "skipsilent" => Some(self.skip_command(rest)),
             _ => None,
         }
     }

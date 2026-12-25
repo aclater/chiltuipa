@@ -13,7 +13,7 @@ use ratatui::{
     widgets::{Block, Borders, Clear, Paragraph},
     Frame,
 };
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 
 mod playlists;
 
@@ -53,17 +53,19 @@ pub(crate) fn is_format(c: char) -> bool {
     chilpa_playlists::is_invisible(c) && !matches!(c, '\u{200c}' | '\u{200d}')
 }
 
-/// `text` in exactly `width` columns, cut with an ellipsis.
+/// `text` in exactly `width` columns, cut with an ellipsis. Columns are counted for each grapheme, as ratatui's buffer
+/// and the terminals do: an emoji with a variation selector or joined from several is two columns, whatever its parts add up to.
 pub fn fit(text: &str, width: usize) -> String {
+    let pieces = pieces(text);
+    let whole = pieces.iter().map(|(_, wide)| wide).sum::<usize>() <= width;
+    let room = width.saturating_sub(usize::from(!whole));
     let mut out = String::new();
     let mut used = 0;
-    let whole = text.width() <= width;
-    for c in text.chars().filter(|c| !c.is_control() && !is_format(*c)) {
-        let wide = c.width().unwrap_or(0);
-        if used + wide > width.saturating_sub(usize::from(!whole)) {
+    for (piece, wide) in pieces {
+        if used + wide > room {
             break;
         }
-        out.push(c);
+        out.push_str(&piece);
         used += wide;
     }
     if !whole && width > 0 {
@@ -72,6 +74,14 @@ pub fn fit(text: &str, width: usize) -> String {
     }
     out.push_str(&" ".repeat(width.saturating_sub(used)));
     out
+}
+
+/// The graphemes of `text` without what must not reach the terminal, each with the columns it takes there.
+pub(crate) fn pieces(text: &str) -> Vec<(String, usize)> {
+    let text: String = text.chars().filter(|c| !c.is_control() && !is_format(*c)).collect();
+    let span = Span::raw(text);
+    let pieces = span.styled_graphemes(Style::default()).map(|g| (g.symbol.to_string(), g.symbol.width())).collect();
+    pieces
 }
 
 /// Draws the window. The one place every frame passes: no text from outside (a tag, a playlist, a notice) gets a
@@ -162,6 +172,11 @@ fn page_over(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
     } else if let Some(plugins) = &mut app.plugins {
         let looks = chilpa_tui_plugins::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
         chilpa_tui_plugins::draw(frame, body, plugins, &looks, fit)
+    } else if let Some(servers) = &app.servers_page {
+        let looks = chilpa_tui_serverlist::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
+        let (list, lines) = chilpa_tui_serverlist::draw(frame, body, servers, &looks, fit);
+        app.servers_lines = lines;
+        list
     } else {
         return;
     };
@@ -335,6 +350,10 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
             Item::Playlist { name, detail, .. } => {
                 left = name;
                 right = detail;
+            }
+            Item::Silent(rows) => {
+                left = format!("▸ {}", app.silent_label(&rows));
+                right = clock(rows.iter().map(|row| row.duration_ms).sum());
             }
             Item::Edition { label, detail, .. } => {
                 left = label;
