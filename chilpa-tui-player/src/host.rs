@@ -670,7 +670,7 @@ impl<E: Engine> Core<E> {
         // The engine moves on by itself: look first, so that the ids are checked against how
         // things are now and not a moment ago.
         self.sync();
-        let starts = matches!(cmd, Cmd::Play | Cmd::Toggle | Cmd::Next { .. } | Cmd::Previous { .. } | Cmd::PlayFrom { .. });
+        let starts = matches!(cmd, Cmd::Play | Cmd::Toggle | Cmd::Next { .. } | Cmd::Previous { .. } | Cmd::PlayFrom { .. }) || matches!(&cmd, Cmd::Found { act, .. } if act == "play");
         let result = self.run_command(cmd);
         if result == CmdResult::Ok {
             if starts {
@@ -737,6 +737,12 @@ impl<E: Engine> Core<E> {
                     Err(e) => return e,
                 };
                 answer(self.engine.queue(QueueCmd::PlayTracks { tracks, start: start as usize }))
+            }
+            Cmd::Found { act, rows } => {
+                if rows.is_empty() || rows.len() > chilpa_remote::MAX_FOUND || !matches!(act.as_str(), "play" | "queue" | "next" | "later") || rows.iter().any(|r| r.source.is_empty() || r.id.is_empty()) {
+                    return bad();
+                }
+                answer(self.engine.found(&act, rows))
             }
             Cmd::PlayFrom { id } => match index(id) {
                 Some(i) => answer(self.engine.queue(QueueCmd::PlayIndex(i))),

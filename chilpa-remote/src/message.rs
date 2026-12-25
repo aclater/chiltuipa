@@ -236,9 +236,37 @@ pub enum Cmd {
     Set { key: String, value: String },
     /// Save the queue under a name.
     SaveQueue { name: String },
+    /// Songs, records, playlists or stations of a service (a plugin) that a window found, for the player to play or queue. `act` is
+    /// `play` (the first row starts, the rest follow it), `queue`, `next` or `later`; at most [`MAX_FOUND`] rows. The player takes
+    /// each into its own catalogue and plays it as it would a hit of its own search. A player of 1.0 answers `unsupported`.
+    Found { act: String, rows: Vec<FoundCard> },
     /// A command of a newer minor version: answered with `unsupported`.
     #[serde(other)]
     Unknown,
+}
+
+/// The most rows one `Found` command carries.
+pub const MAX_FOUND: usize = 100;
+
+/// A hit of a service as Chilpa's search lists it (its `RemoteFound`), on the wire. `item` is the hit's JSON as a string, empty when none
+/// (at most [`MAX_STRING`] bytes: a longer one is left out by the window).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoundCard {
+    pub source: String,
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub detail: String,
+    #[serde(default)]
+    pub art: String,
+    #[serde(default)]
+    pub duration_ms: u64,
+    #[serde(default)]
+    pub collection: bool,
+    #[serde(default)]
+    pub entity: String,
+    #[serde(default)]
+    pub item: String,
 }
 
 /// Codes of an error answer; the window turns each into text with `t()`.
