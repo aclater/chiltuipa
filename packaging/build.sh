@@ -57,7 +57,9 @@ wants() { case " $steps " in *" all "*|*" $1 "*) return 0;; esac; return 1; }
 failed=()
 step() { # name command...
     name=$1; shift
-    if ( set -euo pipefail; "$@" ); then echo "STEP OK: $name"; else echo "STEP FAILED: $name" >&2; failed+=("$name"); fi
+    # A separate bash process: "set -e" does not work inside the condition of an if (not even in a subshell), so a
+    # failing first command of a step would be swallowed. A new process has its own, working, "set -e".
+    if bash -c 'set -euo pipefail; "$@"' bash "$@"; then echo "STEP OK: $name"; else echo "STEP FAILED: $name" >&2; failed+=("$name"); fi
 }
 has_failed() { case " ${failed[*]:-} " in *" $1 "*) return 0;; esac; return 1; }
 need() { # name needed-step: refuses to run when the needed step failed
@@ -100,6 +102,9 @@ do_flatpak() {
         chiltuipa-flatpak sh /packaging/inside/flatpak.sh
 }
 
+# the steps run in processes of their own (see step), which need these
+export -f image run do_licenses do_rpm do_old do_private do_rpmold do_deb do_appimage do_arch do_flatpak
+export work repo packaging jobs cpus memory chilpa_url
 wants rpm && step rpm do_rpm
 # "licenses" alone makes the licence list; the old step needs it, so it runs first when the old step is wanted
 if [ "$steps" != all ] && wants licenses; then step licenses do_licenses; fi
