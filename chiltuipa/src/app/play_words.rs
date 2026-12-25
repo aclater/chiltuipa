@@ -150,7 +150,7 @@ fn theme_from(api: &mut Chilpa, reader: &Reader, typed: &str, label: &str, rules
         // More than Chilpa gives out at once: the length of the whole is not known, only of what was read.
         api.tf("{}: {} song, without end", "{}: {} songs, without end", n, &[&shown, &n.to_string()])
     } else if songs.len() < FEW && !wider {
-        api.tf("{}: {} song, {}. Few: they repeat soon; --wider lets others in", "{}: {} songs, {}. Few: they repeat soon; --wider lets others in", n, &[&shown, &n.to_string(), &time(api, ms)])
+        api.tf("{}: {} song, {}. They repeat soon", "{}: {} songs, {}. They repeat soon", n, &[&shown, &n.to_string(), &time(api, ms)])
     } else {
         api.tf("{}: {} song, {}, without end", "{}: {} songs, {}, without end", n, &[&shown, &n.to_string(), &time(api, ms)])
     };

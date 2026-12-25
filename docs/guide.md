@@ -335,7 +335,7 @@ One line says what was understood and how much there is, for example `Hip-Hop + 
 | exactly one song, one album or one artist | a Song Swarm from it (see above) |
 | several things at once ("queen": an album and a song) | one line asks, `Which one? 1 album ... 2 song ...`; a number chooses, any other key leaves it |
 | nothing | nothing starts; the nearest genres are named; the shell gets the exit status 3 |
-| fewer than about 20 songs | the line says that they repeat soon; `--wider` lets in songs that have only part of the words |
+| fewer than about 20 songs | the line says "They repeat soon"; `--wider` lets in songs that have only part of the words |
 | something is playing already | the new list takes over, no second player starts |
 
 Playing stops being endless when you play a song of your own: the next song that is not from the theme ends it. A file whose name looks like an option stays a file: write `chiltuipa -- --play`. Loudness is not changed by it; the even loudness for mixes needs a call Chilpa does not offer yet. Playing in the background, with the window closed, comes later.

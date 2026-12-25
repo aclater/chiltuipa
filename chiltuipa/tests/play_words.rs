@@ -60,7 +60,7 @@ fn the_words_become_one_line_one_smart_playlist_and_music_that_plays() {
     let mut app = app(true, false);
     press(&mut app, ":play hip hop christmas\n");
     let screen = settle(&mut app, 80, 24);
-    assert_eq!(app.notice, "Hip-Hop + \"christmas\": 3 songs, 1 min. Few: they repeat soon; --wider lets others in");
+    assert_eq!(app.notice, "Hip-Hop + \"christmas\": 3 songs, 1 min. They repeat soon");
     assert!(screen.contains("Hip-Hop + \"christmas\": 3 songs"), "{screen}");
     wait(&mut app, "it plays", |app| app.now.playing);
     println!("{screen}");
@@ -71,7 +71,7 @@ fn the_words_become_one_line_one_smart_playlist_and_music_that_plays() {
     assert_eq!(lists[0]["description"], "Made by chiltuipa --play");
     // --wider lets in what has only one of the two.
     let wider = theme_line(&mut app, "hip hop christmas", true);
-    assert!(wider.starts_with("Hip-Hop + \"christmas\": ") && wider.ends_with("without end") && !wider.contains("Few"), "{wider}");
+    assert!(wider.starts_with("Hip-Hop + \"christmas\": 8 songs, ") && wider.ends_with("without end"), "{wider}");
     assert!(smart_names(&mut app).contains(&"Play: hip hop christmas (wider)".to_string()));
 }
 
@@ -93,7 +93,7 @@ fn a_broad_genre_says_without_end_and_christmas_words_find_christmas_music() {
     let mut app = app(true, false);
     assert_eq!(theme_line(&mut app, "jazz", false), "Jazz: 25 songs, 1 min, without end");
     // No genre of that name: the words are in the titles and albums, at any time of the year.
-    assert_eq!(theme_line(&mut app, "christmas", false), "\"christmas\": 6 songs, 1 min. Few: they repeat soon; --wider lets others in");
+    assert_eq!(theme_line(&mut app, "christmas", false), "\"christmas\": 6 songs, 1 min. They repeat soon");
 }
 
 #[test]

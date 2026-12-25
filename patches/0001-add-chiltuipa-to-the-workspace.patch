@@ -103,7 +103,7 @@ index 3fbbfac03..0d163a6be 100755
      "chilpa-pipewire": {"chilpa-audio", "chilpa-alsa"},
      # El protocolo de PulseAudio, por su propia biblioteca. No pasa por ALSA:
 diff --git a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
-index aaa40fd..cf0088b 100644
+index aaa40fd..c07ea88 100644
 --- a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -2859,8 +2859,8 @@ index aaa40fd..cf0088b 100644
 +msgstr[0] ""
 +msgstr[1] ""
 +
-+msgid "{}: {} song, {}. Few: they repeat soon; --wider lets others in"
-+msgid_plural "{}: {} songs, {}. Few: they repeat soon; --wider lets others in"
++msgid "{}: {} song, {}. They repeat soon"
++msgid_plural "{}: {} songs, {}. They repeat soon"
 +msgstr[0] ""
 +msgstr[1] ""
 +
@@ -2887,7 +2887,7 @@ index aaa40fd..cf0088b 100644
 +msgid "↑↓ move · a add · s sync · d turn off or on · x remove · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
-index a4c439c..7802a21 100644
+index a4c439c..566e495 100644
 --- a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -5640,8 +5640,8 @@ index a4c439c..7802a21 100644
 +msgstr[0] ""
 +msgstr[1] ""
 +
-+msgid "{}: {} song, {}. Few: they repeat soon; --wider lets others in"
-+msgid_plural "{}: {} songs, {}. Few: they repeat soon; --wider lets others in"
++msgid "{}: {} song, {}. They repeat soon"
++msgid_plural "{}: {} songs, {}. They repeat soon"
 +msgstr[0] ""
 +msgstr[1] ""
 +
@@ -5668,7 +5668,7 @@ index a4c439c..7802a21 100644
 +msgid "↑↓ move · a add · s sync · d turn off or on · x remove · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
-index c0a0ccc..5582953 100644
+index c0a0ccc..fb6de9b 100644
 --- a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -8424,8 +8424,8 @@ index c0a0ccc..5582953 100644
 +msgstr[0] ""
 +msgstr[1] ""
 +
-+msgid "{}: {} song, {}. Few: they repeat soon; --wider lets others in"
-+msgid_plural "{}: {} songs, {}. Few: they repeat soon; --wider lets others in"
++msgid "{}: {} song, {}. They repeat soon"
++msgid_plural "{}: {} songs, {}. They repeat soon"
 +msgstr[0] ""
 +msgstr[1] ""
 +
@@ -8452,7 +8452,7 @@ index c0a0ccc..5582953 100644
 +msgid "↑↓ move · a add · s sync · d turn off or on · x remove · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
-index 12d2b47..f951b23 100644
+index 12d2b47..aea882b 100644
 --- a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -11208,8 +11208,8 @@ index 12d2b47..f951b23 100644
 +msgstr[0] ""
 +msgstr[1] ""
 +
-+msgid "{}: {} song, {}. Few: they repeat soon; --wider lets others in"
-+msgid_plural "{}: {} songs, {}. Few: they repeat soon; --wider lets others in"
++msgid "{}: {} song, {}. They repeat soon"
++msgid_plural "{}: {} songs, {}. They repeat soon"
 +msgstr[0] ""
 +msgstr[1] ""
 +
@@ -11236,7 +11236,7 @@ index 12d2b47..f951b23 100644
 +msgid "↑↓ move · a add · s sync · d turn off or on · x remove · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
-index f2e1169..1303f8f 100644
+index f2e1169..2a34519 100644
 --- a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -13924,8 +13924,8 @@ index f2e1169..1303f8f 100644
 +msgid_plural "{}: {} songs, {}, without end"
 +msgstr[0] ""
 +
-+msgid "{}: {} song, {}. Few: they repeat soon; --wider lets others in"
-+msgid_plural "{}: {} songs, {}. Few: they repeat soon; --wider lets others in"
++msgid "{}: {} song, {}. They repeat soon"
++msgid_plural "{}: {} songs, {}. They repeat soon"
 +msgstr[0] ""
 +
  msgid "{}s"
@@ -13951,7 +13951,7 @@ index f2e1169..1303f8f 100644
 +msgid "↑↓ move · a add · s sync · d turn off or on · x remove · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
-index fb29878..11bd8b0 100644
+index fb29878..80935e4 100644
 --- a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -16707,8 +16707,8 @@ index fb29878..11bd8b0 100644
 +msgstr[0] ""
 +msgstr[1] ""
 +
-+msgid "{}: {} song, {}. Few: they repeat soon; --wider lets others in"
-+msgid_plural "{}: {} songs, {}. Few: they repeat soon; --wider lets others in"
++msgid "{}: {} song, {}. They repeat soon"
++msgid_plural "{}: {} songs, {}. They repeat soon"
 +msgstr[0] ""
 +msgstr[1] ""
 +
@@ -16735,7 +16735,7 @@ index fb29878..11bd8b0 100644
 +msgid "↑↓ move · a add · s sync · d turn off or on · x remove · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
-index 2a72526..ac35a43 100644
+index 2a72526..c9d62ca 100644
 --- a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -19487,8 +19487,8 @@ index 2a72526..ac35a43 100644
 +msgstr[0] ""
 +msgstr[1] ""
 +
-+msgid "{}: {} song, {}. Few: they repeat soon; --wider lets others in"
-+msgid_plural "{}: {} songs, {}. Few: they repeat soon; --wider lets others in"
++msgid "{}: {} song, {}. They repeat soon"
++msgid_plural "{}: {} songs, {}. They repeat soon"
 +msgstr[0] ""
 +msgstr[1] ""
 +
@@ -19515,7 +19515,7 @@ index 2a72526..ac35a43 100644
 +msgid "↑↓ move · a add · s sync · d turn off or on · x remove · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
-index a100af0..4b3f709 100644
+index a100af0..d062ead 100644
 --- a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -22335,8 +22335,8 @@ index a100af0..4b3f709 100644
 +msgstr[1] ""
 +msgstr[2] ""
 +
-+msgid "{}: {} song, {}. Few: they repeat soon; --wider lets others in"
-+msgid_plural "{}: {} songs, {}. Few: they repeat soon; --wider lets others in"
++msgid "{}: {} song, {}. They repeat soon"
++msgid_plural "{}: {} songs, {}. They repeat soon"
 +msgstr[0] ""
 +msgstr[1] ""
 +msgstr[2] ""
@@ -22364,7 +22364,7 @@ index a100af0..4b3f709 100644
 +msgid "↑↓ move · a add · s sync · d turn off or on · x remove · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
-index b7bf183..4a372fd 100644
+index b7bf183..3a2e16e 100644
 --- a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 @@ -15,6 +15,15 @@ msgstr ""
@@ -25052,8 +25052,8 @@ index b7bf183..4a372fd 100644
 +msgid_plural "{}: {} songs, {}, without end"
 +msgstr[0] ""
 +
-+msgid "{}: {} song, {}. Few: they repeat soon; --wider lets others in"
-+msgid_plural "{}: {} songs, {}. Few: they repeat soon; --wider lets others in"
++msgid "{}: {} song, {}. They repeat soon"
++msgid_plural "{}: {} songs, {}. They repeat soon"
 +msgstr[0] ""
 +
  msgid "{}s"
