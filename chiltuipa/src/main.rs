@@ -5,7 +5,7 @@ use chiltuipa::app::App;
 use chiltuipa::player::front::Front;
 use chiltuipa::player::process::settle_settings;
 use chiltuipa::reader::{Reader, Wanted};
-use chiltuipa::{term, ui};
+use chiltuipa::term;
 use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::execute;
@@ -315,16 +315,9 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
     let looped = (|| -> std::io::Result<()> {
         while !app.quit && !LEAVE.load(Ordering::Relaxed) {
             if draw {
-                screen.draw(|frame| ui::draw(frame, &mut app))?;
-                // A sixel or iTerm2 picture lies over the text and blanks do not
-                // take it away, so a page with other pictures starts clean.
-                if app.gallery.kind().lingers() && app.drawn != drawn {
-                    if !drawn.is_empty() {
-                        screen.clear()?;
-                        screen.draw(|frame| ui::draw(frame, &mut app))?;
-                    }
-                    drawn.clone_from(&app.drawn);
-                }
+                // A sixel or iTerm2 picture lies over the text until text is written over it: the cells
+                // of a place that a picture left are written again, no other picture is sent for it (#281).
+                chiltuipa::calm::draw(&mut screen, &mut app, &mut drawn)?;
                 let carried = whole.send(&mut out)?;
                 // kitty draws the cells of a new picture only when they are written once more.
                 picture_again.sent(carried, Instant::now());
