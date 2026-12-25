@@ -1,6 +1,6 @@
 # How far the program is from macOS and Windows: real builds, only on the branch agent/platforms.
 # The words in brackets in the subject of the last commit say which jobs run: [mac] [intel] [win] [arm]
-# [arm-packages]. A newer push replaces a job of the same kind only. Nothing is published; the
+# [arm-packages] [brew]. A newer push replaces a job of the same kind only. Nothing is published; the
 # artifacts are logs, and packages for one day where a later job needs them.
 name: platforms
 
@@ -122,6 +122,47 @@ jobs:
         run: |
           packaging/prove-flatpak.sh | tee prove.log
           grep -q 'RESULT: PASS' prove.log
+
+  # The Homebrew formula, in a tap that exists on this machine only.
+  brew:
+    name: brew (${{ matrix.name }})
+    if: contains(github.event.head_commit.message, '[brew]')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    concurrency: { group: "platforms-brew-${{ matrix.name }}", cancel-in-progress: true }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, os: macos-15 }
+          - { name: linux-x86_64, os: ubuntu-24.04 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: the formula for this commit
+        run: |
+          [ -d /home/linuxbrew/.linuxbrew ] && echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH" && PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
+          . packaging/version.sh
+          url=https://github.com/$GITHUB_REPOSITORY/archive/$GITHUB_SHA.tar.gz
+          curl -sSfL "$url" -o source.tar.gz
+          sum=$(shasum -a 256 source.tar.gz | cut -d' ' -f1)
+          brew tap-new --no-git chiltuipa/tap
+          sed "s|\"URL\"|\"$url\"|; s|\"SHA256\"|\"$sum\"|; s|\"VERSION\"|\"$PKG_VERSION\"|; s|\"COMMIT\"|\"$PKG_COMMIT\"|" packaging/homebrew/chiltuipa.rb > "$(brew --repository chiltuipa/tap)/Formula/chiltuipa.rb"
+      - run: time brew install --build-bottle chiltuipa/tap/chiltuipa
+      - run: brew test --verbose chiltuipa/tap/chiltuipa
+      - if: "!cancelled()"
+        run: brew audit --strict --formula chiltuipa/tap/chiltuipa
+      - name: a bottle
+        if: "!cancelled()"
+        run: |
+          brew bottle --json --no-rebuild --root-url=https://example.invalid chiltuipa/tap/chiltuipa
+          ls -l ./*.bottle.*; cat ./*.json
+          brew linkage chiltuipa/tap/chiltuipa
 
   build:
     name: ${{ matrix.name }}

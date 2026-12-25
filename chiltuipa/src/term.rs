@@ -3,6 +3,7 @@
 use crate::art::Kind;
 use crate::cells::{Depth, Shapes};
 use ratatui_image::picker::{cap_parser::QueryStdioOptions, Picker, ProtocolType};
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 /// How the listener wants pictures: found out, one way in particular, or none.
@@ -203,6 +204,7 @@ fn ask() -> Answers {
 
 /// Whether the reply to the last question, Device Attributes, is whole, and
 /// no bracketed paste is still open.
+#[cfg_attr(not(unix), allow(dead_code))]
 fn answered(said: &[u8]) -> bool {
     let text = String::from_utf8_lossy(&crate::typed::split_answers(said).0).into_owned();
     !crate::typed::in_paste(said) && text.rfind("\x1b[?").is_some_and(|at| text[at..].contains('c'))
