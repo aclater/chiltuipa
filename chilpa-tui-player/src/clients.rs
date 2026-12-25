@@ -24,7 +24,7 @@ pub const MAX_PENDING: usize = 4;
 /// A silent connection younger than this is not sent away for a new one (a window says `Hello` at once).
 const PENDING_GRACE: Duration = Duration::from_secs(1);
 /// Most bytes of read frames that wait for the command loop, all clients together. A reader that cannot
-/// add its frame within [`INBOX_WAIT`] is cut off.
+/// add its frame within `INBOX_WAIT` is cut off.
 pub const INBOX_BYTES: usize = 8 * 1024 * 1024;
 const INBOX_WAIT: Duration = Duration::from_secs(2);
 
