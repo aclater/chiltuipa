@@ -7,10 +7,11 @@ use ratatui::{buffer::{Buffer, CellDiffOption}, layout::Rect};
 /// only a smaller one. A place that stays is not in it, so its picture is neither wiped nor sent again.
 pub fn wipe(old: &[(String, Rect)], new: &[(String, Rect)]) -> Vec<(u16, u16)> {
     let mut cells = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     for (_, at) in old {
         for y in at.top()..at.bottom() {
             for x in at.left()..at.right() {
-                if !new.iter().any(|(_, now)| now.contains((x, y).into())) && !cells.contains(&(x, y)) {
+                if !new.iter().any(|(_, now)| now.contains((x, y).into())) && seen.insert((x, y)) {
                     cells.push((x, y));
                 }
             }
