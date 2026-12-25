@@ -39,6 +39,7 @@ mod silent;
 mod source_album;
 pub mod start;
 mod server_playlists;
+mod smart_lists;
 mod state;
 mod tabsay;
 mod source_show;

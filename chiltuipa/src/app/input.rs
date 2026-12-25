@@ -139,6 +139,9 @@ impl App {
             KeyCode::Char('X') if letter && self.sheet.is_none() && self.is_mix_page() => self.mix_again_key(),
             KeyCode::Char('E') if letter && self.sheet.is_none() && self.is_mix_page() => self.infinite_key(),
             KeyCode::Char('W') if letter && self.sheet.is_none() && self.is_mix_page() => self.mix_save_key(),
+            KeyCode::Char('W') if letter && self.sheet.is_none() && self.smart_here() => self.smart_key(App::freeze_smart),
+            KeyCode::Char('A') if letter && self.sheet.is_none() && self.smart_here() => self.smart_key(App::queue_smart),
+            KeyCode::Char('O') if letter && self.sheet.is_none() && self.order_here() => self.order_key(),
             KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
                 self.rate_key(digit);
             }

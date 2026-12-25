@@ -72,8 +72,10 @@ impl App {
         }
         let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
         match self.tabs.current().screen {
-            Screen::PlaylistManager => format!("↑↓ move · Enter open · c new · D delete · Esc back · ? keys · {quit}"),
-            Screen::Playlist => format!("↑↓ move · Enter play · P add to a playlist · D delete · Esc back · ? keys · {quit}"),
+            Screen::PlaylistManager if self.smart_here() => format!("↑↓ move · Enter open · A queue it · W keep · D delete · O order · Esc back · ? keys · {quit}"),
+            Screen::PlaylistManager => format!("↑↓ move · Enter open · O order · c new · D delete · Esc back · ? keys · {quit}"),
+            Screen::SmartPlaylist => format!("↑↓ move · Enter play from here · A queue it · W keep as a playlist · D delete · Esc back · ? keys · {quit}"),
+            Screen::Playlist => format!("↑↓ move · Enter play · O order · P add to a playlist · D delete · Esc back · ? keys · {quit}"),
             Screen::Album => format!("↑↓ move · Enter play · Esc back · {search} search · {}? keys · {quit}", self.rating_hint()),
             Screen::Search => format!("↑↓ move · Enter open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
             Screen::Home => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
@@ -96,6 +98,10 @@ impl App {
             ("P".into(), self.api.t("Add to playlist")),
             ("c".into(), self.api.t("Make a playlist")),
             ("D".into(), self.api.t("Delete the playlist, after a question")),
+            ("O".into(), self.api.t("Order the list of playlists, or the songs of the open playlist")),
+            ("A".into(), self.api.t("On a smart playlist: add its songs to the queue")),
+            ("W".into(), self.api.t("On a smart playlist: keep its songs as a playlist of its own")),
+            ("D".into(), self.api.t("On a smart playlist: delete it, after a question")),
             (String::new(), self.api.t("Plugins")),
             ("Enter, e".into(), self.api.t("Turn the plugin on or off")),
             ("u, Delete".into(), self.api.t("Remove the plugin")),

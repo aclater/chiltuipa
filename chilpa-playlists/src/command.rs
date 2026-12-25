@@ -6,6 +6,8 @@
 //! playlist add [TEXT]        choose a playlist for the selected track or record
 //! playlist play              play the open or selected playlist
 //! playlist delete            delete the open or selected playlist, after a question
+//! playlist queue             add the open or selected smart playlist to the queue
+//! playlist freeze            keep the open or selected smart playlist as a playlist (also: save)
 //! ```
 //!
 //! Invariants: `parse` never panics on any text; a line whose first word is
@@ -23,6 +25,10 @@ pub enum Command {
     /// The text the picker starts with.
     Add(String),
     Play,
+    /// A smart playlist put at the end of the queue.
+    Queue,
+    /// A smart playlist kept as a playlist of its own, as it is now.
+    Freeze,
     Delete,
 }
 
@@ -40,7 +46,7 @@ impl fmt::Display for CommandError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             CommandError::Name(why) => why.fmt(f),
-            CommandError::Unknown => f.write_str("playlist: new NAME, add, play, delete, or playlists to list them"),
+            CommandError::Unknown => f.write_str("playlist: new NAME, add, play, queue, freeze, delete, or playlists to list them"),
             CommandError::NoArgument => f.write_str("That playlist word takes no argument"),
         }
     }
@@ -70,7 +76,9 @@ pub fn parse(typed: &str) -> Result<Option<Command>, CommandError> {
                 "add" => Ok(Some(Command::Add(argument.chars().filter(|c| !c.is_control()).collect()))),
                 "play" if argument.is_empty() => Ok(Some(Command::Play)),
                 "delete" | "remove" if argument.is_empty() => Ok(Some(Command::Delete)),
-                "play" | "delete" | "remove" | "list" => Err(CommandError::NoArgument),
+                "queue" if argument.is_empty() => Ok(Some(Command::Queue)),
+                "freeze" | "save" if argument.is_empty() => Ok(Some(Command::Freeze)),
+                "play" | "delete" | "remove" | "list" | "queue" | "freeze" | "save" => Err(CommandError::NoArgument),
                 _ => Err(CommandError::Unknown),
             }
         }
@@ -91,6 +99,10 @@ mod tests {
         assert_eq!(parse("playlist add"), Ok(Some(Command::Add(String::new()))));
         assert_eq!(parse("playlist play"), Ok(Some(Command::Play)));
         assert_eq!(parse("playlist delete"), Ok(Some(Command::Delete)));
+        assert_eq!(parse("playlist queue"), Ok(Some(Command::Queue)));
+        assert_eq!(parse("playlist freeze"), Ok(Some(Command::Freeze)));
+        assert_eq!(parse("playlist save"), Ok(Some(Command::Freeze)));
+        assert_eq!(parse("playlist queue now"), Err(CommandError::NoArgument));
         assert_eq!(parse("seek 20"), Ok(None));
         assert_eq!(parse("playlist new"), Err(CommandError::Name(NameError::Empty)));
         assert_eq!(parse("playlist delete all"), Err(CommandError::NoArgument));

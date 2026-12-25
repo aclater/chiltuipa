@@ -121,6 +121,7 @@ impl App {
             Item::Edition { album_id, part, .. } => self.go(route(Screen::Album, album_id, &format!("ed:{album_id}:{part}"))),
             Item::Artist(artist) => self.go(route(Screen::Artist, 0, &artist.name)),
             Item::Playlist { id, .. } => self.go(route(Screen::Playlist, id, "")),
+            Item::Smart { id, .. } => self.go(route(Screen::SmartPlaylist, id, "")),
             Item::Source { row: chilpa_api::FoundRow::Remote(r), source, .. } if r.entity == "artist" => {
                 // Chilpa's page of a source's artist has no console page yet: the songs and records the
                 // source has under that name, by a search in that source alone.

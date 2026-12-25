@@ -36,6 +36,8 @@ pub enum Item {
     Artist(Artist),
     /// One of the listener's playlists, on the list of playlists.
     Playlist { id: i64, name: String, detail: String },
+    /// One of Chilpa's smart playlists, on the list of playlists: its rules are run when it is opened.
+    Smart { id: i64, name: String, detail: String },
     Track { row: TrackRow, key: String },
     /// A song of a mix, and why it is there (already in the listener's words and cleaned).
     Pick { row: TrackRow, why: String },
