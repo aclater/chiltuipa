@@ -183,7 +183,7 @@ fn a_file_outside_the_library_plays_through_a_path_reference_and_has_text() {
     let ids = ids(&mut e);
     let outside = root.join("elsewhere");
     std::fs::create_dir_all(&outside).unwrap();
-    let source = std::fs::read_dir(root.join("music").join("Anna Bell").join("Morning Field")).unwrap().flatten().map(|f| f.path()).find(|p| p.extension().is_some_and(|x| x == "wav")).unwrap();
+    let source = std::fs::read_dir(root.join("music").join("Anna Bell").join("Morning Field").join("1 Dew.wav"));
     let loose = outside.join("loose song.wav");
     std::fs::copy(source, &loose).unwrap();
     let path = loose.to_str().unwrap();
