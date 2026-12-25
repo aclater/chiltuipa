@@ -164,6 +164,12 @@ impl App {
         self.rating.waiting
     }
 
+    /// Whether a question stands alone on the notice line with the cursor on it: the rating prompt, or the question
+    /// about a player that does not answer (#38). The line is drawn whole, with its keys, even in 40 columns.
+    pub fn question_waits(&self) -> bool {
+        self.rating.waiting || self.hang_asks()
+    }
+
     /// The keys line's words for the rating keys, with the separator, or nothing while ratings are off.
     pub(super) fn rating_hint(&mut self) -> &'static str {
         self.marks_now();

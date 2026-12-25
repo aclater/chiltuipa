@@ -25,8 +25,13 @@ pub(super) struct Hung {
 }
 
 impl App {
+    /// Whether the question about the silent player stands open.
+    pub(super) fn hang_asks(&self) -> bool {
+        matches!(&self.playback, super::Playback::Remote(r) if r.hung.asking)
+    }
+
     fn hang_question(&self) -> String {
-        self.api.t("The player does not answer. End it and start it again? The queue and the place come back from the last save, and nothing plays by itself. [y/N]")
+        self.api.t("The player does not answer. End it and start it again? [y/N]")
     }
 
     /// Every tick: the question is put up when the player is silent, kept on the line while it is open, and taken away

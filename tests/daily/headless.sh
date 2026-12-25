@@ -208,7 +208,7 @@ window --output file:capture; seen "H10 the next player has the volume" "volume 
 typeline ":qa"; seen "H10 :qa leaves again" "left with 0" 10
 
 note "== 11: a player that hangs (the window asks, a pong takes it away, a window that was stopped itself, yes starts a new player)"
-window --output file:capture; wait_for "Hour" 15; sleep 1; typeline ":detach"; seen "H11 the player runs" "The music plays on" 10
+window --output file:capture; wait_for "Hour" 15; sleep 1; typeline ":detach"; seen "H11 the player runs" "in the background" 10
 window; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; check "H11 it plays" $? "$(mp_status)"
 sleep 3  # the queue is written down
 OLDP=$(players); [ -n "$OLDP" ] && [ "$(echo "$OLDP" | wc -l)" = 1 ]; check "H11 one player" $? "$OLDP"

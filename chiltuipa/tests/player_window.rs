@@ -718,3 +718,27 @@ fn a_player_that_does_not_answer_makes_the_window_ask_and_n_leaves_it_and_a_pong
         std::thread::sleep(Duration::from_millis(100));
     }
 }
+
+#[test]
+fn the_question_about_a_player_that_does_not_answer_shows_its_keys_at_80_and_100_columns_and_the_cursor_stands_on_it() {
+    let _turn = common::turn();
+    let answer = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (_script, mut app) = mute_player(answer);
+    let t = Instant::now();
+    while !app.notice.contains("The player does not answer") {
+        assert!(t.elapsed() < Duration::from_secs(12), "no question");
+        app.tick();
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    for width in [80u16, 100, 120] {
+        let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, 24)).unwrap();
+        terminal.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
+        let shown = common::text(terminal.backend());
+        // On one line, whole: what is asked and the keys, not cut off before them.
+        assert!(shown.lines().any(|line| line.contains("The player does not answer") && line.contains("[y/N]")), "{width}: {shown}");
+        // The cursor stands on that line, where a screen reader looks.
+        let at = terminal.get_cursor_position().unwrap();
+        let row = shown.lines().nth(usize::from(at.y)).unwrap_or("");
+        assert!(row.contains("[y/N]"), "{width}: cursor row {} is {row:?}", at.y);
+    }
+}
