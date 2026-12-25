@@ -42,6 +42,7 @@ mod screens;
 mod settings;
 mod silent;
 mod source_album;
+mod standin;
 pub mod start;
 mod server_playlists;
 mod smart_lists;
@@ -144,6 +145,10 @@ pub struct App {
     source_seen: (i32, i32),
     source_polled: Instant,
     /// The pictures of the sources as last drawn, and when that was (`pictures_tick`).
+    /// Covers of other editions standing in for an edition that has none (`standin`), by record.
+    standins: std::collections::HashMap<i64, (Instant, String)>,
+    /// How long such an answer is kept. A test sets it.
+    pub standin_kept: std::time::Duration,
     pictures_seen: i32,
     pictures_drawn: Instant,
     /// The least time between two redraws for pictures that keep arriving. A test sets it.
@@ -279,6 +284,8 @@ impl App {
             pictures_seen: api.source_revisions().1,
             pictures_drawn: Instant::now(),
             pictures_every: source_album::PICTURES_EVERY,
+            standins: Default::default(),
+            standin_kept: standin::KEPT,
             shelf: Default::default(),
             api,
             playback,

@@ -228,6 +228,11 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, look: &Look, body: Rect, ti
             continue;
         }
         let (path, title, under) = named(app, item);
+        let path = match item {
+            Item::Album(album) | Item::Found { album, .. } => app.standin(album.id, path),
+            Item::Track { row, .. } | Item::Pick { row, .. } => app.standin(row.album_id, path),
+            _ => path,
+        };
         let cover = Rect::new(x, y, tile.cover_cols, tile.cover_rows);
         // A shelf the lower edge cuts shows the upper part of its covers.
         let seen = Rect { height: tile.cover_rows.min(p.lines), ..cover };

@@ -211,7 +211,8 @@ impl App {
                     let page = self.page();
                     return keep_cover(&mut page.cover, (art, album.title, album.artist));
                 }
-                return (album.artwork_path, album.title, album.artist);
+                let art = self.standin(album.id, album.artwork_path);
+                return (art, album.title, album.artist);
             }
         }
         let cursor = self.page().cursor;
@@ -221,14 +222,14 @@ impl App {
                 let art = self.api.source_album_artwork(album.id, true);
                 (if art.is_empty() { album.artwork_path } else { art }, album.title, album.artist)
             }
-            Some(Item::Album(album) | Item::Found { album, .. }) => (album.artwork_path, album.title, album.artist),
+            Some(Item::Album(album) | Item::Found { album, .. }) => (self.standin(album.id, album.artwork_path), album.title, album.artist),
             Some(Item::Artist(artist)) => (artist.artwork_path, artist.name, String::new()),
             // A song of a source (in a search or a playlist): the record's cover as the catalog has it now.
             Some(Item::Track { row, .. } | Item::Pick { row, .. }) if row.album_id < 0 => {
                 let art = self.api.source_album_artwork(row.album_id, true);
                 (if art.is_empty() { row.artwork_path } else { art }, row.album, row.artist)
             }
-            Some(Item::Track { row, .. } | Item::Pick { row, .. }) => (row.artwork_path, row.album, row.artist),
+            Some(Item::Track { row, .. } | Item::Pick { row, .. }) => (self.standin(row.album_id, row.artwork_path), row.album, row.artist),
             _ => Default::default(),
         }
     }

@@ -365,3 +365,36 @@ int fdatasync(int fd) { static int (*real)(int); if (!real) real = dlsym(RTLD_NE
         let _ = std::fs::remove_file(&self.flag);
     }
 }
+
+/// "Untidy covers": records a real library has and a tidy fixture does not. One record each, one song each,
+/// named "Untidy NAME": no picture at all; photos only in subfolders; a very wide, a tall and a tiny cover; a
+/// broken `cover.jpg`; an empty one; a huge one (42 MB of nothing a decoder can read); one that cannot be read.
+/// Generated, no real music. Use it with `turn_with(untidy_covers)`; see tests/README.md.
+pub fn untidy_covers(root: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let png = |path: &Path, w: u32, h: u32| image::RgbImage::from_pixel(w, h, image::Rgb([200, 40, 90])).save(path).unwrap();
+    for name in ["None", "Photos", "Wide", "Tall", "Tiny", "Broken", "Empty", "Huge", "Locked"] {
+        let place = root.join("Untidy Artist").join(format!("Untidy {name}"));
+        std::fs::create_dir_all(&place).unwrap();
+        tiny_wav(&place.join("1 Song.wav"), &[("TIT2", "Song"), ("TPE1", "Untidy Artist"), ("TPE2", "Untidy Artist"), ("TALB", &format!("Untidy {name}")), ("TYER", "2001"), ("TRCK", "1")]);
+        match name {
+            "Photos" => {
+                for folder in ["Photos", "Booklet"] {
+                    std::fs::create_dir_all(place.join(folder)).unwrap();
+                    png(&place.join(folder).join("page.png"), 64, 64);
+                }
+            }
+            "Wide" => png(&place.join("cover.png"), 3000, 20),
+            "Tall" => png(&place.join("cover.png"), 20, 3000),
+            "Tiny" => png(&place.join("cover.png"), 1, 1),
+            "Broken" => std::fs::write(place.join("cover.jpg"), b"this is not a jpeg").unwrap(),
+            "Empty" => std::fs::write(place.join("cover.jpg"), b"").unwrap(),
+            "Huge" => std::fs::File::create(place.join("cover.jpg")).unwrap().set_len(42 << 20).unwrap(),
+            "Locked" => {
+                png(&place.join("cover.png"), 64, 64);
+                std::fs::set_permissions(place.join("cover.png"), std::fs::Permissions::from_mode(0)).unwrap();
+            }
+            _ => {}
+        }
+    }
+}
