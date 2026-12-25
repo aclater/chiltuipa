@@ -10,7 +10,7 @@ One rootless podman container (Fedora 45, no network) holding:
 - a session D-Bus and the AT-SPI bus (`at-spi2-core`);
 - xfce4-terminal, a VTE terminal, running chiltuipa with a small library (`--art off`; `BENCH_ART=auto` for covers);
 - Orca 51 as the screen reader;
-- speech-dispatcher with a small module of our own (`conf/log-module.sh`) that appends every utterance to `/run/bench/speech.log`, so what would be spoken is a text file, and nothing needs a sound card. Its own `generic` module crashed under load and left the rest of a run silent.
+- speech-dispatcher with a small module of our own (`conf/log-module.sh`) that appends every utterance to `/run/bench/speech.log`, so what would be spoken is a text file, and nothing needs a sound card. Its own `generic` module crashed under load and left the rest of a run silent. The module logs every utterance it is given, also those Orca would cancel by speaking the next one at once, so the log can hold more than a listener hears. Before the first check `run.sh` stops with a named reason when the session is not ready, Orca or speech-dispatcher is not running, the module is gone, or the log does not exist; the last check of a run needs the module alive, never asked to quit, and a log with text.
 
 `xdotool` sends real key events to the terminal. After each key the driver waits until the speech log is quiet, takes what was added, and checks it. The terminal's own accessibility tree is read with `busctl` calls to `org.a11y.atspi` (the text caret and the line it is on), which is where a screen reader's cursor follows the program's cursor. Orca's key echo is turned off so only the program's output is judged. No Python is in our code (Orca itself is Python, in the container).
 
@@ -22,7 +22,7 @@ Files: `run.sh` (host entry, builds the image, runs everything, writes `report.m
 
 It builds chiltuipa in the builder image from `container/Containerfile`, or uses `CHILTUIPA_BIN` (a binary built on Fedora 45) with `CHILTUIPA_LIBRARY_BIN` (the `library` example). The report is `target/screen-reader/report.md`; the raw speech is `speech.log` next to it. About 15 minutes. The nightly job is `.github/workflows/screen-reader.yml`.
 
-A check marked `BUG=#N` in `scenarios.sh` is a known bug that is expected to fail. If it starts to pass the run fails, so the marker is removed with the fix. Any other failure fails the run. There is no marker at the moment. (`BUG=~#N`, "observed only", still exists in `lib.sh` and is not used.)
+A check marked `BUG=#N` in `scenarios.sh` is a known bug that is expected to fail. If it starts to pass the run fails, so the marker is removed with the fix. Any other failure fails the run. Two markers exist: `BUG=#210` ("End of list" said twice after the arrow keys) and `BUG=~#210` (the lyrics page sentence, "observed only": it may pass or fail by timing and never fails the run). Use `~` for a fault that comes and goes.
 
 Two runs show that the checks still see something, and both must fail: `BENCH_READER=off tests/screen_reader/run.sh` (chiltuipa without its screen reader mode) and `BENCH_CMD="sleep 9999" tests/screen_reader/run.sh` (a program that shows nothing).
 

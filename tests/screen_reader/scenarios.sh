@@ -12,7 +12,7 @@ command_line() { press colon; typeit "$1"; press Return; }
 section "Start (home page)"
 # At start, what Orca said is in the log before our mark. Nothing is pressed: the first row has to be
 # said by itself when the library is read.
-wait_said 'Morning Field|Stones' 120
+wait_said 'Morning Field|Stones' 120 || { _result "Orca spoke at start" 1 "" "Orca did not speak at start"; }
 SAID=$(cat "$LOG"); SAID_FLAT=$(tr '\n' ' ' <<<"$SAID" | tr -s ' ')
 record "the start, without a key"
 spoken "the page title / program name is spoken at start" 'Chiltuipa'
@@ -356,7 +356,10 @@ spoken "an output that fails is an error in words" 'the device is gone'
 not_spoken "and not a code" 'os error|ENOENT|errno'
 
 section "The log of what was spoken"
-if grep -q "module terminated abnormally\|module failed" /run/bench/speechd/speech-dispatcher.log; then broke=1; else broke=0; fi
-_result "the module that writes the log ran to the end (claims no speech; red means this run proves nothing)" "$broke" "" "see speech-dispatcher.log"
+# The module is still running and was never asked to quit, and the log exists and has text: a module that died
+# along the way, or never started, leaves a log that proves nothing.
+pid=$(cat /run/bench/module.pid 2>/dev/null)
+if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ ! -e /run/bench/module.quit ] && [ -s "$LOG" ]; then broke=0; else broke=1; fi
+_result "the module that writes the log ran to the end (claims no speech; red means this run proves nothing)" "$broke" "" "module pid '${pid:-none}' alive: $([ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && echo yes || echo no); quit marker: $([ -e /run/bench/module.quit ] && echo yes || echo no); log: $(wc -c < "$LOG" 2>/dev/null || echo missing) bytes"
 
 finish

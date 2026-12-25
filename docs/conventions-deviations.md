@@ -18,6 +18,7 @@ Sizes: S under an hour, M a day, L several days. The steps are meant to be done 
 | 10 | Comment and name style | Module docs and comments are plain English and match Chilpa's tone; no project-wide "we" found in `src/`. Names such as `Wanted`, `Kinds`, `turn()` in `tests/common` are looser than Chilpa's | No change unless the split renames them; review per crate | S |
 | 11 | `unsafe` and signals | `libc` calls in `main.rs` (poll, dup2, signal at 218-294), `term.rs` 165-172, `art.rs` 267 | Chilpa uses `libc` in its backend crates; keep ours in one small module of the terminal crate with a comment on each block. Check no shielded path is touched | S |
 | 12 | Playback-shield paths | None touched: the patch edits `Cargo.toml` and `Cargo.lock` only, and the code reaches playback and audio settings (`audio.backend`, `audio.alsaPlugin`, `audio.dsdMode` in `app/actions.rs:186-193`) through `chilpa-api` | Keep it so: the drop-in job fails if the diff names a path in `tools/lint/playback-shield-paths.txt` | S |
+| 13 | Order of the screen reader setting: option, then environment, then file | Resolved in one expression in `main.rs` (line 127); no test fixes the order | Move it into a small function in `reader.rs` with an exact table test ([#212](https://github.com/chiltuipa/chiltuipa/issues/212)) | S |
 
 ## Python in Chilpa's scripts
 
