@@ -33,3 +33,8 @@ The choice is Chilpa's: chiltuipa starts from the line `ui.home.sections` in Chi
 ## How it is tested
 
 `cargo test -p chilpa-home`: tables for the order of sections, parse and bad input, the requests asked, and the first page.
+
+## Rows
+
+- The layout of shelves in cells and the choice of view are terminal arithmetic: they are in `chiltuipa/src/shelf_layout.rs` and `views.rs`, not here.
+- `rows.rs`: albums, tracks and playlists as plain cards, `playlists` reads the facade's JSON, `compose` keeps the enabled non-empty sections in order.

@@ -87,6 +87,11 @@ impl App {
                 let items = self.playlist_list_items();
                 self.fill(visit, Rows::Mixed(items));
             }
+            // One of the lists of the week: Chilpa makes it (the same until Monday); a song plays it as the queue.
+            Screen::SmartPlaylist if at.id < 0 => {
+                let id = at.id;
+                self.ask(visit, move |reader| Rows::Mixed(reader.smart_list_page(id).1.into_iter().map(|row| Item::Track { row, key: String::new() }).collect()));
+            }
             Screen::SmartPlaylist => self.smart_page(visit, at.id),
             Screen::Playlist => {
                 let rows = self.playlist_track_items(at.id);
@@ -212,11 +217,11 @@ impl App {
         let cursor = self.page().cursor;
         match self.item(cursor) {
             // A record of a source: its card's path is stale, the catalog has the cover when it arrives.
-            Some(Item::Album(album)) if album.id < 0 => {
+            Some(Item::Album(album) | Item::Found { album, .. }) if album.id < 0 => {
                 let art = self.api.source_album_artwork(album.id, true);
                 (if art.is_empty() { album.artwork_path } else { art }, album.title, album.artist)
             }
-            Some(Item::Album(album)) => (album.artwork_path, album.title, album.artist),
+            Some(Item::Album(album) | Item::Found { album, .. }) => (album.artwork_path, album.title, album.artist),
             Some(Item::Artist(artist)) => (artist.artwork_path, artist.name, String::new()),
             // A song of a source (in a search or a playlist): the record's cover as the catalog has it now.
             Some(Item::Track { row, .. } | Item::Pick { row, .. }) if row.album_id < 0 => {

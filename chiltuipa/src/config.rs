@@ -23,6 +23,10 @@ pub struct Config {
     pub skip_silent: bool,
     /// How a search row shows where it comes from: a small icon (the default), a word at the right, or nothing.
     pub source: SourceShow,
+    /// How the home page is drawn: shelves of covers or lines (`ui.home.view`). Ours alone, never Chilpa's.
+    pub home_view: crate::views::View,
+    /// Whether the home page ends with Discover, records like what was played lately (`ui.home.discover`). Ours alone.
+    pub home_discover: bool,
 }
 
 /// How a search row shows its source (#244): `:source icon | word | off`.
@@ -53,7 +57,7 @@ pub const DOUBLE_CLICK: std::ops::RangeInclusive<u64> = 100..=1500;
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false, source: SourceShow::Icon }
+        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false, source: SourceShow::Icon, home_view: crate::views::View::default(), home_discover: true }
     }
 }
 
@@ -81,6 +85,8 @@ impl Config {
                 "mouse" => config.mouse = !is_off(value),
                 "skip_silent" => config.skip_silent = matches!(value.trim().to_ascii_lowercase().as_str(), "on" | "true" | "yes" | "1"),
                 "theme" => config.theme = Theme::parse(value).unwrap_or_default(),
+                "ui.home.view" => config.home_view = crate::views::View::parse(value).unwrap_or_default(),
+                "ui.home.discover" => config.home_discover = !is_off(value),
                 "start" => config.start = Start::parse(value).unwrap_or_default(),
                 "source" => config.source = SourceShow::parse(value).unwrap_or_default(),
                 "screen_reader" => config.screen_reader = crate::reader::Wanted::named(value).unwrap_or_default(),
@@ -94,7 +100,7 @@ impl Config {
 
     pub fn write(&self) -> String {
         let on = |on: bool| if on { "on" } else { "off" };
-        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\nskip_silent = {}\nsource = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name(), on(self.skip_silent), self.source.name())
+        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\nskip_silent = {}\nsource = {}\nui.home.view = {}\nui.home.discover = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name(), on(self.skip_silent), self.source.name(), self.home_view.name(), on(self.home_discover))
     }
 
     /// Written to a file beside the config and renamed over it, so a failed write never leaves half a file.
@@ -155,6 +161,25 @@ mod tests {
         for other in ["start = left", "start = nonsense", "start =", "start = Home"] {
             assert_eq!(Config::parse(other).start, Start::Home, "{other}");
         }
+    }
+
+    #[test]
+    fn the_home_view_is_shelves_unless_another_was_chosen_and_is_kept() {
+        use crate::views::View;
+        assert_eq!(Config::parse("").home_view, View::Shelves);
+        assert_eq!(Config::parse("ui.home.view = lines\n").home_view, View::Lines);
+        assert_eq!(Config::parse("ui.home.view = nonsense\n").home_view, View::Shelves);
+        let lines = Config { home_view: View::Lines, ..Config::default() };
+        assert_eq!(Config::parse(&lines.write()), lines);
+    }
+
+    #[test]
+    fn discover_is_on_unless_it_was_switched_off_and_is_kept() {
+        assert!(Config::parse("").home_discover);
+        assert!(!Config::parse("ui.home.discover = off\n").home_discover);
+        assert!(Config::parse("ui.home.discover = nonsense\n").home_discover);
+        let off = Config { home_discover: false, ..Config::default() };
+        assert_eq!(Config::parse(&off.write()), off);
     }
 
     #[test]

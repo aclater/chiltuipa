@@ -198,7 +198,7 @@ impl App {
         let cursor = self.page().cursor;
         match self.item(cursor) {
             Some(Item::Track { row, .. } | Item::Pick { row, .. }) => vec![row.id],
-            Some(Item::Album(album)) => self.editions_of(album.id).into_iter().next().map(|(_, _, rows)| rows.into_iter().map(|r| r.id).collect()).unwrap_or_default(),
+            Some(Item::Album(album) | Item::Found { album, .. }) => self.editions_of(album.id).into_iter().next().map(|(_, _, rows)| rows.into_iter().map(|r| r.id).collect()).unwrap_or_default(),
             Some(Item::Edition { album_id, part, .. }) => {
                 let all = self.editions_of(album_id);
                 all.into_iter().find(|(id, p, _)| *id == album_id && *p == part).map(|(_, _, rows)| rows.into_iter().map(|r| r.id).collect()).unwrap_or_default()

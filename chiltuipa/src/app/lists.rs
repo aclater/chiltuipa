@@ -114,7 +114,7 @@ impl App {
             Item::More { group, .. } => self.open_group(group),
             Item::Pick { .. } => self.play_mix_from(cursor),
             Item::Silent(_) => self.open_silent(),
-            Item::Album(album) => {
+            Item::Album(album) | Item::Found { album, .. } => {
                 let key = self.page().entry_key(album.id);
                 self.go(route(Screen::Album, album.id, key));
             }
@@ -128,6 +128,7 @@ impl App {
                 self.notice = self.api.tf("Songs and records of {} at {}, found by a search", "Songs and records of {} at {}, found by a search", 1, &[&r.title, &source]);
                 self.go(route(Screen::Search, 0, &format!("{} {}", r.source, r.title)));
             }
+            Item::Weekly { id, .. } => self.go(route(Screen::SmartPlaylist, id, "")),
             Item::Source { row, playable, .. } => {
                 if !playable {
                     self.notice = "That source does not deliver audio".into();
@@ -184,8 +185,8 @@ impl App {
         let cursor = self.page().cursor;
         match self.item(cursor) {
             Some(Item::Track { row, .. } | Item::Pick { row, .. }) => vec![row],
-            Some(Item::Album(album)) if self.is_compilation(album.id) => self.compilation_rows(album.id),
-            Some(Item::Album(album)) => self.best_edition(album.id),
+            Some(Item::Album(album) | Item::Found { album, .. }) if self.is_compilation(album.id) => self.compilation_rows(album.id),
+            Some(Item::Album(album) | Item::Found { album, .. }) => self.best_edition(album.id),
             Some(Item::Edition { album_id, part, .. }) => {
                 let all = self.editions_of(album_id);
                 all.into_iter().find(|(id, p, _)| *id == album_id && *p == part).map(|(_, _, rows)| rows).unwrap_or_default()

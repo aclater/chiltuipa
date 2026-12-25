@@ -21,6 +21,7 @@ mod folders;
 mod signs;
 pub mod source_label;
 mod playlists;
+mod shelves;
 
 /// Under this many columns there is no room beside the list.
 const BESIDE_FROM: u16 = 64;
@@ -128,6 +129,7 @@ pub(crate) fn paint(frame: &mut Frame, app: &mut App) {
     }
     app.drawn.clear();
     app.pointer.map.clear();
+    app.shelf.tile = None;
     let area = frame.area();
     if area.width < 20 || area.height < 8 {
         frame.render_widget(Paragraph::new("chiltuipa needs 20x8"), area);
@@ -231,6 +233,10 @@ fn tabs(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
 }
 
 fn page(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
+    if let Some(tile) = shelves::wanted(app, body) {
+        shelves::draw(frame, app, look, body, tile);
+        return menu(frame, app, look, body);
+    }
     let mut list = body;
     // The cover is as tall as the page and never more than half of it.
     let (cell_w, cell_h) = app.gallery.kind().cell();
@@ -254,7 +260,12 @@ fn page(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
 }
 
 fn picture(frame: &mut Frame, app: &mut App, path: &str, area: Rect) -> Option<Rect> {
-    let at = app.gallery.get(path, area.width, area.height)?.draw(area, frame.buffer_mut());
+    picture_top(frame, app, path, area, area.height)
+}
+
+/// The upper `lines` of the picture that fills `area`: a cover that the lower edge of the page cuts.
+fn picture_top(frame: &mut Frame, app: &mut App, path: &str, area: Rect, lines: u16) -> Option<Rect> {
+    let at = app.gallery.get(path, area.width, area.height)?.draw_top(area, lines, frame.buffer_mut());
     app.drawn.push((path.to_string(), at));
     Some(at)
 }
@@ -305,6 +316,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let all_off = app.home_all_off();
     let reads = app.reader.on;
     let playing_word = app.api.t("Playing");
+    let discover_word = app.api.t("Discover");
     let favorite_word = app.api.t("Favorite");
     let page = app.page();
     let count = page.rows.len();
@@ -370,6 +382,16 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 right = album.year.map(|y| y.to_string()).unwrap_or_default();
                 if !word.is_empty() { right = format!("{word}  {right}"); }
             }
+            Item::Found { album, why } => {
+                // Told as one sentence in the screen reader mode: "Discover. Title, Artist. Why."
+                if reads {
+                    left = format!("{}. {}, {}. {}.", discover_word, album.title, album.artist, why);
+                } else {
+                    (left, under) = (album.title, if album.artist.is_empty() { why } else { format!("{} · {why}", album.artist) });
+                    explained = true;
+                    right = album.year.map(|y| y.to_string()).unwrap_or_default();
+                }
+            }
             Item::Artist(artist) => {
                 left = artist.name;
                 right = app.api.tf("{} album", "{} albums", artist.album_count as i64, &[&artist.album_count.to_string()]);
@@ -398,7 +420,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                     if track.path == playing { right = format!("{playing_word}  {right}"); }
                 }
             }
-            Item::Playlist { name, detail, .. } | Item::Smart { name, detail, .. } => {
+            Item::Playlist { name, detail, .. } | Item::Smart { name, detail, .. } | Item::Weekly { name, detail, .. } => {
                 left = name;
                 right = detail;
             }

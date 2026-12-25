@@ -85,7 +85,7 @@ fn from_an_empty_profile_to_the_right_samples() {
     let started = pane.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "chilpa", "-x", "80", "-y", "24", &command]);
     assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
 
-    pane.wait("Morning Field");
+    pane.wait("Anna Bell");
     pane.keys(&["Enter"]);
     pane.wait("1  Dew");
     pane.keys(&["Enter"]);
@@ -142,7 +142,7 @@ fn two_add_options_in_one_start_add_both_folders() {
     );
     let started = pane.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "chilpa", "-x", "80", "-y", "24", &command]);
     assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
-    pane.wait("Morning Field");
+    pane.wait("Anna Bell");
     pane.wait("Stones");
     drop(pane);
     let _ = std::fs::remove_dir_all(&root);

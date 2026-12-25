@@ -33,11 +33,15 @@ pub enum Rows {
 pub enum Item {
     Heading(String),
     Album(Album),
+    /// A record of Discover and why it is there (already in the listener's words).
+    Found { album: Album, why: String },
     Artist(Artist),
     /// One of the listener's playlists, on the list of playlists.
     Playlist { id: i64, name: String, detail: String },
     /// One of Chilpa's smart playlists, on the list of playlists: its rules are run when it is opened.
     Smart { id: i64, name: String, detail: String },
+    /// One of the four lists of the week (Chilpa's own, below zero as its ids go), with the first of its covers.
+    Weekly { id: i64, name: String, detail: String, cover: String },
     Track { row: TrackRow, key: String },
     /// A song of a mix, and why it is there (already in the listener's words and cleaned).
     Pick { row: TrackRow, why: String },

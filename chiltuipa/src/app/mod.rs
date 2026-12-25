@@ -11,12 +11,14 @@ use chilpa_api::navigation::{Route, Screen, Tabs};
 use chilpa_api::{Chilpa, Filter, Marks, QueryWorker, Repeat, VolumeView};
 mod actions;
 mod command;
+mod discover;
 mod compilations;
 mod focus;
 mod blacklist;
 mod found;
 mod folders;
 mod help;
+mod home_view;
 mod info;
 mod input;
 mod lists;
@@ -55,6 +57,7 @@ pub use folders::{Folders, Line as FolderLine};
 pub use found::place as found_place;
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use mouse::{area_of, Capture, Release};
+pub(crate) use home_view::VIRTUAL_X;
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
 
 use std::collections::HashMap;
@@ -160,6 +163,10 @@ pub struct App {
     pub config: Config,
     /// The sections of the home page and what arrived for them.
     home: screens::Home,
+    /// The list of Discover on the home page.
+    discover: discover::Discover,
+    /// What the last frame drew of the home page's shelves, for the keys and the mouse.
+    pub shelf: home_view::Drawn,
     ctrl_c: Option<Instant>,
     pending_z: bool,
     /// The terminal tells every key apart (the kitty keyboard protocol).
@@ -256,6 +263,7 @@ impl App {
             pictures_seen: api.source_revisions().1,
             pictures_drawn: Instant::now(),
             pictures_every: source_album::PICTURES_EVERY,
+            shelf: Default::default(),
             api,
             terminal,
             gallery,
@@ -310,6 +318,7 @@ impl App {
             quit: false,
             config,
             home: screens::Home::default(),
+            discover: Default::default(),
             ctrl_c: None,
             pending_z: false,
             every_key,
