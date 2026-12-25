@@ -4,7 +4,7 @@
 mod common;
 
 use chiltuipa::app::App;
-use common::{app, settle, turn, wait};
+use common::{settle, turn, wait};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
 
@@ -16,6 +16,23 @@ fn press(app: &mut App, keys: &str) {
         let code = match c { '\n' => KeyCode::Enter, '\u{1b}' => KeyCode::Esc, c => KeyCode::Char(c) };
         app.key(KeyEvent::new(code, KeyModifiers::NONE));
     }
+}
+
+/// The app with MusicBrainz switched off: these tests are about the rows of the files and must not wait for, or
+/// be limited by, an outside service (a slow one is tests/info_slow.rs). The facade still reads on its own thread.
+fn app(color: bool, art: bool) -> App {
+    let mut app = common::app(color, art);
+    assert!(app.api.adjust("integrations.musicbrainz.enabled", "false"));
+    // Switching a service off is itself a change that Chilpa settles on its own threads; let it land before the test looks.
+    let (start, mut last) = (Instant::now(), Instant::now());
+    while last.elapsed() < Duration::from_millis(1500) {
+        assert!(start.elapsed() < Duration::from_secs(20), "the program never becomes quiet");
+        if app.tick() {
+            last = Instant::now();
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    app
 }
 
 /// The Tracks list with the cursor on row `n` (0 is Dew, 1 Gate, 2 Lantern, 3 Lark, 4 Moss, 5 Rain).
@@ -108,7 +125,8 @@ fn a_file_that_is_gone_is_said_and_the_page_still_opens() {
     let _back = Moved(file.clone(), file.with_extension("moved"));
     std::fs::rename(&file, file.with_extension("moved")).unwrap();
     menu_information(&mut app);
-    wait(&mut app, "the page about Lark", |app| has(app, "Title", "Lark"));
+    // The title stands there at once; the File row comes with the facade's own answer.
+    wait(&mut app, "the File row of Lark", |app| lines(app).iter().any(|(k, _)| k.trim() == "File"));
     let file_row = lines(&app).into_iter().find(|(k, _)| k.trim() == "File").expect("a File row");
     // The note comes first, so a long path cannot cut it off.
     assert!(file_row.1.starts_with("Not found on disk: /"), "{file_row:?}");
@@ -120,12 +138,23 @@ fn closing_while_it_is_loading_asks_and_draws_nothing_more() {
     let mut app = app(false, false);
     // A track no other test of this program opens, so that nothing is known of it yet.
     to_track(&mut app, 4);
+    let cursor = app.page().cursor;
+    let Some(chiltuipa::app::Item::Track { row, .. }) = app.item(cursor) else { panic!("a track row") };
     press(&mut app, ":info\n");
-    // The first answer is the loading one: its row says so and nothing else is known yet.
+    // The first answer is the loading one: its row says so, and the page names the track as the list does (tests/info_slow.rs).
     assert!(lines(&app).iter().any(|(k, v)| k == " " && v == LOADING), "{:?}", lines(&app));
-    assert!(!has(&app, "Title", "Moss"));
+    assert!(has(&app, "Title", "Moss"));
+    assert!(!has(&app, "Format", "WAV"), "the rest is not known yet: {:?}", lines(&app));
     press(&mut app, "\u{1b}");
     assert!(app.sheet.is_none());
+    // The reading of the closed page goes on to its end on its own thread, and its end is one more change; how long it
+    // takes depends on the machine, so the quiet is measured from there and not from a guess.
+    let until = Instant::now() + Duration::from_secs(20);
+    while app.api.track_about(&row.path).contains("\"loading\":true") || app.api.album_about(&row.path).contains("\"loading\":true") {
+        app.tick();
+        assert!(Instant::now() < until, "the reading of the closed page never ends");
+        std::thread::sleep(Duration::from_millis(20));
+    }
     // Something else may still arrive (a cover, the marks). Once the program was quiet for half a second nothing may change any more.
     let (start, mut last) = (Instant::now(), Instant::now());
     while last.elapsed() < Duration::from_millis(500) {

@@ -4,7 +4,9 @@
 //! Invariants: opening and refreshing only ask the facade, which answers at once and fills in
 //! what needs the network on its own thread, so no key waits on a server. While an answer says
 //! it is loading, each tick asks again; once it is complete nothing is asked and nothing is
-//! redrawn. Every text reaches the sheet through `ui::fit`, which drops controls.
+//! redrawn. The facade holds even a file's own tags back until its look-ups outside are done (one
+//! reading, in the order of a single queue), so the page starts with what the list or the player
+//! already knows of the track and the facade's answer takes over. Every text reaches the sheet through `ui::fit`, which drops controls.
 
 use super::{App, Item, Sheet};
 use crate::ui::fit;
@@ -18,6 +20,8 @@ pub struct Info {
     shown: Vec<Row>,
     /// An answer said it is still being filled in.
     loading: bool,
+    /// Title, artist and album as the list or the player holds them, shown until the answer has its own.
+    known: (String, String, String),
 }
 
 impl App {
@@ -35,10 +39,20 @@ impl App {
             return;
         }
         let title = self.api.t("Track and album information");
+        let known = self.known_of(cursor, &path);
         self.menu = None;
-        self.info = Some(Info { path, title: title.clone(), shown: Vec::new(), loading: false });
+        self.info = Some(Info { path, title: title.clone(), shown: Vec::new(), loading: false, known });
         self.sheet = Some(Sheet { title, lines: Vec::new(), top: 0, mark: None });
         self.info_refresh();
+    }
+
+    /// What the page can say of `path` at once: the row under the cursor, or what plays.
+    fn known_of(&mut self, cursor: usize, path: &str) -> (String, String, String) {
+        match self.item(cursor) {
+            Some(Item::Track { row, .. }) if row.path == path => (row.title, row.artist, row.album),
+            _ if self.now.path == path => (self.now.title.clone(), self.now.artist.clone(), self.now.album.clone()),
+            _ => Default::default(),
+        }
     }
 
     /// Asks again while something is loading; true when the page changed.
@@ -55,7 +69,7 @@ impl App {
     }
 
     fn info_refresh(&mut self) -> bool {
-        let Some(path) = self.info.as_ref().map(|i| i.path.clone()) else { return false };
+        let Some((path, known)) = self.info.as_ref().map(|i| (i.path.clone(), i.known.clone())) else { return false };
         let answer = |app: &mut App, album: bool| {
             let said = if album { app.api.album_about(&path) } else { app.api.track_about(&path) };
             match parse(&said) {
@@ -66,7 +80,13 @@ impl App {
                 }
             }
         };
-        let (track, album) = (answer(self, false), answer(self, true));
+        let (mut track, album) = (answer(self, false), answer(self, true));
+        // Until the answer names the track itself, the page names it as the list does.
+        for (said, own) in [(&mut track.title, known.0), (&mut track.artist, known.1), (&mut track.album, known.2)] {
+            if said.is_empty() {
+                *said = own;
+            }
+        }
         let signal = if path == self.now.path {
             Path { source: self.now.source.clone(), output: self.now.output.clone(), status: self.verdict.status.clone(), summary: self.verdict.summary.clone(), processing: self.verdict.processing.clone() }
         } else {
