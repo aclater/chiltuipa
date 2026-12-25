@@ -371,6 +371,8 @@ int fdatasync(int fd) { static int (*real)(int); if (!real) real = dlsym(RTLD_NE
 pub fn discover_off(root: &Path) {
     std::fs::create_dir_all(root.join("config/chiltuipa")).unwrap();
     std::fs::write(root.join("config/chiltuipa/config"), "ui.home.discover = off\n").unwrap();
+}
+
 /// The made-up music of `styles`, with two of its songs also kept in copies (see below).
 pub fn styles_in_copies(root: &Path) {
     styles(root);

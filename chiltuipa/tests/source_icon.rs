@@ -73,7 +73,19 @@ fn searched(app: &mut chiltuipa::app::App, width: u16) -> Option<Buffer> {
     loop {
         let screen = redraw(app, width);
         let text = text_of(&screen);
-        if text.matches("Streamed Song").count() >= 3 { return Some(screen); }
+        if text.contains("Streamed Song") && text.contains("Fixture Record") {
+            // The search page shows five rows of a group and "All songs (13)" opens the rest (#272): these tests
+            // look at every row of the services, so the groups are opened first.
+            while let Some(at) = match &app.page().rows { chiltuipa::app::Rows::Mixed(items) => items.iter().position(|i| matches!(i, chiltuipa::app::Item::More { .. })), _ => None } {
+                app.page().cursor = at;
+                type_text(app, "\n");
+                redraw(app, width);
+            }
+            // The cursor goes back to the first row, as the tests were written for.
+            app.page().cursor = 1;
+            let screen = redraw(app, width);
+            if text_of(&screen).matches("Streamed Song").count() >= 3 { return Some(screen); }
+        }
         assert!(Instant::now() < end, "no result at {width}\n{text}");
         std::thread::sleep(Duration::from_millis(30));
     }
