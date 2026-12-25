@@ -328,6 +328,10 @@ fn the_keys_sheet_and_the_completion_name_what_the_pages_have() {
     for key in ["Alt+Up", "Alt+Down", "d, Delete", "t", "u", "P", "c", "D", "Enter, e", "u, Delete", "y", "n, Esc"] {
         assert!(keys.iter().any(|k| k == key), "{key} is not on the sheet: {keys:?}");
     }
+    let said = |key: &str| app.sheet.as_ref().unwrap().lines.iter().find(|(k, _)| k == key).map(|(_, text)| text.clone());
+    assert_eq!(said("P").as_deref(), Some("Add to playlist"));
+    assert_eq!(said("c").as_deref(), Some("Make a playlist"));
+    assert_eq!(said("D").as_deref(), Some("Delete the playlist, after a question"));
     press(&mut app, KeyCode::Esc);
     for word in ["outputs", "plugins", "lyrics reject", "lyrics source"] {
         typed(&mut app, ":");
