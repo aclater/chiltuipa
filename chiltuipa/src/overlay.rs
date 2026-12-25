@@ -59,8 +59,8 @@ pub fn enter() -> Result<ProfileLock, String> {
     let (data, config) = (base("XDG_DATA_HOME", ".local/share").map_err(|e| e.to_string())?, base("XDG_CONFIG_HOME", ".config").map_err(|e| e.to_string())?);
     let root = data.join("chiltuipa").join("profile");
     // The lock first: a second program on this profile must not touch it.
-    let lock = lock_at(&root)?;
-    sync(&config.join(NAME), &root.join("config").join(NAME)).map_err(|e| format!("chiltuipa: its own settings could not be made: {e}"))?;
+    let lock = lock_when_free(&root)?;
+    sync(&config.join(NAME), &root.join("config").join(NAME)).map_err(|e| chilpa_i18n::t_args("chiltuipa: its own settings could not be made: {}", &[&e.to_string()]))?;
     let _ = REAL_CONFIG.set(config);
     std::env::set_var("XDG_CONFIG_HOME", root.join("config"));
     Ok(lock)
@@ -94,7 +94,7 @@ pub fn enter_window_once() -> Result<(), String> {
 /// player's `listenlist.json`, `queue.json` and `sounding.json` stay as they are. This never calls
 /// `set_keep_queue(false)`, which would delete those files. The profile lock is the player's alone: not taken here.
 pub fn enter_window() -> Result<(), String> {
-    let made = |e: io::Error| format!("chiltuipa: the window's settings could not be made: {e}");
+    let made = |e: io::Error| chilpa_i18n::t_args("chiltuipa: the window's settings could not be made: {}", &[&e.to_string()]);
     let (data, config) = (base("XDG_DATA_HOME", ".local/share").map_err(made)?, base("XDG_CONFIG_HOME", ".config").map_err(made)?);
     let player = data.join("chiltuipa").join("profile");
     let root = player.join("window");
@@ -153,18 +153,35 @@ pub struct ProfileLock(std::sync::Arc<std::fs::File>);
 impl chilpa_remote::unix::HoldsProfileLock for ProfileLock {}
 
 /// What a second chiltuipa on one profile is told; it says nothing of Chilpa or a window.
-pub const ALREADY_RUNNING: &str = "Chiltuipa is already running in another terminal. Close it there with :q.";
+pub fn already_running() -> String {
+    chilpa_i18n::t("Chiltuipa is already running in another terminal. Close it there with :q.")
+}
+
+/// How long a start waits for a lock held by a player that is ending: the player saves, then waits for the settings
+/// to reach the disk, and only then lets the lock go.
+const ENDING: std::time::Duration = std::time::Duration::from_millis(2500);
+
+/// [`lock_at`], tried again for a moment when the lock is held: the holder may be a player on its way out.
+fn lock_when_free(root: &Path) -> Result<ProfileLock, String> {
+    let until = std::time::Instant::now() + ENDING;
+    loop {
+        match lock_at(root) {
+            Err(why) if why == already_running() && std::time::Instant::now() < until => std::thread::sleep(std::time::Duration::from_millis(50)),
+            other => return other,
+        }
+    }
+}
 
 /// The lock on one profile folder: a flock, which needs no session bus and
 /// goes with the process, however it ends.
 pub fn lock_at(root: &Path) -> Result<ProfileLock, String> {
-    private_dirs(root).map_err(|why| format!("chiltuipa: {} cannot be made: {why}", root.display()))?;
+    private_dirs(root).map_err(|why| chilpa_i18n::t_args("chiltuipa: {} cannot be made: {}", &[&root.display().to_string(), &why.to_string()]))?;
     let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(root.join("running"))
-        .map_err(|why| format!("chiltuipa: its lock cannot be opened: {why}"))?;
+        .map_err(|why| chilpa_i18n::t_args("chiltuipa: its lock cannot be opened: {}", &[&why.to_string()]))?;
     use std::os::fd::AsRawFd;
     // SAFETY: flock on a file descriptor this process owns.
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-        return Err(ALREADY_RUNNING.into());
+        return Err(already_running());
     }
     Ok(ProfileLock(std::sync::Arc::new(file)))
 }

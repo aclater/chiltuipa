@@ -54,17 +54,17 @@ pub enum Why {
 }
 
 impl Why {
-    /// The English text; the window passes it through `api.t`.
-    pub fn msgid(&self) -> &'static str {
+    /// The text, in the language of the window.
+    pub fn text(&self) -> String {
         match self {
-            Why::NoPlayer => "The player is not running",
-            Why::Transport(_) => "The player's socket cannot be used",
-            Why::Refused { .. } => "The player does not accept this window",
-            Why::Shutdown { .. } => "The player has stopped",
-            Why::Closed => "The connection to the player was lost",
-            Why::Library { .. } => "The player works with another version of the library",
-            Why::Garbled => "The player sent something this window does not understand",
-            Why::Slow => "The player does not answer",
+            Why::NoPlayer => chilpa_i18n::t("The player is not running"),
+            Why::Transport(_) => chilpa_i18n::t("The player's socket cannot be used"),
+            Why::Refused { .. } => chilpa_i18n::t("The player does not accept this window"),
+            Why::Shutdown { .. } => chilpa_i18n::t("The player has stopped"),
+            Why::Closed => chilpa_i18n::t("The connection to the player was lost"),
+            Why::Library { .. } => chilpa_i18n::t("The player works with another version of the library"),
+            Why::Garbled => chilpa_i18n::t("The player sent something this window does not understand"),
+            Why::Slow => chilpa_i18n::t("The player does not answer"),
         }
     }
 }
@@ -88,11 +88,11 @@ pub enum Refused {
 }
 
 impl Refused {
-    pub fn msgid(&self) -> &'static str {
+    pub fn text(&self) -> String {
         match self {
-            Refused::Full => "Too many commands are waiting for the player",
-            Refused::Lost => "The player has stopped",
-            Refused::Invalid => "The player cannot take that",
+            Refused::Full => chilpa_i18n::t("Too many commands are waiting for the player"),
+            Refused::Lost => chilpa_i18n::t("The player has stopped"),
+            Refused::Invalid => chilpa_i18n::t("The player cannot take that"),
         }
     }
 }
@@ -105,16 +105,16 @@ pub struct Failure {
     pub args: Vec<String>,
 }
 
-/// The sentence of a code; the window passes it through `api.t`. An unknown code has one too.
-pub fn code_msgid(code: Code) -> &'static str {
+/// The sentence of a code, in the language of the window. An unknown code has one too.
+pub fn code_text(code: Code) -> String {
     match code {
-        Code::Unsupported => "The player cannot do that yet",
-        Code::BadRequest => "The player did not accept that",
-        Code::NotFound => "The player does not have that",
-        Code::Busy => "The player is busy, try again",
-        Code::RateLimited => "Too many commands at once, try again",
-        Code::Internal => "The player could not do that",
-        Code::Other => "The player answered with something this version does not know",
+        Code::Unsupported => chilpa_i18n::t("The player cannot do that yet"),
+        Code::BadRequest => chilpa_i18n::t("The player did not accept that"),
+        Code::NotFound => chilpa_i18n::t("The player does not have that"),
+        Code::Busy => chilpa_i18n::t("The player is busy, try again"),
+        Code::RateLimited => chilpa_i18n::t("Too many commands at once, try again"),
+        Code::Internal => chilpa_i18n::t("The player could not do that"),
+        Code::Other => chilpa_i18n::t("The player answered with something this version does not know"),
     }
 }
 
@@ -128,13 +128,13 @@ pub struct Played {
 }
 
 impl Played {
-    /// One line for the window, if something was left out; `t` is `|s| api.t(s)`.
-    pub fn note(&self, t: &dyn Fn(&str) -> String) -> Option<String> {
+    /// One line for the window, if something was left out; 
+    pub fn note(&self) -> Option<String> {
         if self.dropped_before == 0 && self.too_long == 0 {
             return None;
         }
         let n = self.dropped_before + self.too_long;
-        Some(t("{} tracks could not be sent to the player").replace("{}", &n.to_string()))
+        Some(chilpa_i18n::t("{} tracks could not be sent to the player").replace("{}", &n.to_string()))
     }
 }
 
@@ -340,9 +340,9 @@ impl RemotePlayer {
         g.answers.drain(..).collect()
     }
 
-    /// [`Self::answers`] as short sentences; `t` is `|s| api.t(s)`.
-    pub fn sentences(&self, t: &dyn Fn(&str) -> String) -> Vec<String> {
-        self.answers().into_iter().map(|f| t(code_msgid(f.code))).collect()
+    /// [`Self::answers`] as short sentences; 
+    pub fn sentences(&self) -> Vec<String> {
+        self.answers().into_iter().map(|f| code_text(f.code)).collect()
     }
 
     /// Sends one command. Refused at once, with nothing sent, when the queue of frames is full,

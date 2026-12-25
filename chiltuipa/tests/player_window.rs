@@ -309,7 +309,7 @@ fn a_player_of_another_build_is_joined_and_the_window_says_so_and_names_restart(
     // The same build gets the ordinary words.
     let rig = Rig::start_with_build(&chiltuipa::player::identity().0);
     let app = window(rig.client());
-    assert_eq!(app.connected_words(), chilpa_i18n::t(chiltuipa::player::start::CONNECTED));
+    assert_eq!(app.connected_words(), chiltuipa::player::start::connected());
 }
 
 /// The favorite key in a window marks the song that plays in the player, in the library, and says so.

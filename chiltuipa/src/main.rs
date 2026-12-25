@@ -119,7 +119,7 @@ fn main() {
     let runs = !plain && chiltuipa::player::start::paths().is_ok_and(|p| chiltuipa::player::start::player_runs(&p));
     let client = runs || !plain && (options.keep_playing || config.background_player);
     if client && options.output.is_some() {
-        println!("{}", chiltuipa::player::start::NO_OUTPUT);
+        println!("{}", chiltuipa::player::start::no_output());
         std::process::exit(2);
     }
     // A window that plays by itself has the waiting process in front of it, so that :detach can
@@ -528,7 +528,7 @@ fn given(words: &[String]) -> Result<Option<chilpa_open::Target>, String> {
 fn background() -> Result<chiltuipa::player::RemotePlayer, String> {
     use chiltuipa::player::start::{paths, sentence, start, Limits, Outcome};
     chiltuipa::overlay::check_library(false)?;
-    let exe = std::env::current_exe().map_err(|why| format!("chiltuipa: {why}"))?;
+    let exe = std::env::current_exe().map_err(|why| chilpa_i18n::t_args("chiltuipa: {}", &[&why.to_string()]))?;
     let ours = chiltuipa::player::identity();
     // The window's own profile is made inside the start, after the player's welcome and before the first thread.
     let own = chiltuipa::player::library_version().unwrap_or(chiltuipa::overlay::SCHEMA_WE_NEED);
@@ -576,10 +576,10 @@ fn leave_client(app: App, restore: Restore, looped: std::io::Result<()>) -> std:
     if ending {
         let gone = chiltuipa::player::start::paths().is_ok_and(|p| chiltuipa::player::start::wait_gone(&p, Duration::from_secs(5)));
         if !gone {
-            let _ = writeln!(stdout(), "chiltuipa: the player did not end within 5 seconds.");
+            let _ = writeln!(stdout(), "{}", chilpa_i18n::t("chiltuipa: the player did not end within 5 seconds."));
         }
     } else if playing {
-        let _ = writeln!(stdout(), "{}", chilpa_i18n::t(chiltuipa::player::start::PLAYS_ON));
+        let _ = writeln!(stdout(), "{}", chiltuipa::player::start::plays_on());
     }
     let _ = stdout().flush();
     chiltuipa::overlay::leave_window(app.into_api(), code)
@@ -601,7 +601,7 @@ fn end_player_first() {
     match stop(&paths, &chiltuipa::player::identity().0, Duration::from_secs(8)) {
         Stopped::Nobody | Stopped::Gone | Stopped::Terminated => {}
         Stopped::Still => {
-            println!("chiltuipa: the player did not end within 8 seconds; the library was not changed.");
+            println!("{}", chilpa_i18n::t("chiltuipa: the player did not end within 8 seconds; the library was not changed."));
             std::process::exit(1);
         }
         Stopped::Failed(why) => {
@@ -613,17 +613,17 @@ fn end_player_first() {
 
 /// `chiltuipa player --stop`: the same end as `:qa`, without a window.
 fn stop_player() -> ! {
-    use chiltuipa::player::start::{paths, stop, Stopped, NOTHING_PLAYING};
+    use chiltuipa::player::start::{nothing_playing, paths, stop, Stopped};
     let paths = paths().unwrap_or_else(|why| {
         println!("{why}");
         std::process::exit(1)
     });
     let (text, code) = match stop(&paths, &chiltuipa::player::identity().0, Duration::from_secs(5)) {
-        Stopped::Nobody => (NOTHING_PLAYING.to_string(), 0),
-        Stopped::Gone => ("The music has stopped.".to_string(), 0),
-        Stopped::Terminated => ("The music has stopped (a player of another version was ended).".to_string(), 0),
-        Stopped::Still => ("chiltuipa: the player did not end within 5 seconds.".to_string(), 1),
-        Stopped::Failed(why) => (format!("chiltuipa: {why}"), 1),
+        Stopped::Nobody => (nothing_playing(), 0),
+        Stopped::Gone => (chilpa_i18n::t("The music has stopped."), 0),
+        Stopped::Terminated => (chilpa_i18n::t("The music has stopped (a player of another version was ended)."), 0),
+        Stopped::Still => (chilpa_i18n::t("chiltuipa: the player did not end within 5 seconds."), 1),
+        Stopped::Failed(why) => (chilpa_i18n::t_args("chiltuipa: {}", &[&why.to_string()]), 1),
     };
     println!("{text}");
     std::process::exit(code)

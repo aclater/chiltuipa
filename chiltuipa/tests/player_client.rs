@@ -8,7 +8,7 @@ use chilpa_api::Chilpa;
 use chilpa_remote::state::{Mode, Model, Repeat};
 use chilpa_remote::unix::{HoldsProfileLock, Listener, Policy, SocketPaths};
 use chilpa_remote::*;
-use chiltuipa::player::client::{code_msgid, plan_play, Refused, RemotePlayer, State, Why};
+use chiltuipa::player::client::{code_text, plan_play, Refused, RemotePlayer, State, Why};
 use chiltuipa::player::FacadeEngine;
 use chilpa_tui_player::{Config, Host};
 use std::os::unix::fs::PermissionsExt;
@@ -203,7 +203,7 @@ fn twelve_thousand_tracks_from_place_seven_thousand() {
     assert_eq!(played.dropped_before, 2_000);
     let m = until(&p, "queue 10,000", |m| m.queue.len() == 10_000);
     assert_eq!(m.queue[9_999].track.to_string(), refs[11_999]);
-    assert!(played.note(&|s| s.to_owned()).unwrap().contains("2000"));
+    assert!(played.note().unwrap().contains("2000"));
 }
 
 #[test]
@@ -354,9 +354,9 @@ fn a_gap_asks_for_a_new_snapshot_and_answers_are_told_or_kept_quiet() {
     write_frame(&mut s, &Message::Done { req: reqs[1], result: CmdResult::Err { code: Code::Busy, args: vec!["a\u{1b}[31mb".into()] } }).unwrap();
     write_frame(&mut s, &Message::Done { req: reqs[2], result: CmdResult::Err { code: Code::Other, args: vec![] } }).unwrap();
     wait_for("answers", || p.waiting() == 0);
-    let said = p.sentences(&|s| format!("<{s}>"));
-    assert_eq!(said, vec![format!("<{}>", code_msgid(Code::Busy)), format!("<{}>", code_msgid(Code::Other))], "stale is silent");
-    assert!(!code_msgid(Code::Other).is_empty());
+    let said = p.sentences();
+    assert_eq!(said, vec![code_text(Code::Busy), code_text(Code::Other)], "stale is silent");
+    assert!(!code_text(Code::Other).is_empty());
     assert!(p.answers().is_empty(), "read once");
     assert_eq!(p.state(), State::Connected);
 }
@@ -394,7 +394,7 @@ fn a_player_that_never_reads_makes_a_full_queue_not_a_stuck_window() {
     }
     assert_eq!(refused, Some(Refused::Full), "the queue of frames is bounded");
     assert!(t.elapsed() < Duration::from_secs(5), "never waited for the socket: {:?}", t.elapsed());
-    assert!(!Refused::Full.msgid().is_empty());
+    assert!(!Refused::Full.text().is_empty());
     // And one action of several commands goes whole or not at all.
     let waiting = p.waiting();
     assert!(p.play(&vec![big; 4000], 0).is_err());

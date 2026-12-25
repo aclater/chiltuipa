@@ -10,7 +10,7 @@ use chilpa_remote::convert::update_from_wire;
 use chilpa_remote::mirror::Mirror;
 use chilpa_remote::unix::{connect_retry, Listener, Policy, SocketPaths};
 use chilpa_remote::*;
-use chiltuipa::overlay::{lock_at, ALREADY_RUNNING};
+use chiltuipa::overlay::{already_running, lock_at};
 use chiltuipa::player::process::{wait_then_release, EXIT_HELD, PROFILE};
 use sha2::{Digest, Sha256};
 use std::os::unix::net::UnixStream;
@@ -394,7 +394,7 @@ fn the_profile_lock_is_held_after_the_socket_is_gone_and_freed_after_the_facade_
     }
     // The listener is gone; the facade (here a slow engine) is not yet.
     assert!(!dropped.load(Ordering::SeqCst), "the engine is still being dropped");
-    assert_eq!(lock_at(&profile).unwrap_err(), ALREADY_RUNNING, "the lock is held");
+    assert_eq!(lock_at(&profile).unwrap_err(), already_running(), "the lock is held");
     ending.join().unwrap();
     assert!(dropped.load(Ordering::SeqCst));
     lock_at(&profile).expect("free after the engine is gone");

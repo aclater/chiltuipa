@@ -15,11 +15,17 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 /// The line for everything the player cannot do yet.
-pub const NOT_YET: &str = "Not yet while the music plays in the background";
+pub fn not_yet_text() -> String {
+    chilpa_i18n::t("Not yet while the music plays in the background")
+}
 /// The line when the player is gone.
-pub const STOPPED: &str = "The player has stopped. Start it again to go on";
+pub fn stopped_text() -> String {
+    chilpa_i18n::t("The player has stopped. Start it again to go on")
+}
 /// The line while the player is started again.
-pub const STARTING: &str = "Starting the player";
+pub fn starting_text() -> String {
+    chilpa_i18n::t("Starting the player")
+}
 
 /// The queue, the entry that plays, whether nothing plays, and the library revision of the last page built.
 type QueueSeen = (std::sync::Arc<Vec<chilpa_remote::state::QueueItem>>, Option<chilpa_remote::state::ItemId>, bool, u64);
@@ -80,7 +86,7 @@ impl App {
     }
 
     pub(super) fn not_yet(&mut self) {
-        self.notice = self.api.t(NOT_YET);
+        self.notice = not_yet_text();
     }
 
     /// Sends the commands of one user action, or says why not.
@@ -88,7 +94,7 @@ impl App {
         let super::Playback::Remote(r) = &self.playback else { return };
         let kept = cmds.clone();
         if let Err(why) = r.player.send_all(cmds) {
-            self.notice = self.api.t(why.msgid());
+            self.notice = why.text();
             if why == Refused::Lost {
                 self.wish_while_starting(&kept);
                 self.restart_player();
@@ -178,12 +184,12 @@ impl App {
         let super::Playback::Remote(r) = &self.playback else { return };
         match r.player.play(&refs, start) {
             Ok(played) => {
-                if let Some(line) = played.note(&|s| self.api.t(s)) {
+                if let Some(line) = played.note() {
                     self.notice = line;
                 }
             }
             Err(why) => {
-                self.notice = self.api.t(why.msgid());
+                self.notice = why.text();
                 if why == Refused::Lost {
                     self.restart_player();
                 }
@@ -196,7 +202,7 @@ impl App {
         match plan_add(&refs, at) {
             Some((cmds, _)) if cmds.is_empty() => {}
             Some((cmds, _)) => self.tell(cmds),
-            None => self.notice = self.api.t(Refused::Invalid.msgid()),
+            None => self.notice = Refused::Invalid.text(),
         }
     }
 
@@ -233,7 +239,7 @@ impl App {
     /// Takes the sentences of the commands the player refused: the last one is the notice, and each is counted.
     pub(super) fn player_said(&mut self) {
         let super::Playback::Remote(r) = &mut self.playback else { return };
-        let said = r.player.sentences(&|s| self.api.t(s));
+        let said = r.player.sentences();
         r.failed += said.len();
         if let Some(said) = said.into_iter().last() {
             self.notice = said;
@@ -250,7 +256,7 @@ impl App {
         };
         if lost && !r.said_lost {
             r.said_lost = true;
-            self.notice = self.api.t(STOPPED);
+            self.notice = stopped_text();
         }
         self.player_said();
         let super::Playback::Remote(r) = &mut self.playback else { return None };
@@ -408,7 +414,7 @@ impl App {
                 1,
                 &[&clean(theirs)],
             ),
-            _ => self.api.t(crate::player::start::CONNECTED),
+            _ => crate::player::start::connected(),
         }
     }
 
@@ -429,7 +435,7 @@ impl App {
         std::thread::spawn(move || {
             let _ = tx.send(crate::player::start::restart());
         });
-        self.notice = self.api.t(STARTING);
+        self.notice = starting_text();
     }
 
     /// The player is lost and a key asked for something: it is started again, not blocking the window.
@@ -444,7 +450,7 @@ impl App {
         std::thread::spawn(move || {
             let _ = tx.send(crate::player::start::again());
         });
-        self.notice = self.api.t(STARTING);
+        self.notice = starting_text();
     }
 
     /// The new player, when the start has finished: it replaces the lost one and the queue is there.

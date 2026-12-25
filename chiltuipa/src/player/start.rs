@@ -87,7 +87,7 @@ pub fn start(paths: &SocketPaths, exe: &Path, env: &[(&str, &Path)], build: &str
             Err(Why::Library { player, build }) => return finish(child, Outcome::Library(OtherLibrary { player, build })),
             // Nobody yet, a slow start, or an old player that is just ending: go on.
             Err(Why::NoPlayer | Why::Slow | Why::Closed | Why::Shutdown { .. }) => {}
-            Err(other) => return finish(child, Outcome::Failed(other.msgid().to_string())),
+            Err(other) => return finish(child, Outcome::Failed(other.text())),
         }
         if begun.elapsed() >= limits.total {
             return finish(child, Outcome::Failed("The player did not start in time".into()));
@@ -249,12 +249,12 @@ pub fn player_runs(paths: &SocketPaths) -> bool {
 
 /// The profile of the player of this program.
 pub fn paths() -> Result<SocketPaths, String> {
-    SocketPaths::from_env(super::process::PROFILE).map_err(|why| format!("chiltuipa: no socket: {why}"))
+    SocketPaths::from_env(super::process::PROFILE).map_err(|why| chilpa_i18n::t_args("chiltuipa: no socket: {}", &[&why.to_string()]))
 }
 
 /// [`start`] with this program, as the window asks for it: the answer is a player or one sentence.
 pub fn again() -> Result<RemotePlayer, String> {
-    let exe = std::env::current_exe().map_err(|why| format!("chiltuipa: {why}"))?;
+    let exe = std::env::current_exe().map_err(|why| chilpa_i18n::t_args("chiltuipa: {}", &[&why.to_string()]))?;
     match start(&paths()?, &exe, &[], &super::identity().0, Limits::DEFAULT) {
         Outcome::Player(p) => Ok(p),
         other => Err(sentence(other)),
@@ -263,7 +263,7 @@ pub fn again() -> Result<RemotePlayer, String> {
 
 /// `:restart`: saves and ends the player that runs, starts this program's own. The new one has the queue and the place; whether it plays is the window's to say.
 pub fn restart() -> Result<RemotePlayer, String> {
-    let exe = std::env::current_exe().map_err(|why| format!("chiltuipa: {why}"))?;
+    let exe = std::env::current_exe().map_err(|why| chilpa_i18n::t_args("chiltuipa: {}", &[&why.to_string()]))?;
     match replace(&paths()?, &exe, &[], &super::identity().0, Limits::DEFAULT) {
         Outcome::Player(p) => Ok(p),
         other => Err(sentence(other)),
@@ -274,27 +274,39 @@ pub fn restart() -> Result<RemotePlayer, String> {
 pub fn sentence(outcome: Outcome) -> String {
     match outcome {
         Outcome::Player(_) => String::new(),
-        Outcome::Held => crate::overlay::ALREADY_RUNNING.to_string(),
+        Outcome::Held => crate::overlay::already_running(),
         Outcome::Text(text) => text,
         // Full is no fault of a version: the player is fine and says so.
         Outcome::Refused(Refusal { reason: RefuseReason::Busy, .. }) => chilpa_i18n::t("The player has no place for another window now; close one or try again in a moment"),
-        Outcome::Refused(_) => REFUSED.to_string(),
+        Outcome::Refused(_) => refused(),
         Outcome::Library(_) => chilpa_i18n::t("A player that works with another version of Chilpa's library is running. chiltuipa player --stop ends it."),
-        Outcome::Failed(why) => format!("chiltuipa: {why}"),
+        Outcome::Failed(why) => chilpa_i18n::t_args("chiltuipa: {}", &[&why.to_string()]),
     }
 }
 
 /// A player of another version holds the socket.
-pub const REFUSED: &str = "A player of another version of chiltuipa is running. chiltuipa player --stop ends it.";
+pub fn refused() -> String {
+    chilpa_i18n::t("A player of another version of chiltuipa is running. chiltuipa player --stop ends it.")
+}
 /// After the window has gone and music plays on.
-pub const PLAYS_ON: &str = "The music plays on. chiltuipa opens the window again, chiltuipa player --stop ends it.";
+pub fn plays_on() -> String {
+    chilpa_i18n::t("The music plays on. chiltuipa opens the window again, chiltuipa player --stop ends it.")
+}
 /// The same when nothing plays at that moment.
-pub const STAYS: &str = "The queue waits in the background. chiltuipa opens the window again, chiltuipa player --stop ends it.";
+pub fn stays() -> String {
+    chilpa_i18n::t("The queue waits in the background. chiltuipa opens the window again, chiltuipa player --stop ends it.")
+}
 /// A window of the player does not choose the output at its start.
-pub const NO_OUTPUT: &str = "chiltuipa: --output cannot be used with music that plays in the background: the player has its own output.";
+pub fn no_output() -> String {
+    chilpa_i18n::t("chiltuipa: --output cannot be used with music that plays in the background: the player has its own output.")
+}
 /// The first words of a window of the player.
-pub const CONNECTED: &str = "Connected to the player in the background; :q leaves it running, :qa ends it";
-pub const NOTHING_PLAYING: &str = "Nothing is playing in the background.";
+pub fn connected() -> String {
+    chilpa_i18n::t("Connected to the player in the background; :q leaves it running, :qa ends it")
+}
+pub fn nothing_playing() -> String {
+    chilpa_i18n::t("Nothing is playing in the background.")
+}
 
 /// What the plain terminal says before it asks about a player of another major version.
 pub fn refusal_words(refusal: &Refusal, ours: &(String, chilpa_remote::Version)) -> String {
@@ -347,7 +359,7 @@ mod tests {
         let refusal = |reason| Outcome::Refused(Refusal { reason, protocol: chilpa_remote::CURRENT, build: "x".into() });
         let full = sentence(refusal(RefuseReason::Busy));
         assert!(full.contains("no place") && !full.contains("--stop") && !full.contains("another version"), "{full}");
-        assert_eq!(sentence(refusal(RefuseReason::Protocol)), REFUSED, "a version that does not fit still says that");
+        assert_eq!(sentence(refusal(RefuseReason::Protocol)), refused(), "a version that does not fit still says that");
     }
 
     #[test]

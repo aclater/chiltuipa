@@ -107,24 +107,24 @@ pub fn main() -> ! {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     chilpa_api::heap_arenas::cap();
     let options = options().unwrap_or_else(|why| {
-        eprintln!("chiltuipa player: {why}");
+        eprintln!("{}", chilpa_i18n::t_args("chiltuipa player: {}", &[&why.to_string()]));
         std::process::exit(2)
     });
     detach_and_listen();
     let own_folder = options.log.is_none();
     let Some(log) = options.log.or_else(|| crate::log::default_from_env().map(|p| p.with_file_name("player.log"))) else {
-        fail(1, "chiltuipa player: no private folder for the log; name one with --log FILE");
+        fail(1, chilpa_i18n::t("chiltuipa player: no private folder for the log; name one with --log FILE").as_str());
     };
     if let Err(why) = redirect_stderr(&log, own_folder) {
-        fail(1, &format!("chiltuipa player: {} cannot be written: {why}", log.to_string_lossy().escape_debug()));
+        fail(1, &chilpa_i18n::t_args("chiltuipa player: {} cannot be written: {}", &[&log.to_string_lossy().escape_debug().to_string(), &why.to_string()]));
     }
-    let lock = overlay::enter().unwrap_or_else(|why| fail(if why == overlay::ALREADY_RUNNING { EXIT_HELD } else { 1 }, &why));
+    let lock = overlay::enter().unwrap_or_else(|why| fail(if why == overlay::already_running() { EXIT_HELD } else { 1 }, &why));
     if let Err(text) = overlay::check_library(false) {
         fail(1, &text);
     }
-    let paths = SocketPaths::from_env(PROFILE).unwrap_or_else(|why| fail(1, &format!("chiltuipa player: no socket: {why}")));
+    let paths = SocketPaths::from_env(PROFILE).unwrap_or_else(|why| fail(1, &chilpa_i18n::t_args("chiltuipa player: no socket: {}", &[&why.to_string()])));
     // The listener has a clone; this one is kept until the facade has been dropped, which writes the queue.
-    let listener = Listener::bind(&paths, Policy::current(), lock.clone()).unwrap_or_else(|why| fail(1, &format!("chiltuipa player: the socket cannot be made: {why}")));
+    let listener = Listener::bind(&paths, Policy::current(), lock.clone()).unwrap_or_else(|why| fail(1, &chilpa_i18n::t_args("chiltuipa player: the socket cannot be made: {}", &[&why.to_string()])));
     // Counted as a start only from here: a socket that cannot be made says nothing about the library.
     chilpa_api::startup_chain::arm();
     let mut config = Config::new(super::identity().0, run_number());
@@ -146,7 +146,7 @@ pub fn main() -> ! {
         let engine = ProcessEngine::new(FacadeEngine::new(api));
         let _ = ready_tx.send(());
         engine
-    }, config).unwrap_or_else(|why| fail(1, &format!("chiltuipa player: {why}")));
+    }, config).unwrap_or_else(|why| fail(1, &chilpa_i18n::t_args("chiltuipa player: {}", &[&why.to_string()])));
     let waiting = Instant::now() + ready_within();
     let mut engine_ready = false;
     loop {
@@ -194,7 +194,7 @@ fn hard_limit() {
     let _ = END_BEGAN.set(Instant::now());
     std::thread::spawn(|| {
         std::thread::sleep(HARD_LIMIT);
-        eprintln!("chiltuipa player: did not end in time, leaving");
+        eprintln!("{}", chilpa_i18n::t("chiltuipa player: did not end in time, leaving"));
         std::process::exit(1);
     });
 }
@@ -247,7 +247,7 @@ pub fn go_on(ready: Ready, api: Chilpa, media: Option<Media>, front: super::fron
     if stopped.load(Ordering::Relaxed) {
         STOP.store(true, Ordering::Relaxed);
     }
-    let line = if api.now_playing().playing && !api.now_playing().paused { super::start::PLAYS_ON } else { super::start::STAYS };
+    let line = if api.now_playing().playing && !api.now_playing().paused { super::start::plays_on() } else { super::start::stays() };
     let mut config = Config::new(super::identity().0, run_number());
     config.protocol = super::identity().1;
     config.quiet = quiet();
@@ -255,12 +255,12 @@ pub fn go_on(ready: Ready, api: Chilpa, media: Option<Media>, front: super::fron
     let host = Host::start(ready.listener, move || ProcessEngine::with(FacadeEngine::new(api), media), config);
     // "The music plays on" is said only once the host runs. If it did not start, the terminal is still the
     // user's: the facade went with the closure (its Drop wrote the queue), and the words say so.
-    let host = release_when_started(host, || front.release(&chilpa_i18n::t(line))).unwrap_or_else(|why| {
+    let host = release_when_started(host, || front.release(&line)).unwrap_or_else(|why| {
         let cannot = chilpa_i18n::t_args("The music cannot be left playing: {}", &[&why.to_string()]);
         fail(1, &format!("{cannot} {}", chilpa_i18n::t("The queue is saved.")))
     });
     if let Err(why) = redirect_stderr(&ready.log, true) {
-        eprintln!("chiltuipa player: {} cannot be written: {why}", ready.log.to_string_lossy().escape_debug());
+        eprintln!("{}", chilpa_i18n::t_args("chiltuipa player: {} cannot be written: {}", &[&ready.log.to_string_lossy().escape_debug().to_string(), &why.to_string()]));
     }
     quiet_stdio();
     // The folder it was started in may be on a disk that is to be taken out.
