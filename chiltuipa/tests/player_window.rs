@@ -542,3 +542,20 @@ impl WithTrack for QueueItem {
         self
     }
 }
+
+#[test]
+fn the_outputs_page_of_a_window_follows_the_output_of_the_player() {
+    let _turn = common::turn();
+    let (_script, mut app, wire) = slow_player(Duration::from_millis(1), Arc::default());
+    app.open_outputs();
+    let first = common::settle(&mut app, 100, 30);
+    assert!(app.outputs.is_some(), "the outputs page is not open:\n{first}");
+    assert!(!first.contains("Desk DAC"), "{first}");
+    // The player moves to another device: the page that is open says so without a key.
+    wire.change(Change::Sound(Sound { output: "Desk DAC".into(), route: "USB, 44100 Hz".into(), ..Default::default() }));
+    wait_for("the page follows", || {
+        app.tick();
+        common::settle(&mut app, 100, 30).contains("Desk DAC")
+    });
+    assert_eq!(app.device.0, "Desk DAC");
+}
