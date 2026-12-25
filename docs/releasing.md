@@ -187,3 +187,9 @@ the source rpm). Only release tags are built, and only commits of `main`:
   a tag `v0.1.N` whose N is not the commit count of the tagged commit, and a tag `v0.M.P` or
   `v0.M.P-rcN` that is not the tag the version came from (`v0.2.0-rc1` is built as `0.2.0~rc1`, `v0.2.0` as `0.2.0`).
 - A build takes 16 to 26 minutes (cargo-about and the program are built in the COPR builder, the chroots in parallel).
+
+## The install page
+
+`https://chiltuipa.github.io/chiltuipa/install/` is made by `.github/workflows/install-page.yml` from the newest GitHub release (`site/install/build.sh`, with `gh api repos/chiltuipa/chiltuipa/releases/latest`): version, date, file names, sizes and SHA-256 checksums are read from the release, so nothing about a version is in `site/`. It is made again when a release is published and once a day, so a release candidate (a pre-release) never shows. A release that lacks a file (the deb, AppImage, Flatpak or archive) drops that block's line and turns the run red after the page is published; a pull request only runs the test (`tests/install-page/test.sh`, with stored answers) and the accessibility check, and publishes nothing.
+
+Switched on once by the owner of the repository: Settings, Pages, Source "GitHub Actions", and in Settings, Environments, `github-pages`, the deployment rule must also allow the tags `v*` (the run for a published release has the tag as its ref; by default only the default branch may deploy). The job `publish the page` runs in the environment `github-pages` (rights `pages: write` and `id-token: write`, only in that job; the other jobs have `contents: read` or nothing). Once the AUR package is published, set `AUR=1` in `site/install/config.env` so that the Arch block shows it.

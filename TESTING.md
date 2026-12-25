@@ -27,6 +27,7 @@ This page says what each check proves, in plain words, and what it does not. The
 | [roadmap](https://github.com/chiltuipa/chiltuipa/actions/workflows/roadmap.yml) | A pull request that closes a roadmap issue ticks its line | pull request | no | no |
 | [screen-reader](https://github.com/chiltuipa/chiltuipa/actions/workflows/screen-reader.yml) | What Orca speaks for each page and key (see below). Not run on GitHub yet; run by hand | nightly, by hand | no | yes, by rule, on the exact build |
 | [copr](https://github.com/chiltuipa/chiltuipa/actions/workflows/copr.yml) | Not a test: starts the Fedora package build for a release tag, after checking that the commit is on `main` and `ci` passed | release tag | no | it is the step |
+| [install-page](https://github.com/chiltuipa/chiltuipa/actions/workflows/install-page.yml) | The install page builds from stored release answers (a whole one, one without a file, one without a checksum) and passes axe for WCAG 2.1 AA in light and dark; then, not on a pull request, it is made from the newest release and published (red when the release lacks a file) | pull request (page files only), release published, daily | no | no |
 | [lab](https://github.com/chiltuipa/chiltuipa/actions/workflows/lab.yml) | Not a test: a way to run `ci` jobs on our own machines. No workflow calls it at this commit | none | no | no |
 
 ## What is proved, by question

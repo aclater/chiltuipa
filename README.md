@@ -26,20 +26,20 @@ A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github
 
 ## Install
 
-On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build of every change that passed the checks, so `sudo dnf update` keeps chiltuipa current:
+**One page for every system, always the newest release: <https://chiltuipa.github.io/chiltuipa/install/>.** Pick your system there; each block has the lines to copy. The same list, system by system, is in [docs/install.md](docs/install.md).
+
+Fedora 44 and 45 (x86_64 only) use the COPR repository, which has every release, so `sudo dnf update` keeps chiltuipa current:
 
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
 
-On other systems, download the file of your system from the [latest release](https://github.com/chiltuipa/chiltuipa/releases/latest), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The version is in the file name; the names below are for 0.3.0 (see [releasing](docs/releasing.md) for how versions are numbered).
+Any other x86_64 Linux (Debian, Ubuntu, Mint, RHEL, AlmaLinux, Rocky, openSUSE, Arch): the AppImage, one file of about 28 MB that needs no installation. Download `chiltuipa-0.4.0-x86_64.AppImage` and `SHA256SUMS` from the [latest release](https://github.com/chiltuipa/chiltuipa/releases/latest), then:
 
-| System | Command |
-| --- | --- |
-| Fedora 45 only (without COPR; on Fedora 44 use the COPR line above) | `sudo dnf install ./chiltuipa-0.3.0-1.x86_64.rpm` |
-| Debian 12 and 13, Ubuntu 24.04 (not Ubuntu 22.04 or Mint 21: their PipeWire 0.3.48 and SQLite 3.37 are too old, see below) | `sudo apt install ./chiltuipa_0.3.0-1_amd64.deb` |
-| Flatpak (any distribution) | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.3.0.x86_64.flatpak` |
-| Any x86_64 Linux with glibc 2.34 or newer (also RHEL 9, Ubuntu 22.04, Mint 21) | the AppImage: `chmod +x chiltuipa-0.3.0-x86_64.AppImage` and `./chiltuipa-0.3.0-x86_64.AppImage`; see "The AppImage" below |
-| Any Linux with glibc 2.34 or newer and PipeWire 0.3.50 and SQLite 3.38 or newer | unpack `chiltuipa-0.3.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
+    sha256sum --ignore-missing -c SHA256SUMS
+    chmod +x chiltuipa-0.4.0-x86_64.AppImage
+    ./chiltuipa-0.4.0-x86_64.AppImage
+
+The deb, rpm, Flatpak and archive are on the same page and in [docs/install.md](docs/install.md); how each is built and what it needs is below and in [releasing](docs/releasing.md#the-oldest-system). All are x86_64 only.
 
 If you have an earlier version, the update replaces it: `sudo dnf update` or the same `install` command. **Read "[Update](docs/guide.md#update)" in the guide first if you also use the desktop Chilpa:** 0.3.0 works on Chilpa 0.1.6's library (version 72), which raises your library once, with a copy kept; update Chilpa and chiltuipa together.
 
@@ -49,13 +49,13 @@ The Flatpak is started with `flatpak run io.github.chiltuipa.Chiltuipa`. It has 
 
 ### The AppImage
 
-`chiltuipa-0.3.0-x86_64.AppImage` is one file, about 28 MB, for any x86_64 Linux with glibc 2.34 or newer. It is the same program as the deb and the archive, plus what differs between systems:
+`chiltuipa-0.4.0-x86_64.AppImage` is one file, about 28 MB, for any x86_64 Linux with glibc 2.34 or newer. It is the same program as the deb and the archive, plus what differs between systems:
 
-- **It starts in the terminal you call it from** (`./chiltuipa-0.3.0-x86_64.AppImage`, with the arguments you give it), and its menu entry has `Terminal=true`. It does not put a menu entry in your menu by itself; AppImageLauncher or Gear Lever can.
-- **Without FUSE** (a container, a system without `fusermount`): `./chiltuipa-0.3.0-x86_64.AppImage --appimage-extract-and-run`, or set `APPIMAGE_EXTRACT_AND_RUN=1`. It unpacks to a temporary folder for each start.
+- **It starts in the terminal you call it from** (`./chiltuipa-0.4.0-x86_64.AppImage`, with the arguments you give it), and its menu entry has `Terminal=true`. It does not put a menu entry in your menu by itself; AppImageLauncher or Gear Lever can.
+- **Without FUSE** (a container, a system without `fusermount`): `./chiltuipa-0.4.0-x86_64.AppImage --appimage-extract-and-run`, or set `APPIMAGE_EXTRACT_AND_RUN=1`. It unpacks to a temporary folder for each start.
 - **Sound is your system's**: ALSA, PulseAudio and PipeWire client libraries, and D-Bus, are taken from the system, because they talk to its sound server. If one is missing, the AppImage says which and how to install it for your system (exit status 127) and does not start. A system whose PipeWire is older than 0.3.50 (Ubuntu 22.04, Mint 21) uses the PipeWire client library in the image; **SQLite** is always the image's own (3.55: RHEL 9 and Ubuntu 22.04 have 3.34 and 3.37, too old), and **OpenSSL 3** is used only when the system has none.
 - **Plugins** that run as separate programs use the system's `/usr/bin/bwrap` (package `bubblewrap`), as everywhere else; the image does not carry a sandbox of its own. Without `bubblewrap`, or on a system that forbids user namespaces, those plugins do not start; the rest works.
-- **Update**: the file knows where its newer versions are (GitHub releases, zsync). `appimageupdatetool chiltuipa-0.3.0-x86_64.AppImage` or AppImageUpdate downloads only the changed parts. Release candidates are not offered.
+- **Update**: the file knows where its newer versions are (GitHub releases, zsync). `appimageupdatetool chiltuipa-0.4.0-x86_64.AppImage` or AppImageUpdate downloads only the changed parts. Release candidates are not offered.
 - **Remove**: delete the file. Your library and settings are kept (see the guide).
 
 ### The plain archive
