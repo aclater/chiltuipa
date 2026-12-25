@@ -45,9 +45,17 @@ fn unit(dice: u64, id: i64) -> f64 {
     ((mixing(dice, id) >> 11) as f64 + 0.5) / (1u64 << 53) as f64
 }
 
+/// What the best list sets: its least points, the points that playing gives, and the limits on artists and albums.
+pub struct Bar {
+    pub floor: u32,
+    pub credit: u32,
+    pub caps: (usize, usize),
+}
+
 /// `scored` is every song that may be chosen with its points, best first; `floor` the least points of the
 /// best list.
-pub fn draw<'a>(scored: &[(u32, &'a Row)], floor: u32, credit: u32, caps: (usize, usize), len: usize, dice: u64, recent: &[Recent], fresh: usize) -> Drawn<'a> {
+pub fn draw<'a>(scored: &[(u32, &'a Row)], bar: Bar, len: usize, dice: u64, recent: &[Recent], fresh: usize) -> Drawn<'a> {
+    let Bar { floor, credit, caps } = bar;
     // Never played: only where there is a history at all (else every song would be one).
     let history = scored.iter().any(|s| s.1.plays > 0 || s.1.hours_since_played.is_some());
     let never = |r: &Row| history && r.plays == 0 && r.hours_since_played.is_none();
@@ -56,7 +64,7 @@ pub fn draw<'a>(scored: &[(u32, &'a Row)], floor: u32, credit: u32, caps: (usize
     // An artist with many songs of one worth would fill the pot, and the rules would cut it down to a few afterwards:
     // so no artist brings more than twice what the rules let in, and no album either.
     let (mut by_artist, mut by_album): (HashMap<u32, usize>, HashMap<u32, usize>) = Default::default();
-    let mut room = |n: u32, cap: usize, seen: &mut HashMap<u32, usize>| {
+    let room = |n: u32, cap: usize, seen: &mut HashMap<u32, usize>| {
         let c = seen.entry(n).or_default();
         *c += 1;
         n == 0 || cap == 0 || *c <= cap.saturating_mul(4)
