@@ -47,8 +47,8 @@ impl App {
     /// The origin as its server knows it: one server, one name and sign on every page.
     pub(crate) fn server_origin(&mut self, from: Origin) -> Origin {
         if matches!(from, Origin::Library) { return from; }
-        if self.signs.servers.as_ref().is_none_or(|(at, _)| at.elapsed() > FRESH) {
-            let list = self.api.servers().into_iter().map(|s| crate::source_sign::Srv { id: s.id, provider: s.provider, name: s.name, icon: s.icon, product: s.product }).collect();
+        if self.signs.servers.as_ref().is_none_or(|(at, l)| at.elapsed() > FRESH || (l.is_empty() && at.elapsed() > std::time::Duration::from_secs(1))) {
+            let list = self.api.servers().into_iter().map(|s| crate::source_sign::Srv { enabled: s.enabled, id: s.id, provider: s.provider, name: s.name, icon: s.icon, product: s.product }).collect();
             self.signs.servers = Some((std::time::Instant::now(), list));
         }
         crate::source_sign::canonical(self.signs.servers.as_ref().map_or(&[], |(_, l)| l), from)
@@ -75,6 +75,22 @@ impl App {
     pub(crate) fn playing_from(&mut self) -> Origin {
         if let Some((path, from)) = &self.playing_from {
             if *path == self.now.path { return from.clone(); }
+        }
+        // A song of a server: the key in its address is a hash that Chilpa does not hand out, so the server is the
+        // one whose name the player gave, else the one enabled server of that provider. With none or several, and
+        // before the servers are read, the sign is the neutral one, made anew each frame, never the provider's own.
+        if let Some((provider, _)) = crate::reach::provider_of(&self.now.path) {
+            let _ = self.server_origin(Origin::Named { name: String::new(), id: String::new(), icon: String::new() });
+            let list = self.signs.servers.as_ref().map(|(_, l)| l.clone()).unwrap_or_default();
+            let name = self.api.playing_source_name();
+            let own = list.iter().find(|s| s.provider == provider && s.name == name).or_else(|| {
+                let mut on = list.iter().filter(|s| s.enabled && s.provider == provider);
+                on.next().filter(|_| on.next().is_none())
+            });
+            let Some(s) = own else { return Origin::Named { name: String::new(), id: String::new(), icon: String::new() } };
+            let from = self.server_origin(Origin::Named { name: s.name.clone(), id: format!("{}:{}", s.provider, s.id), icon: String::new() });
+            self.playing_from = Some((self.now.path.clone(), from.clone()));
+            return from;
         }
         let name = self.api.playing_source_name();
         let from = if name.is_empty() { Origin::Library } else {
