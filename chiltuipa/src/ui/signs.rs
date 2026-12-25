@@ -18,7 +18,7 @@ pub(super) fn can(app: &App) -> Can {
 
 /// About what the page lies on: the theme's own, or a guess from what the terminal said.
 fn back(app: &App) -> [u8; 3] {
-    theme::palette(app.config.theme.shown(app.terminal.colors)).map_or(if app.terminal.dark { [30, 30, 30] } else { [250, 250, 250] }, |p| p.back)
+    theme::palette_for(app.config.theme.shown(app.terminal.colors), app.terminal.colors).map_or(if app.terminal.dark { [30, 30, 30] } else { [250, 250, 250] }, |p| p.back)
 }
 
 /// The sign of `from` in the two cells at `x`, `y`. On the chosen row a picture lies on
@@ -38,7 +38,7 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, from: &Origin, x: u16, y: u
         _ => Style::new(),
     };
     let base = theme::base(theme, depth).unwrap_or_default();
-    let row = if !chosen { None } else if let Some(p) = theme::palette(shown) { Some(p.accent) } else { app.terminal.text };
+    let row = if !chosen { None } else if let Some(p) = theme::palette_for(shown, depth) { Some(p.row) } else { app.terminal.text };
     let buffer = frame.buffer_mut();
     if sign.badge.is_some() {
         for x in at.left()..at.right() { buffer[(x, y)].reset(); }
@@ -62,7 +62,7 @@ fn ink(theme: Theme, dark: bool, row: Option<[u8; 3]>) -> [u8; 3] {
     if let Some(row) = row { return if theme::luminance(row) > 0.18 { [20, 20, 20] } else { [235, 235, 235] }; }
     match theme {
         Theme::Light => [40, 40, 40],
-        Theme::Dark | Theme::HighContrast => [225, 225, 225],
+        Theme::Dark | Theme::HighContrast | Theme::Red => [225, 225, 225],
         Theme::Terminal | Theme::None => if dark { [210, 210, 210] } else { [60, 60, 60] },
     }
 }
