@@ -155,7 +155,7 @@ impl App {
 
     pub fn set_volume_to(&mut self, percent: u8) {
         if self.is_remote() {
-            self.tell(vec![Cmd::SetVolume { volume: u16::from(percent) }]);
+            self.tell(vec![Cmd::SetVolume { volume: chilpa_remote::convert::volume_to_wire(percent) }]);
             return;
         }
         self.api.set_player_volume(percent);
