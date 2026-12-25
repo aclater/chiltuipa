@@ -102,6 +102,21 @@ pub fn apply_setting(api: &mut Chilpa, key: &str, value: &str) -> bool {
     true
 }
 
+/// The keys of the facade's `adjust` that belong to the sound path and so to the player. A window sends these and
+/// the keys of `apply_setting`; the player takes no other (a peer of the socket must not reach scrobbling, proxies,
+/// folders or the beets program through `Set`).
+const AUDIO_KEYS: &[&str] = &["audio.hwVolume", "audio.hwVolumeControl", "audio.channelMode", "audio.channelFallback", "audio.lockDevice"];
+
+/// Whether `Set` takes this key: the window sends it, the player applies it.
+pub fn is_player_setting(key: &str) -> bool {
+    AUDIO_KEYS.contains(&key)
+        || matches!(
+            key,
+            "audio.backend" | "audio.device" | "audio.alsaPlugin" | "audio.dsdMode" | "audio.exclusive" | "audio.reserve" | "audio.forceRate"
+                | "playback.gapless" | "playback.normalize" | "playback.keepQueue"
+        )
+}
+
 /// One row of the queue as last read.
 struct Row {
     /// The facade's key.
@@ -113,6 +128,8 @@ struct Row {
 /// A path the engine gave a number to, and what it says about it.
 struct Interned {
     path: String,
+    /// The command round it was last asked for in.
+    used: u64,
     text: ObservedText,
 }
 
@@ -137,6 +154,8 @@ pub struct FacadeEngine {
     interned: HashMap<u64, Interned>,
     by_path: HashMap<String, u64>,
     next_interned: u64,
+    /// Counts the commands on the queue; a number not in the queue is let go two rounds after it was last used.
+    round: u64,
     /// Text of the entry the cursor is on, by its index in the facade's list.
     cursor_text: Option<(usize, ObservedText)>,
     volume: (u64, u8),
@@ -168,6 +187,7 @@ impl FacadeEngine {
             interned: HashMap::new(),
             by_path: HashMap::new(),
             next_interned: INTERNED_FROM,
+            round: 0,
             cursor_text: None,
             volume: (u64::MAX, 100),
             last_poll: None,
@@ -223,6 +243,11 @@ impl FacadeEngine {
     /// How many times the sound was read from the facade: at most one in 250 ms while nothing changes.
     pub fn sound_reads(&self) -> u64 {
         self.sound_reads
+    }
+
+    /// How many paths the engine holds numbers for.
+    pub fn interned_len(&self) -> usize {
+        self.interned.len()
     }
 
     /// How many times the whole list of rows was read. It must not go up while nothing changes.
@@ -290,14 +315,28 @@ impl FacadeEngine {
             self.next_interned - 1
         });
         let name = path.rsplit('/').next().unwrap_or(path).to_owned();
+        let round = self.round;
         let entry = self.interned.entry(number).or_insert_with(|| Interned {
             path: path.to_owned(),
+            used: round,
             text: ObservedText { title: name, artist: String::new(), album: String::new(), duration_ms: 0 },
         });
+        entry.used = round;
         if let Some(text) = text {
             entry.text = text;
         }
         number
+    }
+
+    /// Lets go of the numbers of paths that are not in the queue, unless a command asked for them in this round or
+    /// the one before (the host gives the numbers before the command that uses them). Without it a long-lived player
+    /// would keep every path a window ever named.
+    fn let_go(&mut self) {
+        self.round += 1;
+        let (round, queued): (u64, std::collections::HashSet<u64>) = (self.round, self.items.iter().map(|i| i.track).collect());
+        self.interned.retain(|number, i| queued.contains(number) || i.used + 1 >= round);
+        let interned = &self.interned;
+        self.by_path.retain(|_, number| interned.contains_key(number));
     }
 
     /// The files behind these track numbers, in order. `None` if one cannot be found.
@@ -458,8 +497,8 @@ impl Engine for FacadeEngine {
             PlayerCmd::Mute(on) => self.api.set_player_muted(on),
             PlayerCmd::Sleep(minutes) => self.api.sleep_in_minutes(i32::try_from(minutes).unwrap_or(i32::MAX)),
             PlayerCmd::Set { key, value } => {
-                // What `:set` does in a window: the engine's own keys first, then the facade's `adjust`.
-                if !apply_setting(&mut self.api, &key, &value) && !self.api.adjust(&key, &value) {
+                // What `:set` does in a window, for the keys of the sound path only.
+                if !is_player_setting(&key) || !apply_setting(&mut self.api, &key, &value) && !self.api.adjust(&key, &value) {
                     return Err(EngineError::NotFound);
                 }
             }
@@ -485,6 +524,7 @@ impl Engine for FacadeEngine {
         let result = self.run_queue(cmd);
         // Whatever it did, the rows are read again at the next look.
         self.dirty = true;
+        self.let_go();
         result
     }
 

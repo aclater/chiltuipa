@@ -154,8 +154,8 @@ fn a_window_in_remote_mode_never_plays_or_queues_by_its_own_facade() {
             app.run("ui.queue", &Value::Null);
         }
     }
-    // The player did play, which proves the commands arrived and the checks above mean something.
-    wait_for("the player plays", || watcher.model().transport.mode == Mode::Playing || !watcher.model().queue.is_empty());
+    // The player did take commands: the album is its queue and an entry of it is the current one.
+    wait_for("the player holds the album", || watcher.model().queue.len() >= 2 && watcher.model().current.is_some());
     silent(&app, "the end");
 }
 
@@ -191,8 +191,6 @@ fn enter_on_a_song_plays_the_album_in_the_player() {
     assert_eq!(acts, ["listen:play", "listen:remove", "listen:up", "listen:down", "info"]);
     app.run("list.down", &Value::Null);
     app.run("list.play", &Value::Null);
-    std::thread::sleep(Duration::from_secs(1));
-    app.tick();
     wait_for("removed", || watcher.model().queue.len() == before - 1);
     assert!(watcher.model().queue.iter().all(|q| q.id.0 != first));
     silent(&app, "the queue page");
@@ -312,4 +310,274 @@ fn a_player_of_another_build_is_joined_and_the_window_says_so_and_names_restart(
     let rig = Rig::start_with_build(&chiltuipa::player::identity().0);
     let app = window(rig.client());
     assert_eq!(app.connected_words(), chilpa_i18n::t(chiltuipa::player::start::CONNECTED));
+}
+
+/// The favorite key in a window marks the song that plays in the player, in the library, and says so.
+#[test]
+fn the_favorite_key_marks_the_song_the_player_plays() {
+    let _turn = common::turn();
+    let rig = Rig::start();
+    let watcher = rig.client();
+    let mut app = window(rig.client());
+    app.run("list.play", &Value::Null);
+    common::settle(&mut app, 80, 24);
+    app.run("list.play", &Value::Null);
+    wait_for("shown", || {
+        app.tick();
+        app.now.playing && !app.now.title.is_empty() && watcher.model().current.is_some()
+    });
+    let id = app.playing_id("").expect("the library id of the song");
+    let favorite = |app: &mut App| app.api.marks().expect("marks").favorite("track", &id.to_string());
+    assert!(!favorite(&mut app));
+    app.run("playback.favorite", &Value::Null);
+    assert!(app.notice.starts_with("Favorite: "), "{}", app.notice);
+    assert!(favorite(&mut app), "the library does not hold the favorite");
+    app.run("playback.favorite", &Value::Null);
+    assert!(app.notice.starts_with("Not a favorite: "), "{}", app.notice);
+    assert!(!favorite(&mut app), "the favorite is still there");
+    silent(&app, "the favorite key");
+}
+
+// A slow player: it answers a queue edit only after a delay, and what it holds is the library's own songs.
+
+use std::sync::{Arc, Mutex};
+
+/// What the scripted player writes: every change with the next number.
+struct Wire {
+    out: Mutex<(UnixStream, u64)>,
+}
+
+impl Wire {
+    fn change(&self, change: Change) {
+        let mut g = self.out.lock().unwrap();
+        g.1 += 1;
+        let seq = g.1;
+        write_frame(&mut g.0, &Message::Change { seq, change }).unwrap();
+    }
+
+    fn done(&self, req: u64, result: CmdResult) {
+        write_frame(&mut self.out.lock().unwrap().0, &Message::Done { req, result }).unwrap();
+    }
+}
+
+fn library_item(id: u64) -> QueueItem {
+    QueueItem { id, track: id.to_string(), title: String::new(), artist: String::new(), album: String::new(), duration_ms: Some(30_000) }
+}
+
+/// A player with the library's first five songs queued, the first one playing; it answers after `delay`, or
+/// refuses every edit when `refuse` is set.
+fn slow_player(delay: Duration, refuse: Arc<std::sync::atomic::AtomicBool>) -> (Script, App, Arc<Wire>) {
+    let runtime = Runtime::new();
+    let paths = SocketPaths::new(Some(&runtime.0), "test").unwrap();
+    let listener = Listener::bind(&paths, Policy::current(), Lock).unwrap();
+    let script = Script { _runtime: runtime, listener };
+    let c = std::thread::spawn(move || RemotePlayer::connect(&paths, "test", Duration::from_secs(10)));
+    let mut s = script.listener.accept().unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
+    assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Hello { .. })));
+    write_frame(&mut s, &Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1 }).unwrap();
+    assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Subscribe { .. })));
+    let items: Vec<QueueItem> = (1..=5).map(library_item).collect();
+    let transport = Transport { playing: true, paused: false, position_ms: 1_000, rate_milli: 1000 };
+    write_frame(&mut s, &Message::SnapshotBegin { seq: 0, now_playing: Some(items[0].clone()), transport, volume: 50, outputs: vec![], library_rev: 1, queue_len: 5, current: Some(1), shuffle: false, repeat: RepeatMode::Off, sound: Default::default() }).unwrap();
+    write_frame(&mut s, &Message::QueueChunk { items: items.clone() }).unwrap();
+    write_frame(&mut s, &Message::SnapshotEnd).unwrap();
+    let wire = Arc::new(Wire { out: Mutex::new((s.try_clone().unwrap(), 0)) });
+    let serve = wire.clone();
+    std::thread::spawn(move || {
+        let mut ids: Vec<u64> = (1..=5).collect();
+        let mut next = 100;
+        while let Ok(Some(msg)) = read_frame(&mut s) {
+            let Message::Command { req, cmd } = msg else { continue };
+            std::thread::sleep(delay);
+            if refuse.load(Ordering::Relaxed) {
+                serve.done(req, CmdResult::Err { code: Code::NotFound, args: vec![] });
+                continue;
+            }
+            match cmd {
+                Cmd::Remove { ids: gone } => {
+                    ids.retain(|i| !gone.contains(i));
+                    serve.change(Change::QueueRemove { ids: gone });
+                }
+                Cmd::Move { id, after } => {
+                    ids.retain(|i| *i != id);
+                    ids.insert(after.and_then(|a| ids.iter().position(|i| *i == a)).map_or(0, |p| p + 1), id);
+                    serve.change(Change::QueueMove { id, after });
+                }
+                Cmd::Enqueue { tracks, at } => {
+                    let after = match at {
+                        At::After { id } => Some(id),
+                        At::Next => Some(1),
+                        _ => ids.last().copied(),
+                    };
+                    let added: Vec<QueueItem> = tracks.iter().map(|t| {
+                        next += 1;
+                        QueueItem { track: t.clone(), ..library_item(next) }
+                    }).collect();
+                    let place = after.and_then(|a| ids.iter().position(|i| *i == a)).map_or(0, |p| p + 1);
+                    ids.splice(place..place, added.iter().map(|item| item.id));
+                    serve.change(Change::QueueInsert { after, items: added });
+                }
+                _ => {}
+            }
+            serve.done(req, CmdResult::Ok);
+        }
+    });
+    let app = window(c.join().unwrap().expect("connected"));
+    (script, app, wire)
+}
+
+fn titles(app: &App) -> Vec<String> {
+    (0..20).filter_map(|at| app.item_of_queue(at)).collect()
+}
+
+fn press(app: &mut App, code: crossterm::event::KeyCode) {
+    app.key(crossterm::event::KeyEvent::new(code, crossterm::event::KeyModifiers::NONE));
+}
+
+fn on_the_song(app: &mut App, title: &str) {
+    for _ in 0..12 {
+        if app.queue_cursor_title() == title {
+            return;
+        }
+        app.run("list.down", &Value::Null);
+    }
+    panic!("the cursor never reached {title}: {:?}", titles(app));
+}
+
+fn settle_queue(app: &mut App, what: &str, mut ok: impl FnMut(&App) -> bool) {
+    wait_for(what, || {
+        app.tick();
+        ok(app)
+    });
+}
+
+#[test]
+fn a_queue_edit_does_not_hold_the_window_and_is_taken_up_when_the_answer_comes() {
+    let _turn = common::turn();
+    let (_script, mut app, _wire) = slow_player(Duration::from_millis(700), Arc::default());
+    app.run("ui.queue", &Value::Null);
+    common::settle(&mut app, 80, 24);
+    let all = titles(&app);
+    assert_eq!(all.len(), 5, "{all:?}");
+    on_the_song(&mut app, &all[2]);
+    let started = Instant::now();
+    press(&mut app, crossterm::event::KeyCode::Char('d'));
+    assert!(started.elapsed() < Duration::from_millis(250), "the key held the window for {:?}", started.elapsed());
+    assert!(!app.notice.contains("could not"), "{}", app.notice);
+    // A second edit while the first is on its way is said, not sent.
+    press(&mut app, crossterm::event::KeyCode::Char('d'));
+    assert_eq!(app.notice, "The player is still changing the queue");
+    assert_eq!(titles(&app), all, "nothing changed before the answer");
+    settle_queue(&mut app, "the song is gone", |app| titles(app).len() == 4);
+    let kept: Vec<String> = all.iter().filter(|t| **t != all[2]).cloned().collect();
+    assert_eq!(titles(&app), kept);
+    assert_eq!(app.notice, "Remove from queue");
+    // The undo is slow too, and puts the song back where it stood.
+    let started = Instant::now();
+    press(&mut app, crossterm::event::KeyCode::Char('u'));
+    assert!(started.elapsed() < Duration::from_millis(250), "the undo held the window for {:?}", started.elapsed());
+    settle_queue(&mut app, "the song is back", |app| titles(app).len() == 5);
+    assert_eq!(titles(&app), all);
+    assert_eq!(app.notice, "Undo queue edit");
+    silent(&app, "slow queue edits");
+}
+
+#[test]
+fn a_refused_queue_edit_keeps_the_sentence_of_the_player_and_is_not_remembered() {
+    let _turn = common::turn();
+    let refuse = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let (_script, mut app, _wire) = slow_player(Duration::from_millis(50), refuse);
+    app.run("ui.queue", &Value::Null);
+    common::settle(&mut app, 80, 24);
+    let all = titles(&app);
+    on_the_song(&mut app, &all[2]);
+    press(&mut app, crossterm::event::KeyCode::Char('d'));
+    settle_queue(&mut app, "the answer", |app| app.notice.contains("The player does not have that"));
+    assert_eq!(titles(&app), all);
+    press(&mut app, crossterm::event::KeyCode::Char('u'));
+    assert_eq!(app.notice, "Nothing to undo");
+}
+
+#[test]
+fn the_undo_stays_right_when_the_queue_changes_while_the_answer_is_late() {
+    let _turn = common::turn();
+    let (_script, mut app, wire) = slow_player(Duration::from_millis(600), Arc::default());
+    app.run("ui.queue", &Value::Null);
+    common::settle(&mut app, 80, 24);
+    let all = titles(&app);
+    on_the_song(&mut app, &all[2]);
+    press(&mut app, crossterm::event::KeyCode::Char('d'));
+    // Another window adds a song at the end before the answer comes.
+    wire.change(Change::QueueInsert { after: Some(5), items: vec![library_item(50).with_track("6")] });
+    settle_queue(&mut app, "both are in", |app| titles(app).len() == 5 && app.notice == "Remove from queue");
+    let after_both = titles(&app);
+    assert!(!after_both.contains(&all[2]));
+    // The undo puts the song back between its old neighbours, the other window's song stays.
+    press(&mut app, crossterm::event::KeyCode::Char('u'));
+    settle_queue(&mut app, "back", |app| titles(app).len() == 6);
+    let back = titles(&app);
+    assert_eq!(&back[..5], &all[..], "{back:?}");
+    // Another window takes a song away after that: the next undo has nothing to stand on.
+    press(&mut app, crossterm::event::KeyCode::Char('d'));
+    settle_queue(&mut app, "removed again", |app| titles(app).len() == 5);
+    wire.change(Change::QueueRemove { ids: vec![50] });
+    settle_queue(&mut app, "other window's removal", |app| titles(app).len() == 4);
+    press(&mut app, crossterm::event::KeyCode::Char('u'));
+    assert_eq!(app.notice, "The queue has changed, nothing to undo");
+}
+
+trait WithTrack {
+    fn with_track(self, track: &str) -> Self;
+}
+
+impl WithTrack for QueueItem {
+    fn with_track(mut self, track: &str) -> Self {
+        self.track = track.into();
+        self
+    }
+}
+
+#[test]
+fn the_outputs_page_of_a_window_follows_the_output_of_the_player() {
+    let _turn = common::turn();
+    let (_script, mut app, wire) = slow_player(Duration::from_millis(1), Arc::default());
+    app.open_outputs();
+    let first = common::settle(&mut app, 100, 30);
+    assert!(app.outputs.is_some(), "the outputs page is not open:\n{first}");
+    assert!(!first.contains("Desk DAC"), "{first}");
+    // The player moves to another device: the page that is open says so without a key.
+    wire.change(Change::Sound(Sound { output: "Desk DAC".into(), route: "USB, 44100 Hz".into(), ..Default::default() }));
+    wait_for("the page follows", || {
+        app.tick();
+        common::settle(&mut app, 100, 30).contains("Desk DAC")
+    });
+    assert_eq!(app.device.0, "Desk DAC");
+}
+
+#[test]
+fn the_queue_page_is_not_built_again_for_a_pause_a_seek_or_a_volume() {
+    let _turn = common::turn();
+    let (_script, mut app, wire) = slow_player(Duration::from_millis(1), Arc::default());
+    app.run("ui.queue", &Value::Null);
+    common::settle(&mut app, 80, 24);
+    app.tick();
+    let built = app.queue_rebuilds();
+    assert!(built >= 1);
+    for ms in [20_000, 21_000, 22_000] {
+        wire.change(Change::Transport(Transport { playing: true, paused: false, position_ms: ms, rate_milli: 1000 }));
+        wire.change(Change::Volume { volume: (ms / 100) as u16 });
+    }
+    wait_for("the last transport arrives", || {
+        app.tick();
+        app.now.seconds >= 22.0
+    });
+    assert_eq!(app.queue_rebuilds(), built, "the page was rebuilt for a change of the transport");
+    // A change of the queue builds it again.
+    wire.change(Change::QueueRemove { ids: vec![5] });
+    wait_for("the queue changes", || {
+        app.tick();
+        titles(&app).len() == 4
+    });
+    assert!(app.queue_rebuilds() > built);
 }

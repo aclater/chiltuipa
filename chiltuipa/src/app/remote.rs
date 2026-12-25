@@ -21,8 +21,8 @@ pub const STOPPED: &str = "The player has stopped. Start it again to go on";
 /// The line while the player is started again.
 pub const STARTING: &str = "Starting the player";
 
-/// How long the window waits for the answer to an edit of the queue.
-const ANSWER: std::time::Duration = std::time::Duration::from_millis(500);
+/// The queue, the entry that plays, whether nothing plays, and the library revision of the last page built.
+type QueueSeen = (std::sync::Arc<Vec<chilpa_remote::state::QueueItem>>, Option<chilpa_remote::state::ItemId>, bool, u64);
 
 /// The player and what the window keeps of it between ticks.
 pub struct Remote {
@@ -32,12 +32,19 @@ pub struct Remote {
     /// Library rows of queue entries by track id, read in one go when the queue changed.
     rows: HashMap<u64, TrackRow>,
     seen: u64,
-    queue_seen: u64,
+    /// What the queue page was built from: the queue itself (it is a new one for every change of it), the entry that
+    /// plays, whether anything plays and the library revision. A pause, a seek or a volume changes none of them.
+    queue_seen: Option<QueueSeen>,
     said_lost: bool,
     /// A start that is on its way (see `restart_player`).
     restart: Option<std::sync::mpsc::Receiver<Result<RemotePlayer, String>>>,
     /// The restart was asked while music played: it plays again when the new player is there.
     resume: bool,
+    /// How many commands the player has refused since the window opened: a queue edit that waits for its answer
+    /// compares it with the number at the time it was sent.
+    pub(super) failed: usize,
+    /// How many times the queue page was built from the model.
+    rebuilds: u64,
 }
 
 impl Remote {
@@ -47,7 +54,7 @@ impl Remote {
     }
 
     pub fn new(player: RemotePlayer) -> Remote {
-        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: u64::MAX, said_lost: false, restart: None, resume: false }
+        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: None, said_lost: false, restart: None, resume: false, failed: 0, rebuilds: 0 }
     }
 }
 
@@ -96,19 +103,11 @@ impl App {
         }
     }
 
-    /// Sends the commands and waits for the answers, half a second at most: the changes come before
-    /// the answer, so the model has them when this returns. True when the player did it.
+    /// Sends the commands and goes on: the answer is taken up at a later tick (`queue_held_tick`), and the
+    /// changes come before it, so the model has them then. True when the commands were sent.
     pub(super) fn ask_player(&mut self, cmds: Vec<Cmd>) -> bool {
         let super::Playback::Remote(r) = &self.playback else { return false };
-        r.player.sentences(&|s| s.to_string());
-        if r.player.send_all(cmds).is_err() {
-            return false;
-        }
-        let until = std::time::Instant::now() + ANSWER;
-        while r.player.waiting() > 0 && std::time::Instant::now() < until {
-            std::thread::sleep(std::time::Duration::from_millis(2));
-        }
-        r.player.waiting() == 0 && matches!(r.player.state(), State::Connected) && r.player.answers().is_empty()
+        r.player.send_all(cmds).is_ok()
     }
 
     /// The facade's `move`, by ids: going forward the row lands after the target, going back before it.
@@ -229,6 +228,16 @@ impl App {
         }
     }
 
+    /// Takes the sentences of the commands the player refused: the last one is the notice, and each is counted.
+    pub(super) fn player_said(&mut self) {
+        let super::Playback::Remote(r) = &mut self.playback else { return };
+        let said = r.player.sentences(&|s| self.api.t(s));
+        r.failed += said.len();
+        if let Some(said) = said.into_iter().last() {
+            self.notice = said;
+        }
+    }
+
     /// What the transport shows, from the player's model; none when the window plays itself.
     pub(super) fn remote_now(&mut self) -> Option<Playing> {
         let super::Playback::Remote(r) = &mut self.playback else { return None };
@@ -241,9 +250,8 @@ impl App {
             r.said_lost = true;
             self.notice = self.api.t(STOPPED);
         }
-        if let Some(said) = r.player.sentences(&|s| self.api.t(s)).pop() {
-            self.notice = said;
-        }
+        self.player_said();
+        let super::Playback::Remote(r) = &mut self.playback else { return None };
         let current = model.current.map(|id| id.0);
         if r.current.as_ref().map(|(id, _)| *id) != current {
             let track = current.and_then(|id| model.queue.iter().find(|q| q.id.0 == id)).map(|q| q.track);
@@ -301,16 +309,30 @@ impl App {
         Some(sound)
     }
 
+    /// How many times the queue page was built from the player's model (0 for a window of its own).
+    pub fn queue_rebuilds(&self) -> u64 {
+        match &self.playback {
+            super::Playback::Remote(r) => r.rebuilds,
+            _ => 0,
+        }
+    }
+
     /// Whether the player's queue changed since the page was read.
     pub(super) fn remote_queue_changed(&mut self) -> bool {
         let super::Playback::Remote(r) = &mut self.playback else { return false };
-        let seq = r.player.model().seq;
-        std::mem::replace(&mut r.queue_seen, seq) != seq
+        let model = r.player.model();
+        let key = (model.current, model.transport.mode == Mode::Stopped, model.library_rev);
+        if r.queue_seen.as_ref().is_some_and(|(queue, current, stopped, rev)| std::sync::Arc::ptr_eq(queue, &model.queue) && (*current, *stopped, *rev) == key) {
+            return false;
+        }
+        r.queue_seen = Some((std::sync::Arc::clone(&model.queue), key.0, key.1, key.2));
+        true
     }
 
     /// The queue page from the model.
     pub(super) fn remote_read_queue(&mut self) {
         let super::Playback::Remote(r) = &mut self.playback else { return };
+        r.rebuilds += 1;
         let model = r.player.model();
         let ids: Vec<i64> = model.queue.iter().map(|q| q.track).filter(|t| *t < INTERNED_FROM).map(|t| t as i64).collect();
         if r.seen != model.library_rev || ids.iter().any(|id| !r.rows.contains_key(&(*id as u64))) {
@@ -435,7 +457,7 @@ impl App {
                 r.said_lost = false;
                 r.current = None;
                 r.seen = u64::MAX;
-                r.queue_seen = u64::MAX;
+                r.queue_seen = None;
                 self.notice.clear();
                 if resume {
                     self.tell(vec![Cmd::Play]);

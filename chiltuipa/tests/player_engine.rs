@@ -325,3 +325,39 @@ fn apply_setting_knows_the_players_keys_and_no_others() {
     assert!(!chiltuipa::player::engine::apply_setting(&mut api, "appearance.theme", "dark"));
     assert!(!chiltuipa::player::engine::apply_setting(&mut api, "", ""));
 }
+
+/// A window sends audio and playback keys only: the player takes those and nothing else (S1 of the safety review).
+#[test]
+fn the_player_takes_only_the_setting_keys_a_window_sends() {
+    let _turn = common::turn();
+    let mut e = engine();
+    let set = |e: &mut FacadeEngine, key: &str, value: &str| e.player(PlayerCmd::Set { key: key.into(), value: value.into() });
+    for (key, value) in [
+        ("audio.backend", "file"), ("audio.device", "file:capture"), ("audio.alsaPlugin", "hw"), ("audio.dsdMode", "pcm"),
+        ("audio.exclusive", "false"), ("audio.reserve", "false"), ("audio.forceRate", "false"), ("audio.hwVolume", "false"),
+        ("audio.channelMode", "stereo"), ("audio.lockDevice", "false"), ("playback.gapless", "true"), ("playback.normalize", "false"),
+        ("playback.keepQueue", "true"),
+    ] {
+        assert_eq!(set(&mut e, key, value), Ok(()), "{key}");
+    }
+    // Keys that reach `adjust` otherwise: networks, services, folders, the beets program, other audio keys.
+    for (key, value) in [("integrations.offline", "true"), ("storage.remoteLimitMb", "10"), ("audio.hifiWizard", "true"), ("integrations.proxy.enabled", "true")] {
+        assert_eq!(set(&mut e, key, value), Err(EngineError::NotFound), "{key}");
+    }
+    assert_ne!(e.api().preference("integrations.offline").as_deref(), Some("true"), "a refused key was kept");
+}
+
+/// The numbers the engine gives to paths do not pile up: what is not in the queue is let go (S2, rest.md 8).
+#[test]
+fn paths_that_never_reach_the_queue_are_let_go() {
+    let _turn = common::turn();
+    let mut e = engine();
+    for n in 0..2000 {
+        assert!(e.intern(&format!("/nowhere/{n}.flac")).is_some());
+    }
+    assert!(e.interned_len() >= 2000);
+    for _ in 0..4 {
+        e.queue(QueueCmd::Clear).unwrap();
+    }
+    assert!(e.interned_len() < 10, "{} paths are still held", e.interned_len());
+}

@@ -121,8 +121,8 @@ impl App {
     }
 
     /// Puts a song that was taken out back at the end of the queue on the page.
-    pub(super) fn queue_put_back(&mut self, row: &TrackRow) {
-        self.add_row(&row.path);
+    pub(super) fn queue_put_back(&mut self, row: &TrackRow, after: Option<&str>) -> bool {
+        self.add_row(row, after)
     }
 
     /// The next or the previous queue on the queue page. Nothing plays.

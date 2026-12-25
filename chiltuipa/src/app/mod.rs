@@ -77,6 +77,8 @@ pub struct App {
     pub queue: Option<Page>,
     /// The edits of the queue page that can be taken back, newest last.
     pub(super) queue_edits: Vec<queue_edit::Edit>,
+    /// A queue edit sent to a player that has not answered yet.
+    pub(super) queue_held: Option<queue_edit::Held>,
     /// The folders page, while it is open.
     pub folders: Option<Folders>,
     folders_seen: u64,
@@ -243,6 +245,7 @@ impl App {
             pages: HashMap::new(),
             queue: None,
             queue_edits: Vec::new(),
+            queue_held: None,
             folders: None,
             folders_seen: u64::MAX,
             rescanning: false,
