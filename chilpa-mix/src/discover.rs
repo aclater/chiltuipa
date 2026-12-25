@@ -97,6 +97,12 @@ pub fn discover(
                 ranked.push((points, mixing(day as u64, r.id), i, reason));
             }
         }
+        // Records with no genre, year or artist in common with the taste would leave the list empty: what was
+        // never played makes the list.
+        if ranked.is_empty() {
+            let filler = fallback(records, &played, day).into_iter().filter(|r| !worn(&records[r.2], day));
+            ranked.extend(filler.map(|(_, mix, i, reason)| (0, mix, i, reason)));
+        }
     }
     ranked.sort_unstable_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
     let mut out = Vec::new();
@@ -322,6 +328,15 @@ mod tests {
         let r = base();
         let out = discover(&r, &[2, 5], DAY, 10, &Everything);
         assert!(!ids(&out).contains(&2) && !ids(&out).contains(&5), "{out:?}");
+    }
+
+    #[test]
+    fn records_without_tags_still_make_a_list_after_a_play() {
+        let untagged = |id: i64, artist: &str, plays: u32| Record { id, title: format!("T{id}"), artist: artist.into(), genres: Vec::new(), year: None, plays, last_played_day: None };
+        let records: Vec<Record> = (1..=30).map(|i| untagged(i, &format!("Artist {i}"), u32::from(i == 1))).collect();
+        let picks = discover(&records, &[1], DAY, 20, &Everything);
+        assert_eq!(picks.len(), 20, "{picks:?}");
+        assert!(picks.iter().all(|p| p.id != 1 && p.reason == Reason::NotPlayedYet));
     }
 
     #[test]

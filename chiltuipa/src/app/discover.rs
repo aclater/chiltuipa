@@ -49,7 +49,7 @@ const LATELY: usize = 100;
 const CANDIDATES: usize = 3_000;
 /// Records read in one tick.
 const CHUNK: usize = 250;
-const MOST_GENRES: usize = 200;
+const MOST_GENRES: usize = 60;
 const GENRE_CHARS: usize = 256;
 const HEADER: &str = "chiltuipa discover 1";
 
@@ -88,18 +88,70 @@ pub struct Discover {
     visible: HashSet<i64>,
     /// That question on its way.
     check: Option<Receiver<HashSet<i64>>>,
-    /// Since when the page has been waiting for a list, and whether that is long enough for the place to say so.
-    waiting_since: Option<std::time::Instant>,
+    /// Whether the waiting place is old enough to say so (see `asked`).
     late: bool,
+    /// Whether `visible` is the library's answer for the list on the page (a list made just now, or a check came
+    /// back). A list read from the cache file is not on the page before that.
+    vetted: bool,
+    /// No job (check or making) starts before this; every job's end sets it `pace` ahead.
+    rest_until: Option<std::time::Instant>,
+    pace: std::time::Duration,
+    /// How long a list made without a taste is kept before the first plays make it anew.
+    remake: std::time::Duration,
+    /// When the list on the page was made without a taste (shown, not kept for the day).
+    unkept_at: Option<std::time::Instant>,
+    /// A first run ended with nothing for Discover: the place of the shelf is closed and stays so.
+    closed: bool,
+    /// When Discover was first asked for with no list to show; kept in the cache folder, so a restart goes on counting.
+    asked: Option<std::time::SystemTime>,
+    asked_read: bool,
+    /// Whether the waiting place was in the rows the last time they were made.
+    row_shown: bool,
+    /// Chilpa's blacklist as it was at the last question; a change of it ends the rest at once (a record just blocked
+    /// goes from the shelf now, not in a minute).
+    block_seen: String,
+    /// The blacklist as it was when the check in flight was asked.
+    check_blocks: String,
+    /// The blacklist changed while a check was on its way.
+    recheck: bool,
+    /// When the blacklist was last looked at by the tick.
+    block_looked: Option<std::time::Instant>,
+    /// Jobs given to the query thread (checks and listings), for the tests.
+    jobs: u32,
 }
 
 impl Default for Discover {
     fn default() -> Discover {
-        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, waiting_since: None, late: false }
+        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0 }
     }
 }
 
+/// No check and no making sooner than this after the last one ended, whatever the library does.
+const PACE: std::time::Duration = std::time::Duration::from_secs(60);
+/// A list made without a taste is made anew when the first plays are there, but not more often than this.
+const REMAKE: std::time::Duration = std::time::Duration::from_secs(180);
+/// The most time the genres of the library are read for; a list is on the page soon even on a slow machine.
+const GATHER_BUDGET: std::time::Duration = std::time::Duration::from_secs(3);
+
 impl Discover {
+    /// A list is on the page: it was made or checked by the library.
+    fn showable(&self) -> bool {
+        !self.found.is_empty() && self.vetted
+    }
+
+    fn rested(&self) -> bool {
+        self.rest_until.is_none_or(|at| std::time::Instant::now() >= at)
+    }
+
+    fn rest(&mut self) {
+        self.rest_until = Some(std::time::Instant::now() + self.pace);
+    }
+
+    /// Whether the waiting place is in the rows: work is on its way and there is no list to show.
+    fn waiting_row(&self) -> bool {
+        self.busy() && !self.showable() && !self.closed
+    }
+
     pub fn busy(&self) -> bool {
         self.check.is_some() || !matches!(self.phase, Phase::Idle)
     }
@@ -119,6 +171,11 @@ fn cache_path() -> Option<PathBuf> {
     let base = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).filter(|p| p.is_absolute())
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))?;
     Some(base.join("chiltuipa/discover"))
+}
+
+/// The file that keeps the time of the first request.
+fn asked_path() -> Option<PathBuf> {
+    cache_path().map(|p| p.with_file_name("discover-asked"))
 }
 
 /// The biggest cache file read (a list of 20 is well under 8 KiB; a bigger file is not ours).
@@ -216,7 +273,15 @@ fn gather(reader: &chilpa_api::Reader, taste: Vec<i64>) -> Read {
     let facets = reader.facets(&all);
     let mut genres: HashMap<i64, Vec<u16>> = HashMap::new();
     let mut names: Vec<String> = Vec::new();
-    for (n, genre) in facets.genres.iter().filter(|g| !g.key.trim().is_empty()).take(MOST_GENRES).enumerate() {
+    // The most used genres first, as many as the budget of time allows: the taste's genres are among them in nearly
+    // every library, and a list is on the page in seconds even where one listing of a genre takes long.
+    let started = std::time::Instant::now();
+    let mut used: Vec<_> = facets.genres.iter().filter(|g| !g.key.trim().is_empty()).collect();
+    used.sort_by_key(|g| std::cmp::Reverse(g.albums));
+    for (n, genre) in used.into_iter().take(MOST_GENRES).enumerate() {
+        if n > 0 && started.elapsed() > GATHER_BUDGET {
+            break;
+        }
         names.push(plain(&genre.key));
         for id in reader.snapshot(&Filter { genres: vec![genre.key.clone()], ..Filter::default() }, TrackOrder::Title).album_ids {
             genres.entry(id).or_default().push(n as u16);
@@ -248,6 +313,10 @@ impl App {
         self.discover.allow = allow;
         self.discover.day = None;
         self.discover.found.clear();
+        self.discover.vetted = false;
+        self.discover.unkept_at = None;
+        self.discover.closed = false;
+        self.discover.rest_until = None;
         self.discover_want(false);
         self.home.dirty = true;
     }
@@ -270,17 +339,52 @@ impl App {
     }
 
     /// Asks for the list of the day when the setting is on: from memory, then from the cache file, else a new one.
+    /// One job at a time, and none sooner than `pace` after the last one ended (a play, a visit, a sync of the
+    /// library ask all the same); the list that is there stays on the page meanwhile.
     pub(super) fn discover_want(&mut self, again: bool) {
-        if !self.config.home_discover || !matches!(self.discover.phase, Phase::Idle) || self.discover.failed.is_some_and(|at| at.elapsed().as_secs() < 60) {
+        let blocks = self.api.blacklist_summary_json();
+        if blocks != self.discover.block_seen {
+            self.discover.block_seen = blocks;
+            self.discover.rest_until = None;
+        }
+        if !self.config.home_discover || !matches!(self.discover.phase, Phase::Idle) || self.discover.check.is_some() || self.discover.failed.is_some_and(|at| at.elapsed().as_secs() < 60) {
             return;
+        }
+        if !self.discover.asked_read {
+            self.discover.asked_read = true;
+            self.discover.asked = asked_path().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| t.trim().parse::<u64>().ok()).map(|s| std::time::UNIX_EPOCH + std::time::Duration::from_secs(s));
+        }
+        if !self.discover.showable() && self.discover.asked.is_none() {
+            let now = std::time::SystemTime::now();
+            self.discover.asked = Some(now);
+            if let (Some(path), Ok(since)) = (asked_path(), now.duration_since(std::time::UNIX_EPOCH)) {
+                let _ = std::fs::create_dir_all(path.parent().unwrap_or(&path));
+                let _ = std::fs::write(path, since.as_secs().to_string());
+            }
         }
         let day = today();
+        let rested = self.discover.rested();
         if !again && self.discover.day == Some(day) {
-            self.discover_check();
+            if rested && !self.discover.found.is_empty() {
+                self.discover_check();
+            }
             return;
         }
-        if !again && self.discover_load(day) {
+        if !again && self.discover.day.is_none() && !self.discover.found.is_empty() && self.discover.unkept_at.is_some() {
+            // A list made without a taste stays for the session; the first plays make it anew, not too often.
+            if !rested {
+                return;
+            }
+            let taste_now = !self.played_albums(1).is_empty();
+            if !(taste_now && self.discover.unkept_at.is_some_and(|at| at.elapsed() >= self.discover.remake)) {
+                self.discover_check();
+                return;
+            }
+        } else if !again && self.discover_load(day) {
+            self.discover.vetted = false;
             self.discover_check();
+            return;
+        } else if !again && !rested {
             return;
         }
         if self.worker.is_none() {
@@ -294,6 +398,7 @@ impl App {
             })
         });
         if sent {
+            self.discover.jobs += 1;
             self.discover.phase = Phase::Reading { day, job };
         } else {
             self.worker = None;
@@ -316,6 +421,8 @@ impl App {
             })
         });
         if sent {
+            self.discover.jobs += 1;
+            self.discover.check_blocks = self.discover.block_seen.clone();
             self.discover.check = Some(answer);
         } else {
             self.worker = None;
@@ -357,29 +464,50 @@ impl App {
         let mut new = false;
         if let Some(answer) = self.discover.check.take() {
             match answer.try_recv() {
-                Ok(visible) if visible != self.discover.visible => {
-                    self.discover.visible = visible;
-                    self.home.dirty = true;
-                    new = true;
+                Ok(visible) => {
+                    let first = !self.discover.vetted;
+                    self.discover.vetted = true;
+                    self.discover.rest();
+                    if first || visible != self.discover.visible {
+                        self.discover.visible = visible;
+                        self.home.dirty = true;
+                        new = true;
+                    }
+                    // The blacklist changed while the question was on its way: ask again at once.
+                    if self.discover.block_seen != self.discover.check_blocks || std::mem::take(&mut self.discover.recheck) {
+                        self.discover.rest_until = None;
+                        self.discover_want(false);
+                    }
                 }
                 Err(TryRecvError::Empty) => self.discover.check = Some(answer),
-                // Nothing new, or a library that could not be read: the next visit asks again.
-                Ok(_) | Err(TryRecvError::Disconnected) => {}
+                // A library that could not be read: the next visit, after the rest, asks again.
+                Err(TryRecvError::Disconnected) => self.discover.rest(),
+            }
+        }
+        // A change of Chilpa's blacklist (by this window or another) is looked for every two seconds while a list is
+        // on the page; it ends the rest, so a record just blocked leaves the shelf at once.
+        if self.config.home_discover && !self.discover.found.is_empty() && self.discover.block_looked.is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(2)) {
+            self.discover.block_looked = Some(std::time::Instant::now());
+            if !self.discover.block_seen.is_empty() && self.api.blacklist_summary_json() != self.discover.block_seen {
+                self.discover_want(false);
             }
         }
         let stepped = self.discover_step();
         // The place of the shelf does not stand there for ever: after a few seconds without a list it says so, in
-        // the same row (nothing moves), and it is taken away when the work ends with nothing to show.
-        if !self.discover.busy() {
-            self.discover.waiting_since = None;
-            self.discover.late = false;
-        } else {
-            let since = *self.discover.waiting_since.get_or_insert_with(std::time::Instant::now);
-            if !self.discover.late && since.elapsed() >= WAITS_FOR_LIST {
-                self.discover.late = true;
-                self.home.dirty = true;
-                new = true;
+        // the same row (nothing moves), and it is taken away when the work ends with nothing to show. Only when
+        // there is no list; the time runs from the first request, over restarts.
+        if self.discover.showable() && self.discover.asked.take().is_some() {
+            if let Some(path) = asked_path() {
+                let _ = std::fs::remove_file(path);
             }
+        }
+        let waiting = self.discover.waiting_row();
+        let late = waiting && self.discover.asked.is_some_and(|at| at.elapsed().is_ok_and(|e| e >= WAITS_FOR_LIST));
+        if waiting != self.discover.row_shown || late != self.discover.late {
+            self.discover.row_shown = waiting;
+            self.discover.late = late;
+            self.home.dirty = true;
+            new = true;
         }
         stepped || new
     }
@@ -400,6 +528,7 @@ impl App {
                 // A library that could not be read: no list today; the next visit asks again.
                 Ok(None) | Err(TryRecvError::Disconnected) => {
                     self.discover.failed = Some(std::time::Instant::now());
+                    self.discover.rest();
                     false
                 }
             },
@@ -450,6 +579,10 @@ impl App {
         // Made from the library's own listing just now, so nothing in it is hidden; a check asked for the list before is void.
         self.discover.visible = saved.iter().map(|(id, _)| *id).collect();
         self.discover.check = None;
+        self.discover.vetted = true;
+        self.discover.rest();
+        self.discover.closed = saved.is_empty();
+        self.discover.unkept_at = (taste.is_empty() && !saved.is_empty()).then(std::time::Instant::now);
         // A list made from nothing (an empty library that is still being read) is not
         // kept for the day: the next visit makes it again, so the first day is not spent on an empty shelf.
         // A list made while nothing was played (no taste) is shown but not kept either: with the first play the
@@ -463,21 +596,46 @@ impl App {
         self.home.dirty = true;
     }
 
-    /// For tests: a list that is being read and never answers, started `seconds` ago (`0` ends it).
+    /// Chilpa's blacklist changed: the rest ends, so a record just blocked leaves the shelf now.
+    pub(super) fn discover_blocks_changed(&mut self) {
+        self.discover.rest_until = None;
+        self.discover.recheck = self.discover.check.is_some();
+        self.discover_want(false);
+    }
+
+    /// For tests: a list that is being read and never answers, asked for `seconds` ago (`0` ends it).
     #[doc(hidden)]
     pub fn discover_stall(&mut self, seconds: u64) {
+        self.discover.asked_read = true;
         if seconds == 0 {
             self.discover.phase = Phase::Idle;
-            self.discover.waiting_since = None;
+            self.discover.asked = None;
         } else {
             let (_keep, job) = std::sync::mpsc::channel();
             std::mem::forget(_keep);
             self.discover.phase = Phase::Reading { day: 0, job };
-            self.discover.waiting_since = std::time::Instant::now().checked_sub(std::time::Duration::from_secs(seconds));
+            self.discover.asked = std::time::SystemTime::now().checked_sub(std::time::Duration::from_secs(seconds));
         }
         self.discover.late = false;
+        self.discover.closed = false;
+        self.discover.vetted = false;
         self.discover.found.clear();
         self.home.dirty = true;
+    }
+
+    /// For tests: the rests between two jobs of Discover (a check or a making), and between two lists made
+    /// without a taste; the program's own are a minute and three minutes.
+    #[doc(hidden)]
+    pub fn discover_pace(&mut self, rest: std::time::Duration, remake: std::time::Duration) {
+        self.discover.pace = rest;
+        self.discover.remake = remake;
+        self.discover.rest_until = None;
+    }
+
+    /// For tests: how many jobs Discover has given to the query thread.
+    #[doc(hidden)]
+    pub fn discover_jobs(&self) -> u32 {
+        self.discover.jobs
     }
 
     /// The rows of the shelf under its heading; none when there is no list.
@@ -488,10 +646,11 @@ impl App {
         // The place is kept from the first frame, at its final height, while the list is made or checked: when it
         // arrives nothing moves, and the cursor, a key or a click stays on what the listener saw. Lines (the screen
         // reader mode) have no place to keep, and nothing is put into what is being read.
-        if self.discover.busy() && !self.reader.on {
+        self.discover.row_shown = self.discover.waiting_row();
+        if self.discover.row_shown && !self.reader.on {
             return vec![Item::Heading(self.api.t("Discover")), Item::Waiting(if self.discover.late { self.api.t("Nothing for Discover yet; it comes by itself") } else { self.api.t("Putting the list together") })];
         }
-        if self.discover.found.is_empty() {
+        if !self.discover.showable() {
             return Vec::new();
         }
         // A record played lately is never here, whatever list it was in when it was played.
@@ -525,6 +684,9 @@ impl App {
                 self.discover.found.clear();
                 self.discover.day = None;
                 self.discover.failed = None;
+                self.discover.vetted = false;
+                self.discover.unkept_at = None;
+                self.discover.closed = false;
                 self.discover_want(true);
                 self.notice = self.api.t("Making another list for Discover");
                 Ok(())
