@@ -141,8 +141,8 @@ window; wait_for "Hour 3" 15; m h7-noseek || typeline ":seek 600"; sleep 12
 m h7-nokill || kill -9 "$PLAYER"; seen "H7 the window says so" "The player has stopped" 10
 m h7-nokey || key Space; sleep 0.5; u=$(( $(now) + 20000 )); while [ -z "$(players)" ] && [ "$(now)" -lt "$u" ]; do sleep 0.1; done
 one_player "H7 a key starts it again"; seen "H7 the song is there again" "Hour 3" 10
-mp_status | grep -q Playing; [ $? = 1 ]; check "H7 nothing plays by itself after a crash" $? "$(mp_status)"
 m h7-twospace && { key Space; sleep 1; }
+mp_status | grep -q Playing; [ $? = 1 ]; check "H7 nothing plays by itself after a crash" $? "$(mp_status)"
 m h7-nospace || key Space; mp_wait_status Playing 10; check "H7 it plays again" $? "$(mp_status) $(screen | tail -6)"
 sleep 1; s=$(prog); [ "${s:-0}" -ge 595 ] && [ "${s:-0}" -le 625 ]; check "H7 from the same place" $? "$s, wanted about 612"
 
@@ -219,6 +219,7 @@ key n; sleep 1; screen | grep -qF "[y/N]"; [ $? = 1 ]; check "H11 n takes the qu
 kill -0 "$OLDP" 2>/dev/null; check "H11 and leaves the player alone" $?
 m h11-nocont || kill -CONT "$OLDP"
 sleep 3; screen | grep -qF "Hour"; check "H11 the window goes on when the player does" $? "$(screen | tail -4)"
+mp_wait_status Playing 8; check "H11 the player answers again (it was not stopped for good)" $? "$(mp_status)"
 # A window that was stopped itself for 10 s does not blame the player.
 WPID=$(ps -o pid= --ppid "$(T display -p -t chilpa '#{pane_pid}')" | head -1 | tr -d ' ')
 if [ -n "$WPID" ]; then kill -STOP "$WPID"; sleep 10; kill -CONT "$WPID"; sleep 1.5; screen | grep -qF "The player does not answer"; [ $? = 1 ]; check "H11 a window that was stopped itself asks nothing" $? "$(screen | tail -4)"; else check "H11 the window process was found" 1 "no pid"; fi
