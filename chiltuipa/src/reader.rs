@@ -446,7 +446,7 @@ fn player(app: &mut App, words: &mut Vec<String>) {
         }
         // A window that joins a player which stands or is paused with a sentence to say (the output went away) says it
         // at its first look: the greeting holds the place of the notice, and the changed-state branch above never comes.
-        if let Some(error) = first_look_error(&words, now.playing && !now.paused, &app.now.error) {
+        if let Some(error) = first_look_error(words, now.playing && !now.paused, &app.now.error) {
             words.push(error.clone());
             app.reader.error_said = error;
         }
