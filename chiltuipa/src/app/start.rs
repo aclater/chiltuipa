@@ -96,13 +96,13 @@ impl App {
     }
 
     /// Plays these paths from the first, as a list of no smart playlist (a theme of `--play` made of playlists).
-    pub(super) fn start_paths(api: &mut chilpa_api::Chilpa, paths: &[String]) {
-        api.play_list(paths, false);
+    pub(super) fn start_paths(&mut self, paths: &[String]) {
+        self.play_paths(paths);
     }
 
     /// Adds these paths to the end of the queue (a refill of such a theme).
-    pub(super) fn queue_paths(api: &mut chilpa_api::Chilpa, paths: &[String]) {
-        api.enqueue_here(paths);
+    pub(super) fn queue_paths(&mut self, paths: &[String]) {
+        self.enqueue_here(paths);
     }
 
     /// Plays the result of a source at `at` among the facade's hits.

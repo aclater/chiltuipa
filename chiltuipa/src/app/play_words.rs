@@ -258,7 +258,8 @@ fn fit(name: &str, other: &str, build: impl Fn(&str, &str) -> String) -> String 
         if line.width() <= LINE || (a <= 3 && b <= 3) {
             return line;
         }
-        if a > 3 {
+        // The longer of the two gives way first, the name when they are as long.
+        if a >= b && a > 3 || b <= 3 {
             a -= 1;
         } else {
             b -= 1;
@@ -319,11 +320,15 @@ fn theme_from(api: &mut Chilpa, reader: &Reader, made: Made) -> Outcome {
     let few = !with_lists && all == songs_read && songs_read < SWARM_BELOW;
     let first = few.then(|| deck.take(songs_read));
     let seed = first.as_ref().and_then(|order| order.last()).and_then(|path| known.get(path)).cloned();
-    let title = seed.as_ref().map(|(_, title)| title.clone()).unwrap_or_default();
+    // The second name of the line: the song the swarm starts from, and in the line of the words alone the genre.
+    let title = match alone_of {
+        Some(genre) => plain(genre, 20),
+        None => seed.as_ref().map(|(_, title)| title.clone()).unwrap_or_default(),
+    };
     let count = n.to_string();
     let line = fit(&shown, &title, |name, song| match (alone_of, seed.is_some()) {
-        (Some(genre), true) => api.tf("Nothing is both {} and {}. Playing {}: {} song, then a Song Swarm from \"{}\"", "Nothing is both {} and {}. Playing {}: {} songs, then a Song Swarm from \"{}\"", n, &[&plain(genre, 20), name, name, &count, song]),
-        (Some(genre), false) => api.tf("Nothing is both {} and {}. Playing {}: {} song", "Nothing is both {} and {}. Playing {}: {} songs", n, &[&plain(genre, 20), name, name, &count]),
+        (Some(_), true) => api.tf("Nothing is both {} and {}. Playing it: {} song, then a Song Swarm", "Nothing is both {} and {}. Playing it: {} songs, then a Song Swarm", n, &[song, name, &count]),
+        (Some(_), false) => api.tf("Nothing is both {} and {}. Playing {}: {} song", "Nothing is both {} and {}. Playing {}: {} songs", n, &[song, name, name, &count]),
         (None, true) => api.tf("{}: {} song, then a Song Swarm from \"{}\"", "{}: {} songs, then a Song Swarm from \"{}\"", n, &[name, &count, song]),
         // More than Chilpa gives out at once: the length of the whole is not known, only of what was read.
         (None, false) if all > songs_read => api.tf("{}: {} song, without end", "{}: {} songs, without end", n, &[name, &count]),
@@ -422,6 +427,21 @@ pub fn understand(api: &mut Chilpa, typed: &str) -> Outcome {
     }
 }
 
+/// A music server that is still reading its playlists is waited for, five seconds at most, before the words are matched
+/// (its playlists count as well as Chilpa's own): `say` is told once, in a line, that it waits. Nothing is waited for when
+/// no server reads.
+pub fn wait_for_servers(api: &mut Chilpa, say: impl Fn(&str)) {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let mut said = false;
+    while api.servers().iter().any(|server| server.enabled && server.syncing) && std::time::Instant::now() < until {
+        if !said {
+            said = true;
+            say(&api.t("Waiting for the music server's playlists…"));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
 /// What `--swarm WORDS` and `:swarm WORDS` start from: the one song, album or artist the words name, else the best
 /// matching song (the title and the artist typed together, in any order, count). No genres, no playlists. Reads the library;
 /// writes nothing.
@@ -482,11 +502,6 @@ impl PlayWords {
 }
 
 impl App {
-    /// Whether a question about the words waits for a key; it comes first and alone on the last line.
-    pub fn question_waits(&self) -> bool {
-        self.rating_waits() || self.play.asking.is_some()
-    }
-
     /// `:play WORDS`.
     pub(super) fn play_command(&mut self, rest: &str) -> Result<(), String> {
         match understand(&mut self.api, rest.trim()) {
@@ -553,8 +568,8 @@ impl App {
                     let _ = self.mix_prepare();
                 }
                 match theme.origin {
-                    Some(id) => self.api.use_smart_list(id, "play", &first),
-                    None => Self::start_paths(&mut self.api, &first),
+                    Some(id) if !self.is_remote() => self.api.use_smart_list(id, "play", &first),
+                    _ => self.start_paths(&first),
                 }
                 if let Some(swarm) = theme.swarm.as_mut() {
                     swarm.recent.extend(first.iter().cloned());
@@ -623,11 +638,12 @@ impl App {
         }
         if low {
             let more = theme.deck.take(REFILL);
-            match theme.origin {
-                Some(id) => self.api.use_smart_list(id, "queue", &more),
-                None => Self::queue_paths(&mut self.api, &more),
+            theme.given.extend(more.iter().cloned());
+            let origin = theme.origin;
+            match origin {
+                Some(id) if !self.is_remote() => self.api.use_smart_list(id, "queue", &more),
+                _ => self.queue_paths(&more),
             }
-            theme.given.extend(more);
         }
         false
     }
@@ -653,21 +669,42 @@ impl App {
             swarm.empty += 1;
             if swarm.empty >= 4 {
                 self.play.theme = None;
-                self.notice = self.api.t("The Song Swarm has no more songs that fit");
+                if self.play.asking.is_none() {
+                    self.notice = self.api.t("The Song Swarm has no more songs that fit");
+                }
             }
             return;
         }
         swarm.empty = 0;
-        if swarm.fresh {
-            swarm.fresh = false;
-            Self::start_paths(&mut self.api, &new);
-        } else {
-            Self::queue_paths(&mut self.api, &new);
-        }
+        let fresh = std::mem::replace(&mut swarm.fresh, false);
         swarm.recent.extend(new.iter().cloned());
         while swarm.recent.len() > RECENT {
             swarm.recent.pop_front();
         }
-        theme.given.extend(new);
+        theme.given.extend(new.iter().cloned());
+        if fresh {
+            self.start_paths(&new);
+        } else {
+            self.queue_paths(&new);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_name_is_shortened_and_the_end_of_the_sentence_stays() {
+        let long = "A very long name of a playlist that goes on and on and on and on and on and on and on and on";
+        let line = fit(long, "Song", |name, song| format!("{name}: 12 songs, then a Song Swarm from \"{song}\""));
+        assert!(line.width() <= LINE, "{line}");
+        assert!(line.ends_with(": 12 songs, then a Song Swarm from \"Song\""), "{line}");
+        assert!(line.contains('…'), "{line}");
+        // Short names are not touched.
+        assert_eq!(fit("Jazz", "Song", |n, s| format!("{n} {s}")), "Jazz Song");
+        // The name that stands twice (the words alone) is cut at both places.
+        let twice = fit(long, "", |n, _| format!("Nothing is both Rock and {n}. Playing {n}: 4 songs"));
+        assert!(twice.width() <= LINE && twice.ends_with(": 4 songs"), "{twice}");
     }
 }

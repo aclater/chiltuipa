@@ -451,6 +451,11 @@ press Escape; albums
 command_line "play winter"; record ":play winter"
 said_once "the line of a playlist played by its words is spoken exactly once" 'Playlist.{0,3}Winter.{0,3}: 1 song'
 no_garbage "no drawing characters in that line"
+# The same for words that start a Song Swarm: the line says from what, once.
+press Escape; albums
+command_line "swarm Jazz song 1"; record ":swarm Jazz song 1"
+said_once "the line of a Song Swarm from words is spoken exactly once" 'Song Swarm from the song.{0,3}Jazz song 1'
+no_garbage "no drawing characters in the swarm line"
 press Escape; albums
 
 section "Outputs page"

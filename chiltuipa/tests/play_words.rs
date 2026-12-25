@@ -28,6 +28,18 @@ fn music(root: &Path) {
         song("Jazz Quintet", "Blue Room", &format!("Blue {n:02}"), "Jazz");
     }
     song("Mountain", "Climbing", "Mississippi Queen", "Rock");
+    for n in 1..=15 {
+        song("Frost Band", "Frosts", &format!("Frost Fifteen {n:02}"), "Blues");
+    }
+    // Five songs with "ember" in the title and eight long ones of their genre: a Song Swarm from one of them has songs to take.
+    for n in 1..=5 {
+        song("Ember Band", "Embers", &format!("Ember {n}"), "Soul");
+    }
+    for n in 1..=8 {
+        let folder = root.join(format!("Glow Artist {n}")).join("Glows");
+        std::fs::create_dir_all(&folder).unwrap();
+        common::long_wav(&folder.join(format!("Glow {n:02}.wav")), &[("TIT2", &format!("Glow {n:02}")), ("TPE1", &format!("Glow Artist {n}")), ("TPE2", &format!("Glow Artist {n}")), ("TALB", "Glows"), ("TRCK", "1"), ("TCON", "Soul")]);
+    }
     song("Anne Lace", "Queen Anne", "Tea", "Folk");
     for title in ["Christmas Eve", "Christmas Star", "Christmas Bells"] {
         song("Carol Choir", "Winter", title, "");
@@ -40,10 +52,10 @@ fn press(app: &mut App, keys: &str) {
     }
 }
 
-fn theme_line(app: &mut App, words: &str, wider: bool) -> String {
-    match understand(&mut app.api, words, wider) {
+fn theme_line(app: &mut App, words: &str) -> String {
+    match understand(&mut app.api, words) {
         Outcome::Theme(theme) => theme.line().to_string(),
-        Outcome::Seed { label, .. } => format!("seed {label}"),
+        Outcome::Seed { name, .. } => format!("seed {name}"),
         Outcome::Ask(options) => format!("ask {}", options.iter().map(|c| c.label.as_str()).collect::<Vec<_>>().join(" | ")),
         Outcome::Nothing(why) => format!("nothing {why}"),
     }
@@ -60,8 +72,8 @@ fn the_words_become_one_line_one_smart_playlist_and_music_that_plays() {
     let mut app = app(true, false);
     press(&mut app, ":play hip hop christmas\n");
     let screen = settle(&mut app, 80, 24);
-    assert_eq!(app.notice, "Hip-Hop + \"christmas\": 3 songs, 1 min. They repeat soon");
-    assert!(screen.contains("Hip-Hop + \"christmas\": 3 songs"), "{screen}");
+    assert!(app.notice.starts_with("Hip-Hop + \"christmas\": 3 songs, then a Song Swarm from \""), "{}", app.notice);
+    assert!(screen.contains("Hip-Hop + \"christmas\": 3 songs, then a Song Swarm"), "{screen}");
     wait(&mut app, "it plays", |app| app.now.playing);
     println!("{screen}");
     // The same words again use the same smart playlist.
@@ -69,10 +81,6 @@ fn the_words_become_one_line_one_smart_playlist_and_music_that_plays() {
     assert_eq!(smart_names(&mut app).iter().filter(|n| *n == "Play: hip hop christmas").count(), 1);
     let lists: Vec<serde_json::Value> = serde_json::from_str(&app.api.smart_lists_json()).unwrap();
     assert_eq!(lists[0]["description"], "Made by chiltuipa --play");
-    // --wider keeps the words alone (never the whole genre).
-    let wider = theme_line(&mut app, "hip hop christmas", true);
-    assert!(wider.starts_with("\"christmas\": 6 songs, ") && wider.ends_with("without end"), "{wider}");
-    assert!(smart_names(&mut app).contains(&"Play: hip hop christmas (wider)".to_string()));
 }
 
 #[test]
@@ -80,32 +88,33 @@ fn every_spelling_of_a_genre_is_the_same_music() {
     let _turn = turn_with(music);
     let mut app = app(true, false);
     for words in ["Hip-Hop", "hip hop", "HipHop", "HIP  HOP"] {
-        let line = theme_line(&mut app, words, false);
-        assert!(line.starts_with("Hip-Hop: 5 songs, "), "{words}: {line}");
+        let line = theme_line(&mut app, words);
+        assert!(line.starts_with("Hip-Hop: 5 songs, then a Song Swarm from \""), "{words}: {line}");
     }
-    let line = theme_line(&mut app, "Hip Hop/Rap", false);
-    assert!(line.starts_with("Hip Hop/Rap: 2 songs, "), "{line}");
+    let line = theme_line(&mut app, "Hip Hop/Rap");
+    assert!(line.starts_with("Hip Hop/Rap: 2 songs, then a Song Swarm from \""), "{line}");
 }
 
 #[test]
 fn a_broad_genre_says_without_end_and_christmas_words_find_christmas_music() {
     let _turn = turn_with(music);
     let mut app = app(true, false);
-    assert_eq!(theme_line(&mut app, "jazz", false), "Jazz: 25 songs, 1 min, without end");
+    assert_eq!(theme_line(&mut app, "jazz"), "Jazz: 25 songs, 1 min, without end");
     // No genre of that name: the words are in the titles and albums, at any time of the year.
-    assert_eq!(theme_line(&mut app, "christmas", false), "\"christmas\": 6 songs, 1 min. They repeat soon");
+    assert!(theme_line(&mut app, "christmas").starts_with("\"christmas\": 6 songs, then a Song Swarm from \""));
 }
 
 #[test]
 fn one_song_album_or_artist_is_a_seed_several_meanings_are_asked() {
     let _turn = turn_with(music);
     let mut app = app(true, false);
-    assert_eq!(theme_line(&mut app, "mississippi", false), "seed mississippi");
-    assert_eq!(theme_line(&mut app, "mountain", false), "seed Mountain");
-    assert_eq!(theme_line(&mut app, "queen", false), "ask album Queen Anne | song Mississippi Queen");
+    assert_eq!(theme_line(&mut app, "mississippi"), "seed Mississippi Queen");
+    assert_eq!(theme_line(&mut app, "mountain"), "seed Mountain");
+    assert_eq!(theme_line(&mut app, "queen"), "ask album Queen Anne | song Mississippi Queen");
     press(&mut app, ":play mountain\n");
     settle(&mut app, 80, 24);
-    assert!(app.tabs.current().key.starts_with("mix:"), "{:?}", app.tabs.current());
+    assert_eq!(app.notice, "Song Swarm from the artist Mountain");
+    wait(&mut app, "the swarm plays", |app| app.now.playing && app.now.path.contains("Mississippi Queen"));
     // The question: one line, keys; a number chooses, any other key leaves it.
     press(&mut app, ":play queen\n");
     let asked = settle(&mut app, 80, 24);
@@ -114,16 +123,16 @@ fn one_song_album_or_artist_is_a_seed_several_meanings_are_asked() {
     assert_eq!(app.notice, "Nothing was started");
     press(&mut app, ":play queen\n2");
     settle(&mut app, 80, 24);
-    assert!(app.tabs.current().key.starts_with("mix:"), "{:?}", app.tabs.current());
+    assert_eq!(app.notice, "Song Swarm from the song \"Mississippi Queen\" by Mountain");
 }
 
 #[test]
 fn nothing_that_fits_starts_nothing_and_names_the_nearest_genres() {
     let _turn = turn_with(music);
     let mut app = app(true, false);
-    assert_eq!(theme_line(&mut app, "jazzz", false), "nothing Nothing fits \"jazzz\". Nearest genres: Jazz");
-    assert_eq!(theme_line(&mut app, "hip hop zebra", false), "nothing Nothing fits Hip-Hop + \"zebra\": no song has all of it");
-    assert!(theme_line(&mut app, "   ", false).starts_with("nothing Say what to play"));
+    assert_eq!(theme_line(&mut app, "jazzz"), "nothing Nothing fits \"jazzz\". Nearest genres: Jazz");
+    assert_eq!(theme_line(&mut app, "hip hop zebra"), "nothing Nothing fits Hip-Hop + \"zebra\": no song has all of it");
+    assert!(theme_line(&mut app, "   ").starts_with("nothing Say what to play"));
     press(&mut app, ":play qqqqqqqq\n");
     assert!(!app.now.playing && app.command.as_ref().is_some_and(|c| c.error.starts_with("Nothing fits")), "{:?}", app.command.as_ref().map(|c| c.error.clone()));
     assert!(!smart_names(&mut app).iter().any(|n| n.contains("qqqq")), "nothing was kept");
@@ -164,7 +173,12 @@ fn files_named_like_options_stay_files_and_wrong_use_is_refused_before_anything_
     assert_eq!(run(&["--play"]).0, Some(2));
     let (code, said) = run(&["--play", "jazz", "song.flac"]);
     assert_eq!((code, said.starts_with("--play takes words, not files")), (Some(2), true), "{said}");
-    assert!(run(&["--wider"]).1.starts_with("--wider goes with --play"));
+    assert_eq!(run(&["--wider"]).0, Some(2));
+    let (code, said) = run(&["--play", "jazz", "--swarm", "jazz"]);
+    assert_eq!((code, said.starts_with("--play and --swarm do not go together")), (Some(2), true), "{said}");
+    let (code, said) = run(&["--swarm", ""]);
+    assert_eq!((code, said.starts_with("--swarm needs words to start from")), (Some(2), true), "{said}");
+    assert_eq!(run(&["--swarm"]).0, Some(2));
 }
 
 /// The program in a pseudo-terminal, as the listener meets it (screens print with `--nocapture`).
@@ -194,7 +208,7 @@ fn in_the_program_the_words_play_the_question_waits_and_nothing_that_fits_ends_w
     );
     let started = tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "words", "-x", "80", "-y", "24", &program("--play 'hip hop christmas'")]);
     assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
-    wait("words", "Hip-Hop + \"christmas\": 3 songs");
+    wait("words", "Hip-Hop + \"christmas\": 3 songs, then a Song Swarm from");
     wait("words", "▶");
     assert!(tmux(&["send-keys", "-t", "words", ":", "play queen", "Enter"]).status.success());
     wait("words", "Which one? 1 album Queen Anne · 2 song Mississippi Queen · Esc cancels");
@@ -207,6 +221,10 @@ fn in_the_program_the_words_play_the_question_waits_and_nothing_that_fits_ends_w
     assert!(ended.status.success());
     wait("none", "Nearest genres: Jazz");
     wait("none", "exit=3");
+    let ended = tmux(&["new-session", "-d", "-s", "swarm", "-x", "80", "-y", "24", &format!("{}; echo exit=$?; sleep 20", program("--swarm 'zzzz qqqq'"))]);
+    assert!(ended.status.success());
+    wait("swarm", "Nothing fits \"zzzz qqqq\"");
+    wait("swarm", "exit=3");
     let _ = tmux(&["kill-server"]);
 }
 
@@ -233,7 +251,7 @@ fn real_library_numbers() {
         api.use_output("file:capture", false);
         let _ = api.stats();
         let started = Instant::now();
-        let outcome = understand(&mut api, typed, false);
+        let outcome = understand(&mut api, typed);
         let first = started.elapsed();
         let (kind, count) = match &outcome {
             Outcome::Theme(theme) => ("theme", theme.line().split(':').nth(1).unwrap_or("").split(' ').nth(1).unwrap_or("?").to_string()),
@@ -269,4 +287,61 @@ fn real_library_numbers() {
             println!("REAL   start_ms={} 40 skips, {} different songs, slowest play_tick_us={slowest}", begin.as_millis(), heard.len());
         }
     }
+}
+
+#[test]
+fn a_swarm_from_words_starts_from_what_they_name_else_from_the_best_song() {
+    use chiltuipa::app::play_words::understand_swarm;
+    let _turn = turn_with(music);
+    let mut app = app(true, false);
+    let seed = |app: &mut App, words: &str| match understand_swarm(&mut app.api, words) {
+        Outcome::Seed { name, by, .. } => format!("{name} / {by}"),
+        Outcome::Nothing(why) => format!("nothing {why}"),
+        _ => "other".to_string(),
+    };
+    // The artist, the song alone, and the title and the artist typed together in either order.
+    assert_eq!(seed(&mut app, "mountain"), "Mountain / ");
+    assert_eq!(seed(&mut app, "mississippi queen"), "Mississippi Queen / Mountain");
+    assert_eq!(seed(&mut app, "mountain mississippi queen"), "Mississippi Queen / Mountain");
+    assert_eq!(seed(&mut app, "queen mississippi"), "Mississippi Queen / Mountain");
+    assert_eq!(seed(&mut app, "zzzz qqqq"), "nothing Nothing fits \"zzzz qqqq\"");
+    assert!(seed(&mut app, "  ").starts_with("nothing Say what to start from"));
+    press(&mut app, ":swarm mountain\n");
+    settle(&mut app, 80, 24);
+    assert_eq!(app.notice, "Song Swarm from the artist Mountain");
+    wait(&mut app, "it plays", |app| app.now.playing);
+    press(&mut app, ":swarm zzzz qqqq\n");
+    assert!(app.command.as_ref().is_some_and(|c| c.error.starts_with("Nothing fits")));
+}
+
+#[test]
+fn few_songs_play_once_and_a_song_swarm_goes_on_without_end() {
+    let _turn = turn_with(music);
+    let mut app = app(true, false);
+    press(&mut app, ":play ember\n");
+    assert!(app.notice.starts_with("\"ember\": 5 songs, then a Song Swarm from \"Ember "), "{}", app.notice);
+    wait(&mut app, "it plays", |app| app.now.playing);
+    let mut heard: Vec<String> = Vec::new();
+    for _ in 0..12 {
+        heard.push(app.now.path.clone());
+        app.api.next_track();
+        wait(&mut app, "the next song", |app| !app.now.path.is_empty() && app.now.path != *heard.last().unwrap());
+    }
+    // The five songs with the word come first, each once; then songs that fit the last of them, none of the five again.
+    let first: std::collections::HashSet<&String> = heard[..5].iter().collect();
+    assert_eq!(first.len(), 5, "{heard:?}");
+    assert!(heard[..5].iter().all(|p| p.contains("Ember Band")), "{heard:?}");
+    assert!(heard[5..].iter().all(|p| !first.contains(p)), "a song of the few came again: {heard:?}");
+}
+
+#[test]
+fn a_genre_and_words_with_no_song_in_both_play_the_words_alone_and_say_so_in_one_line() {
+    let _turn = turn_with(music);
+    let mut app = app(true, false);
+    // Folk has one song, "frost" is in sixteen titles, none is both: the sixteen play, never the whole genre.
+    assert_eq!(theme_line(&mut app, "folk frost"), "Nothing is both Folk and \"frost\". Playing \"frost\": 16 songs");
+    press(&mut app, ":play folk frost\n");
+    assert_eq!(app.notice, "Nothing is both Folk and \"frost\". Playing \"frost\": 16 songs");
+    wait(&mut app, "it plays", |app| app.now.playing);
+    assert!(!app.now.path.contains("Tea"), "{}", app.now.path);
 }

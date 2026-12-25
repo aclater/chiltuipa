@@ -37,6 +37,15 @@ impl App {
         self.api.play_from(paths, start);
     }
 
+    /// Plays these songs from the first as a list of their own; what the blacklist hides is left out (a theme of `--play`).
+    pub fn play_paths(&mut self, paths: &[String]) {
+        if self.is_remote() {
+            self.remote_play(paths, 0);
+            return;
+        }
+        self.api.play_list(paths, false);
+    }
+
     pub fn enqueue_here(&mut self, paths: &[String]) {
         if self.is_remote() {
             self.remote_add(paths, chilpa_remote::At::Later);

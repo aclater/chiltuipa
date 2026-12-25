@@ -111,6 +111,11 @@ pub fn playable_wav(path: &Path, tags: &[(&str, &str)]) {
     wav_as(path, 1, 8000, 16, tags);
 }
 
+/// A song of 45 seconds at 8000 Hz: long enough for a Song Swarm (it leaves out what is under 40 seconds).
+pub fn long_wav(path: &Path, tags: &[(&str, &str)]) {
+    wav_as(path, 45, 8000, 16, tags);
+}
+
 /// One record, "Record 00", with four silent tracks of a second before its last song.
 pub fn silent(root: &Path) {
     let folder = root.join("Zed/Record 00");

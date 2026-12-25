@@ -50,10 +50,10 @@ fn press(app: &mut App, keys: &str) {
     }
 }
 
-fn said(app: &mut App, words: &str, wider: bool) -> String {
-    match understand(&mut app.api, words, wider) {
+fn said(app: &mut App, words: &str) -> String {
+    match understand(&mut app.api, words) {
         Outcome::Theme(theme) => theme.line().to_string(),
-        Outcome::Seed { label, .. } => format!("seed {label}"),
+        Outcome::Seed { name, .. } => format!("seed {name}"),
         Outcome::Ask(_) => "ask".to_string(),
         Outcome::Nothing(why) => format!("nothing {why}"),
     }
@@ -112,7 +112,7 @@ fn a_playlist_named_by_the_words_is_the_theme_and_the_exact_name_wins() {
     let id = tape(&mut app);
     // The whole name, in any spelling: that playlist alone; the longer name that holds it does not join.
     for typed in ["cosy hip hop christmas tape", "Cosy-Hip-Hop CHRISTMAS tape"] {
-        assert_eq!(said(&mut app, typed, false), "Playlist \"Cosy Hip Hop Christmas Tape\": 4 songs. They repeat soon", "{typed}");
+        assert_eq!(said(&mut app, typed), "Playlist \"Cosy Hip Hop Christmas Tape\": 4 songs. They repeat soon", "{typed}");
     }
     // The list itself is as it was.
     let rows: Vec<String> = app.api.playlist_rows(id).into_iter().map(|row| row.title).collect();
@@ -134,16 +134,16 @@ fn a_genre_and_words_join_the_playlists_that_hold_them_and_a_song_in_both_is_the
     tape(&mut app);
     // The genre with Christmas in an album has one song (it is also in the first playlist); the two playlists whose
     // names hold the words have four and one: five songs, not six.
-    let line = said(&mut app, "hip hop christmas", false);
+    let line = said(&mut app, "hip hop christmas");
     assert_eq!(line, "Hip-Hop + \"christmas\" + 2 playlists: 5 songs. They repeat soon");
     // The smart playlist this made for the words is no playlist of the listener's: it does not find itself.
-    assert_eq!(said(&mut app, "hip hop christmas", false), line);
+    assert_eq!(said(&mut app, "hip hop christmas"), line);
     // Words that are in the name of a playlist only, no genre, no title: the playlists are the theme.
-    assert_eq!(said(&mut app, "gate tape", false), "Playlist \"Gate Tape\": 3 songs. They repeat soon");
+    assert_eq!(said(&mut app, "gate tape"), "Playlist \"Gate Tape\": 3 songs. They repeat soon");
     // A playlist of enough songs does not say that it repeats soon, and says no length.
-    assert_eq!(said(&mut app, "long tape", false), "Playlist \"Long Tape\": 22 songs");
+    assert_eq!(said(&mut app, "long tape"), "Playlist \"Long Tape\": 22 songs");
     // A playlist is not matched by a part of a word (the albums are, as the search box reads them).
-    assert!(!said(&mut app, "gat", false).contains("Playlist"));
+    assert!(!said(&mut app, "gat").contains("Playlist"));
 }
 
 #[test]
@@ -151,17 +151,16 @@ fn a_genre_and_words_with_no_song_in_both_say_the_numbers_and_the_next_step() {
     let _turn = turn_with(music);
     let mut app = app(true, false);
     tape(&mut app);
-    let said_none = said(&mut app, "rock christmas", false);
-    assert_eq!(said_none, "nothing Rock: 3 songs. \"christmas\": 4 songs. None is both. --wider plays \"christmas\"");
-    // --wider plays the words alone, never the whole genre.
-    assert_eq!(said(&mut app, "rock christmas", true), "\"christmas\": 4 songs, 1 min, without end");
-    press(&mut app, ":play rock christmas --wider\n");
+    let said_none = said(&mut app, "rock christmas");
+    assert!(said_none.starts_with("Nothing is both Rock and \"christmas\". Playing it: 4 songs, then a Song Swarm"), "{said_none}");
+    assert!(said_none.chars().count() <= 80, "{said_none}");
+    // The words alone play, never the whole genre.
+    press(&mut app, ":play rock christmas\n");
     wait(&mut app, "it plays", |app| app.now.playing);
-    let heard = hear(&mut app, 10);
+    let heard = hear(&mut app, 3);
     assert!(heard.iter().all(|p| !p.contains("Mountain")), "the whole genre was played: {heard:?}");
     // Words nothing has at all: the old answer, no offer.
-    assert_eq!(said(&mut app, "rock zebra", false), "nothing Nothing fits Rock + \"zebra\": no song has all of it");
-    assert_eq!(said(&mut app, "rock zebra", true), "nothing Nothing fits \"zebra\": no song has all of it");
+    assert_eq!(said(&mut app, "rock zebra"), "nothing Nothing fits Rock + \"zebra\": no song has all of it");
 }
 
 #[test]

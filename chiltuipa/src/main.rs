@@ -94,8 +94,11 @@ fn options() -> Result<Options, String> {
             _ => return Err(format!("unknown option {}\n\n{}", chilpa_open::plain(&arg.to_string_lossy().escape_debug().to_string(), 100), chiltuipa::cli::help())),
         }
     }
-    if (found.play.is_some() || found.swarm.is_some()) && !words.is_empty() {
-        return Err("--play and --swarm take words, not files: give the words in one piece, for example --play \"hip hop christmas\"".into());
+    if found.play.is_some() && !words.is_empty() {
+        return Err("--play takes words, not files: give the words in one piece, for example --play \"hip hop christmas\"".into());
+    }
+    if found.swarm.is_some() && !words.is_empty() {
+        return Err("--swarm takes words, not files: give the words in one piece, for example --swarm \"ball and biscuit\"".into());
     }
     if found.play.is_some() && found.swarm.is_some() {
         return Err("--play and --swarm do not go together: --play chooses what fits the words, --swarm always starts a Song Swarm".into());
@@ -214,7 +217,12 @@ fn main() {
     // The library is current here (the gate above); each of these returns at once while the facade says the library is upgrading.
     // The words of --play are understood before the window opens, so that nothing that fits leaves the shell an error code.
     let begin = match (&options.play, &options.swarm) {
-        (Some(words), _) => Some(chiltuipa::app::play_words::understand(&mut api, words)),
+        (Some(words), _) => {
+            // The playlists of a music server count: it is started and waited for before the words are read.
+            api.start_servers();
+            chiltuipa::app::play_words::wait_for_servers(&mut api, |line| println!("chiltuipa: {line}"));
+            Some(chiltuipa::app::play_words::understand(&mut api, words))
+        }
         (None, Some(words)) => Some(chiltuipa::app::play_words::understand_swarm(&mut api, words)),
         _ => None,
     };
