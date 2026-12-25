@@ -67,7 +67,7 @@ impl App {
             return format!("{} · Esc back · ? keys · {quit}", self.api.t("Alt+↑↓ move · d remove · t next · u undo"));
         }
         if self.is_mix_page() {
-            let on = if self.api.infinite() { "infinite play off" } else { "infinite play on" };
+            let on = if self.infinite_on() { "infinite play off" } else { "infinite play on" };
             return format!("↑↓ move · Enter play from here · X another list · E {on} · W save as a playlist · Esc back · ? keys · {quit}");
         }
         let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
@@ -78,6 +78,8 @@ impl App {
             Screen::Playlist => format!("↑↓ move · Enter play · O order · P add to a playlist · D delete · Esc back · ? keys · {quit}"),
             Screen::Album => format!("↑↓ move · Enter play · Esc back · {search} search · {}? keys · {quit}", self.rating_hint()),
             Screen::Search => format!("↑↓ move · Enter open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
+            // Covers side by side: Left and Right move too.
+            Screen::Home if self.shelf.tile.is_some() => format!("←→↑↓ hjkl move · Enter open · v lines · {search} search · ? keys · {quit}"),
             Screen::Home => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
             Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · B block · ? keys · {quit}"),
             _ => format!("Esc back · ? keys · {quit}"),
@@ -161,6 +163,7 @@ impl App {
         self.mix_help(&mut lines);
         self.page_help(&mut lines);
         self.vi_help(&mut lines);
+        self.source_help(&mut lines);
         self.rating_help(&mut lines);
         self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0, mark: None });
     }

@@ -39,6 +39,9 @@ impl App {
 
     pub fn key(&mut self, event: KeyEvent) {
         let event = self.without_altgr(event);
+        if self.hang_key(&event) {
+            return;
+        }
         if self.reader.on {
             let typing = self.types_text();
             self.reader.key(&event, typing);
@@ -76,6 +79,9 @@ impl App {
         if event.code == KeyCode::Esc && plain {
             return self.back_or_close();
         }
+        if !chord && (self.shelf_key(&event) || self.home_view_key(&event)) {
+            return;
+        }
         let scope = if self.immersive { Scope::Immersive } else { Scope::Window };
         let mut pressed = self.pressed(scope, &event);
         if pressed == Pressed::Pass && !self.every_key {
@@ -85,6 +91,7 @@ impl App {
         }
         self.chord = pressed == Pressed::Taken;
         match pressed {
+            Pressed::Run(action) if !chord && self.shelf_action(action) => {}
             Pressed::Run(action) => {
                 self.notice.clear();
                 for _ in 0..self.api.key_repeat() {

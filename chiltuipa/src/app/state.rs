@@ -33,19 +33,27 @@ pub enum Rows {
 pub enum Item {
     Heading(String),
     Album(Album),
+    /// A record of Discover and why it is there (already in the listener's words).
+    Found { album: Album, why: String },
     Artist(Artist),
     /// One of the listener's playlists, on the list of playlists.
     Playlist { id: i64, name: String, detail: String },
     /// One of Chilpa's smart playlists, on the list of playlists: its rules are run when it is opened.
     Smart { id: i64, name: String, detail: String },
+    /// One of the four lists of the week (Chilpa's own, below zero as its ids go), with the first of its covers.
+    Weekly { id: i64, name: String, detail: String, cover: String },
     Track { row: TrackRow, key: String },
     /// A song of a mix, and why it is there (already in the listener's words and cleaned).
     Pick { row: TrackRow, why: String },
     /// A result of a source, by its place among the results.
-    Hit { at: usize, title: String, detail: String, source: String, playable: bool },
+    Hit { at: usize, title: String, detail: String, source: String, id: String, icon: String, playable: bool },
     /// A result of a source that speaks the native protocol, as the window of
     /// Chilpa takes it: by its found row, and acted on through that.
-    Source { row: chilpa_api::FoundRow, title: String, detail: String, source: String, playable: bool },
+    Source { row: chilpa_api::FoundRow, title: String, detail: String, source: String, id: String, icon: String, playable: bool },
+    /// "All songs (43)": opens the rest of a group of a search in place (`group` counts artists, songs, records, playlists from 0).
+    More { group: usize, label: String, hidden: usize },
+    /// The place of a shelf that is being put together, so that nothing moves when it is ready (Discover).
+    Waiting(String),
     /// A row of silent filler tracks before a hidden song, folded into one line.
     Silent(Vec<TrackRow>),
     /// One edition of a record, when it has several: opens that edition alone.

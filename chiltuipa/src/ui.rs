@@ -6,6 +6,7 @@ pub mod theme;
 use chilpa_api::format::clock;
 use chilpa_api::navigation::Screen;
 use chilpa_api::Repeat;
+use crate::source_sign::Origin;
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
@@ -17,8 +18,10 @@ use unicode_width::UnicodeWidthStr;
 
 mod blacklist;
 mod folders;
+mod signs;
 pub mod source_label;
 mod playlists;
+mod shelves;
 
 /// Under this many columns there is no room beside the list.
 const BESIDE_FROM: u16 = 64;
@@ -47,7 +50,7 @@ impl Look {
     }
 }
 
-fn cube(v: u8) -> u8 {
+pub(crate) fn cube(v: u8) -> u8 {
     if v < 48 { 0 } else if v < 115 { 1 } else { (v - 35) / 40 }
 }
 
@@ -55,6 +58,11 @@ fn cube(v: u8) -> u8 {
 pub(crate) fn is_format(c: char) -> bool {
     chilpa_playlists::is_invisible(c) && !matches!(c, '\u{200c}' | '\u{200d}')
 }
+
+/// The character a picture's cell is made of (kitty's placeholder). Text from outside never carries it: drawn
+/// by itself in a cell that no picture was sent for, it would show nothing, and next to a sign it would count
+/// as part of the picture.
+pub(crate) const PLACEHOLDER: char = '\u{10EEEE}';
 
 /// `text` in exactly `width` columns, cut with an ellipsis. Columns are counted for each grapheme, as ratatui's buffer
 /// and the terminals do: an emoji with a variation selector or joined from several is two columns, whatever its parts add up to.
@@ -82,7 +90,7 @@ pub fn fit(text: &str, width: usize) -> String {
 /// The graphemes of `text` without what must not reach the terminal, each with the columns it takes there.
 /// A joiner at the end of one joins nothing here, but a terminal could join the next one to it and shift the row.
 pub(crate) fn pieces(text: &str) -> Vec<(String, usize)> {
-    let text: String = text.chars().filter(|c| !c.is_control() && !is_format(*c)).collect();
+    let text: String = text.chars().filter(|c| !c.is_control() && !is_format(*c) && *c != PLACEHOLDER).collect();
     let span = Span::raw(text);
     let pieces = span
         .styled_graphemes(Style::default())
@@ -96,8 +104,10 @@ pub(crate) fn pieces(text: &str) -> Vec<(String, usize)> {
 /// character to the terminal that moves its cursor, starts a sequence or turns the order of the text round; and a
 /// question counts as seen from here on.
 pub fn draw(frame: &mut Frame, app: &mut App) {
+    app.icons.begin(frame.area(), app.gallery.generation);
     if app.reader.on { crate::reader::draw(frame, app) } else { paint(frame, app) }
     clean(frame.buffer_mut(), &app.drawn);
+    app.icons.finish(frame.buffer_mut());
     app.question_seen = app.asks();
 }
 
@@ -124,6 +134,8 @@ pub(crate) fn paint(frame: &mut Frame, app: &mut App) {
     }
     app.drawn.clear();
     app.pointer.map.clear();
+    app.shelf.tile = None;
+    app.shelf.stale = false;
     let area = frame.area();
     if area.width < 20 || area.height < 8 {
         frame.render_widget(Paragraph::new("chiltuipa needs 20x8"), area);
@@ -227,6 +239,10 @@ fn tabs(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
 }
 
 fn page(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
+    if let Some(tile) = shelves::wanted(app, body) {
+        shelves::draw(frame, app, look, body, tile);
+        return menu(frame, app, look, body);
+    }
     let mut list = body;
     // The cover is as tall as the page and never more than half of it.
     let (cell_w, cell_h) = app.gallery.kind().cell();
@@ -234,9 +250,10 @@ fn page(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
     let square = (u32::from(rows) * u32::from(cell_h) / u32::from(cell_w.max(1))) as u16;
     let columns = square.min(body.width / 2 - 2);
     let art = !matches!(app.gallery.kind(), crate::art::Kind::Off);
-    // A search names where each row comes from in a column of its own; under 100 cells that column, the title
-    // and the artist need the whole width, so the cover is left out there.
-    let crowded = !app.lyrics && body.width < 100 && app.tabs.current().screen == Screen::Search;
+    // `:source word` names where each row comes from in a column of its own; under 100 cells that column, the
+    // title and the artist need the whole width, so the cover is left out there. An icon takes three cells
+    // and gives the cover back at every width.
+    let crowded = !app.lyrics && body.width < 100 && app.tabs.current().screen == Screen::Search && app.source_show() == crate::config::SourceShow::Word;
     if body.width >= BESIDE_FROM && rows >= 6 && (art || app.lyrics) && !crowded {
         list.width = body.width - columns - 2;
         let side = Rect::new(list.right() + 1, body.y, columns, body.height);
@@ -249,7 +266,12 @@ fn page(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
 }
 
 fn picture(frame: &mut Frame, app: &mut App, path: &str, area: Rect) -> Option<Rect> {
-    let at = app.gallery.get(path, area.width, area.height)?.draw(area, frame.buffer_mut());
+    picture_top(frame, app, path, area, area.height)
+}
+
+/// The upper `lines` of the picture that fills `area`: a cover that the lower edge of the page cuts.
+fn picture_top(frame: &mut Frame, app: &mut App, path: &str, area: Rect, lines: u16) -> Option<Rect> {
+    let at = app.gallery.get(path, area.width, area.height)?.draw_top(area, lines, frame.buffer_mut());
     app.drawn.push((path.to_string(), at));
     Some(at)
 }
@@ -266,8 +288,20 @@ fn cover(frame: &mut Frame, app: &mut App, look: &Look, area: Rect, rows: u16) {
         }
     };
     let text = Rect { y: bottom, height: (area.bottom() - bottom).min(2), ..area };
-    let lines = vec![Line::styled(fit(&title, title.width().min(area.width.into())), Modifier::BOLD), Line::styled(fit(&under, under.width().min(area.width.into())), look.dim)];
-    frame.render_widget(Paragraph::new(lines).centered(), text);
+    // On a record's own page the sign of its source stands before the artist (#244).
+    let at = app.tabs.current();
+    let origin = (app.source_show() == crate::config::SourceShow::Icon && at.screen == Screen::Album && app.queue.is_none() && !app.lyrics && !under.is_empty() && area.width >= 12).then(|| app.album_from(at.id));
+    let taken = if origin.is_some() { signs::WIDTH } else { 0 };
+    // A screen reader gets the word, once, and no sign.
+    let under = if app.reader.on && at.screen == Screen::Album && app.queue.is_none() && !app.lyrics && !under.is_empty() {
+        let origin = app.album_from(at.id);
+        format!("{under} · {}", word_of(&origin, &app.api.t("Library").to_lowercase()))
+    } else { under };
+    let under = fit(&under, under.width().min(usize::from(area.width) - taken));
+    let left = (usize::from(area.width) / 2).saturating_sub((taken + under.width()) / 2);
+    let lines = vec![Line::styled(fit(&title, title.width().min(area.width.into())), Modifier::BOLD).centered(), Line::styled(format!("{}{under}", " ".repeat(left + taken)), look.dim)];
+    frame.render_widget(Paragraph::new(lines), text);
+    if let (Some(origin), true) = (origin, text.height > 1) { signs::draw(frame, app, &origin, text.x + left as u16, text.y + 1, false); }
 }
 
 /// Whether the songs of an album page have more than one artist.
@@ -288,6 +322,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let all_off = app.home_all_off();
     let reads = app.reader.on;
     let playing_word = app.api.t("Playing");
+    let discover_word = app.api.t("Discover");
     let favorite_word = app.api.t("Favorite");
     let page = app.page();
     let count = page.rows.len();
@@ -321,22 +356,26 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     app.pointer.map.list = Some(chilpa_mouse::List { area: crate::app::area_of(area), first: top, count });
     // A search says where each row comes from, in a column of its own: the library or the source's name (#244).
     let library_word = app.api.t("Library").to_lowercase();
-    let names: Vec<String> = match (&app.page().rows, screen) {
-        (Rows::Mixed(items), Screen::Search) => items.iter().filter_map(|item| source_of(item, &library_word)).collect(),
-        _ => Vec::new(),
-    };
-    let (shown, label_width) = self::source_label::column(&names, width);
+    let show = app.source_show();
+    let names: Vec<String> = if screen == Screen::Search && show == crate::config::SourceShow::Word {
+        let items = match &app.page().rows { Rows::Mixed(items) => items.clone(), _ => Vec::new() };
+        items.iter().filter_map(|item| origin_of(app, item)).map(|origin| word_of(&origin, &library_word)).collect()
+    } else { Vec::new() };
+    let (shown, label_width) = if show == crate::config::SourceShow::Word { self::source_label::column(&names, width) } else { (Vec::new(), 0) };
+    // `:source icon`: two cells and a space before the title of every row of a search that has a source.
+    let signs = show == crate::config::SourceShow::Icon && screen == Screen::Search;
     let mut labels = shown.into_iter();
     let by_name: Vec<(String, String)> = names.iter().cloned().zip(labels.by_ref()).collect();
     for line in 0..height.min(count - top) {
         let at = top + line;
         let Some(item) = app.item(at) else { continue };
-        let label = if label_width > 0 { source_of(&item, &library_word).and_then(|name| by_name.iter().find(|(n, _)| *n == name).map(|(_, s)| s.clone())) } else { None };
+        let label = if label_width > 0 { origin_of(app, &item).map(|origin| word_of(&origin, &library_word)).and_then(|name| by_name.iter().find(|(n, _)| *n == name).map(|(_, s)| s.clone())) } else { None };
         let row = Rect::new(area.x, area.y.saturating_add(line as u16), area.width, 1);
         let left;
         let (mut mark, mut under, mut right) = (" ", String::new(), String::new());
         let mut explained = false;
         let mut sourced = false;
+        let origin = if show == crate::config::SourceShow::Word || screen != Screen::Search { None } else { origin_of(app, &item) };
         let mut style = Style::new();
         match item {
             Item::Heading(name) => {
@@ -348,6 +387,16 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 (left, under) = (album.title, album.artist);
                 right = album.year.map(|y| y.to_string()).unwrap_or_default();
                 if !word.is_empty() { right = format!("{word}  {right}"); }
+            }
+            Item::Found { album, why } => {
+                // Told as one sentence in the screen reader mode: "Discover. Title, Artist. Why."
+                if reads {
+                    left = format!("{}. {}, {}. {}.", discover_word, album.title, album.artist, why);
+                } else {
+                    (left, under) = (album.title, if album.artist.is_empty() { why } else { format!("{} · {why}", album.artist) });
+                    explained = true;
+                    right = album.year.map(|y| y.to_string()).unwrap_or_default();
+                }
             }
             Item::Artist(artist) => {
                 left = artist.name;
@@ -377,13 +426,21 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                     if track.path == playing { right = format!("{playing_word}  {right}"); }
                 }
             }
-            Item::Playlist { name, detail, .. } | Item::Smart { name, detail, .. } => {
+            Item::Playlist { name, detail, .. } | Item::Smart { name, detail, .. } | Item::Weekly { name, detail, .. } => {
                 left = name;
                 right = detail;
             }
             Item::Silent(rows) => {
                 left = format!("▸ {}", app.silent_label(&rows));
                 right = clock(rows.iter().map(|row| row.duration_ms).sum());
+            }
+            Item::Waiting(text) => {
+                left = text;
+                style = look.dim;
+            }
+            Item::More { label, .. } => {
+                left = format!("  {label}");
+                style = look.accent.add_modifier(Modifier::BOLD);
             }
             Item::Edition { label, detail, .. } => {
                 left = label;
@@ -400,21 +457,39 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 if !playable { style = look.dim; }
             }
         }
-        let room = width.saturating_sub(3 + right.width() + 1 + label_width);
+        // A screen reader hears where the row is: its group, its place in it and how many the group has.
+        if reads && screen == Screen::Search {
+            if let Rows::Mixed(items) = &app.page().rows {
+                if let Some((group, place, of)) = crate::app::found_place(items, at) {
+                    right = format!("{}  {right}", app.api.tf("{} {} of {}", "{} {} of {}", 1, &[&group, &place.to_string(), &of.to_string()]));
+                }
+            }
+        }
+        // No word at the right: the row under the cursor names its source in its own detail.
+        if let (true, Some(origin)) = (at == cursor, &origin) {
+            let name = word_of(origin, &library_word);
+            under = if under.is_empty() { name } else { format!("{under} · {name}") };
+        }
+        let sign_width = if signs && origin.is_some() { signs::WIDTH } else { 0 };
+        let room = width.saturating_sub(3 + right.width() + 1 + label_width + sign_width);
         // On such a page the artist keeps a third of the room (at least 10 cells) while the title is longer.
         let kept = if explained && room >= 24 { (under.width() + 2).min(room / 2) } else if (several || sourced) && !under.is_empty() && room >= 24 { (under.width() + 2).min((room / 3).max(10)) } else { 0 };
         let name = left.width().min(room - kept);
         let rest = room.saturating_sub(name);
         let under = if rest > 6 && !under.is_empty() { format!("  {}", fit(&under, rest - 2)) } else { " ".repeat(rest) };
         let (style, dim) = if at == cursor { (look.chosen, look.chosen) } else { (style, look.dim) };
-        if at == cursor { focus(frame, row); }
+        // The terminal's cursor stands on the title and never covers the sign.
+        if at == cursor { focus(frame, Rect { x: row.x + sign_width as u16, width: row.width.saturating_sub(sign_width as u16), ..row }); }
+        let pad = " ".repeat(sign_width);
         frame.render_widget(Line::from(vec![
             Span::styled(format!("{mark} "), if at == cursor { style } else { look.accent }),
+            Span::styled(pad, style),
             Span::styled(fit(&left, name), style),
             Span::styled(under, dim),
             Span::styled(format!(" {right} "), dim),
             Span::styled(if label_width > 0 { fit(&label.unwrap_or_default(), label_width) } else { String::new() }, dim),
         ]), row);
+        if let (true, Some(origin)) = (signs, &origin) { signs::draw(frame, app, origin, row.x + 2, row.y, at == cursor); }
     }
 }
 
@@ -471,13 +546,14 @@ fn transport(app: &App) -> String {
     let mut parts = vec![volume];
     parts.extend(app.timers_text());
     if app.shuffle { parts.push("shuffle".into()); }
-    if app.api.infinite() { parts.push("infinite".into()); }
+    if app.infinite_on() { parts.push("infinite".into()); }
     match app.repeat {
         Repeat::Off => {}
         Repeat::All => parts.push("repeat all".into()),
         Repeat::One => parts.push("repeat one".into()),
     }
     if app.now.count > 0 { parts.push(format!("{}/{}", app.now.index + 1, app.now.count)); }
+    if app.is_client() { parts.push(app.api.t("in the background")); }
     parts.join(" · ")
 }
 
@@ -508,16 +584,22 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     let said = if app.reader.on { &said[3..] } else { &said[..] };
     let trouble = said.iter().find(|(words, _)| !words.is_empty()).map(|(words, style)| (words.to_string(), *style));
     let mut lines = vec![];
+    let mut played = None;
     if app.now.path.is_empty() {
         lines.push(Line::styled("Nothing playing", look.dim));
         lines.push(Line::raw(""));
     } else {
         let title = if app.reader.on { format!("{}: {}", crate::reader::state(app), app.now.title) } else { format!("{} {}", sign(app), app.now.title) };
-        let by = [&app.now.artist, &app.now.album].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
-        let rest = width.saturating_sub(title.width() + 2);
+        let spoken = if app.reader.on { word_of(&app.playing_from(), &app.api.t("Library").to_lowercase()) } else { String::new() };
+        let by = [&app.now.artist, &app.now.album, &spoken].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
+        // The sign of the source before the artist, where the line has room for both.
+        let signed = app.source_show() == crate::config::SourceShow::Icon && title.width() + 2 + signs::WIDTH + 6 <= width;
+        let taken = if signed { signs::WIDTH } else { 0 };
+        if signed { played = Some((text.x + (title.width() + 2) as u16, text.y)); }
+        let rest = width.saturating_sub(title.width() + 2 + taken);
         lines.push(Line::from(vec![
             Span::styled(fit(&title, title.width().min(width)), Modifier::BOLD),
-            Span::styled(format!("  {}", fit(&by, rest)), look.dim),
+            Span::styled(format!("  {}{}", " ".repeat(taken), fit(&by, rest)), look.dim),
         ]));
         lines.push(progress(app, look, width));
         if !app.now.live {
@@ -548,6 +630,10 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     }
     let at = lines.len().saturating_sub(1) as u16;
     frame.render_widget(Paragraph::new(lines), text);
+    if let Some((x, y)) = played {
+        let origin = app.playing_from();
+        signs::draw(frame, app, &origin, x, y, false);
+    }
     if app.question_waits() && !app.reader.on {
         // The prompt is what the listener is on; the next frame puts the cursor back on the row.
         frame.set_cursor_position((text.x, text.y + at.min(text.height.saturating_sub(1))));
@@ -654,18 +740,34 @@ fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
     }
 }
 
-/// Where a row of a search comes from, as a word: the library's, or the name of the source that found it.
-fn source_of(item: &Item, library: &str) -> Option<String> {
+/// Where a row of a search comes from; None for a heading and for what stands under another row.
+fn origin_of(app: &mut App, item: &Item) -> Option<Origin> {
     match item {
-        Item::Source { source, .. } | Item::Hit { source, .. } if !source.is_empty() => Some(source.clone()),
-        Item::Source { .. } | Item::Hit { .. } | Item::Heading(_) | Item::Silent(_) | Item::Edition { .. } => None,
-        _ => Some(library.to_string()),
+        Item::Source { source, id, icon, .. } | Item::Hit { source, id, icon, .. } => (!source.is_empty()).then(|| Origin::Named { name: source.clone(), id: id.clone(), icon: icon.clone() }),
+        Item::Heading(_) | Item::More { .. } | Item::Silent(_) | Item::Edition { .. } => None,
+        Item::Album(album) => Some(app.album_from(album.id)),
+        Item::Track { row, .. } => Some(app.album_from(row.album_id)),
+        _ => Some(Origin::Library),
     }
 }
 
+/// The same as a word: the library's, or the source's name.
+fn word_of(origin: &Origin, library: &str) -> String {
+    match origin { Origin::Library => library.to_string(), Origin::Named { name, .. } => name.clone() }
+}
+
+/// What the terminal can show of a sign.
+pub(crate) fn signs_can(app: &App) -> crate::source_sign::Can { signs::can(app) }
+
 #[cfg(test)]
 mod tests {
-    use super::fit;
+    use super::{fit, pieces};
+
+    #[test]
+    fn the_placeholder_of_a_picture_is_not_text_from_outside() {
+        assert_eq!(fit("a\u{10EEEE}b", 4), "ab  ", "a title cannot carry a picture's cell");
+        assert_eq!(pieces("\u{10EEEE}\u{10EEEE}").len(), 0);
+    }
 
     #[test]
     fn text_fills_its_columns_whatever_its_width() {

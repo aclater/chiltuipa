@@ -8,9 +8,7 @@
 //! hold ids and read their rows `PAGE` at a time.
 
 use super::{App, Item, Page, Rows, PAGE};
-use crate::editions;
 use chilpa_api::navigation::{Route, Screen};
-use chilpa_api::TrackEntry;
 
 impl App {
     /// The list the cursor is in: the queue while it is open, or the page.
@@ -68,37 +66,15 @@ impl App {
                 let (target, text) = (target.to_string(), text.to_string());
                 // Asks the plugins too; what they find arrives with a tick.
                 self.api.search_in(&text, 200, &target);
-                if target == "all" || target == "local" {
+                let library = target == "all" || target == "local";
+                self.begin_search(visit, &text, library);
+                if library {
                     self.ask(visit, move |reader| {
                         let found = reader.find(&text, 100);
-                        let mut items = Vec::new();
-                        let mut part = |name: &str, rows: Vec<Item>| {
-                            if !rows.is_empty() {
-                                items.push(Item::Heading(name.to_string()));
-                                items.extend(rows);
-                            }
-                        };
-                        part("Artists", found.artists.into_iter().map(Item::Artist).collect());
-                        part("Albums", crate::copies::collapse(found.albums).into_iter().map(Item::Album).collect());
-                        // By record, in the record's order, so that a song which is on
-                        // several records says which one each is.
-                        if !found.tracks.is_empty() {
-                            items.push(Item::Heading("Tracks".to_string()));
-                            let mut records: Vec<(i64, Vec<chilpa_api::TrackRow>)> = Vec::new();
-                            for row in found.tracks {
-                                match records.iter_mut().find(|(id, _)| *id == row.album_id && row.album_id != 0) {
-                                    Some((_, rows)) => rows.push(row),
-                                    None => records.push((row.album_id, vec![row])),
-                                }
-                            }
-                            for (_, mut rows) in records {
-                                rows.sort_by_key(|row| (row.disc, row.number));
-                                let first = &rows[0];
-                                let by = [first.album.clone(), first.artist.clone(), first.quality.brief(), editions::folder(&first.path)];
-                                items.push(Item::Heading(format!("  {}", by.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "))));
-                                items.extend(rows.into_iter().map(|row| Item::Track { row, key: String::new() }));
-                            }
-                        }
+                        // Without headings: the page puts them where its order says (`found.rs`).
+                        let mut items: Vec<Item> = found.artists.into_iter().map(Item::Artist).collect();
+                        items.extend(crate::copies::collapse(found.albums).into_iter().map(Item::Album));
+                        items.extend(found.tracks.into_iter().map(|row| Item::Track { row, key: String::new() }));
                         Rows::Mixed(items)
                     });
                 } else {
@@ -109,6 +85,11 @@ impl App {
             Screen::PlaylistManager => {
                 let items = self.playlist_list_items();
                 self.fill(visit, Rows::Mixed(items));
+            }
+            // One of the lists of the week: Chilpa makes it (the same until Monday); a song plays it as the queue.
+            Screen::SmartPlaylist if at.id < 0 => {
+                let id = at.id;
+                self.ask(visit, move |reader| Rows::Mixed(reader.smart_list_page(id).1.into_iter().map(|row| Item::Track { row, key: String::new() }).collect()));
             }
             Screen::SmartPlaylist => self.smart_page(visit, at.id),
             Screen::Playlist => {
@@ -161,6 +142,7 @@ impl App {
         self.mix_forget();
         let active = self.tabs.visit();
         self.pages.retain(|visit, _| *visit == active);
+        super::found::forget_closed(&mut self.searched, |visit| visit == active);
         self.pages.entry(active).or_default();
         self.read_page(active, self.tabs.current());
     }
@@ -235,11 +217,11 @@ impl App {
         let cursor = self.page().cursor;
         match self.item(cursor) {
             // A record of a source: its card's path is stale, the catalog has the cover when it arrives.
-            Some(Item::Album(album)) if album.id < 0 => {
+            Some(Item::Album(album) | Item::Found { album, .. }) if album.id < 0 => {
                 let art = self.api.source_album_artwork(album.id, true);
                 (if art.is_empty() { album.artwork_path } else { art }, album.title, album.artist)
             }
-            Some(Item::Album(album)) => (album.artwork_path, album.title, album.artist),
+            Some(Item::Album(album) | Item::Found { album, .. }) => (album.artwork_path, album.title, album.artist),
             Some(Item::Artist(artist)) => (artist.artwork_path, artist.name, String::new()),
             // A song of a source (in a search or a playlist): the record's cover as the catalog has it now.
             Some(Item::Track { row, .. } | Item::Pick { row, .. }) if row.album_id < 0 => {
@@ -256,29 +238,6 @@ impl App {
         self.marks.as_ref().is_some_and(|marks| marks.favorite("track", &id.to_string()))
     }
 
-    pub(super) fn read_queue(&mut self) {
-        let (rows, keys) = self.api.listen_rows(self.api.listen_selected(), "", true);
-        let items: Vec<Item> = rows.into_iter().zip(keys).map(|(entry, key)| item(entry, key)).collect();
-        let playing = self.api.listen_playing_key();
-        let first = self.queue.is_none();
-        if first {
-            self.leave_page();
-        }
-        let page = self.queue.get_or_insert_with(Page::default);
-        if first {
-            page.cursor = items.iter().position(|i| matches!(i, Item::Track { key, .. } if *key == playing)).unwrap_or(0);
-        }
-        page.cursor = page.cursor.min(items.len().saturating_sub(1));
-        page.rows = Rows::Mixed(items);
-        page.settle(1);
-    }
-}
-
-pub(super) fn item(entry: TrackEntry, key: String) -> Item {
-    match entry {
-        TrackEntry::Header(header) => Item::Heading([header.label, header.meta].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")),
-        TrackEntry::Track(row) => Item::Track { row, key },
-    }
 }
 
 

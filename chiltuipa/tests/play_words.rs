@@ -4,7 +4,7 @@ mod common;
 
 use chiltuipa::app::play_words::{understand, Outcome};
 use chiltuipa::app::App;
-use common::{app, settle, short_wav, turn_with, wait};
+use common::{app, settle, playable_wav, turn_with, wait};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
 
@@ -18,7 +18,7 @@ fn music(root: &Path) {
         if !genre.is_empty() {
             tags.push(("TCON", genre));
         }
-        short_wav(&folder.join(format!("{title}.wav")), &tags);
+        playable_wav(&folder.join(format!("{title}.wav")), &tags);
     };
     for (title, genre) in [("Frost Christmas Beat", "Hip-Hop"), ("Snow Day", "Hip-Hop"), ("Christmas Rap", "Hip Hop/Rap"), ("Sleigh Ride", "Hip Hop/Rap")] {
         song("Rhyme Co", "Beats", title, genre);

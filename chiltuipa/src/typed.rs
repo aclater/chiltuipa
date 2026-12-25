@@ -108,12 +108,10 @@ fn sequence_end(bytes: &[u8], at: usize) -> Option<usize> {
             None
         }
         b'P' | b']' => {
-            let shape: &[u8] = if bytes[at + 1] == b'P' { b">|" } else { b"11;" };
+            let shapes: &[&[u8]] = if bytes[at + 1] == b'P' { &[b">|"] } else { &[b"10;", b"11;"] };
             let head = &bytes[(at + 2).min(bytes.len())..];
-            let seen = head.len().min(shape.len());
-            if head[..seen] != shape[..seen] {
-                return Some(at + 2);
-            }
+            let like = |shape: &&&[u8]| { let seen = head.len().min(shape.len()); head[..seen] == shape[..seen] };
+            let Some(shape) = shapes.iter().find(like) else { return Some(at + 2) };
             // A cut shape is still an answer in the making.
             let mut i = at + 2 + shape.len();
             while i < bytes.len() {
@@ -132,12 +130,12 @@ fn sequence_end(bytes: &[u8], at: usize) -> Option<usize> {
 }
 
 /// Whether a whole escape sequence is one of the terminal's answers to the
-/// questions of `term::ask`: name, background, size in pixels, size in cells
+/// questions of `term::ask`: name, text colour, background, size in pixels, size in cells
 /// and Device Attributes.
 fn is_answer(sequence: &[u8]) -> bool {
     match sequence {
         [0x1b, b'P', b'>', b'|', ..] => true,
-        [0x1b, b']', b'1', b'1', b';', ..] => true,
+        [0x1b, b']', b'1', b'0' | b'1', b';', ..] => true,
         [0x1b, b'[', b'?', .., b'c'] => true,
         [0x1b, b'[', b'4' | b'8', b';', rest @ .., b't'] => rest.iter().all(|b| b.is_ascii_digit() || *b == b';'),
         _ => false,
@@ -258,7 +256,7 @@ fn one_key(bytes: &[u8]) -> (Vec<KeyEvent>, usize) {
 /// Whether bytes cut at the end are the start of an answer.
 fn cut_answer(tail: &[u8]) -> bool {
     let sizes: [&[u8]; 3] = [b"\x1b[?", b"\x1b[4;", b"\x1b[8;"];
-    let strings: [&[u8]; 2] = [b"\x1bP>|", b"\x1b]11;"];
+    let strings: [&[u8]; 3] = [b"\x1bP>|", b"\x1b]10;", b"\x1b]11;"];
     sizes.iter().any(|s| tail.starts_with(s)) || strings.iter().any(|s| tail.starts_with(s) || (tail.len() >= 2 && s.starts_with(tail)))
 }
 
@@ -304,7 +302,7 @@ fn csi_key(body: &[u8], last: u8) -> Option<KeyEvent> {
 mod tests {
     use super::*;
 
-    const ANSWER: &[u8] = b"\x1bP>|VTE(8401)\x1b\\\x1b]11;rgb:1e1e/1e1e/2020\x1b\\\x1b[4;748;1100t\x1b[8;34;110t\x1b[?61;1;21;22;28c";
+    const ANSWER: &[u8] = b"\x1bP>|VTE(8401)\x1b\\\x1b]10;rgb:e0e0/e0e0/e0e0\x1b\\\x1b]11;rgb:1e1e/1e1e/2020\x1b\\\x1b[4;748;1100t\x1b[8;34;110t\x1b[?61;1;21;22;28c";
 
     fn chars(typed: &[Typed]) -> String {
         typed.iter().filter_map(|t| if let Typed::Key(KeyEvent { code: KeyCode::Char(c), .. }) = t { Some(*c) } else { None }).collect()

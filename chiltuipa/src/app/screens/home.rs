@@ -13,12 +13,13 @@
 //! idle page is not redrawn; the cursor stays on the row it was on by
 //! identity, or on the nearest row; a section with no rows has no heading.
 //! This slice shows the library's own sections (recently played, recently
-//! added, most played); playlists and sections of a source are later slices.
+//! added, most played, recently played playlists); sections of a source are a later slice.
+//! Discover (`discover.rs`) is ours, not one of Chilpa's sections: it comes first.
 
 use super::super::{App, Item, Page, Rows};
 use chilpa_api::navigation::Screen;
 use chilpa_api::HomeRows;
-use chilpa_home::{Kind, Request, Section};
+use chilpa_home::{Request, Section};
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 /// Rows of a section when the choice names no size.
@@ -34,7 +35,9 @@ pub struct Home {
     revision: i32,
     seen: i32,
     /// Answers arrived that the page does not show yet.
-    dirty: bool,
+    pub(in crate::app) dirty: bool,
+    /// When the sections were asked for.
+    asked: std::time::Instant,
     tell: Sender<(u64, usize, HomeRows)>,
     told: Receiver<(u64, usize, HomeRows)>,
 }
@@ -42,14 +45,14 @@ pub struct Home {
 impl Default for Home {
     fn default() -> Home {
         let (tell, told) = channel();
-        Home { sections: Vec::new(), shelves: Vec::new(), round: 0, revision: 0, seen: 0, dirty: false, tell, told }
+        Home { sections: Vec::new(), shelves: Vec::new(), round: 0, revision: 0, seen: 0, dirty: false, asked: std::time::Instant::now(), tell, told }
     }
 }
 
 /// The sections this slice draws, from the choice as it is kept.
 pub fn shown(kept: &str) -> Vec<Section> {
     chilpa_home::order(&chilpa_home::parse(kept)).into_iter()
-        .filter(|s| s.enabled && s.spec.id.starts_with("library.") && s.spec.kind != Kind::Playlists)
+        .filter(|s| s.enabled && s.spec.id.starts_with("library."))
         .collect()
 }
 
@@ -69,7 +72,7 @@ pub fn items(title: &str, rows: &HomeRows) -> Vec<Item> {
 /// Which row is the same row: a record by its id, a track by its id.
 fn same(a: &Item, b: &Item) -> bool {
     match (a, b) {
-        (Item::Album(a), Item::Album(b)) => a.id == b.id,
+        (Item::Album(a), Item::Album(b)) | (Item::Found { album: a, .. }, Item::Found { album: b, .. }) => a.id == b.id,
         (Item::Track { row: a, .. }, Item::Track { row: b, .. }) => a.id == b.id,
         _ => false,
     }
@@ -89,8 +92,20 @@ impl App {
             let (kind, limit) = match section.request(ROWS) {
                 Request::Albums { kind, limit } => (kind, limit),
                 Request::Tracks { limit } => (section.spec.source, limit),
-                Request::Playlists { .. } => ("", 0),
+                Request::Playlists { .. } | Request::Weekly => ("", 0),
             };
+            if matches!(section.request(ROWS), Request::Weekly) {
+                // Chilpa's lists of the week are made by its query thread, so they come with a tick.
+                shelves.push(None);
+                self.weekly_ask(round, at);
+                continue;
+            }
+            if matches!(section.request(ROWS), Request::Playlists { .. }) {
+                // The facade answers at once from its own list; there is no second answer to wait for.
+                let limit = section.limit(ROWS);
+                shelves.push(Some(HomeRows::Json(self.api.recently_listened_playlists(false, limit))));
+                continue;
+            }
             let tell = self.home.tell.clone();
             shelves.push(self.api.home_section(kind, limit, revision, move |rows| {
                 let _ = tell.send((round, at, rows));
@@ -98,7 +113,15 @@ impl App {
         }
         self.home.sections = sections;
         self.home.shelves = shelves;
+        self.home.asked = std::time::Instant::now();
+        self.discover_want(false);
         self.build_home(visit);
+    }
+
+    /// Whether a section was asked for and has not answered yet (for five seconds at most), so that the page is
+    /// not called ready, and its screen not read, before the shelves are in.
+    pub fn home_waiting(&self) -> bool {
+        self.home.shelves.iter().any(Option::is_none) && self.home.asked.elapsed().as_secs() < 5
     }
 
     /// Puts the answers that arrived into the page; true when it changed.
@@ -127,16 +150,54 @@ impl App {
     /// The heading of a section, from the catalog; literals, so that the extractor sees them.
     fn title(&self, section: &Section) -> String {
         match section.spec.id {
-            "library.recentlyPlayed" => self.api.t("Recently played albums in the library"),
-            "library.recentlyAdded" => self.api.t("Recently added albums"),
+            "library.recentlyPlayed" => self.api.t("Recently played"),
+            "library.recentlyAdded" => self.api.t("Recently added"),
             "library.mostPlayed" => self.api.t("Most played tracks"),
+            "library.weekly" => self.api.t("Playlists of the week"),
+            "library.recentPlaylists" => self.api.t("Recently played playlists"),
             _ => String::new(),
         }
     }
 
     /// True when every section is turned off, so an empty page is the choice and not an empty library.
     pub fn home_all_off(&self) -> bool {
-        self.home.sections.is_empty()
+        self.home.sections.is_empty() && !self.config.home_discover
+    }
+
+    /// The lists of the week, asked of Chilpa on its query thread; the answer is a shelf with a tick.
+    fn weekly_ask(&mut self, round: u64, at: usize) {
+        if self.worker.is_none() {
+            self.worker = self.api.query_worker();
+        }
+        let tell = self.home.tell.clone();
+        let sent = self.worker.as_ref().is_some_and(|worker| {
+            worker.submit_checked(move |reader| {
+                if let Ok(reader) = reader {
+                    let _ = tell.send((round, at, HomeRows::Json(reader.weekly_lists())));
+                }
+            })
+        });
+        if !sent {
+            self.worker = None;
+        }
+    }
+
+    /// The tiles of the shelf of the week: name, how many songs, the first cover.
+    fn weekly_tiles(&mut self, text: &str) -> Vec<Item> {
+        chilpa_home::weekly(text).into_iter().map(|card| {
+            let detail = self.api.tf("{} song", "{} songs", card.count as i64, &[&card.count.to_string()]);
+            Item::Weekly { id: card.id, name: card.name, detail, cover: card.artwork_path }
+        }).collect()
+    }
+
+    /// The playlists of a shelf as the list of playlists draws them (the count under the name).
+    fn playlist_tiles(&mut self, text: &str) -> Vec<Item> {
+        let names = self.origin_names();
+        let lists = self.api.cached_playlists();
+        chilpa_home::playlists(text).iter().filter_map(|card| {
+            let id: i64 = card.id.parse().ok()?;
+            lists.iter().find(|p| p.id == id).cloned()
+        }).collect::<Vec<_>>().into_iter().map(|p| self.playlist_row(p, &names)).collect()
     }
 
     /// The page's rows from the shelves as they are now.
@@ -145,19 +206,36 @@ impl App {
         if !self.home.shelves.is_empty() && self.home.shelves.iter().all(Option::is_none) {
             return;
         }
-        let mut rows: Vec<Item> = Vec::new();
-        for (section, shelf) in self.home.sections.iter().zip(&self.home.shelves) {
-            if let Some(shelf) = shelf {
-                rows.extend(items(&self.title(section), shelf));
+        // Ours, and first (owner, 25 Dec): Discover is not one of the sections Chilpa's choice names.
+        let mut rows: Vec<Item> = self.discover_items();
+        let shown: Vec<(Section, Option<HomeRows>)> = self.home.sections.iter().cloned().zip(self.home.shelves.iter().cloned()).collect();
+        for (section, shelf) in &shown {
+            match shelf {
+                Some(HomeRows::Json(text)) => {
+                    let title = self.title(section);
+                    let found = if section.spec.kind == chilpa_home::Kind::Weekly { self.weekly_tiles(text) } else { self.playlist_tiles(text) };
+                    if !found.is_empty() {
+                        rows.push(Item::Heading(title));
+                        rows.extend(found);
+                    }
+                }
+                Some(shelf) => rows.extend(items(&self.title(section), shelf)),
+                None => {}
             }
         }
         let Some(page) = self.pages.get_mut(&visit) else { return };
+        if !matches!(&page.rows, Rows::Mixed(old) if old.len() == rows.len() && old.iter().zip(&rows).all(|(a, b)| same(a, b) || (matches!(a, Item::Heading(_)) && matches!(b, Item::Heading(_))))) {
+            self.shelf.stale = true;
+        }
         keep_cursor(page, rows);
     }
 }
 
 /// Replaces the rows and keeps the cursor on the same row when it is still
-/// there, or on the nearest row otherwise.
+/// there, or on the nearest row otherwise. A row is found again by what it is
+/// (its record or song), wherever it moved to: a shelf that comes in above
+/// (Discover, ready a moment after the others) moves the page and never the
+/// row under the cursor.
 fn keep_cursor(page: &mut Page, rows: Vec<Item>) {
     let before = match &page.rows {
         Rows::Mixed(old) => old.get(page.cursor).cloned(),
@@ -185,9 +263,9 @@ mod tests {
     }
 
     #[test]
-    fn a_new_profile_shows_the_three_library_sections_in_order() {
+    fn a_new_profile_shows_the_library_sections_in_order() {
         let ids: Vec<&str> = shown("").iter().map(|s| s.spec.id).collect();
-        assert_eq!(ids, ["library.recentlyPlayed", "library.recentlyAdded", "library.mostPlayed"]);
+        assert_eq!(ids, ["library.recentlyPlayed", "library.recentPlaylists", "library.recentlyAdded", "library.mostPlayed", "library.weekly"]);
     }
 
     #[test]
@@ -195,10 +273,10 @@ mod tests {
         let kept = r#"[{"id":"library.mostPlayed","enabled":true,"size":3,"mode":""},{"id":"library.recentlyPlayed","enabled":false,"size":0,"mode":""}]"#;
         let sections = shown(kept);
         let ids: Vec<&str> = sections.iter().map(|s| s.spec.id).collect();
-        assert_eq!(ids, ["library.mostPlayed", "library.recentlyAdded"]);
+        assert_eq!(ids, ["library.mostPlayed", "library.recentPlaylists", "library.recentlyAdded", "library.weekly"]);
         assert_eq!(sections[0].limit(ROWS), 3);
-        assert_eq!(sections[1].limit(ROWS), ROWS);
-        assert!(shown("not json").len() == 3, "a broken choice is a new profile");
+        assert_eq!(sections[2].limit(ROWS), ROWS);
+        assert!(shown("not json").len() == 5, "a broken choice is a new profile");
     }
 
     #[test]
@@ -228,6 +306,17 @@ mod tests {
         page.cursor = 1;
         keep_cursor(&mut page, two(&[9, 5, 1], &[2, 5]));
         assert_eq!(page.cursor, 2, "in the first shelf it stays in the first shelf");
+        // Another shelf comes in above: the cursor stays on its record, on the first tile as on any other.
+        let mut more = items("Discover", &HomeRows::Albums(vec![album(20, "t"), album(21, "t")]));
+        more.extend(two(&[9, 5, 1], &[2, 5]));
+        page.rows = Rows::Mixed(two(&[9, 5, 1], &[2, 5]));
+        page.cursor = 1;
+        keep_cursor(&mut page, more.clone());
+        assert_eq!(page.cursor, 4, "record 9 was row 1 and is row 4 now: the listener has not moved");
+        page.rows = Rows::Mixed(two(&[9, 5, 1], &[2, 5]));
+        page.cursor = 2;
+        keep_cursor(&mut page, more);
+        assert_eq!(page.cursor, 5, "any other row is kept the same way");
     }
 
     #[test]

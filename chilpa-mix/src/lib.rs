@@ -13,11 +13,13 @@
 //! list; another list ("again") comes from another
 //! [`Options::variation`].
 
+mod discover;
 mod index;
 mod key;
 mod score;
 mod why;
 
+pub use discover::{discover, Pick as Discovery, Reason as DiscoverReason, Record};
 pub use index::Library;
 pub use key::{kind_of, main_artist};
 pub use why::Why;

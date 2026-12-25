@@ -38,10 +38,15 @@ impl App {
     /// is drawn changed.
     pub fn tick(&mut self) -> bool {
         let before = (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone(), self.outputs_trouble.clone(), self.outputs.as_ref().map(|p| p.notice.clone()));
+        self.restarted();
+        self.hang_watch();
         let lyrics_seen = self.lyrics_seen;
         let now = chilpa_api::playback_view::PlaybackView::read(self.api.poll(), lyrics_seen);
-        let moved = (now.index, now.queue_len, now.path != self.now.path) != (self.now.index, self.now.count, false);
-        self.now = Playing {
+        // A window that is a client shows the player's state; the facade's own is idle and ignored.
+        let remote = self.remote_now();
+        let held = self.queue_held_tick();
+        let own = remote.is_none();
+        let shown = remote.unwrap_or_else(|| Playing {
             source: now.quality.long(),
             path: now.path,
             title: now.title,
@@ -59,28 +64,39 @@ impl App {
             index: now.index,
             count: now.queue_len,
             error: if !self.chilpa_said.is_empty() && now.error == self.chilpa_said { String::new() } else { now.error },
-        };
-        self.lyric_at = now.lyrics_line;
+        });
+        let moved = (shown.index, shown.count, shown.path != self.now.path) != (self.now.index, self.now.count, false);
+        self.now = shown;
+        self.lyric_at = if own { now.lyrics_line } else { -1 };
         if self.chilpa_said != self.api.now_playing().error {
             self.chilpa_said.clear();
         }
         let mut changed = false;
-        if now.lyrics_revision != lyrics_seen {
+        if own && now.lyrics_revision != lyrics_seen {
             self.lyrics_seen = now.lyrics_revision;
             self.lyric_lines = now.lyrics;
             changed = true;
         }
         let path: Value = serde_json::from_str(&self.api.audio_signal_path()).unwrap_or_default();
         let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
-        self.verdict = Verdict { status: text(&path["status"]), summary: text(&path["summary"]), processing: self.processing_words(&path) };
+        let sound = self.remote_sound();
+        if let Some(id) = sound.as_ref().map(|s| s.output_id.clone()).filter(|id| !id.is_empty()) {
+            self.follow_player_output(&id);
+        }
+        self.verdict = if let Some(s) = &sound {
+            Verdict { status: s.status.clone(), summary: s.summary.clone(), processing: s.processing.clone() }
+        } else if own { Verdict { status: text(&path["status"]), summary: text(&path["summary"]), processing: self.processing_words(&path) } } else { Verdict::default() };
 
-        if self.api.outputs_changed() || self.api.outputs_revision() != self.outputs_seen {
+        if own && self.api.outputs_changed() || own && self.api.outputs_revision() != self.outputs_seen {
             self.outputs_seen = self.api.outputs_revision();
             self.device = self.api.output_route();
             self.outputs_refresh();
         }
+        if let Some(s) = sound {
+            self.device = (s.output, s.route);
+        }
         self.outputs_trouble = self.api.outputs_failure().unwrap_or_default();
-        if self.api.volume_revision() != self.volume_seen || moved {
+        if own && (self.api.volume_revision() != self.volume_seen || moved) {
             self.volume_seen = self.api.volume_revision();
             self.volume = self.api.player_volume();
         }
@@ -120,7 +136,8 @@ impl App {
             self.show_hits();
             changed = true;
         }
-        if moved && self.queue.is_some() {
+        let queue_changed = self.remote_queue_changed();
+        if (moved || queue_changed) && self.queue.is_some() {
             self.read_queue();
             changed = true;
         }
@@ -130,11 +147,14 @@ impl App {
             self.quit |= matches!(asked, Quit | QuitAsked);
         }
         while let Ok((visit, rows)) = self.told.try_recv() {
+            let rows = self.take_library(visit, rows);
             self.fill(visit, rows);
+            self.arrange_page(visit);
             self.show_hits();
             changed = true;
         }
         changed |= self.follow_marks();
+        changed |= self.discover_tick();
         changed |= self.home_tick();
         changed |= self.mix_tick();
         changed |= self.hunt_tick();
@@ -148,6 +168,7 @@ impl App {
         changed |= self.folders_tick();
         changed |= self.gallery.collect();
         changed |= self.servers_tick();
+        changed |= held;
         changed |= self.source_albums_tick();
         changed |= self.pictures_tick();
         changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone(), self.outputs_trouble.clone(), self.outputs.as_ref().map(|p| p.notice.clone()))
@@ -155,6 +176,6 @@ impl App {
 
     /// Whether something is on its way that should not wait for a slow tick.
     pub fn busy(&self) -> bool {
-        self.gallery.waiting() || self.mix_busy() || self.hunt.is_some() || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
+        self.gallery.waiting() || self.queue_held.is_some() || self.mix_busy() || self.hunt.is_some() || self.discover.busy() || (self.tabs.current().screen == chilpa_api::navigation::Screen::Home && self.home_waiting()) || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
     }
 }

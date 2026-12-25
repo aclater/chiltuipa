@@ -22,6 +22,10 @@ pub struct LyricPage {
 impl App {
     /// Opens the page for what plays.
     pub fn open_lyrics(&mut self) {
+        if self.is_remote() {
+            self.notice = self.api.t("The words of a song that plays in the background are not shown yet");
+            return;
+        }
         let title = self.api.t("Lyrics");
         self.menu = None;
         self.lyricpage = Some(LyricPage { title: title.clone(), page: Page::default(), revision: 0, at: i32::MIN, room: 0, fresh: false });
@@ -31,6 +35,9 @@ impl App {
 
     /// `:lyrics reject` and `:lyrics source`: ask another source, for the document shown.
     pub(super) fn lyrics_other(&mut self, reject: bool) -> Result<(), String> {
+        if self.is_remote() {
+            return Err(self.api.t("The words of a song that plays in the background are not shown yet"));
+        }
         let page = parse(&self.api.lyrics_json()).map_err(|e| e.to_string())?;
         let done = match (page.status, reject, page.can_change_source) {
             (Status::Found, true, _) => self.api.reject_lyrics(&page.revision),

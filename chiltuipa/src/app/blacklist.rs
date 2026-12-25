@@ -314,7 +314,7 @@ impl App {
         let cursor = self.page().cursor;
         match self.item(cursor)? {
             super::Item::Artist(artist) => Some(Target::Artist(artist.name)),
-            super::Item::Album(album) => Some(Target::Album(album.id, album.title)),
+            super::Item::Album(album) | super::Item::Found { album, .. } => Some(Target::Album(album.id, album.title)),
             super::Item::Track { row, .. } if row.album_id > 0 => Some(Target::Album(row.album_id, row.album)),
             _ => None,
         }

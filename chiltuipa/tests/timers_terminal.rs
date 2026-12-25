@@ -76,7 +76,7 @@ fn a_listener_sets_a_sleep_timer_and_a_loop() {
     );
     let started = pane.tmux(&["-f", "/dev/null", "new-session", "-d", "-s", "chilpa", "-x", "80", "-y", "24", &command]);
     assert!(started.status.success(), "{}", String::from_utf8_lossy(&started.stderr));
-    pane.wait("Morning Field");
+    pane.wait("Anna Bell");
     pane.keys(&["Enter"]);
     pane.wait("1  Dew");
     pane.keys(&["Enter"]);

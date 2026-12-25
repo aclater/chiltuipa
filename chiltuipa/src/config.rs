@@ -21,6 +21,37 @@ pub struct Config {
     pub screen_reader: crate::reader::Wanted,
     /// Leave runs of silent filler tracks out of playback; off, as the disc is meant.
     pub skip_silent: bool,
+    /// How a search row shows where it comes from: a small icon (the default), a word at the right, or nothing.
+    pub source: SourceShow,
+    /// How the home page is drawn: shelves of covers or lines (`ui.home.view`). Ours alone, never Chilpa's.
+    pub home_view: crate::views::View,
+    /// Whether the home page ends with Discover, records like what was played lately (`ui.home.discover`). Ours alone.
+    pub home_discover: bool,
+    /// Keep the music playing when the window closes (experimental, off unless asked for).
+    pub background_player: bool,
+}
+
+/// How a search row shows its source (#244): `:source icon | word | off`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum SourceShow {
+    /// Two cells before the title: the service's picture, or one or two letters.
+    #[default]
+    Icon,
+    /// A column of words at the right.
+    Word,
+    Off,
+}
+
+impl SourceShow {
+    pub const ALL: [SourceShow; 3] = [SourceShow::Icon, SourceShow::Word, SourceShow::Off];
+
+    pub fn name(self) -> &'static str {
+        match self { SourceShow::Icon => "icon", SourceShow::Word => "word", SourceShow::Off => "off" }
+    }
+
+    pub fn parse(word: &str) -> Option<SourceShow> {
+        Self::ALL.into_iter().find(|s| s.name() == word.trim())
+    }
 }
 
 /// What a double click may be set to, in milliseconds.
@@ -28,7 +59,7 @@ pub const DOUBLE_CLICK: std::ops::RangeInclusive<u64> = 100..=1500;
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false }
+        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false, source: SourceShow::Icon, home_view: crate::views::View::default(), home_discover: true, background_player: false }
     }
 }
 
@@ -55,8 +86,12 @@ impl Config {
                 "keyline" => config.keyline = !is_off(value),
                 "mouse" => config.mouse = !is_off(value),
                 "skip_silent" => config.skip_silent = matches!(value.trim().to_ascii_lowercase().as_str(), "on" | "true" | "yes" | "1"),
+                "background_player" => config.background_player = matches!(value.trim().to_ascii_lowercase().as_str(), "on" | "true" | "yes" | "1"),
                 "theme" => config.theme = Theme::parse(value).unwrap_or_default(),
+                "ui.home.view" => config.home_view = crate::views::View::parse(value).unwrap_or_default(),
+                "ui.home.discover" => config.home_discover = !is_off(value),
                 "start" => config.start = Start::parse(value).unwrap_or_default(),
+                "source" => config.source = SourceShow::parse(value).unwrap_or_default(),
                 "screen_reader" => config.screen_reader = crate::reader::Wanted::named(value).unwrap_or_default(),
                 // A number out of range or not a number leaves the default.
                 "double_click" => config.double_click = value.trim().parse().ok().filter(|ms| DOUBLE_CLICK.contains(ms)).unwrap_or(config.double_click),
@@ -68,7 +103,7 @@ impl Config {
 
     pub fn write(&self) -> String {
         let on = |on: bool| if on { "on" } else { "off" };
-        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\nskip_silent = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name(), on(self.skip_silent))
+        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\nskip_silent = {}\nsource = {}\nui.home.view = {}\nui.home.discover = {}\nbackground_player = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name(), on(self.skip_silent), self.source.name(), self.home_view.name(), on(self.home_discover), on(self.background_player))
     }
 
     /// Written to a file beside the config and renamed over it, so a failed write never leaves half a file.
@@ -84,6 +119,10 @@ impl Config {
             FAILED.to_string()
         })
     }
+}
+
+fn on(v: bool) -> &'static str {
+    if v { "on" } else { "off" }
 }
 
 #[cfg(test)]
@@ -132,6 +171,25 @@ mod tests {
     }
 
     #[test]
+    fn the_home_view_is_shelves_unless_another_was_chosen_and_is_kept() {
+        use crate::views::View;
+        assert_eq!(Config::parse("").home_view, View::Shelves);
+        assert_eq!(Config::parse("ui.home.view = lines\n").home_view, View::Lines);
+        assert_eq!(Config::parse("ui.home.view = nonsense\n").home_view, View::Shelves);
+        let lines = Config { home_view: View::Lines, ..Config::default() };
+        assert_eq!(Config::parse(&lines.write()), lines);
+    }
+
+    #[test]
+    fn discover_is_on_unless_it_was_switched_off_and_is_kept() {
+        assert!(Config::parse("").home_discover);
+        assert!(!Config::parse("ui.home.discover = off\n").home_discover);
+        assert!(Config::parse("ui.home.discover = nonsense\n").home_discover);
+        let off = Config { home_discover: false, ..Config::default() };
+        assert_eq!(Config::parse(&off.write()), off);
+    }
+
+    #[test]
     fn the_mouse_is_on_unless_it_was_switched_off() {
         assert!(Config::parse("").mouse);
         assert!(!Config::parse("mouse = off\n").mouse);
@@ -147,5 +205,14 @@ mod tests {
         for bad in ["0", "99", "1501", "-5", "fast", "", "99999999999999999999999"] {
             assert_eq!(Config::parse(&format!("double_click = {bad}")).double_click, default, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn the_player_in_the_background_is_off_unless_asked_for() {
+        let kept = Config { keyline: false, background_player: true, ..Config::default() };
+        assert_eq!(Config::parse(&kept.write()), kept);
+        assert!(!Config::parse("").background_player, "off unless asked for");
+        assert!(Config::parse("background_player = on").background_player);
+        assert!(!Config::parse("background_player = maybe").background_player);
     }
 }

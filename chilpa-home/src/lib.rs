@@ -12,7 +12,9 @@
 //! What it does not cover: see the README.
 
 mod choice;
+mod rows;
 mod start;
 
 pub use choice::{order, parse, Choice, Kind, Request, Section, Spec, AVAILABLE, PREFERENCE};
+pub use rows::{compose, playlists, weekly, WeeklyCard, AlbumCard, PlaylistCard, Rows, SectionRows, TrackCard};
 pub use start::Start;

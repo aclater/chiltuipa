@@ -110,10 +110,11 @@ impl App {
             return;
         }
         match item {
-            Item::Heading(_) => {}
+            Item::Heading(_) | Item::Waiting(_) => {}
+            Item::More { group, .. } => self.open_group(group),
             Item::Pick { .. } => self.play_mix_from(cursor),
             Item::Silent(_) => self.open_silent(),
-            Item::Album(album) => {
+            Item::Album(album) | Item::Found { album, .. } => {
                 let key = self.page().entry_key(album.id);
                 self.go(route(Screen::Album, album.id, key));
             }
@@ -121,6 +122,13 @@ impl App {
             Item::Artist(artist) => self.go(route(Screen::Artist, 0, &artist.name)),
             Item::Playlist { id, .. } => self.go(route(Screen::Playlist, id, "")),
             Item::Smart { id, .. } => self.go(route(Screen::SmartPlaylist, id, "")),
+            Item::Source { row: chilpa_api::FoundRow::Remote(r), source, .. } if r.entity == "artist" => {
+                // Chilpa's page of a source's artist has no console page yet: the songs and records the
+                // source has under that name, by a search in that source alone.
+                self.notice = self.api.tf("Songs and records of {} at {}, found by a search", "Songs and records of {} at {}, found by a search", 1, &[&r.title, &source]);
+                self.go(route(Screen::Search, 0, &format!("{} {}", r.source, r.title)));
+            }
+            Item::Weekly { id, .. } => self.go(route(Screen::SmartPlaylist, id, "")),
             Item::Source { row, playable, .. } => {
                 if !playable {
                     self.notice = "That source does not deliver audio".into();
@@ -177,8 +185,8 @@ impl App {
         let cursor = self.page().cursor;
         match self.item(cursor) {
             Some(Item::Track { row, .. } | Item::Pick { row, .. }) => vec![row],
-            Some(Item::Album(album)) if self.is_compilation(album.id) => self.compilation_rows(album.id),
-            Some(Item::Album(album)) => self.best_edition(album.id),
+            Some(Item::Album(album) | Item::Found { album, .. }) if self.is_compilation(album.id) => self.compilation_rows(album.id),
+            Some(Item::Album(album) | Item::Found { album, .. }) => self.best_edition(album.id),
             Some(Item::Edition { album_id, part, .. }) => {
                 let all = self.editions_of(album_id);
                 all.into_iter().find(|(id, p, _)| *id == album_id && *p == part).map(|(_, _, rows)| rows).unwrap_or_default()
@@ -220,7 +228,7 @@ impl App {
                 ..Default::default()
             })
         } else {
-            self.api.listen_menu(&key)
+            self.row_menu(&key)
         };
         // Only what this window can do: the rest needs its own pages.
         let can = ["play", "queue", "next", "later", "album", "artist", "pick"];

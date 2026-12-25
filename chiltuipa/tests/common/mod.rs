@@ -106,8 +106,8 @@ pub fn tiny_wav(path: &Path, tags: &[(&str, &str)]) {
     wav_as(path, 1, 800, 16, tags);
 }
 
-/// A song of one second at a rate the capture output plays (8 kHz), for playing many of them.
-pub fn short_wav(path: &Path, tags: &[(&str, &str)]) {
+/// A song of a second at 8000 Hz, a rate the capture device plays: for tests that play it.
+pub fn playable_wav(path: &Path, tags: &[(&str, &str)]) {
     wav_as(path, 1, 8000, 16, tags);
 }
 
@@ -173,7 +173,7 @@ fn wav_as(path: &Path, seconds: u32, rate: u32, bits: u16, tags: &[(&str, &str)]
 
 pub fn terminal(color: bool, art: bool) -> Terminal {
     let art = if art { Kind::Cells { shapes: Shapes::Octants, depth: Depth::True, cell: (10, 20) } } else { Kind::Off };
-    Terminal { name: "test".into(), tmux: false, colors: color.then_some(Depth::True), dark: true, art }
+    Terminal { name: "test".into(), tmux: false, colors: color.then_some(Depth::True), text: None, dark: true, art }
 }
 
 pub fn app(color: bool, art: bool) -> App {
@@ -317,4 +317,51 @@ pub fn write_proof_music() -> Option<PathBuf> {
     library(&dir);
     styles(&dir);
     Some(dir)
+}
+
+/// A slow disk, made to order: a preloaded library that makes every fsync take 250 ms while the flag file exists.
+/// Chilpa writes a setting as a temporary file, fsync and rename, so the file is on its way for that long and the
+/// result of a test of the last settings no longer depends on how fast the machine is.
+#[allow(dead_code)]
+pub struct SlowDisk {
+    pub so: PathBuf,
+    pub flag: PathBuf,
+}
+
+#[allow(dead_code)]
+impl SlowDisk {
+    const SOURCE: &'static str = r#"
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
+static void slow(void) { const char *f = getenv("SLOW_FSYNC_FLAG"); struct stat s; if (f && stat(f, &s) == 0) usleep(250000); }
+int fsync(int fd) { static int (*real)(int); if (!real) real = dlsym(RTLD_NEXT, "fsync"); slow(); return real(fd); }
+int fdatasync(int fd) { static int (*real)(int); if (!real) real = dlsym(RTLD_NEXT, "fdatasync"); slow(); return real(fd); }
+"#;
+
+    /// Builds the library in `dir`; the disk is fast until `on`.
+    pub fn new(dir: &Path) -> SlowDisk {
+        std::fs::create_dir_all(dir).unwrap();
+        let source = dir.join("slow.c");
+        std::fs::write(&source, Self::SOURCE).unwrap();
+        let so = dir.join("slow.so");
+        let built = std::process::Command::new("cc").args(["-shared", "-fPIC", "-o"]).arg(&so).arg(&source).arg("-ldl").status().expect("a C compiler is needed for this test");
+        assert!(built.success());
+        SlowDisk { so, flag: dir.join("slow") }
+    }
+
+    /// Makes a command run on the slow disk (once `on` is called).
+    pub fn for_command(&self, c: &mut std::process::Command) {
+        c.env("LD_PRELOAD", &self.so).env("SLOW_FSYNC_FLAG", &self.flag);
+    }
+
+    pub fn on(&self) {
+        std::fs::write(&self.flag, "").unwrap();
+    }
+
+    pub fn off(&self) {
+        let _ = std::fs::remove_file(&self.flag);
+    }
 }

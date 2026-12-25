@@ -117,7 +117,8 @@ impl App {
             return None;
         }
         if self.rating.playing.as_ref().is_none_or(|(path, _)| *path != self.now.path) {
-            let id = self.api.queue_rows().into_iter().find(|row| row.path == self.now.path).map(|row| row.id).filter(|id| *id != 0);
+            let path = self.now.path.clone();
+            let id = self.playing_id(&path);
             self.rating.playing = Some((self.now.path.clone(), id));
         }
         let id = self.rating.playing.as_ref().and_then(|(_, id)| *id)?;
@@ -163,6 +164,12 @@ impl App {
         self.rating.waiting
     }
 
+    /// Whether a question stands alone on the notice line with the cursor on it: the rating prompt, or the question
+    /// about a player that does not answer (#38). The line is drawn whole, with its keys, even in 40 columns.
+    pub fn question_waits(&self) -> bool {
+        self.rating.waiting || self.hang_asks()
+    }
+
     /// The keys line's words for the rating keys, with the separator, or nothing while ratings are off.
     pub(super) fn rating_hint(&mut self) -> &'static str {
         self.marks_now();
@@ -206,9 +213,12 @@ impl App {
 
     /// The favorite key for what plays, with the answer said.
     pub(super) fn like_playing_said(&mut self) {
-        let id = self.api.playing_track_id();
-        let was = id != 0 && self.api.marks().is_some_and(|marks| marks.favorite("track", &id.to_string()));
-        if self.api.like_playing() {
+        if self.is_remote() && self.playing_id("").is_none() {
+            self.notice = self.api.t("Only tracks in the library can be marked");
+            return;
+        }
+        let (done, was) = self.like_playing_now();
+        if done {
             self.marks = None;
             let title = self.now.title.clone();
             self.say_favorite(&title, !was);

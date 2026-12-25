@@ -14,13 +14,15 @@ One rootless podman container (Fedora 45, no network) holding:
 
 `xdotool` sends real key events to the terminal. After each key the driver waits until the speech log is quiet, takes what was added, and checks it. The terminal's own accessibility tree is read with `busctl` calls to `org.a11y.atspi` (the text caret and the line it is on), which is where a screen reader's cursor follows the program's cursor. Orca's key echo is turned off so only the program's output is judged. No Python is in our code (Orca itself is Python, in the container).
 
-Files: `run.sh` (host entry, builds the image, runs everything, writes `report.md`), `session.sh` (starts the stack in the container), `lib.sh` (keys, waiting, assertions), `scenarios.sh` (the checks), `conf/` (speech-dispatcher), `Containerfile`.
+Files: `run.sh` (host entry, builds the image, runs everything, writes `report.md`), `session.sh` (starts the stack in the container), `lib.sh` (keys, waiting, assertions), `scenarios.sh` (the checks), `scenarios_background.sh` (music in the background: leaving and coming back, and the sentence about an output that went away; run it with `BENCH_CMD="bash --norc" BENCH_SCENARIOS=scenarios_background.sh`, because the program must be started from a shell that stays), `conf/` (speech-dispatcher), `Containerfile`.
 
 ## Run it
 
     tests/screen_reader/run.sh
 
 It builds chiltuipa in the builder image from `container/Containerfile`, or uses `CHILTUIPA_BIN` (a binary built on Fedora 45) with `CHILTUIPA_LIBRARY_BIN` (the `library` example). The report is `target/screen-reader/report.md`; the raw speech is `speech.log` next to it. About 15 minutes. The nightly job is `.github/workflows/screen-reader.yml`.
+
+The scenario "Sources in a search" (`sources.sh`, #244) runs only with `BENCH_SOURCES=1` (after the others) or `BENCH_SOURCES=only`: two source plugins answer a search, and with `:source icon`, `word` and `off` each row must name its source exactly once and nothing of a sign may be spoken. Chilpa runs plugins in a sandbox and never as root, so for this scenario the container runs as a plain user and may make namespaces. An image built before this scenario lacks bubblewrap: `podman rmi chiltuipa-srbench` once.
 
 A check marked `BUG=#N` in `scenarios.sh` is a known bug that is expected to fail. If it starts to pass the run fails, so the marker is removed with the fix. Any other failure fails the run. Two markers exist: `BUG=#210` ("End of list" said twice after the arrow keys) and `BUG=~#210` (the lyrics page sentence, "observed only": it may pass or fail by timing and never fails the run). Use `~` for a fault that comes and goes.
 

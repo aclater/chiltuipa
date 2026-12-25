@@ -38,12 +38,19 @@ pub struct Terminal {
     pub tmux: bool,
     /// How many colors text may use; none with `NO_COLOR`.
     pub colors: Option<Depth>,
+    /// The colour of plain text, when the terminal says it: what a row drawn the other way round lies on.
+    pub text: Option<[u8; 3]>,
     /// The background, when the terminal says it.
     pub dark: bool,
     pub art: Kind,
 }
 
 impl Terminal {
+    /// Whether an emoji can be expected to show: not on the Linux console, not in xterm, not without colours.
+    pub fn emoji(&self) -> bool {
+        self.colors.is_some() && !self.name.starts_with("XTerm") && !std::env::var("TERM").is_ok_and(|t| t == "linux")
+    }
+
     /// One line for the log and `--probe`.
     pub fn said(&self) -> String {
         let art = match &self.art {
@@ -57,7 +64,7 @@ impl Terminal {
 
 /// Asks the terminal. In raw mode, before anything reads its keys.
 pub fn probe(wanted: Wanted) -> Terminal {
-    let Answers { mut name, background, cell } = ask();
+    let Answers { mut name, text, background, cell } = ask();
     let tmux = name.starts_with("tmux") || std::env::var("TERM_PROGRAM").is_ok_and(|v| v == "tmux");
     let mut features = String::new();
     if tmux {
@@ -68,7 +75,7 @@ pub fn probe(wanted: Wanted) -> Terminal {
     }
     let colors = colors(&name, tmux.then_some(features.as_str()), |key| std::env::var(key).unwrap_or_default());
     let art = art(wanted, &name, colors, cell);
-    Terminal { name, tmux, colors, dark: background.is_none_or(|[r, g, b]| 2 * r + 3 * g + b < 3 * 255), art }
+    Terminal { name, tmux, colors, text, dark: background.is_none_or(|[r, g, b]| 2 * r + 3 * g + b < 3 * 255), art }
 }
 
 fn art(wanted: Wanted, name: &str, colors: Option<Depth>, cell: Option<(u16, u16)>) -> Kind {
@@ -137,6 +144,7 @@ pub fn refresh_tmux() {
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Answers {
     name: String,
+    text: Option<[u8; 3]>,
     background: Option<[u32; 3]>,
     /// A cell in pixels.
     cell: Option<(u16, u16)>,
@@ -147,7 +155,7 @@ pub fn cell() -> Option<(u16, u16)> {
     ask().cell
 }
 
-/// The terminal's name (XTVERSION), its background (OSC 11), and its size in
+/// The terminal's name (XTVERSION), its text colour and background (OSC 10 and 11), and its size in
 /// pixels and in cells: VTE answers those two and not what a cell is, and
 /// leaves the pixels out of the pseudo-terminal's own size. The questions end
 /// with one every terminal answers, so a silent one costs nothing.
@@ -155,7 +163,7 @@ pub fn cell() -> Option<(u16, u16)> {
 fn ask() -> Answers {
     use std::io::Write;
     let mut out = std::io::stdout();
-    if out.write_all(b"\x1b[>0q\x1b]11;?\x1b\\\x1b[14t\x1b[18t\x1b[c").and_then(|()| out.flush()).is_err() {
+    if out.write_all(b"\x1b[>0q\x1b]10;?\x1b\\\x1b]11;?\x1b\\\x1b[14t\x1b[18t\x1b[c").and_then(|()| out.flush()).is_err() {
         return Answers::default();
     }
     settle(&collect(0, Instant::now() + Duration::from_secs(1)))
@@ -207,10 +215,12 @@ fn answered(said: &[u8]) -> bool {
 
 fn read_answers(said: &str) -> Answers {
     let name = said.split_once("\x1bP>|").map(|(_, rest)| rest.split('\x1b').next().unwrap_or_default().to_string()).unwrap_or_default();
-    let background = said.split_once("]11;rgb:").and_then(|(_, rest)| {
+    let colour = |start: &str| said.split_once(start).and_then(|(_, rest)| {
         let mut parts = rest.split(['/', '\x1b', '\x07']).map(|part| u32::from_str_radix(part.get(..2)?, 16).ok());
         Some([parts.next()??, parts.next()??, parts.next()??])
     });
+    let background = colour("]11;rgb:");
+    let text = colour("]10;rgb:").map(|c: [u32; 3]| c.map(|v| v as u8));
     // "CSI 4 ; height ; width t" in pixels, "CSI 8 ; rows ; columns t".
     let size = |kind: &str| {
         let (_, rest) = said.split_once(&format!("\x1b[{kind};"))?;
@@ -219,7 +229,7 @@ fn read_answers(said: &str) -> Answers {
     };
     let cell = size("4").zip(size("8")).filter(|(_, (columns, rows))| *columns > 0 && *rows > 0)
         .map(|((width, height), (columns, rows))| (width / columns, height / rows)).filter(|(w, h)| *w > 2 && *h > 4);
-    Answers { name, background, cell }
+    Answers { name, text, background, cell }
 }
 
 /// What `probe` would make of these bytes from the terminal: name, background
@@ -237,9 +247,9 @@ mod tests {
 
     #[test]
     fn the_answers_are_read() {
-        let said = "\x1bP>|VTE(8401)\x1b\\\x1b]11;rgb:1e1e/1e1e/2020\x1b\\\x1b[4;748;1100t\x1b[8;34;110t\x1b[?61;1;21;22;28c";
+        let said = "\x1bP>|VTE(8401)\x1b\\\x1b]10;rgb:e0e0/e0e0/dfdf\x1b\\\x1b]11;rgb:1e1e/1e1e/2020\x1b\\\x1b[4;748;1100t\x1b[8;34;110t\x1b[?61;1;21;22;28c";
         assert!(answered(said.as_bytes()) && !answered(&said.as_bytes()[..said.len() - 4]));
-        assert_eq!(read_answers(said), Answers { name: "VTE(8401)".into(), background: Some([0x1e, 0x1e, 0x20]), cell: Some((10, 22)) });
+        assert_eq!(read_answers(said), Answers { name: "VTE(8401)".into(), text: Some([0xe0, 0xe0, 0xdf]), background: Some([0x1e, 0x1e, 0x20]), cell: Some((10, 22)) });
         assert_eq!(read_answers("\x1b[?1;2c"), Answers::default());
     }
 

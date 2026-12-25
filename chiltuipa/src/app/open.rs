@@ -134,8 +134,9 @@ impl App {
                         1 => format!("Opened {title}, one track"),
                         tracks => format!("Opened {title}, {tracks} tracks"),
                     };
-                    self.open_queue(media);
-                    self.show_media();
+                    if self.open_queue(media) {
+                        self.show_media();
+                    }
                 }
                 Err(why) => self.notice = plain(&why, MAX_NOTICE),
             }
@@ -167,7 +168,7 @@ impl App {
 
     pub(super) fn media_items(&self) -> Rows {
         let (entries, keys) = self.api.media_rows("");
-        Rows::Mixed(entries.into_iter().zip(keys).map(|(entry, key)| super::pages::item(entry, key)).collect())
+        Rows::Mixed(entries.into_iter().zip(keys).map(|(entry, key)| super::playback::item(entry, key)).collect())
     }
 
     fn link_tick(&mut self) -> bool {

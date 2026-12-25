@@ -122,7 +122,7 @@ impl App {
 
     /// The key `E` on the page.
     pub(super) fn infinite_key(&mut self) {
-        if let Err(why) = self.infinite_play(!self.api.infinite()) {
+        if let Err(why) = self.infinite_play(!self.infinite_on()) {
             self.notice = why;
         }
     }
@@ -130,7 +130,9 @@ impl App {
     /// Switches Chilpa's infinite play. It is one switch for every queue and it is kept in this
     /// program's settings, which start as those of desktop Chilpa; that file is never written.
     pub(super) fn infinite_play(&mut self, on: bool) -> Result<(), String> {
-        self.set_infinite(on);
+        if !self.set_infinite(on) {
+            return Ok(());
+        }
         self.notice = if !on {
             self.api.t("Infinite play is off")
         } else if self.api.repeat() == chilpa_api::Repeat::Off {
@@ -175,7 +177,7 @@ impl App {
         let found = match found {
             None if !self.now.path.is_empty() => {
                 let path = self.now.path.clone();
-                self.api.queue_rows().into_iter().find(|row| row.path == path).map(|row| row.id)
+                self.playing_id(&path)
             }
             found => found,
         };
