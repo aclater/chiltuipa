@@ -1,5 +1,4 @@
-# The Fedora package: for every release tag (v0.M.P and its candidates v0.M.P-rcN), COPR
-# (aclater/chiltuipa) builds the rpm for Fedora 45 and 44 (x86_64). Users get
+# The Fedora package: for every FINAL release tag v0.M.P, COPR (aclater/chiltuipa) builds the rpm for Fedora 45 and 44 (x86_64); candidates go to the beta project. Users get
 # it with "dnf update". A release is a tested commit of pre-launch that is moved to main
 # and tagged; the commits in between are not built here. COPR clones this repository itself and builds
 # .copr/Makefile (package type SCM, method make_srpm); this workflow only starts
@@ -38,7 +37,9 @@ jobs:
         run: |
           # Only a commit of main is ever built: the tagged commit must be main itself or behind it
           # (a release reaches main from pre-launch before it is tagged).
-          printf '%s\n' "$TAG" | grep -Eq '^v0\.([2-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)(-rc[1-9][0-9]*)?$' || { echo "$TAG is not a release tag v0.M.P or v0.M.P-rcN: no COPR build"; exit 1; }
+          printf '%s\n' "$TAG"           # A candidate (v0.M.P-rcN) is built by the beta project (aclater/chiltuipa-beta), started by hand: this run ends green.
+          case $TAG in *-rc*) echo "$TAG is a release candidate: the project aclater/chiltuipa-beta builds it, not this workflow"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0 ;; esac
+| grep -Eq '^v0\.([2-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)(-rc[1-9][0-9]*)?$' || { echo "$TAG is not a release tag v0.M.P or v0.M.P-rcN: no COPR build"; exit 1; }
           case $TAG_SHA in *[!0-9a-f]*|"") echo "not a commit id: $TAG_SHA"; exit 1 ;; esac
           [ "${#TAG_SHA}" = 40 ] || { echo "not a 40-hex commit id: $TAG_SHA"; exit 1; }
           status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$TAG_SHA" --jq .status)
@@ -52,6 +53,7 @@ jobs:
           [ "$passed" -gt 0 ] || { echo "ci has not passed for $TAG_SHA: no COPR build for $TAG"; exit 1; }
           { echo "sha=$TAG_SHA"; echo "ref=$TAG"; echo "kind=tag"; } >> "$GITHUB_OUTPUT"
       - name: call the webhook
+        if: steps.commit.outputs.skip != 'true'
         env:
           COPR_WEBHOOK: ${{ secrets.COPR_WEBHOOK }}
           SHA: ${{ steps.commit.outputs.sha }}
