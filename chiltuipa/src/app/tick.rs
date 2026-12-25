@@ -139,7 +139,7 @@ impl App {
         let library_changed = self.api.library_changed();
         if library_changed {
             self.play_library_changed();
-            self.reload();
+            self.reload_as(true);
             changed = true;
         }
         changed |= self.ban_tick(library_changed);
