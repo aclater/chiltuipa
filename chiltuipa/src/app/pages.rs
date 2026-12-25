@@ -143,6 +143,7 @@ impl App {
         self.mix_forget();
         let active = self.tabs.visit();
         self.pages.retain(|visit, _| *visit == active);
+        super::found::forget_closed(&mut self.searched, |visit| visit == active);
         self.pages.entry(active).or_default();
         self.read_page(active, self.tabs.current());
     }

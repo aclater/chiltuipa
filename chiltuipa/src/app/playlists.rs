@@ -181,6 +181,7 @@ impl App {
                     self.tabs.forget(&Route { screen: Screen::Playlist, id: ask.id, key: String::new() });
                 }
                 self.pages.clear();
+                self.searched.clear();
                 self.load();
                 self.notice = if gone {
                     self.api.tf("Deleted the playlist {}", "Deleted the playlist {}", 1, &[&ask.name])

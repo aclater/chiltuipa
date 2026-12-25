@@ -224,6 +224,7 @@ impl App {
                 self.filter.query = query;
                 self.filter_text = text.trim().to_string();
                 self.pages.clear();
+                self.searched.clear();
                 self.go(Route::of(Screen::Albums));
                 self.load();
             }

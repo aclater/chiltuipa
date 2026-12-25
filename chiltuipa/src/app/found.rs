@@ -25,6 +25,11 @@ pub(super) struct View {
     pub sources: Vec<Item>,
 }
 
+/// What the search pages that are gone held is freed with them: only the visits in `keep` stay.
+pub(super) fn forget_closed(searched: &mut std::collections::HashMap<u64, View>, keep: impl Fn(u64) -> bool) {
+    searched.retain(|visit, _| keep(*visit));
+}
+
 /// What a row is called while the page changes around it.
 fn identity(item: &Item) -> String {
     match item {
@@ -177,6 +182,16 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_rows_of_a_closed_search_tab_are_freed_and_the_open_one_keeps_its_own() {
+        let mut searched = std::collections::HashMap::new();
+        for visit in [1, 2, 3] { searched.insert(visit, View { text: format!("search {visit}"), library: Some(vec![artist("a")]), ..Default::default() }); }
+        forget_closed(&mut searched, |visit| visit == 2);
+        assert_eq!(searched.len(), 1, "two tabs were closed");
+        assert_eq!(searched[&2].text, "search 2");
+        assert!(searched[&2].library.is_some(), "the open tab keeps what it found");
+    }
 
     fn heading(name: &str) -> Item { Item::Heading(name.into()) }
     fn artist(name: &str) -> Item { Item::Artist(chilpa_api::Artist { name: name.into(), album_count: 1, track_count: 1, artwork_path: String::new(), sort_key: String::new() }) }
