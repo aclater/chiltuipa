@@ -28,10 +28,28 @@ Chiltuipa is an independent project, not part of Chilpa. Faults in Chilpa itself
 - Every change gets two reviews, and both are recorded on the pull request: a security review
   (anything that reads from outside, the terminal, files, `unsafe`, dependencies) and a general
   review (correctness, tests, readability, docs).
-- `main` is protected: changes arrive only through a pull request, and the required checks must
-  be green on the pull request: `clippy + docs`, `test (x86-64)`,
-  `minimum Rust version`, `cargo deny`, `workflow lint`, `pin agrees`, and the two review
-  statuses `review/security` and `review/general`.
+- `pre-launch` and `main` are protected: changes arrive only through a pull request, and the
+  required checks must be green on the pull request: the 18 that [TESTING.md](TESTING.md) marks
+  "required", among them `clippy + docs`, `test (x86-64)`, `drop-in` and the two review
+  statuses `review/security` and `review/general`. See Branches below for which one to target.
+
+## Branches
+
+The branches follow [Chilpa's workflow](https://github.com/vicrodh/chilpa/blob/main/CONTRIBUTING.md), so that the two projects are worked on the same way.
+
+- `main` holds releases only. Every commit on it is a release or a release candidate, and each
+  carries its tag.
+- `pre-launch` is where work comes together. Every pull request targets it, and the same checks
+  and the same two reviews apply as before. The CI runs on every push to it.
+- A release is a tested commit of `pre-launch` that moves to `main`, and that same commit gets the
+  tag (see [releasing](docs/releasing.md#branches-and-releases)).
+- Work branches are named `<type>/<internal|external>/<name>`: `internal` for people with write
+  access, `external` for a fork. The types are `feature`, `bugfix`, `hotfix`, `refactor`,
+  `release`, `chore` and `docs`. Example: `feature/external/sleep-timer`. The AI agents of this
+  project can push only branches called `agent/<name>`, and keep that name.
+- Pull requests are merged with a merge commit, so that every author keeps their own commits;
+  never with a rebase merge, which would put the committer's address on them.
+- A `hotfix` branches from `main`, goes to `main` and is then merged back into `pre-launch`.
 
 ## Building
 
