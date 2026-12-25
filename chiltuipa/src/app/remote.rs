@@ -21,6 +21,9 @@ pub const STOPPED: &str = "The player has stopped. Start it again to go on";
 /// The line while the player is started again.
 pub const STARTING: &str = "Starting the player";
 
+/// The queue, the entry that plays, whether nothing plays, and the library revision of the last page built.
+type QueueSeen = (std::sync::Arc<Vec<chilpa_remote::state::QueueItem>>, Option<chilpa_remote::state::ItemId>, bool, u64);
+
 /// The player and what the window keeps of it between ticks.
 pub struct Remote {
     pub(super) player: RemotePlayer,
@@ -31,7 +34,7 @@ pub struct Remote {
     seen: u64,
     /// What the queue page was built from: the queue itself (it is a new one for every change of it), the entry that
     /// plays, whether anything plays and the library revision. A pause, a seek or a volume changes none of them.
-    queue_seen: Option<(std::sync::Arc<Vec<chilpa_remote::state::QueueItem>>, Option<chilpa_remote::state::ItemId>, bool, u64)>,
+    queue_seen: Option<QueueSeen>,
     said_lost: bool,
     /// A start that is on its way (see `restart_player`).
     restart: Option<std::sync::mpsc::Receiver<Result<RemotePlayer, String>>>,

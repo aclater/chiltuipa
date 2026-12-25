@@ -414,11 +414,8 @@ fn slow_player(delay: Duration, refuse: Arc<std::sync::atomic::AtomicBool>) -> (
                         next += 1;
                         QueueItem { track: t.clone(), ..library_item(next) }
                     }).collect();
-                    let mut place = after.and_then(|a| ids.iter().position(|i| *i == a)).map_or(0, |p| p + 1);
-                    for item in &added {
-                        ids.insert(place, item.id);
-                        place += 1;
-                    }
+                    let place = after.and_then(|a| ids.iter().position(|i| *i == a)).map_or(0, |p| p + 1);
+                    ids.splice(place..place, added.iter().map(|item| item.id));
                     serve.change(Change::QueueInsert { after, items: added });
                 }
                 _ => {}

@@ -91,7 +91,6 @@ pub fn is_player_setting(key: &str) -> bool {
 }
 
 /// One row of the queue as last read.
-
 struct Row {
     /// The facade's key.
     key: String,
