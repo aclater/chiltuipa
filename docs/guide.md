@@ -41,7 +41,7 @@ If music plays in the background while you update, that player keeps the old ver
 
 `dnf copr enable` asks you to confirm, because COPR is not part of Fedora. The packages are signed: the repository file sets `gpgcheck=1` with the key of the COPR project, and dnf may ask you to confirm that key at the first install.
 
-The other systems download the file of their system, see the [README](../README.md#install).
+The other systems download the file of their system, see the [install page](install.md).
 
 If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or archive, both use the same setup: library, plugins, music servers and stored passwords; the tab and key settings are each program's own. Both can run at the same time (see [running next to desktop Chilpa](#running-next-to-desktop-chilpa)).
 
@@ -240,7 +240,7 @@ Navidrome, Jellyfin, Plex and Subsonic servers (and DLNA) are Chilpa sources. Th
 
 ## Keys
 
-chiltuipa uses vi keys unless you chose another keymap; the table is in the README. In the vi keymap `h`, `j`, `k` and `l` do exactly what Left, Down, Up and Right do on every page (`l` opens the row or plays the song, `h` goes back); while text is typed they are letters, and a letter you gave to an action in Chilpa's keymap editor keeps that action. Forward in the history is `Alt + Right` or `Ctrl + I`. Press `?` for all keys of the keymap in use, with their command names.
+chiltuipa uses vi keys unless you chose another keymap; the table is [below](#the-keys-all-of-them). In the vi keymap `h`, `j`, `k` and `l` do exactly what Left, Down, Up and Right do on every page (`l` opens the row or plays the song, `h` goes back); while text is typed they are letters, and a letter you gave to an action in Chilpa's keymap editor keeps that action. Forward in the history is `Alt + Right` or `Ctrl + I`. Press `?` for all keys of the keymap in use, with their command names.
 
 **Another keymap:**
 
@@ -260,6 +260,46 @@ This is chiltuipa's own setting; desktop Chilpa keeps the one it has.
         ui.keys.own = {"playback.toggle":"p"}
 
    Other ids, from Chilpa's code (only the one above was tried): `playback.next`, `playback.prev`, `playback.mute`, `playback.shuffle`, `playback.repeat`, `playback.favorite`, `nav.search`, `ui.queue`, `ui.showShortcuts`, `nav.quit`. Keys are written like `p`, `Space`, `Shift+S`, `Ctrl+q`, `Ctrl+ArrowRight`, `Escape`.
+
+### The keys, all of them
+
+| Key | What it does |
+| --- | --- |
+| `j` / `k`, `Down` / `Up` | down / up in a list |
+| `PageDown` / `PageUp`, `Home` / `End` | a page down / up, to the top / the bottom |
+| `gg` / `G` | to the top / to the bottom |
+| `Ctrl+D` / `Ctrl+U` | half a page down / up |
+| `Enter`, `Right`, `l` | open the album or artist, play the track |
+| `h`, `Esc`, `Backspace`, `Left` | back |
+| `Alt+Right`, `Ctrl+I` | forward in the history (Ctrl+I is Tab in a terminal without a keyboard protocol) |
+| `Tab` / `Shift+Tab` | in a search, to the next / previous group |
+| `gt` / `gT` | next / previous tab |
+| `/` | search; `n` and `N` go to the next and previous result |
+| `Space` | play or pause |
+| `a`, `o`, `f` | for the marked track: add to the queue, menu, like |
+| `*` then `0` to `5` | rate the track (0 or the same number again clears it; Esc cancels) |
+| `R` | [Song Swarm](#song-swarm): 25 songs that fit the one under the cursor, or the one that plays, each with the reason; on its page `X` gives another list and `W` saves it as a playlist |
+| `q`, `z` | show the queue, full-screen view |
+| `Alt+Up` / `Alt+Down`, `d`, `t`, `u` | in the queue: move the song, remove it, play it next, undo |
+| `?` | all keys |
+| `:` | command line |
+| `:q`, `:quit`, `:q!`, `:qa`, `:wq`, `:x`, `ZZ`, `Ctrl+Q`, `Ctrl+C` twice | quit |
+| `:tabclose` or `Ctrl+W` | close the tab |
+| `:add ~/Music` | add a folder of music and read it |
+| `:info` | page about the track and its album (may ask MusicBrainz over the network) |
+| `:folders` or `T` | the folders of the library: look through them, play from them, add, read again, take out |
+| `:servers` | add, sync, turn off and remove music servers |
+| `:open PATH` or `:open LINK` | play files, a folder or a music link without adding them to the library (also `chiltuipa PATH` on the command line) |
+| `:sleep 30`, `:sleep off` | stop playing after 30 minutes; take it back |
+| `:loop a`, `:loop b`, `:loop off` | repeat a part of the track |
+
+| `:skipsilent on` | leave runs of silent filler tracks out of playback |
+
+### Options of the program
+
+`chiltuipa --probe` says what the terminal can show, `--art cells` or `--art off` overrides it, and `NO_COLOR` is respected. Chilpa's messages go to `$XDG_STATE_HOME/chiltuipa/chiltuipa.log` (`~/.local/state/chiltuipa/chiltuipa.log` by default; `$XDG_RUNTIME_DIR` when there is no home).
+
+The rpm and deb version uses Chilpa's own data folder in place, so it shows the same music, queue and resume places as an installed desktop Chilpa, and both can run at the same time. Only the settings are its own copy (tabs, keys, scans, output, language, album order, last folder). Limits: the media keys and the media widget go to the program that started last; if both save the queue, the one that saves last wins; if both renew the same sign-in in the same second, a service may ask you to sign in again.
 
 ## The blacklist
 
@@ -423,6 +463,12 @@ chiltuipa asks your terminal what it can show and picks the best way. `chiltuipa
 
 `NO_COLOR=1 chiltuipa` shows no colour.
 
+VTE 0.84.1 has no picture protocol: its sixel handler is empty, `vte_terminal_set_enable_sixel` does nothing, the getter always returns false, and its device attributes do not list sixel. Inside tmux, `ratatui-image` turns `allow-passthrough` on for the pane.
+
+![The home page of chiltuipa in kitty after ":theme red": the same shelves of covers with the headings, the tab and the progress line in red, and the line at the bottom saying "Theme: red".](chiltuipa-kitty-theme-red.png)
+
+*The red theme (`:theme red`) in kitty.*
+
 ## Problems
 
 ### The shell shows a generic icon or no name
@@ -560,4 +606,4 @@ Only terminals that hand their text to the desktop's accessibility service (AT-S
 - **Alacritty**: its maintainers wrote in 2022 that it does not support screen readers ([issue 5933](https://github.com/alacritty/alacritty/issues/5933), about Windows); in April 2024 one of them said AccessKit might be added later, behind a feature or option. Nothing later found. Not tried.
 - **kitty, foot, xterm**: not tried, and no statement of their projects was found that they give their text to AT-SPI. Treat them as not working until you or their documentation say otherwise.
 
-If you use one of these with a screen reader, please say what happened [in the accessibility issue](https://github.com/chiltuipa/chiltuipa/issues/26).
+Only Orca in one terminal (VTE) was tried; braille displays and other screen readers were not. If you use one of these with a screen reader, please say what happened [in the accessibility issue](https://github.com/chiltuipa/chiltuipa/issues/26).
