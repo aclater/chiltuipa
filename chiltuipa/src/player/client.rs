@@ -536,16 +536,18 @@ fn write_loop(mut stream: UnixStream, shared: Arc<Shared>) {
 pub fn plan_play(refs: &[String], start: usize) -> (Vec<Cmd>, Played) {
     let mut played = Played::default();
     // References over the protocol's string limit would close the connection: left out.
-    let mut start = start.min(refs.len().saturating_sub(1));
+    let wanted = start.min(refs.len().saturating_sub(1));
+    // Where the wanted one stands among the ones that are kept: those before it, counted as they pass.
+    let mut start = 0;
     let mut kept: Vec<&String> = Vec::with_capacity(refs.len());
     for (i, r) in refs.iter().enumerate() {
         if r.len() > MAX_STRING || r.is_empty() {
             played.too_long += 1;
-            if i < start {
-                start -= 1;
-            }
-            // The track at `start` itself is gone: the next one takes its place.
+            // The track at `wanted` itself may be gone: the next one takes its place.
         } else {
+            if i < wanted {
+                start += 1;
+            }
             kept.push(r);
         }
     }

@@ -233,6 +233,17 @@ fn plan_keeps_every_frame_inside_the_limits_and_the_order() {
     let (cmds, played) = plan_play(&refs, 2);
     assert_eq!(played.too_long, 1);
     assert!(matches!(&cmds[0], Cmd::PlayTracks { tracks, start: 1 } if tracks == &["1", "2", "3"]), "{cmds:?}");
+    // Two or more left out before the start: it is still the one that was asked for.
+    for (refs, start, want) in [
+        (vec!["a", "", "", "b", "c"], 3, "b"),
+        (vec!["a", "", "b", "", "c", "d"], 4, "c"),
+        (vec!["a", "", "", "b"], 1, "b"),
+        (vec!["a", "b", "", ""], 3, "b"),
+    ] {
+        let refs: Vec<String> = refs.into_iter().map(String::from).collect();
+        let (cmds, _) = plan_play(&refs, start);
+        assert!(matches!(&cmds[0], Cmd::PlayTracks { tracks, start } if tracks[*start as usize] == want), "{refs:?} from {start}: {cmds:?}");
+    }
     refs.clear();
     assert!(plan_play(&refs, 0).0.is_empty());
 }
