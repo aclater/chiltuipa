@@ -116,4 +116,4 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.chiltuipa.C
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-2
 - Arrow keys, quit commands, key line, editions, empty-library hint.
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-1
-- First demo package.
+- First package.

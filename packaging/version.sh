@@ -23,7 +23,7 @@ if [ -z "${PKG_VERSION:-}" ]; then
     echo "version.sh: the clone is shallow, the commit count would be wrong" >&2
     return 1 2>/dev/null || exit 1
   fi
-  # Release tags are v0.M.0 and v0.M.0-rcN with M of 2 or more (0.1.N is the number scheme of the demos,
+  # Release tags are v0.M.0 and v0.M.0-rcN with M of 2 or more (0.1.N is the number scheme before 0.2.0,
   # so v0.1.0 must never count as a release).
   _m='([2-9]|[1-9][0-9]+)'
   _rc=$(git tag --points-at HEAD | grep -E "^v0\\.$_m\\.0-rc[1-9][0-9]*\$" | sort -V | tail -n 1 || true)

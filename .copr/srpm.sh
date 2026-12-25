@@ -20,7 +20,7 @@ fi
 unset PKG_VERSION PKG_COMMIT RELEASE
 . packaging/version.sh
 printf '%s\n' "$PKG_VERSION" | grep -Eq '^0\.[0-9]+\.[0-9]+(~rc[0-9]+)?$' || { echo "the version $PKG_VERSION is not 0.M.N or 0.M.0~rcN" >&2; exit 1; }
-# A demo tag v0.1.N must name the commit count of the tagged commit, so that the COPR rpm and
+# A number tag v0.1.N must name the commit count of the tagged commit, so that the COPR rpm and
 # the release page have the same version.
 for tag in $(git tag --points-at HEAD | grep -E '^v0\.1\.[0-9]+$' || true); do
     [ "${tag#v}" = "$PKG_VERSION" ] || { echo "the tag $tag is not v$PKG_VERSION, the commit count of this commit" >&2; exit 1; }

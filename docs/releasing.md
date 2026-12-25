@@ -2,15 +2,15 @@
 
 What a release is, and how it is made. Where a step has no workflow yet, it says so: today the
 packages are built and proved by hand with `packaging/build.sh` and the proof scripts, and
-published as GitHub prereleases. Everything marked planned is not done by anything.
+published as GitHub releases (release candidates as pre-releases). Everything marked planned is not done by anything.
 
 ## Version numbers
 
-Until the first full release every build has the version `0.1.N`, and the rpm and the deb are `0.1.N-1` (release tags: see Release tags below). N is the number of
+Before 0.2.0 every build had the version `0.1.N`, and the rpm and the deb were `0.1.N-1`; from the release tags on, see Release tags below. N is the number of
 commits in the history of the commit that is built (`git rev-list --count HEAD`), so it rises with
 every change on main, and one commit has one version everywhere: the COPR rpm and the release page
 (the preview, planned in a separate change, will too). The date and the commit are not in the
-version; `chiltuipa --version` prints `chiltuipa 0.1.N (1a2b3c4d)` with the short commit, and the
+version; `chiltuipa --version` prints `chiltuipa VERSION (1a2b3c4d)` with the short commit, and the
 commit is in the package text.
 
 `packaging/version.sh` is the only place that makes the number. Today `.copr/srpm.sh`,
@@ -19,10 +19,10 @@ environment; the workflows that build previews and releases will read the same f
 script (`packaging/proof/version-test.sh`, run by the job `workflow lint` of `ci.yml`) checks the
 count, the refusal of a shallow clone, the override from the environment and the file names.
 
-A release is the build of the commit that is tagged `v0.1.N` (an annotated tag on a green commit of
-main that all packages were built from); `.copr/srpm.sh` refuses a tag whose number is not the commit
-count of the tagged commit, so the COPR rpm and the release page cannot differ. The release page is
-called "Chiltuipa 0.1.N" and says which demo or release it is. Later releases are `0.2.0` and so on (see Release tags below):
+A release is the build of the commit that is tagged `v0.M.0` (an annotated tag on a green commit of
+main that all packages were built from), so the COPR rpm and the release page have the same version.
+(The older tags `v0.1.N` are checked by `.copr/srpm.sh`: the number must be the commit count of the tagged commit.) The release page is
+called "Chiltuipa 0.M.0" (see Release tags below):
 the tag decides the base and `0.2.N` sorts above every
 `0.1.N`.
 
@@ -32,14 +32,14 @@ main, so a fix for a release is a new build of main, never of a branch.
 
 The order is proved with the package managers themselves (`packaging/prove-versions.sh`): in Fedora
 `0.1.0-2` < `0.1.0^20261224.150.gfa78d967-1` (the first COPR builds) < `0.1.171-1` < `0.1.200-1` < `0.2.0-1`, the same
-without the caret in Debian and Ubuntu, and a real `dnf upgrade` from the demo 3 package and from a
+without the caret in Debian and Ubuntu, and a real `dnf upgrade` from the earliest installed package and from a
 COPR build to the new one. Because the number is made from the commit that is tagged, files of the
 repository cannot contain it: after a release, the README links, the CHANGELOG heading and the
-roadmap's "since demo N" are changed to the number in a follow-up change.
+roadmap's "since" lines are changed to the number in a follow-up change.
 
 ## Release tags
 
-Until the first full release every build is `0.1.N`. The release tags then change the number
+Before 0.2.0 every build was `0.1.N`. The release tags then change the number
 (`packaging/version.sh`, proved by `packaging/proof/version-test.sh` and `versions.sh`):
 
 | On the commit | Version | Order |
@@ -56,14 +56,13 @@ The tag must be an ancestor of main: tags on a squash-merged release branch are 
 ## Steps
 
 1. **Content.** Everything for the release is merged and main is green. The README and the roadmap
-   say "demo N" or "Unreleased" until the number is known. `changelog.sh check` passes (see
+   say "Unreleased" until the number is known. `changelog.sh check` passes (see
    [Changelog fragments](#changelog-fragments)).
 2. **Build.** Packages are built from exactly the commit that will be tagged, with
    `packaging/build.sh` (rpm, deb with the plain archive, Flatpak), and proved on fresh systems.
    (planned: a tag workflow does this; a release candidate `-rc.N` tag and the rule that the final
    tag is the same commit as its candidate belong to it.)
-3. **Tag.** The annotated tag (`v0.2.0-rcN`, then `v0.2.0`; for a demo `v0.1.N`, N from `packaging/version.sh`) on that commit; GitHub prerelease
-   for a demo.
+3. **Tag.** The annotated tag (`v0.2.0-rcN`, then `v0.2.0`) on that commit; a candidate is a GitHub pre-release, the final release is marked Latest.
 4. **Publish.** The packages, the archive and `SHA256SUMS` go on the GitHub release. `SHA256SUMS` is
    written by hand over all four files until `build.sh` includes the archive.
 
@@ -78,7 +77,7 @@ touch the same lines. `.github/scripts/changelog.sh` (tests: `.github/scripts/te
   fragments` of `docs-check.yml`, not a required check; for a pull request that changes source code
   without a fragment or the words "no changelog" in title or body it only warns).
 - `changelog.sh notes` prints the unreleased entries grouped by type, for the release notes.
-- `changelog.sh assemble VERSION DATE` (for example `0.1.177 2026-12-25`), run in the release change
+- `changelog.sh assemble VERSION DATE` (for example `0.2.0 2026-12-25`), run in the release change
   once the number is known, writes `## [VERSION] - DATE` below `## [Unreleased]`, groups by type
   (Added, Changed, Fixed, Removed, Security) and by file name, and deletes the fragments. It stops, and
   changes nothing, if a fragment is bad or lines are left under `[Unreleased]`.
@@ -87,10 +86,10 @@ touch the same lines. `.github/scripts/changelog.sh` (tests: `.github/scripts/te
 
 | File | For |
 | --- | --- |
-| `chiltuipa-0.1.N-1.x86_64.rpm` | Fedora |
-| `chiltuipa_0.1.N-1_amd64.deb` | Debian, Ubuntu (built on Ubuntu 24.04 so its glibc is the oldest it must run on) |
-| `io.github.chiltuipa.Chiltuipa-0.1.N.x86_64.flatpak` | Any distribution with Flatpak |
-| `chiltuipa-0.1.N-x86_64-linux.tar.gz` | Any Linux with a new enough glibc |
+| `chiltuipa-VERSION-1.x86_64.rpm` | Fedora |
+| `chiltuipa_VERSION-1_amd64.deb` | Debian, Ubuntu (built on Ubuntu 24.04 so its glibc is the oldest it must run on) |
+| `io.github.chiltuipa.Chiltuipa-VERSION.x86_64.flatpak` | Any distribution with Flatpak |
+| `chiltuipa-VERSION-x86_64-linux.tar.gz` | Any Linux with a new enough glibc |
 | `SHA256SUMS` | Checksums of the rpm, deb and Flatpak (written by `build.sh`); not the archive, see the checks below |
 
 x86_64 only today. Every package carries Chilpa's licence and the licences of the Rust crates
@@ -157,8 +156,9 @@ the source rpm). Nothing but a commit of `main` is built:
 - After `ci` has passed on a push to `main`, `.github/workflows/copr.yml` calls the COPR webhook
   (secret `COPR_WEBHOOK` in the environment `copr`, which only `main` and `v*` tags may use) with
   the commit that passed. The workflow refuses a commit that is not in `main`.
-- Every build, of `main` or of a tag, has the version `0.1.N-1` (see Version numbers above). A tag
-  `v0.1.N` is built as the same version as the commit would be without the tag; the workflow refuses a
-  tag whose commit has no successful `ci` run on `main`, and `.copr/srpm.sh` refuses a tag whose N is
-  not the commit count of the tagged commit.
+- Every build, of `main` or of a tag, has the version `VERSION-1` that `packaging/version.sh` makes (see
+  Version numbers above; `VERSION` is `0.1.N` before 0.2.0 and `0.2.N` after the tag `v0.2.0`). The
+  workflow refuses a tag whose commit has no successful `ci` run on `main`. `.copr/srpm.sh` refuses
+  a tag `v0.1.N` whose N is not the commit count of the tagged commit, and a tag `v0.M.0` or
+  `v0.M.0-rcN` that is not the tag the version came from (`v0.2.0-rc1` is built as `0.2.0~rc1`, `v0.2.0` as `0.2.0`).
 - A build takes 16 to 26 minutes (cargo-about and the program are built in the COPR builder, the chroots in parallel).
