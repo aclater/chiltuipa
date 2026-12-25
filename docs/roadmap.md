@@ -18,15 +18,21 @@ Chilpa, then another machine. Its steps are marked "Protocol step".
 
 ## Now
 
-- [ ] Ban Hammer: ban an artist, an album or a song, built on Chilpa's own blacklist, so that no mix, shuffle or stream plays it. Until then Chilpa's own blacklist, changed in the desktop Chilpa, is respected by everything chiltuipa starts or queues ([#215](https://github.com/chiltuipa/chiltuipa/issues/215))
-- [ ] Protocol step 1: a headless player that keeps playing when the window is closed, like tmux but simpler ([#38](https://github.com/chiltuipa/chiltuipa/issues/38))
+Planned for 0.4.0, in this order. What Chilpa already has or is building we use through its own calls; ours is only the layer on top.
+
+- [ ] A page for Chilpa's blacklist, and Ban Hammer: ban an artist, an album or a song, built on Chilpa's own blacklist, so that no mix, shuffle or stream plays it. Until then Chilpa's own blacklist, changed in the desktop Chilpa, is respected by everything chiltuipa starts or queues ([#215](https://github.com/chiltuipa/chiltuipa/issues/215))
+- [ ] Sort playlists, newest first and other orders ([#254](https://github.com/chiltuipa/chiltuipa/issues/254))
+- [ ] Name a kind of music in the shell and it plays without end, also in the background ([#241](https://github.com/chiltuipa/chiltuipa/issues/241))
+- [ ] A home page with shelves of covers (recently played and added albums and most played tracks exist since 0.2.0), a Discover section, the view you choose and a side bar ([#40](https://github.com/chiltuipa/chiltuipa/issues/40))
+- [ ] Show where music comes from everywhere, with signs for quality, kind and state; the source column of a search result exists since 0.3.1 ([#244](https://github.com/chiltuipa/chiltuipa/issues/244), [#246](https://github.com/chiltuipa/chiltuipa/issues/246))
+- [ ] Replaced or deleted files: say what to do, and choose when a folder is read again ([#248](https://github.com/chiltuipa/chiltuipa/issues/248))
+- [ ] Protocol step 1: a headless player that keeps playing when the window is closed, like tmux but simpler: the window comes back to it ([#38](https://github.com/chiltuipa/chiltuipa/issues/38)); then an option to keep it playing after logout ([#256](https://github.com/chiltuipa/chiltuipa/issues/256)) and the player as a user quadlet ([#257](https://github.com/chiltuipa/chiltuipa/issues/257))
 
 ## Next
 
 - [ ] Choose the output on real devices, such as USB DACs, with exclusive use and native DSD, and show proof of what reaches it; the outputs page (`:outputs`) has been there since 0.2.0, real devices have not been tried ([#17](https://github.com/chiltuipa/chiltuipa/issues/17), [#18](https://github.com/chiltuipa/chiltuipa/issues/18))
-- [ ] A home page with shelves of covers (recently played and added albums and most played tracks exist since 0.2.0), a Discover section, the view you choose and a side bar ([#40](https://github.com/chiltuipa/chiltuipa/issues/40))
 - [ ] Song Swarm from streaming services and by the sound of the songs, and without the songs heard a short while ago; the page, the reasons and the endless list (Chilpa's infinite play) are there since 0.3.0 ([#143](https://github.com/chiltuipa/chiltuipa/issues/143))
-- [ ] Protocol step 2: control from the shell and a line for status bars, such as `chiltuipa toggle` and `chiltuipa status --json` ([#232](https://github.com/chiltuipa/chiltuipa/issues/232))
+- [ ] Protocol step 2: control from the shell and a line for status bars, such as `chiltuipa toggle` and `chiltuipa status --json`; waits for Chilpa's control API, which chiltuipa then follows ([#232](https://github.com/chiltuipa/chiltuipa/issues/232))
 - [ ] Linux on ARM (a Raspberry Pi); Fedora 44 and 45 already have a package repository (COPR) ([#29](https://github.com/chiltuipa/chiltuipa/issues/29))
 - [ ] macOS ([#221](https://github.com/chiltuipa/chiltuipa/issues/221))
 - [ ] Windows ([#224](https://github.com/chiltuipa/chiltuipa/issues/224))
@@ -99,3 +105,6 @@ Finished lines, each with the version it came in.
 - [x] Sleep timer and A-B loop (part of [#24](https://github.com/chiltuipa/chiltuipa/issues/24)) (since 0.3.0)
 - [x] A manual page and shell completion ([#32](https://github.com/chiltuipa/chiltuipa/issues/32)) (since 0.3.0)
 - [x] Runs of silent filler tracks are folded on a record's page ([#116](https://github.com/chiltuipa/chiltuipa/issues/116)) (since 0.3.0)
+- [x] An album or playlist that a plugin found shows its songs when they come, or says why not; artists found by a plugin are not shown yet (part of [#242](https://github.com/chiltuipa/chiltuipa/issues/242)) (since 0.3.1)
+- [x] Every search result names where it comes from, in a column of its own (part of [#244](https://github.com/chiltuipa/chiltuipa/issues/244)) (since 0.3.1)
+- [x] `h`, `j`, `k` and `l` do what the arrow keys do on every page (part of [#243](https://github.com/chiltuipa/chiltuipa/issues/243)) (since 0.3.1)
