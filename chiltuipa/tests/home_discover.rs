@@ -312,6 +312,9 @@ fn a_discover_that_arrives_late_moves_nothing_under_a_listener_who_has_not_moved
     // Not settled: the frames from the first one on are the ones a listener sees.
     let api = chilpa_api::Chilpa::new();
     let mut app = App::new(api, common::terminal(true, true), true);
+    // Discover is held back until a frame with rows was seen, so that it is certain to arrive late.
+    app.discover_hang();
+    let mut released = false;
     let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 40)).unwrap();
     let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
     // The other shelves are in (a record of Recently added is under the cursor, put there by a key).
@@ -329,9 +332,13 @@ fn a_discover_that_arrives_late_moves_nothing_under_a_listener_who_has_not_moved
         let first = items.iter().position(|i| !matches!(i, Item::Heading(_) | Item::Waiting(_)));
         assert_eq!(Some(app.page().cursor), first, "the choice left the first tile of the topmost shelf without a key");
         arrived = found;
+        if kept.is_some() && !released {
+            app.discover_release();
+            released = true;
+        }
         assert!(std::time::Instant::now() < until, "Discover never arrived");
     }
-    assert!(kept.is_some(), "no record of the other shelves was ever under the cursor");
+    assert!(kept.is_some() && released, "no record of the other shelves was ever under the cursor");
     // A press that comes before the next frame is not taken for a tile the listener has not seen.
     app.shelf.stale = true;
     let before = app.page().cursor;

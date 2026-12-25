@@ -59,9 +59,11 @@ fn a_search_keeps_its_place_when_the_library_changes_and_the_sources_are_not_ask
         key(&mut app, if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) });
     }
     let end = Instant::now() + Duration::from_secs(60);
-    while !settle(&mut app, 100, 24).contains(if with_source { "Streamed Marsh" } else { "Marsh Song" }) {
-        assert!(Instant::now() < end, "no result");
+    let mut screen = String::new();
+    while !screen.contains(if with_source { "Streamed Marsh" } else { "Marsh Song" }) {
+        assert!(Instant::now() < end, "no result\n{screen}");
         std::thread::sleep(Duration::from_millis(30));
+        screen = settle(&mut app, 100, 24);
     }
     // Open "All songs" in place, then walk down to row 12.
     for _ in 0..40 {

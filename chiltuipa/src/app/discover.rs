@@ -618,6 +618,13 @@ impl App {
         self.discover.hang = true;
     }
 
+    /// For tests: ends what `discover_hang` began; the list is asked for again.
+    #[doc(hidden)]
+    pub fn discover_release(&mut self) {
+        self.discover.hang = false;
+        self.discover_stall(0);
+    }
+
     /// For tests: the time a job may take before it is given up.
     #[doc(hidden)]
     pub fn discover_limit(&mut self, limit: std::time::Duration) {
