@@ -336,8 +336,8 @@ impl RemotePlayer {
         match (reader, writer) {
             (Ok(r), Ok(w)) => {
                 let mut threads = vec![r, w];
-                let shared = Arc::clone(&shared);
-                threads.extend(std::thread::Builder::new().name("player-ping".into()).spawn(move || ping_loop(shared)));
+                let ping_shared = Arc::clone(&shared);
+                threads.extend(std::thread::Builder::new().name("player-ping".into()).spawn(move || ping_loop(ping_shared)));
                 Ok(RemotePlayer { shared, stream, threads, build: player_build })
             }
             (r, w) => {
