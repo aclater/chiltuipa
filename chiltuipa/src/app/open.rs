@@ -122,8 +122,9 @@ impl App {
                         1 => format!("Opened {title}, one track"),
                         tracks => format!("Opened {title}, {tracks} tracks"),
                     };
-                    self.api.open_media(media);
-                    self.show_media();
+                    if self.play_opened(media) {
+                        self.show_media();
+                    }
                 }
                 Err(why) => self.notice = plain(&why, MAX_NOTICE),
             }

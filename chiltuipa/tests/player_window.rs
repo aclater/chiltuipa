@@ -128,7 +128,7 @@ fn a_window_in_remote_mode_never_plays_or_queues_by_its_own_facade() {
     for key in ["audio.device", "audio.backend", "audio.exclusive", "playback.gapless", "playback.keepQueue", "playback.normalize"] {
         app.run("settings.set", &json!({"key": key, "argument": "true"}));
         silent(&app, key);
-        assert!(app.notice.contains("Not yet while the music plays in the background"), "{key}: {}", app.notice);
+        assert!(!app.notice.contains("Not yet"), "{key}: {}", app.notice);
     }
     // Every list step on the albums, an album's songs, the queue and the menu of each row.
     for page in 0..3 {
@@ -184,7 +184,7 @@ fn enter_on_a_song_plays_the_album_in_the_player() {
     app.run("list.down", &Value::Null);
     app.run("list.menu", &Value::Null);
     let acts: Vec<String> = app.menu.as_ref().unwrap().entries.iter().map(|(a, _)| a.clone()).collect();
-    assert_eq!(acts, ["listen:play", "listen:remove", "listen:up", "listen:down"]);
+    assert_eq!(acts, ["listen:play", "listen:remove", "listen:up", "listen:down", "info"]);
     app.run("list.down", &Value::Null);
     app.run("list.play", &Value::Null);
     std::thread::sleep(Duration::from_secs(1));
@@ -255,4 +255,36 @@ fn a_lost_player_says_so_and_the_keys_do_nothing_else() {
     app.notice.clear();
     app.run("playback.toggle", &Value::Null);
     assert!(app.notice.contains("The player has stopped"), "{}", app.notice);
+}
+
+#[test]
+fn the_window_shows_the_players_sound_and_mute_and_the_output_go_to_the_player() {
+    let _turn = common::turn();
+    let rig = Rig::start();
+    let watcher = rig.client();
+    let mut app = window(rig.client());
+    app.run("list.play", &Value::Null);
+    common::settle(&mut app, 80, 24);
+    app.run("list.play", &Value::Null);
+    // What the player says about its sound is what the window shows: source, device and the verdict of the path.
+    wait_for("the sound line", || {
+        app.tick();
+        let sound = watcher.model().sound.clone();
+        !sound.source.is_empty() && app.now.source == sound.source && !app.verdict.status.is_empty() && app.verdict.status == sound.status
+    });
+    assert!(!(app.device.0.is_empty() && app.device.1.is_empty()), "no device line");
+    silent(&app, "the sound line");
+    // Mute is the player's: the window's own facade stays out, and the mark comes back from the player.
+    assert!(!app.volume.muted);
+    app.set_muted(true);
+    wait_for("muted in the player", || watcher.model().sound.muted);
+    wait_for("muted in the window", || {
+        app.tick();
+        app.volume.muted
+    });
+    app.set_muted(false);
+    wait_for("not muted", || !watcher.model().sound.muted);
+    // A setting of the output goes to the player and leaves the window silent.
+    app.run("settings.set", &json!({"key": "audio.device", "argument": "no-such-output"}));
+    silent(&app, "an output");
 }

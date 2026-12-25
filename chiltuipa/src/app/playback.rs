@@ -79,6 +79,7 @@ impl App {
                 ("next", Some(from)) => self.tell(vec![Cmd::Next { from }]),
                 ("previous", Some(from)) => self.tell(vec![Cmd::Previous { from }]),
                 ("clear", _) if target.is_empty() => self.tell(vec![Cmd::Clear]),
+                ("saveNamed", _) if !text.trim().is_empty() => self.tell(vec![Cmd::SaveQueue { name: text.trim().to_string() }]),
                 ("next" | "previous", None) => {}
                 _ => self.not_yet(),
             }
@@ -174,8 +175,7 @@ impl App {
 
     pub fn set_muted(&mut self, muted: bool) {
         if self.is_remote() {
-            let _ = muted;
-            self.not_yet();
+            self.tell(vec![Cmd::Mute { on: muted }]);
             return;
         }
         self.api.set_player_muted(muted);
@@ -184,8 +184,7 @@ impl App {
 
     pub fn sleep_in(&mut self, minutes: i32) {
         if self.is_remote() {
-            let _ = minutes;
-            self.not_yet();
+            self.tell(vec![Cmd::Sleep { minutes: u32::try_from(minutes).unwrap_or(0) }]);
             return;
         }
         self.api.sleep_in_minutes(minutes);
@@ -280,12 +279,36 @@ impl App {
         self.api.listen_add(id, &[path.to_string()]);
     }
 
+    /// Files and folders opened with `:open`: a window that plays by itself takes them as its own queue (true: show
+    /// them); a window of a player has them played by the player, as files outside its library, and shows nothing.
+    pub(super) fn play_opened(&mut self, media: chilpa_api::open_media::OpenedMedia) -> bool {
+        if self.is_remote() {
+            let paths: Vec<String> = media.tracks.iter().map(|t| t.path.clone()).collect();
+            self.remote_play(&paths, 0);
+            return false;
+        }
+        self.api.open_media(media);
+        true
+    }
+
+    /// The output chosen on the outputs page: the player is asked, and this window's own facade follows so that the page shows it.
+    pub(super) fn choose_output(&mut self, id: &str) {
+        if self.is_remote() {
+            self.tell(vec![Cmd::SetOutput { id: id.to_string() }]);
+        }
+        self.api.use_output_as_chosen(id);
+    }
+
     /// A setting of the player and its output; false when it is not one.
     pub fn player_setting(&mut self, key: &str, value: &str) -> bool {
         if self.is_remote() {
-            let _ = value;
+            // The player's settings go to the player, and to this window's own facade too so that the settings page
+            // shows them; never `keepQueue` here: switching it off deletes the session files the player keeps.
             if key.starts_with("audio.") || matches!(key, "playback.gapless" | "playback.normalize" | "playback.keepQueue") {
-                self.not_yet();
+                self.tell(vec![Cmd::Set { key: key.to_string(), value: value.to_string() }]);
+                if key != "playback.keepQueue" {
+                    crate::player::engine::apply_setting(&mut self.api, key, value);
+                }
                 return true;
             }
         }

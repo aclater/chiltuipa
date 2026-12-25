@@ -50,12 +50,18 @@ impl App {
         }
         let path: Value = serde_json::from_str(&self.api.audio_signal_path()).unwrap_or_default();
         let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
-        self.verdict = if own { Verdict { status: text(&path["status"]), summary: text(&path["summary"]), processing: text(&path["stages"][1]["value"]) } } else { Verdict::default() };
+        let sound = self.remote_sound();
+        self.verdict = if let Some(s) = &sound {
+            Verdict { status: s.status.clone(), summary: s.summary.clone(), processing: s.processing.clone() }
+        } else if own { Verdict { status: text(&path["status"]), summary: text(&path["summary"]), processing: text(&path["stages"][1]["value"]) } } else { Verdict::default() };
 
         if own && self.api.outputs_changed() || own && self.api.outputs_revision() != self.outputs_seen {
             self.outputs_seen = self.api.outputs_revision();
             self.device = self.api.output_route();
             self.outputs_refresh();
+        }
+        if let Some(s) = sound {
+            self.device = (s.output, s.route);
         }
         self.outputs_trouble = self.api.outputs_failure().unwrap_or_default();
         if own && (self.api.volume_revision() != self.volume_seen || moved) {

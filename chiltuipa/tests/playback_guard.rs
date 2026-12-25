@@ -6,7 +6,7 @@ use std::path::Path;
 /// Facade methods that play, queue, steer, or change what the music is played to.
 const GUARDED: &[&str] = &[
     "play_from", "play_hit", "play_next_here", "play_later_here", "enqueue_here", "enqueue", "add_to_queue",
-    "listen_command", "listen_row_action", "listen_menu", "listen_rows", "listen_selected", "listen_playing_key",
+    "listen_command", "listen_row_action", "listen_menu", "listen_rows", "listen_add", "play_saved_playlist", "open_media", "listen_playing_key",
     "set_paused", "seek", "next_track", "back_pressed", "set_shuffle", "set_repeat", "set_player_volume",
     "set_player_muted", "sleep_in_minutes", "act_on_found", "queue_rows", "clear_queue", "set_keep_queue",
     "use_output_as_chosen", "use_output", "set_alsa_plugin", "set_dsd_mode", "set_exclusive", "set_reserving",

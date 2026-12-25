@@ -264,15 +264,28 @@ impl App {
             paused: !lost && playing == Mode::Paused,
             seconds: at as f64,
             total: total as f64,
-            source: row.map(|r| r.quality.long()).unwrap_or_default(),
+            // What the player says it plays through (its own words); else what the library knows of the file.
+            source: if model.sound.source.is_empty() { row.map(|r| r.quality.long()).unwrap_or_default() } else { clean(&model.sound.source) },
+            error: clean(&model.sound.trouble),
             index,
             count,
             ..Default::default()
         };
         self.shuffle = shuffle;
         self.repeat = repeat;
-        self.volume = VolumeView { percent: volume, ..Default::default() };
+        let sound = &model.sound;
+        self.volume = VolumeView { percent: volume, muted: sound.muted, locked: !sound.locked.is_empty(), why: clean(&sound.locked), ..Default::default() };
         Some(out)
+    }
+
+    /// The player's sound as its own words: source, device, verdict. None when the window plays by itself.
+    pub(super) fn remote_sound(&self) -> Option<chilpa_remote::state::Sound> {
+        let super::Playback::Remote(r) = &self.playback else { return None };
+        let mut sound = r.player.model().sound.clone();
+        for text in [&mut sound.output, &mut sound.route, &mut sound.status, &mut sound.summary, &mut sound.processing] {
+            *text = clean(text);
+        }
+        Some(sound)
     }
 
     /// Whether the player's queue changed since the page was read.
