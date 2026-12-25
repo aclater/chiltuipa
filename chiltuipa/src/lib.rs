@@ -7,6 +7,7 @@
 pub mod adding;
 pub mod app;
 pub mod art;
+pub mod calm;
 pub mod cells;
 pub mod cli;
 pub mod config;
