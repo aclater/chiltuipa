@@ -21,9 +21,11 @@ impl App {
         self.with_menu_hint(said)
     }
 
-    /// "o menu" before "? keys" when the row under the cursor has a menu and nothing lies over the page.
+    /// "o menu" before "? keys" when the row under the cursor has a menu and nothing lies over the page. The line stays
+    /// as it is while a command or a search is typed: a line that changes in the same moment is what a screen reader
+    /// says, in place of "Command line".
     fn with_menu_hint(&mut self, said: String) -> String {
-        let over = self.menu.is_some() || self.sheet.is_some() || self.picker.is_some() || self.confirm.is_some() || self.command.is_some() || self.finding
+        let over = self.menu.is_some() || self.sheet.is_some() || self.picker.is_some() || self.confirm.is_some()
             || self.outputs.is_some() || self.settings.is_some() || self.plugins.is_some() || self.servers_page.is_some() || self.folders.is_some() || self.blocklist.is_some();
         if over || !said.contains(" · ? keys") || !self.row_has_menu() {
             return said;

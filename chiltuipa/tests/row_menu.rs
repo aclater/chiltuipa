@@ -231,3 +231,20 @@ fn a_record_with_a_banned_artist_leaves_that_song_out_of_every_entry_of_its_menu
         assert!(app.notice.contains("banned") || app.notice.contains("left out"), "{act}: {}", app.notice);
     }
 }
+
+/// A screen reader says what changed on the screen. With the key line changing in the same frame it said that line, and
+/// "Command line" was never heard.
+#[test]
+fn the_key_line_stays_as_it_is_when_the_command_line_opens() {
+    let _turn = common::turn();
+    let mut app = app(true, false);
+    page(&mut app, "albums");
+    album_row(&mut app, "Morning Field");
+    let before = app.hints();
+    assert!(before.contains(" menu "), "{before}");
+    key(&mut app, KeyCode::Char(':'));
+    assert!(app.command.is_some());
+    assert_eq!(app.hints(), before);
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.hints(), before);
+}
