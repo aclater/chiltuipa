@@ -372,7 +372,7 @@ part_d() {
 
 # The sleep timer: it stops what plays at its time, also what was started after the queue was emptied. One minute is the shortest.
 part_e() {
-    local D=$OUT/d
+    local D=$OUT/e
     note "== E: sleep timer, folders of the library"
     COLS=110 start_app "$D"
     typeline ":add $MUSIC"; seen "E1 the folder is read" "Finished reading" 30
@@ -390,7 +390,7 @@ part_e() {
     key T; seen "E4 the folders page opens" "Library folders" 5
     key a; T send-keys -t chilpa -l "$OUT/music-e"; key Enter; seen "E4 a folder is added from inside the program" "Finished reading" 30
     seen "E4 and is on the list" "music-e · 1 track" 5
-    key Home; screen | grep -q '^> music-e' || key j
+    key Home; for _ in 1 2 3 4; do screen | grep -q '^ *> music-e' && break; key j; done
     key Enter Enter Enter; seen "E5 its song is found by looking through it" "> Fern" 5
     key Enter; seen "E5 and plays" "▶ Fern" 15; key Space
     key Left Left Left; key d; seen "E6 taking it out asks" "Take this folder out of the library?" 5
