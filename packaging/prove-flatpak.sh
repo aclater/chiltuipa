@@ -90,3 +90,4 @@ say "leftovers"
 X "comm -13 /tmp/before.txt /tmp/after.txt | grep -Ev '^/(var/(cache|log|lib/(flatpak|dnf|rpm|systemd))|root/\.local/share/flatpak|run|etc/ld\.so\.cache|usr/lib/sysimage|mnt/proofroot)'" 
 echo "(the profile folder under /root/.var/app is the app's data; flatpak keeps it on uninstall unless asked)"
 echo; [ $fail = 0 ] && echo "RESULT: PASS (flatpak)" || echo "RESULT: FAIL (flatpak)"
+exit $fail
