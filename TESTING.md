@@ -55,7 +55,7 @@ Worst first:
 - Anything but Linux on x86_64 for the packages. macOS and Windows: no tests. ARM64 runs only `sound`, on pushes.
 - Screen readers other than Orca 51, braille, other terminals than VTE for speech, and real users.
 - Music servers and plugins that stream: the tests use a synthetic local library; no server is contacted.
-- Libraries of 100,000 tracks beyond the grouping of albums (`chilpa-copies`), long play (leaks), memory checks, fuzzing on a schedule, many terminals, and unreadable folders or full disks (next, in progress: [#30](https://github.com/chiltuipa/chiltuipa/issues/30)).
+- Libraries of 100,000 tracks beyond the grouping of albums (`chilpa-copies`) and one measurement by hand (see [known limits](docs/known-limits.md)), long play (leaks), memory checks, fuzzing on a schedule, many terminals, and unreadable folders or full disks (next, in progress: [#30](https://github.com/chiltuipa/chiltuipa/issues/30)).
 - Chilpa itself. Its faults are Chilpa's.
 - A change can be merged while a check marked "no" under Merge is red. `sound` is one of them.
 
