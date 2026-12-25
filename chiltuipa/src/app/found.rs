@@ -264,8 +264,15 @@ pub(super) fn library_rows(reader: &chilpa_api::Reader, parsed: &Parsed, mended:
     }
     let mut seen = HashSet::new();
     items.retain(|i| seen.insert(identity(i)));
-    let near = items.iter().filter_map(|i| candidate(i, true)).any(|c| shown_for(parsed, &c));
+    let mut near = items.iter().filter_map(|i| candidate(i, true)).any(|c| shown_for(parsed, &c));
     let typed = chilpa_rank::words(&parsed.ranked());
+    if !near {
+        // The library's index cuts "one's" into "one" and "s": a word typed without the apostrophe, two words
+        // typed as one or one as two find nothing there. Only when nothing near came back.
+        let more = loose(reader, &typed, &items_of);
+        near = more.iter().filter_map(|i| candidate(i, true)).any(|c| shown_for(parsed, &c));
+        items.extend(more);
+    }
     if !near && typed.iter().any(|w| w.chars().count() >= 4) {
         let mut vocab: Vec<String> = Vec::new();
         for word in typed.iter().filter(|w| w.chars().count() >= 4) {
@@ -284,9 +291,90 @@ pub(super) fn library_rows(reader: &chilpa_api::Reader, parsed: &Parsed, mended:
             items.extend(more);
             items.retain({ let mut seen = HashSet::new(); move |i| seen.insert(identity(i)) });
             if let Ok(mut slot) = mended.lock() { *slot = Some(fixed); }
+            near = true;
+        }
+    }
+    if !near && (3..=8).contains(&typed.len()) {
+        // Nothing fits all the words: the most of them that a record of the library fits, in a row.
+        for len in (2..typed.len()).rev() {
+            // Of the runs of this length the one that fits best; a record of a live version fits a little, and is shown.
+            let mut best: Option<(i32, usize, Vec<Item>)> = None;
+            for at in 0..=typed.len() - len {
+                let found = loose(reader, &typed[at..at + len], &items_of);
+                let ranked = chilpa_rank::parse(&typed[at..at + len].join(" "), &[]);
+                let fit = found.iter().filter_map(|i| candidate(i, true)).map(|c| ranked.worth(&c)).max().unwrap_or(0);
+                if fit > 0 && best.as_ref().is_none_or(|b| fit > b.0) {
+                    best = Some((fit, at, found));
+                }
+            }
+            if let Some((_, at, found)) = best {
+                items.extend(found);
+                for rest in [&typed[..at], &typed[at + len..]] {
+                    if !rest.is_empty() {
+                        items.extend(loose(reader, rest, &items_of));
+                    }
+                }
+                items.retain({ let mut seen = HashSet::new(); move |i| seen.insert(identity(i)) });
+                if let Ok(mut slot) = mended.lock() { *slot = Some(typed[at..at + len].join(" ")); }
+                break;
+            }
         }
     }
     Rows::Mixed(items)
+}
+
+/// What the library finds for the words when its index and the typing disagree about where words end: an
+/// apostrophe left out ("ones" for "one's"), two words typed as one ("daytripper"), one as two ("day tripper").
+/// Empty when none of these finds anything.
+fn loose(reader: &chilpa_api::Reader, words: &[String], items_of: &dyn Fn(chilpa_api::Found) -> Vec<Item>) -> Vec<Item> {
+    let count = |f: &chilpa_api::Found| f.artists.len() + f.albums.len() + f.tracks.len();
+    let ask = |w: &[String], limit: usize| reader.find(&w.join(" "), limit);
+    let plain = ask(words, 100);
+    if count(&plain) > 0 {
+        return items_of(plain);
+    }
+    let tails = ["s", "t", "d", "m", "ll", "re", "ve"];
+    // The index's own cut first: "lifes" as "life s".
+    for (i, word) in words.iter().enumerate() {
+        for tail in tails.iter().filter(|t| word.len() > t.len() + 1 && word.ends_with(**t)) {
+            let mut w = words.to_vec();
+            w[i] = format!("{} {tail}", &word[..word.len() - tail.len()]);
+            let found = ask(&w, 100);
+            if count(&found) > 0 {
+                return items_of(found);
+            }
+        }
+    }
+    // Two typed words that are one word of a name.
+    for i in 0..words.len().saturating_sub(1) {
+        let mut w = words.to_vec();
+        let joined = format!("{}{}", w[i], w[i + 1]);
+        w.splice(i..i + 2, [joined]);
+        let found = ask(&w, 100);
+        if count(&found) > 0 {
+            return items_of(found);
+        }
+    }
+    // One typed word that is two words of a name: the cut that finds the most.
+    let mut w = words.to_vec();
+    let mut changed = false;
+    for i in 0..w.len() {
+        if w[i].chars().count() < 4 || count(&reader.find(&w[i], 1)) > 0 {
+            continue;
+        }
+        let best = chilpa_rank::splits(&w[i]).into_iter().map(|(a, b)| { let n = count(&reader.find(&format!("{a} {b}"), 20)); (n, format!("{a} {b}")) }).filter(|(n, _)| *n > 0).fold(None, |best: Option<(usize, String)>, c| if best.as_ref().is_none_or(|b| c.0 > b.0) { Some(c) } else { best });
+        if let Some((_, cut)) = best {
+            w[i] = cut;
+            changed = true;
+        }
+    }
+    if changed {
+        let found = ask(&w, 100);
+        if count(&found) > 0 {
+            return items_of(found);
+        }
+    }
+    Vec::new()
 }
 
 /// The same row asked twice (the whole line after the words, the answers of a second try) stands once.

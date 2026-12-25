@@ -80,7 +80,51 @@ pub const LONGEST: usize = 512;
 
 /// Words of a text: lower case, letters and digits only.
 pub fn words(text: &str) -> Vec<String> {
-    text.chars().take(LONGEST).collect::<String>().to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect()
+    // An apostrophe of any kind joins what is around it: "One's" is "ones", typed with it, without it or wrongly.
+    text.chars().take(LONGEST).filter(|c| !APOSTROPHES.contains(c)).collect::<String>().to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect()
+}
+
+/// The marks that are an apostrophe in a name or in what is typed.
+pub const APOSTROPHES: [char; 6] = ['\'', '\u{2019}', '\u{2018}', '\u{02bc}', '`', '\u{b4}'];
+
+/// The ways to cut a word in two (for a library whose index cuts "life's" into "life" and "s", and for two words typed
+/// as one): both parts at least one letter, the longer at least three.
+pub fn splits(word: &str) -> Vec<(String, String)> {
+    let chars: Vec<char> = word.chars().collect();
+    let tails = ["s", "t", "d", "m", "ll", "re", "ve"];
+    let mut out: Vec<(String, String)> = Vec::new();
+    for k in 1..chars.len() {
+        let (a, b): (String, String) = (chars[..k].iter().collect(), chars[k..].iter().collect());
+        if a.chars().count().max(b.chars().count()) >= 3 {
+            out.push((a, b));
+        }
+    }
+    // What an apostrophe leaves behind comes first.
+    out.sort_by_key(|(_, b)| !tails.contains(&b.as_str()));
+    out
+}
+
+/// The typed words put in line with the words of a name: two typed words that are one word of the name
+/// ("rock n" for "rockn") are joined, one typed word that is two words of the name ("daytripper") is cut.
+fn align(typed: &[String], pools: &[&[String]]) -> Vec<String> {
+    let known = |w: &str| pools.iter().any(|p| p.iter().any(|x| x == w));
+    let mut out = Vec::with_capacity(typed.len());
+    let mut i = 0;
+    while i < typed.len() {
+        let t = &typed[i];
+        if known(t) {
+            out.push(t.clone());
+        } else if let Some(j) = typed.get(i + 1).map(|n| format!("{t}{n}")).filter(|j| known(j)) {
+            out.push(j);
+            i += 1;
+        } else if let Some(pair) = pools.iter().flat_map(|p| p.windows(3).chain(p.windows(2))).find(|w| w.concat() == *t) {
+            out.extend(pair.iter().cloned());
+        } else {
+            out.push(t.clone());
+        }
+        i += 1;
+    }
+    out
 }
 
 /// Whether a typed word is at the start of a word of the name. A script written without spaces (Japanese, Chinese)
@@ -204,6 +248,7 @@ pub fn score(query: &str, c: &Candidate) -> i32 {
         return name_worth(query, &c.title);
     }
     let (title, base, by, album) = (words(&c.title), words(core(&c.title)), words(&c.by), words(&c.album));
+    let typed = align(&typed, &[&title[..], &by[..], &album[..]]);
     let song = c.kind == Kind::Song;
     let mut worth;
     if c.kind == Kind::Artist {
