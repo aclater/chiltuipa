@@ -44,11 +44,11 @@ const COVER_PHRASES: [&str; 9] = ["karaoke", "tribute to", "in the style of", "c
 /// What the end of a title adds to the original: the studio recording goes first unless one of these was typed.
 const VARIANTS: [&str; 4] = ["live", "remaster", "demo", "acoustic"];
 /// The most of a text that is looked at; a source can send anything.
-const LONGEST: usize = 512;
+pub const LONGEST: usize = 512;
 
 /// Words of a text: lower case, letters and digits only.
 pub fn words(text: &str) -> Vec<String> {
-    text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect()
+    text.chars().take(LONGEST).collect::<String>().to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect()
 }
 
 /// The title without what is added to it: "(Live)", "[Remastered 2009]", " - Remastered".

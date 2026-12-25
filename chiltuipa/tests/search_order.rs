@@ -23,12 +23,13 @@ while IFS= read -r line; do
  method=$(printf '%s' "$line" | sed -E 's/.*"method":"([^"]*)".*/\1/')
  case "$method" in
  initialize) result='{{"protocol":1,"capabilities":{{"search":true,"pages":true,"audio":true}},"name":"Order fixture"}}' ;;
- search) result='{{"albums":[{albums}],"tracks":[{{"kind":"track","ref":"track:k","title":"Mississippi Queen (Karaoke Version)","artist":"Karaoke Stars","album":"Karaoke Hits","duration_ms":30000}},{{"kind":"track","ref":"track:m","title":"Mississippi Queen","artist":"Mountain","album":"Climbing!","duration_ms":30000}}]}}' ;;
+ search) result='{{"albums":[{albums}],"tracks":[{{"kind":"track","ref":"track:k","title":"Mississippi Queen (Karaoke Version)","artist":"Karaoke Stars","album":"Karaoke Hits","duration_ms":30000}},{{"kind":"track","ref":"track:m","title":"Mississippi Queen","artist":"Mountain","album":"Climbing!","duration_ms":30000}}]}}'
+  case "$line" in *karaoke*) result='{{"albums":[{two}],"tracks":[{{"kind":"track","ref":"track:k","title":"Mississippi Queen (Karaoke Version)","artist":"Karaoke Stars","album":"Karaoke Hits","duration_ms":30000}}]}}' ;; esac ;;
  *) result='{{}}' ;;
  esac
  printf '{{"jsonrpc":"2.0","id":%s,"result":%s}}\n' "$id" "$result"
 done
-"##, albums = albums.join(","));
+"##, albums = albums.join(","), two = albums[..2].join(","));
     std::fs::write(folder.join("plugin"), script).unwrap();
     std::fs::set_permissions(folder.join("plugin"), std::fs::Permissions::from_mode(0o755)).unwrap();
 }
@@ -90,29 +91,31 @@ fn five_records_show_and_the_rest_open_in_place_with_the_cursor_where_it_was() {
     assert_eq!(after.lines().filter(|l| l.contains("Mississippi Queen") && !l.contains("Karaoke Version")).count(), 9, "all eight records and the song\n{after}");
 }
 
-fn body(screen: &str) -> String {
-    screen.lines().skip(1).filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join("\n")
+fn keys(app: &mut chiltuipa::app::App, text: &str) {
+    for c in text.chars() {
+        app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+    }
 }
 
 #[test]
-fn two_search_tabs_open_at_once_each_keep_their_own_rows() {
+fn two_search_tabs_open_at_once_each_keep_their_own_rows_also_when_one_is_opened_further() {
     let _turn = turn();
     plugin();
     let mut app = app(false, false);
-    let Some(first) = search(&mut app, "mountain mississippi queen") else { return };
-    for c in "gt".chars() {
-        app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
-    }
+    let Some(first) = search(&mut app, "mississippi queen") else { return };
+    assert!(first.contains("All albums (8)"), "{first}");
+    keys(&mut app, "gt");
     let second = search(&mut app, "karaoke").expect("the plugin was there a moment ago");
-    assert_ne!(body(&first), body(&second), "the two searches must look different for this test to mean something\n{first}\n{second}");
-    for c in "gT".chars() {
-        app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+    assert!(!second.contains("All albums"), "the second search is another page\n{second}");
+    keys(&mut app, "gT");
+    // Back in the first tab: "All albums (8)" opens the first search's records, not a mix with the second search.
+    let mut screen = settle(&mut app, 100, 40);
+    for _ in 0..30 {
+        if screen.contains("▶ All albums") || app.page().cursor + 1 == app.page().rows.len() { break; }
+        app.key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        screen = settle(&mut app, 100, 40);
     }
-    let end = Instant::now() + Duration::from_secs(3);
-    let mut back = settle(&mut app, 100, 40);
-    while Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(100));
-        back = settle(&mut app, 100, 40);
-    }
-    assert_eq!(body(&back), body(&first), "the first tab shows its own search again\n{back}");
+    app.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    let after = settle(&mut app, 100, 40);
+    assert_eq!(after.lines().filter(|l| l.contains("Mississippi Queen") && !l.contains("Karaoke Version")).count(), 9, "all eight records and the song of the first search\n{after}");
 }

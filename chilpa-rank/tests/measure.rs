@@ -65,7 +65,7 @@ fn answer(at: usize, mode: u8) -> Vec<Candidate> {
     }
     let original = row(Kind::Song, title, artist, mode == 0 && !at.is_multiple_of(3), false);
     let mut songs = vec![row(Kind::Song, &format!("{title} (Karaoke Version)"), "Karaoke Stars", false, false), row(Kind::Song, title, "Studio Players", false, false),
-        row(Kind::Song, &format!("{title} (Live)"), artist, mode == 2 && at % 2 == 0, false), row(Kind::Song, &format!("{title} (2009 Remaster)"), artist, false, false),
+        row(Kind::Song, &format!("{title} (Live)"), artist, mode == 2 && at.is_multiple_of(2), false), row(Kind::Song, &format!("{title} (2009 Remaster)"), artist, false, false),
         row(Kind::Song, &format!("{title} (Live)"), artist, false, false), row(Kind::Song, &format!("Not {title}"), "Somebody", mode == 2, false)];
     songs.insert(if at % 4 == 3 { 1 } else { at % 2 }, original);
     out.extend(songs);
