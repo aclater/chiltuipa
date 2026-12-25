@@ -138,7 +138,7 @@ mod tests {
     }
 
     fn song(title: &str, ms: u64) -> Item {
-        Item::Track { row: TrackRow { id: 0, path: format!("/{title}-{ms}"), title: title.into(), artist: String::new(), album: String::new(), album_id: 0, disc: 1, number: 1, duration_ms: ms, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(), available: true, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(), groups: None, explicit: None, ai_generated: None, credits: None }, key: String::new() }
+        Item::Track { row: TrackRow { id: 0, path: format!("/{title}-{ms}"), position: String::new(), root_work_id: 0, section: String::new(), title: title.into(), artist: String::new(), album: String::new(), album_id: 0, disc: 1, number: 1, duration_ms: ms, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(), available: true, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(), groups: None, explicit: None, ai_generated: None, credits: None }, key: String::new() }
     }
     fn quiet(n: usize) -> Vec<Item> {
         (0..n).map(|_| song("[silence]", 4_000)).collect()
