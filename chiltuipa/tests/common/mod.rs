@@ -55,6 +55,9 @@ pub fn turn_with(more: fn(&Path)) -> MutexGuard<'static, PathBuf> {
         Mutex::new(root)
     }).lock().unwrap_or_else(|e| e.into_inner());
     let root = turn.clone();
+    // Chilpa 0.1.6 writes a kept setting from a thread of its own: what an earlier test left on its way
+    // must be on the disk before the scanned copy goes back, or it lands in this test.
+    chilpa_api::settle_preferences(Duration::from_secs(10));
     for folder in FOLDERS {
         let _ = std::fs::remove_dir_all(root.join(folder));
         copy(&root.join("scanned").join(folder), &root.join(folder));
