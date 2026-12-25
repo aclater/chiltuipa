@@ -161,3 +161,14 @@ fn the_line_under_the_field_names_the_words_and_tab_completes_them() {
     let screen = settle(&mut app, 110, 40);
     assert!(screen.contains(":search artist:"), "Tab completed the word\n{screen}");
 }
+
+#[test]
+fn the_question_mark_lists_the_words_before_a_search() {
+    let _turn = turn();
+    let mut app = app(false, false);
+    keys(&mut app, "?");
+    app.key(KeyEvent::new(KeyCode::End, KeyModifiers::NONE));
+    app.key(KeyEvent::new(KeyCode::PageUp, KeyModifiers::NONE));
+    let screen = settle(&mut app, 120, 50);
+    assert!(screen.contains("Words before a search") || screen.contains("Narrow it: artist:"), "{screen}");
+}

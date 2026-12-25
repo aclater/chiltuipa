@@ -269,6 +269,13 @@ fn proper(text: &str) -> String {
 }
 
 impl App {
+    /// `?` names the words that narrow a search.
+    pub(super) fn search_help(&mut self, lines: &mut Vec<(String, String)>) {
+        lines.push((self.api.t("Words before a search"), self.api.t("Narrow it: artist:  song:  album:  genre:  year:  or a source's name, then the words. Tab completes")));
+    }
+}
+
+impl App {
     /// The sources have answered the line: when it was a guess the whole line is asked as well, and when
     /// nothing near what was typed came back the line is mended and asked once more (a slip: "Missippi
     /// Queen"). Each source is asked at most twice more, never silently: the page says what it showed.

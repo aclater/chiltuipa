@@ -280,6 +280,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:mute` | mute or unmute |
 | `:sleep 30`, `:sleep off` | stop playback after 30 minutes (a day at most), whatever is played until then; take it back. The time left shows beside the volume; a computer that sleeps itself stops the clock too |
 | `:search night` | search; `/` does the same |
+| `:search artist mountain`, `:search song: Mississippi Queen` | words before the text narrow a search: `song` (`track`, `title`), `artist`, `album`, `genre`, `year` or the name of a source, with or without a colon, any case, also together (`artist:mountain mississippi`); the sources are sent the text without them; without a colon a title that begins so ("Song 2") is found too; a slip ("Missippi Queen") is mended once and the page says what it showed; Tab completes the word, and a line under the field names them the first three times |
 | `:filter bo` | filter the library; `:filter` alone clears it |
 | `:queue save Mine`, `:queue clear` | save or clear the queue |
 | `:go album`, `:go artist` | go to the playing track's album or artist |

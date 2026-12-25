@@ -46,7 +46,7 @@ index cae5d4e..dc790cf 100644
 +[profile.release.package.crossterm]
 +overflow-checks = false
 diff --git a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
-index aaa40fd67..d47f5e302 100644
+index aaa40fd67..d122325dd 100644
 --- a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -2689,7 +2689,17 @@ index aaa40fd67..d47f5e302 100644
  msgid "Where should it go?"
  msgstr "Wohin soll sie?"
  
-@@ -11813,6 +13023,9 @@ msgstr "Werk"
+@@ -11804,6 +13014,9 @@ msgstr "Wörter"
+ msgid "Words alone look in titles, artists and records"
+ msgstr "Wörter ohne Feld suchen in Titeln, Interpreten und Alben"
+ 
++msgid "Words before a search"
++msgstr "Wörter vor einer Suche"
++
+ msgid "Words in the record title and in the track title"
+ msgstr "Wörter im Albumtitel und im Namen des Titels"
+ 
+@@ -11813,6 +13026,9 @@ msgstr "Werk"
  msgid "Work type"
  msgstr ""
  
@@ -2699,7 +2709,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
  msgstr "Werke aus Werk-Tags oder den Titeln ihrer Sätze, mit ihren Komponisten. Aufnahmen behalten ihr Album und ihre Interpreten."
  
-@@ -11897,6 +13110,14 @@ msgstr "Du kannst höchstens 64 Speicherprofile speichern."
+@@ -11897,6 +13113,14 @@ msgstr "Du kannst höchstens 64 Speicherprofile speichern."
  msgid "You can save up to 64 queries."
  msgstr "Du kannst bis zu 64 Abfragen speichern."
  
@@ -2714,7 +2724,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "You said: {}"
  msgstr "Du hast gesagt: {}"
  
-@@ -12098,6 +13319,9 @@ msgstr "added braucht einen Zeitraum wie 30d, 6w, 3m oder 1y"
+@@ -12098,6 +13322,9 @@ msgstr "added braucht einen Zeitraum wie 30d, 6w, 3m oder 1y"
  msgid "aggregate"
  msgstr "Aggregat"
  
@@ -2724,7 +2734,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "albums"
  msgstr "Alben"
  
-@@ -12148,6 +13372,12 @@ msgstr "irgendeiner von"
+@@ -12148,6 +13375,12 @@ msgstr "irgendeiner von"
  msgid "any per artist"
  msgstr "beliebig viele pro Künstler"
  
@@ -2737,7 +2747,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "at least"
  msgstr "mindestens"
  
-@@ -12187,14 +13417,25 @@ msgstr "zwischen"
+@@ -12187,14 +13420,25 @@ msgstr "zwischen"
  msgid "bits takes whole numbers like 16 or 24, or a range with the lower bound first"
  msgstr "bits nimmt ganze Zahlen wie 16 oder 24 oder einen Bereich mit der unteren Grenze zuerst"
  
@@ -2764,7 +2774,7 @@ index aaa40fd67..d47f5e302 100644
  
  msgid "calling \"{}\", which did not load"
  msgstr "Aufruf von „{}“, das nicht geladen wurde"
-@@ -12214,6 +13455,63 @@ msgstr "nicht möglich"
+@@ -12214,6 +13458,63 @@ msgstr "nicht möglich"
  msgid "changing how the library is stored"
  msgstr "Speicherformat der Bibliothek wird geändert"
  
@@ -2828,7 +2838,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "choose at least one folder that holds your music"
  msgstr "wähle mindestens einen Ordner, der deine Musik enthält"
  
-@@ -12268,9 +13566,15 @@ msgstr "dediziert"
+@@ -12268,9 +13569,15 @@ msgstr "dediziert"
  msgid "display"
  msgstr "Display"
  
@@ -2844,7 +2854,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "encrypted and tied to this machine (there is no system keyring)"
  msgstr "verschlüsselt und an diesen Rechner gebunden (es gibt keinen System-Schlüsselbund)"
  
-@@ -12292,6 +13596,9 @@ msgstr "Datei"
+@@ -12292,6 +13599,9 @@ msgstr "Datei"
  msgid "fine"
  msgstr "in Ordnung"
  
@@ -2854,7 +2864,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "format not supported: {}"
  msgstr "Format nicht unterstützt: {}"
  
-@@ -12304,6 +13611,9 @@ msgstr "aus einer Datei"
+@@ -12304,6 +13614,9 @@ msgstr "aus einer Datei"
  msgid "from its record"
  msgstr "über sein Album"
  
@@ -2864,7 +2874,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "giving every track a number that is never used again"
  msgstr "jeder Titel erhält eine Nummer, die nie wieder vergeben wird"
  
-@@ -12343,6 +13653,9 @@ msgstr "hw: nur die Karte"
+@@ -12343,6 +13656,9 @@ msgstr "hw: nur die Karte"
  msgid "impossible packet counts"
  msgstr "unmögliche Paketanzahlen"
  
@@ -2874,7 +2884,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "in the last"
  msgstr "in den letzten"
  
-@@ -12352,6 +13665,9 @@ msgstr "im System-Schlüsselbund"
+@@ -12352,6 +13668,9 @@ msgstr "im System-Schlüsselbund"
  msgid "in title, artist or record"
  msgstr "in Titel, Interpret oder Album"
  
@@ -2884,7 +2894,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "in {}"
  msgstr "in {}"
  
-@@ -12505,23 +13821,45 @@ msgstr "es gibt an, sein eigenes Konto zu verwalten, aber das kann nur ein separ
+@@ -12505,23 +13824,45 @@ msgstr "es gibt an, sein eigenes Konto zu verwalten, aber das kann nur ein separ
  msgid "it went over the compute it was allowed and was stopped"
  msgstr "es hat die erlaubte Rechenleistung überschritten und wurde gestoppt"
  
@@ -2930,7 +2940,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "metadata is being saved; scan when it is done"
  msgstr "Metadaten werden gerade gespeichert; scanne, wenn das fertig ist"
  
-@@ -12537,12 +13875,27 @@ msgstr "Minuten"
+@@ -12537,12 +13878,27 @@ msgstr "Minuten"
  msgid "mono"
  msgstr "Mono"
  
@@ -2958,7 +2968,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "no FILE directive"
  msgstr "keine FILE-Anweisung"
  
-@@ -12561,6 +13914,9 @@ msgstr "keine Audiotitel"
+@@ -12561,6 +13917,9 @@ msgstr "keine Audiotitel"
  msgid "no covers were found"
  msgstr "es wurden keine Cover gefunden"
  
@@ -2968,7 +2978,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "no pulse"
  msgstr "kein Tempo"
  
-@@ -12588,12 +13944,27 @@ msgstr "keine der Dateien dieses Albums ist jetzt hier"
+@@ -12588,12 +13947,27 @@ msgstr "keine der Dateien dieses Albums ist jetzt hier"
  msgid "none of that server's addresses answers from here"
  msgstr "keine der Adressen dieses Servers antwortet von hier aus"
  
@@ -2996,7 +3006,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "nothing matched"
  msgstr "nichts passte"
  
-@@ -12606,6 +13977,12 @@ msgstr "auf dem Server wurde nichts gespeichert: {}"
+@@ -12606,6 +13980,12 @@ msgstr "auf dem Server wurde nichts gespeichert: {}"
  msgid "now at {}"
  msgstr "jetzt bei {}"
  
@@ -3009,7 +3019,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "one or more SACD images have no matching external XML"
  msgstr "ein oder mehrere SACD-Images haben keine passende externe XML-Datei"
  
-@@ -12630,12 +14007,24 @@ msgstr "öffne es erneut dort, wo es aufgeführt ist"
+@@ -12630,12 +14010,24 @@ msgstr "öffne es erneut dort, wo es aufgeführt ist"
  msgid "outside the image"
  msgstr "außerhalb des Images"
  
@@ -3034,7 +3044,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "plays takes non-negative whole numbers or a range with the lower bound first"
  msgstr "plays akzeptiert nichtnegative ganze Zahlen oder einen Bereich mit der Untergrenze zuerst"
  
-@@ -12663,6 +14052,9 @@ msgstr "quality akzeptiert lossy, cd, hires oder dsd"
+@@ -12663,6 +14055,9 @@ msgstr "quality akzeptiert lossy, cd, hires oder dsd"
  msgid "quarantined"
  msgstr "in Quarantäne"
  
@@ -3044,7 +3054,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate nimmt Hertz oder Kilohertz wie 44100 oder 44.1k oder einen Bereich mit der unteren Grenze zuerst"
  
-@@ -12678,12 +14070,21 @@ msgstr "ins Internet gehen, nur zu {}"
+@@ -12678,12 +14073,21 @@ msgstr "ins Internet gehen, nur zu {}"
  msgid "read catalogs from other enabled plugins, without accessing their credentials"
  msgstr "Kataloge anderer aktivierter Plugins lesen, ohne auf deren Zugangsdaten zuzugreifen"
  
@@ -3066,7 +3076,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "run a desktop helper outside the plugin sandbox, with access to your files, browser and network"
  msgstr ""
  
-@@ -12704,12 +14105,18 @@ msgstr "Sektor {} konnte nicht gelesen werden: {}"
+@@ -12704,12 +14108,18 @@ msgstr "Sektor {} konnte nicht gelesen werden: {}"
  msgid "sector {} is invalid: {}"
  msgstr "Sektor {} ist ungültig: {}"
  
@@ -3085,7 +3095,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "shared"
  msgstr "gemeinsam"
  
-@@ -12722,12 +14129,37 @@ msgstr "mit dir geteilt"
+@@ -12722,12 +14132,37 @@ msgstr "mit dir geteilt"
  msgid "sign in to {} again"
  msgstr "melde dich erneut bei {} an"
  
@@ -3123,7 +3133,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "stereo"
  msgstr "Stereo"
  
-@@ -12740,9 +14172,15 @@ msgstr "stoppe den laufenden Titel, bevor in seine Datei geschrieben wird, oder
+@@ -12740,9 +14175,15 @@ msgstr "stoppe den laufenden Titel, bevor in seine Datei geschrieben wird, oder
  msgid "stumbling"
  msgstr "instabil"
  
@@ -3139,7 +3149,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "that Plex account reaches no server"
  msgstr "dieses Plex-Konto erreicht keinen Server"
  
-@@ -13211,12 +14649,18 @@ msgstr "die Ausgabe hat {} Sekunden lang kein Audio angenommen"
+@@ -13211,12 +14652,18 @@ msgstr "die Ausgabe hat {} Sekunden lang kein Audio angenommen"
  msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  msgstr "die Ausgabe hat {} Sekunden lang kein Audio angenommen. Das kann passieren, wenn ein anderes Programm dieselbe Ausgabe mit einer anderen Rate belegt, während das Resampling für Chilpa abgeschaltet ist, wie es die Bit-perfect-pro-App-Regel des HiFi-Assistenten tut: beende dieses Programm oder entferne die Regel (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  
@@ -3158,7 +3168,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "the plugin could not be asked"
  msgstr "das Plugin konnte nicht gefragt werden"
  
-@@ -13466,6 +14910,9 @@ msgstr "die Lautstärke ließ sich nicht ändern ({})"
+@@ -13466,6 +14913,9 @@ msgstr "die Lautstärke ließ sich nicht ändern ({})"
  msgid "the wait ran out"
  msgstr "die Wartezeit ist abgelaufen"
  
@@ -3168,7 +3178,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "there is no audio output on this platform yet"
  msgstr "auf dieser Plattform gibt es noch keine Audioausgabe"
  
-@@ -13487,6 +14934,9 @@ msgstr "es gibt keinen Teil zum Öffnen"
+@@ -13487,6 +14937,9 @@ msgstr "es gibt keinen Teil zum Öffnen"
  msgid "there is no plugin \"{}\" with a manifest to approve"
  msgstr "es gibt kein Plugin „{}“ mit einem Manifest zum Genehmigen"
  
@@ -3178,7 +3188,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "there is no queue to save"
  msgstr "es gibt keine Warteschlange zum Speichern"
  
-@@ -13601,6 +15051,9 @@ msgstr "dieser Benutzer darf das auf dem Server nicht tun"
+@@ -13601,6 +15054,9 @@ msgstr "dieser Benutzer darf das auf dem Server nicht tun"
  msgid "through {}"
  msgstr "über {}"
  
@@ -3188,7 +3198,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "too many tracks"
  msgstr "zu viele Titel"
  
-@@ -13622,9 +15075,15 @@ msgstr "gib einen Titel, einen Künstler oder eine Katalognummer zum Suchen ein"
+@@ -13622,9 +15078,15 @@ msgstr "gib einen Titel, einen Künstler oder eine Katalognummer zum Suchen ein"
  msgid "type takes album, single, ep, compilation, live or soundtrack"
  msgstr "type akzeptiert album, single, ep, compilation, live oder soundtrack"
  
@@ -3204,7 +3214,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "unrated"
  msgstr "unbewertet"
  
-@@ -13649,15 +15108,42 @@ msgstr "was der Server jetzt angibt, konnte nicht in die Mediathek übernommen w
+@@ -13649,15 +15111,42 @@ msgstr "was der Server jetzt angibt, konnte nicht in die Mediathek übernommen w
  msgid "what was saved could not be written down in the library: {}; rescan to see it"
  msgstr "was gespeichert wurde, konnte nicht in der Bibliothek vermerkt werden: {}; scanne neu, um es zu sehen"
  
@@ -3247,7 +3257,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "your sources"
  msgstr "deine Quellen"
  
-@@ -13667,6 +15153,9 @@ msgstr "{1}. {2}"
+@@ -13667,6 +15156,9 @@ msgstr "{1}. {2}"
  msgid "{1}–{2} {3} {4}"
  msgstr "{1}.–{2}. {3} {4}"
  
@@ -3257,7 +3267,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} (split)"
  msgstr "{} (geteilt)"
  
-@@ -13717,6 +15206,11 @@ msgid_plural "{} albumless tracks"
+@@ -13717,6 +15209,11 @@ msgid_plural "{} albumless tracks"
  msgstr[0] ""
  msgstr[1] ""
  
@@ -3269,7 +3279,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} already manages this folder."
  msgstr "{} verwaltet diesen Ordner bereits."
  
-@@ -13746,6 +15240,11 @@ msgstr "{} Künstler"
+@@ -13746,6 +15243,11 @@ msgstr "{} Künstler"
  msgid "{} available of {}"
  msgstr "{} von {} verfügbar"
  
@@ -3281,7 +3291,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} bit"
  msgstr "{} Bit"
  
-@@ -13755,9 +15254,17 @@ msgstr "{} Bit bei {} Hz, {}"
+@@ -13755,9 +15257,17 @@ msgstr "{} Bit bei {} Hz, {}"
  msgid "{} bits"
  msgstr "{} Bit"
  
@@ -3299,7 +3309,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} channel"
  msgid_plural "{} channels"
  msgstr[0] "{} Kanal"
-@@ -13934,6 +15441,16 @@ msgstr "{} Std. {} Min."
+@@ -13934,6 +15444,16 @@ msgstr "{} Std. {} Min."
  msgid "{} has no place for \"{}\""
  msgstr "{} hat keinen Platz für „{}“"
  
@@ -3316,7 +3326,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} has to be https (or a loopback): sending someone to grant permission over http leaves their session on the road"
  msgstr "{} muss https sein (oder ein Loopback): Wer zur Erteilung der Berechtigung über http geschickt wird, lässt seine Sitzung ungeschützt unterwegs"
  
-@@ -13947,6 +15464,17 @@ msgid_plural "{} hrs"
+@@ -13947,6 +15467,17 @@ msgid_plural "{} hrs"
  msgstr[0] "{} Std."
  msgstr[1] "{} Std."
  
@@ -3334,7 +3344,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} is busy; try again in {} seconds"
  msgstr "{} ist beschäftigt; versuche es in {} Sekunden erneut"
  
-@@ -13968,6 +15496,9 @@ msgstr "{} ist noch nicht verfügbar: {}"
+@@ -13968,6 +15499,9 @@ msgstr "{} ist noch nicht verfügbar: {}"
  msgid "{} is not available. The record will open when it is back."
  msgstr "{} ist nicht verfügbar. Das Album öffnet sich, sobald es wieder da ist."
  
@@ -3344,7 +3354,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} is not responding right now."
  msgstr "{} antwortet gerade nicht."
  
-@@ -13977,6 +15508,12 @@ msgstr "{} ist jetzt ausgeblendet"
+@@ -13977,6 +15511,12 @@ msgstr "{} ist jetzt ausgeblendet"
  msgid "{} is now visible"
  msgstr "{} ist jetzt sichtbar"
  
@@ -3357,7 +3367,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} is reading its library again; the sync follows."
  msgstr "{} liest seine Bibliothek neu ein; danach wird synchronisiert."
  
-@@ -14230,6 +15767,11 @@ msgstr[1] "{} Auswahlen"
+@@ -14230,6 +15770,11 @@ msgstr[1] "{} Auswahlen"
  msgid "{} shown"
  msgstr "{} angezeigt"
  
@@ -3369,7 +3379,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} song"
  msgid_plural "{} songs"
  msgstr[0] "{} Titel"
-@@ -14240,6 +15782,16 @@ msgid_plural "{} songs added"
+@@ -14240,6 +15785,16 @@ msgid_plural "{} songs added"
  msgstr[0] "{} Titel hinzugefügt"
  msgstr[1] "{} Titel hinzugefügt"
  
@@ -3386,7 +3396,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} star"
  msgid_plural "{} stars"
  msgstr[0] "{} Stern"
-@@ -14281,6 +15833,11 @@ msgid_plural "{} tracks"
+@@ -14281,6 +15836,11 @@ msgid_plural "{} tracks"
  msgstr[0] "{} Titel"
  msgstr[1] "{} Titel"
  
@@ -3398,7 +3408,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
  msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
  msgstr[0] "{} Titel ist keine Datei auf diesem Computer und wurde ausgelassen; eine XSPF- oder JSON-Datei behält ihn mit Namen."
-@@ -14324,6 +15881,9 @@ msgid_plural "{} tracks came in; {} folders of the server could not be read and
+@@ -14324,6 +15884,9 @@ msgid_plural "{} tracks came in; {} folders of the server could not be read and
  msgstr[0] "{} Titel sind angekommen; {} Ordner des Servers konnte nicht gelesen werden und wurde ausgelassen. Nichts wurde entfernt; synchronisiere erneut."
  msgstr[1] "{} Titel sind angekommen; {} Ordner des Servers konnten nicht gelesen werden und wurden ausgelassen. Nichts wurde entfernt; synchronisiere erneut."
  
@@ -3408,7 +3418,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} tracks in {} records"
  msgstr "{} Titel in {} Alben"
  
-@@ -14338,9 +15898,27 @@ msgid_plural "{} values changed"
+@@ -14338,9 +15901,27 @@ msgid_plural "{} values changed"
  msgstr[0] "{} Wert geändert"
  msgstr[1] "{} Werte geändert"
  
@@ -3436,7 +3446,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} was removed"
  msgstr "{} wurde entfernt"
  
-@@ -14368,6 +15946,11 @@ msgstr[1] "{} Jahren"
+@@ -14368,6 +15949,11 @@ msgstr[1] "{} Jahren"
  msgid "{} {}"
  msgstr "{} {}"
  
@@ -3448,7 +3458,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{} {} {}"
  msgstr "{}. {} {}"
  
-@@ -14401,6 +15984,12 @@ msgstr "{}, {}, {} blockiert (deaktiviert)"
+@@ -14401,6 +15987,12 @@ msgstr "{}, {}, {} blockiert (deaktiviert)"
  msgid "{}-bit / {}"
  msgstr "{}-Bit / {}"
  
@@ -3461,7 +3471,7 @@ index aaa40fd67..d47f5e302 100644
  msgid "{}s"
  msgstr "{}er"
  
-@@ -14430,3 +16019,21 @@ msgstr "„{}“ nimmt nur Titel aus {} auf. Um Quellen zu mischen, speichere di
+@@ -14430,3 +16022,21 @@ msgstr "„{}“ nimmt nur Titel aus {} auf. Um Quellen zu mischen, speichere di
  
  msgid "“{}” saved"
  msgstr "„{}“ gespeichert"
@@ -3484,7 +3494,7 @@ index aaa40fd67..d47f5e302 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
-index a4c439c47..33915e61c 100644
+index a4c439c47..7ed42f6df 100644
 --- a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -6138,7 +6148,17 @@ index a4c439c47..33915e61c 100644
  msgid "Where should it go?"
  msgstr "Where should it go?"
  
-@@ -11813,6 +13023,9 @@ msgstr ""
+@@ -11804,6 +13014,9 @@ msgstr ""
+ msgid "Words alone look in titles, artists and records"
+ msgstr ""
+ 
++msgid "Words before a search"
++msgstr ""
++
+ msgid "Words in the record title and in the track title"
+ msgstr ""
+ 
+@@ -11813,6 +13026,9 @@ msgstr ""
  msgid "Work type"
  msgstr ""
  
@@ -6148,7 +6168,7 @@ index a4c439c47..33915e61c 100644
  msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
  msgstr ""
  
-@@ -11897,6 +13110,14 @@ msgstr "You can save at most 64 device storage profiles."
+@@ -11897,6 +13113,14 @@ msgstr "You can save at most 64 device storage profiles."
  msgid "You can save up to 64 queries."
  msgstr "You can save up to 64 queries."
  
@@ -6163,7 +6183,7 @@ index a4c439c47..33915e61c 100644
  msgid "You said: {}"
  msgstr ""
  
-@@ -12098,6 +13319,9 @@ msgstr ""
+@@ -12098,6 +13322,9 @@ msgstr ""
  msgid "aggregate"
  msgstr ""
  
@@ -6173,7 +6193,7 @@ index a4c439c47..33915e61c 100644
  msgid "albums"
  msgstr ""
  
-@@ -12148,6 +13372,12 @@ msgstr ""
+@@ -12148,6 +13375,12 @@ msgstr ""
  msgid "any per artist"
  msgstr ""
  
@@ -6186,7 +6206,7 @@ index a4c439c47..33915e61c 100644
  msgid "at least"
  msgstr ""
  
-@@ -12187,15 +13417,26 @@ msgstr ""
+@@ -12187,15 +13420,26 @@ msgstr ""
  msgid "bits takes whole numbers like 16 or 24, or a range with the lower bound first"
  msgstr "bits takes whole numbers like 16 or 24, or a range with the lower bound first"
  
@@ -6214,7 +6234,7 @@ index a4c439c47..33915e61c 100644
  msgid "calling \"{}\", which did not load"
  msgstr ""
  
-@@ -12214,6 +13455,63 @@ msgstr ""
+@@ -12214,6 +13458,63 @@ msgstr ""
  msgid "changing how the library is stored"
  msgstr ""
  
@@ -6278,7 +6298,7 @@ index a4c439c47..33915e61c 100644
  msgid "choose at least one folder that holds your music"
  msgstr ""
  
-@@ -12268,9 +13566,15 @@ msgstr ""
+@@ -12268,9 +13569,15 @@ msgstr ""
  msgid "display"
  msgstr ""
  
@@ -6294,7 +6314,7 @@ index a4c439c47..33915e61c 100644
  msgid "encrypted and tied to this machine (there is no system keyring)"
  msgstr ""
  
-@@ -12292,6 +13596,9 @@ msgstr ""
+@@ -12292,6 +13599,9 @@ msgstr ""
  msgid "fine"
  msgstr ""
  
@@ -6304,7 +6324,7 @@ index a4c439c47..33915e61c 100644
  msgid "format not supported: {}"
  msgstr ""
  
-@@ -12304,6 +13611,9 @@ msgstr ""
+@@ -12304,6 +13614,9 @@ msgstr ""
  msgid "from its record"
  msgstr ""
  
@@ -6314,7 +6334,7 @@ index a4c439c47..33915e61c 100644
  msgid "giving every track a number that is never used again"
  msgstr ""
  
-@@ -12343,6 +13653,9 @@ msgstr ""
+@@ -12343,6 +13656,9 @@ msgstr ""
  msgid "impossible packet counts"
  msgstr ""
  
@@ -6324,7 +6344,7 @@ index a4c439c47..33915e61c 100644
  msgid "in the last"
  msgstr ""
  
-@@ -12352,6 +13665,9 @@ msgstr ""
+@@ -12352,6 +13668,9 @@ msgstr ""
  msgid "in title, artist or record"
  msgstr ""
  
@@ -6334,7 +6354,7 @@ index a4c439c47..33915e61c 100644
  msgid "in {}"
  msgstr ""
  
-@@ -12505,23 +13821,45 @@ msgstr ""
+@@ -12505,23 +13824,45 @@ msgstr ""
  msgid "it went over the compute it was allowed and was stopped"
  msgstr ""
  
@@ -6380,7 +6400,7 @@ index a4c439c47..33915e61c 100644
  msgid "metadata is being saved; scan when it is done"
  msgstr ""
  
-@@ -12537,12 +13875,27 @@ msgstr ""
+@@ -12537,12 +13878,27 @@ msgstr ""
  msgid "mono"
  msgstr ""
  
@@ -6408,7 +6428,7 @@ index a4c439c47..33915e61c 100644
  msgid "no FILE directive"
  msgstr ""
  
-@@ -12561,6 +13914,9 @@ msgstr ""
+@@ -12561,6 +13917,9 @@ msgstr ""
  msgid "no covers were found"
  msgstr ""
  
@@ -6418,7 +6438,7 @@ index a4c439c47..33915e61c 100644
  msgid "no pulse"
  msgstr ""
  
-@@ -12588,12 +13944,27 @@ msgstr ""
+@@ -12588,12 +13947,27 @@ msgstr ""
  msgid "none of that server's addresses answers from here"
  msgstr ""
  
@@ -6446,7 +6466,7 @@ index a4c439c47..33915e61c 100644
  msgid "nothing matched"
  msgstr ""
  
-@@ -12606,6 +13977,12 @@ msgstr ""
+@@ -12606,6 +13980,12 @@ msgstr ""
  msgid "now at {}"
  msgstr ""
  
@@ -6459,7 +6479,7 @@ index a4c439c47..33915e61c 100644
  msgid "one or more SACD images have no matching external XML"
  msgstr ""
  
-@@ -12630,12 +14007,24 @@ msgstr ""
+@@ -12630,12 +14010,24 @@ msgstr ""
  msgid "outside the image"
  msgstr ""
  
@@ -6484,7 +6504,7 @@ index a4c439c47..33915e61c 100644
  msgid "plays takes non-negative whole numbers or a range with the lower bound first"
  msgstr "plays takes non-negative whole numbers or a range with the lower bound first"
  
-@@ -12663,6 +14052,9 @@ msgstr "quality takes lossy, cd, hires or dsd"
+@@ -12663,6 +14055,9 @@ msgstr "quality takes lossy, cd, hires or dsd"
  msgid "quarantined"
  msgstr ""
  
@@ -6494,7 +6514,7 @@ index a4c439c47..33915e61c 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  
-@@ -12678,12 +14070,21 @@ msgstr ""
+@@ -12678,12 +14073,21 @@ msgstr ""
  msgid "read catalogs from other enabled plugins, without accessing their credentials"
  msgstr "read catalogs from other enabled plugins, without accessing their credentials"
  
@@ -6516,7 +6536,7 @@ index a4c439c47..33915e61c 100644
  msgid "run a desktop helper outside the plugin sandbox, with access to your files, browser and network"
  msgstr ""
  
-@@ -12704,12 +14105,18 @@ msgstr ""
+@@ -12704,12 +14108,18 @@ msgstr ""
  msgid "sector {} is invalid: {}"
  msgstr ""
  
@@ -6535,7 +6555,7 @@ index a4c439c47..33915e61c 100644
  msgid "shared"
  msgstr ""
  
-@@ -12722,12 +14129,37 @@ msgstr ""
+@@ -12722,12 +14132,37 @@ msgstr ""
  msgid "sign in to {} again"
  msgstr ""
  
@@ -6573,7 +6593,7 @@ index a4c439c47..33915e61c 100644
  msgid "stereo"
  msgstr ""
  
-@@ -12740,9 +14172,15 @@ msgstr ""
+@@ -12740,9 +14175,15 @@ msgstr ""
  msgid "stumbling"
  msgstr ""
  
@@ -6589,7 +6609,7 @@ index a4c439c47..33915e61c 100644
  msgid "that Plex account reaches no server"
  msgstr ""
  
-@@ -13211,12 +14649,18 @@ msgstr ""
+@@ -13211,12 +14652,18 @@ msgstr ""
  msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  msgstr ""
  
@@ -6608,7 +6628,7 @@ index a4c439c47..33915e61c 100644
  msgid "the plugin could not be asked"
  msgstr ""
  
-@@ -13466,6 +14910,9 @@ msgstr ""
+@@ -13466,6 +14913,9 @@ msgstr ""
  msgid "the wait ran out"
  msgstr ""
  
@@ -6618,7 +6638,7 @@ index a4c439c47..33915e61c 100644
  msgid "there is no audio output on this platform yet"
  msgstr ""
  
-@@ -13487,6 +14934,9 @@ msgstr ""
+@@ -13487,6 +14937,9 @@ msgstr ""
  msgid "there is no plugin \"{}\" with a manifest to approve"
  msgstr ""
  
@@ -6628,7 +6648,7 @@ index a4c439c47..33915e61c 100644
  msgid "there is no queue to save"
  msgstr ""
  
-@@ -13601,6 +15051,9 @@ msgstr ""
+@@ -13601,6 +15054,9 @@ msgstr ""
  msgid "through {}"
  msgstr ""
  
@@ -6638,7 +6658,7 @@ index a4c439c47..33915e61c 100644
  msgid "too many tracks"
  msgstr ""
  
-@@ -13622,9 +15075,15 @@ msgstr ""
+@@ -13622,9 +15078,15 @@ msgstr ""
  msgid "type takes album, single, ep, compilation, live or soundtrack"
  msgstr "type takes album, single, ep, compilation, live or soundtrack"
  
@@ -6654,7 +6674,7 @@ index a4c439c47..33915e61c 100644
  msgid "unrated"
  msgstr ""
  
-@@ -13649,15 +15108,42 @@ msgstr ""
+@@ -13649,15 +15111,42 @@ msgstr ""
  msgid "what was saved could not be written down in the library: {}; rescan to see it"
  msgstr ""
  
@@ -6697,7 +6717,7 @@ index a4c439c47..33915e61c 100644
  msgid "your sources"
  msgstr ""
  
-@@ -13667,6 +15153,9 @@ msgstr ""
+@@ -13667,6 +15156,9 @@ msgstr ""
  msgid "{1}–{2} {3} {4}"
  msgstr ""
  
@@ -6707,7 +6727,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} (split)"
  msgstr ""
  
-@@ -13717,6 +15206,11 @@ msgid_plural "{} albumless tracks"
+@@ -13717,6 +15209,11 @@ msgid_plural "{} albumless tracks"
  msgstr[0] ""
  msgstr[1] ""
  
@@ -6719,7 +6739,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} already manages this folder."
  msgstr ""
  
-@@ -13746,6 +15240,11 @@ msgstr ""
+@@ -13746,6 +15243,11 @@ msgstr ""
  msgid "{} available of {}"
  msgstr "{} available of {}"
  
@@ -6731,7 +6751,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} bit"
  msgstr ""
  
-@@ -13755,9 +15254,17 @@ msgstr ""
+@@ -13755,9 +15257,17 @@ msgstr ""
  msgid "{} bits"
  msgstr "{} bits"
  
@@ -6749,7 +6769,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} channel"
  msgid_plural "{} channels"
  msgstr[0] ""
-@@ -13934,6 +15441,16 @@ msgstr ""
+@@ -13934,6 +15444,16 @@ msgstr ""
  msgid "{} has no place for \"{}\""
  msgstr ""
  
@@ -6766,7 +6786,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} has to be https (or a loopback): sending someone to grant permission over http leaves their session on the road"
  msgstr ""
  
-@@ -13947,6 +15464,17 @@ msgid_plural "{} hrs"
+@@ -13947,6 +15467,17 @@ msgid_plural "{} hrs"
  msgstr[0] ""
  msgstr[1] ""
  
@@ -6784,7 +6804,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} is busy; try again in {} seconds"
  msgstr ""
  
-@@ -13968,6 +15496,9 @@ msgstr ""
+@@ -13968,6 +15499,9 @@ msgstr ""
  msgid "{} is not available. The record will open when it is back."
  msgstr ""
  
@@ -6794,7 +6814,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} is not responding right now."
  msgstr ""
  
-@@ -13977,6 +15508,12 @@ msgstr ""
+@@ -13977,6 +15511,12 @@ msgstr ""
  msgid "{} is now visible"
  msgstr ""
  
@@ -6807,7 +6827,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} is reading its library again; the sync follows."
  msgstr ""
  
-@@ -14230,6 +15767,11 @@ msgstr[1] "{} selections"
+@@ -14230,6 +15770,11 @@ msgstr[1] "{} selections"
  msgid "{} shown"
  msgstr "{} shown"
  
@@ -6819,7 +6839,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} song"
  msgid_plural "{} songs"
  msgstr[0] ""
-@@ -14240,6 +15782,16 @@ msgid_plural "{} songs added"
+@@ -14240,6 +15785,16 @@ msgid_plural "{} songs added"
  msgstr[0] "{} song added"
  msgstr[1] "{} songs added"
  
@@ -6836,7 +6856,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} star"
  msgid_plural "{} stars"
  msgstr[0] ""
-@@ -14281,6 +15833,11 @@ msgid_plural "{} tracks"
+@@ -14281,6 +15836,11 @@ msgid_plural "{} tracks"
  msgstr[0] ""
  msgstr[1] ""
  
@@ -6848,7 +6868,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
  msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
  msgstr[0] ""
-@@ -14324,6 +15881,9 @@ msgid_plural "{} tracks came in; {} folders of the server could not be read and
+@@ -14324,6 +15884,9 @@ msgid_plural "{} tracks came in; {} folders of the server could not be read and
  msgstr[0] ""
  msgstr[1] ""
  
@@ -6858,7 +6878,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} tracks in {} records"
  msgstr ""
  
-@@ -14338,9 +15898,27 @@ msgid_plural "{} values changed"
+@@ -14338,9 +15901,27 @@ msgid_plural "{} values changed"
  msgstr[0] ""
  msgstr[1] ""
  
@@ -6886,7 +6906,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} was removed"
  msgstr ""
  
-@@ -14368,6 +15946,11 @@ msgstr[1] ""
+@@ -14368,6 +15949,11 @@ msgstr[1] ""
  msgid "{} {}"
  msgstr ""
  
@@ -6898,7 +6918,7 @@ index a4c439c47..33915e61c 100644
  msgid "{} {} {}"
  msgstr ""
  
-@@ -14401,6 +15984,12 @@ msgstr ""
+@@ -14401,6 +15987,12 @@ msgstr ""
  msgid "{}-bit / {}"
  msgstr ""
  
@@ -6911,7 +6931,7 @@ index a4c439c47..33915e61c 100644
  msgid "{}s"
  msgstr ""
  
-@@ -14430,3 +16019,21 @@ msgstr "“{}” only takes tracks from {}. To mix sources, save its tracks to a
+@@ -14430,3 +16022,21 @@ msgstr "“{}” only takes tracks from {}. To mix sources, save its tracks to a
  
  msgid "“{}” saved"
  msgstr ""
@@ -6934,7 +6954,7 @@ index a4c439c47..33915e61c 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
-index c0a0ccc36..de846a7e3 100644
+index c0a0ccc36..b0cfa68bb 100644
 --- a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -9577,7 +9597,17 @@ index c0a0ccc36..de846a7e3 100644
  msgid "Where should it go?"
  msgstr "¿A dónde va?"
  
-@@ -11813,6 +13023,9 @@ msgstr "Obra"
+@@ -11804,6 +13014,9 @@ msgstr "Palabras"
+ msgid "Words alone look in titles, artists and records"
+ msgstr "Las palabras solas buscan en títulos, artistas y discos"
+ 
++msgid "Words before a search"
++msgstr "Palabras antes de una búsqueda"
++
+ msgid "Words in the record title and in the track title"
+ msgstr "Palabras en el título del disco y en el de la pista"
+ 
+@@ -11813,6 +13026,9 @@ msgstr "Obra"
  msgid "Work type"
  msgstr ""
  
@@ -9587,7 +9617,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
  msgstr "Obras nombradas por la etiqueta de obra o por los títulos de sus partes, con sus compositores. Las grabaciones conservan su álbum e intérprete."
  
-@@ -11897,6 +13110,14 @@ msgstr "Puedes guardar hasta 64 perfiles de almacenamiento de dispositivos."
+@@ -11897,6 +13113,14 @@ msgstr "Puedes guardar hasta 64 perfiles de almacenamiento de dispositivos."
  msgid "You can save up to 64 queries."
  msgstr "Puedes guardar hasta 64 consultas."
  
@@ -9602,7 +9632,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "You said: {}"
  msgstr "Dijiste: {}"
  
-@@ -12098,6 +13319,9 @@ msgstr "added lleva un periodo como 30d, 6w, 3m o 1y"
+@@ -12098,6 +13322,9 @@ msgstr "added lleva un periodo como 30d, 6w, 3m o 1y"
  msgid "aggregate"
  msgstr "agregado"
  
@@ -9612,7 +9642,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "albums"
  msgstr "álbumes"
  
-@@ -12148,6 +13372,12 @@ msgstr "alguna de estas"
+@@ -12148,6 +13375,12 @@ msgstr "alguna de estas"
  msgid "any per artist"
  msgstr "sin tope por artista"
  
@@ -9625,7 +9655,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "at least"
  msgstr "al menos"
  
-@@ -12187,14 +13417,25 @@ msgstr "entre"
+@@ -12187,14 +13420,25 @@ msgstr "entre"
  msgid "bits takes whole numbers like 16 or 24, or a range with the lower bound first"
  msgstr "bits acepta números enteros como 16 o 24, o un rango con el límite menor primero"
  
@@ -9652,7 +9682,7 @@ index c0a0ccc36..de846a7e3 100644
  
  msgid "calling \"{}\", which did not load"
  msgstr "llamar a \"{}\", que no cargó"
-@@ -12214,6 +13455,63 @@ msgstr "no se puede"
+@@ -12214,6 +13458,63 @@ msgstr "no se puede"
  msgid "changing how the library is stored"
  msgstr "cambiando cómo se guarda la biblioteca"
  
@@ -9716,7 +9746,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "choose at least one folder that holds your music"
  msgstr "elige al menos una carpeta que tenga tu música"
  
-@@ -12268,9 +13566,15 @@ msgstr "dedicada"
+@@ -12268,9 +13569,15 @@ msgstr "dedicada"
  msgid "display"
  msgstr "pantalla"
  
@@ -9732,7 +9762,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "encrypted and tied to this machine (there is no system keyring)"
  msgstr "cifrado y atado a este equipo (no hay llavero del sistema)"
  
-@@ -12292,6 +13596,9 @@ msgstr "archivo"
+@@ -12292,6 +13599,9 @@ msgstr "archivo"
  msgid "fine"
  msgstr "bien"
  
@@ -9742,7 +9772,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "format not supported: {}"
  msgstr "formato no soportado: {}"
  
-@@ -12304,6 +13611,9 @@ msgstr "de un archivo"
+@@ -12304,6 +13614,9 @@ msgstr "de un archivo"
  msgid "from its record"
  msgstr "por su disco"
  
@@ -9752,7 +9782,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "giving every track a number that is never used again"
  msgstr "dando a cada pista un número que no se vuelve a usar"
  
-@@ -12343,6 +13653,9 @@ msgstr "hw: la tarjeta sola"
+@@ -12343,6 +13656,9 @@ msgstr "hw: la tarjeta sola"
  msgid "impossible packet counts"
  msgstr "cuentas de paquetes imposibles"
  
@@ -9762,7 +9792,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "in the last"
  msgstr "hace menos de"
  
-@@ -12352,6 +13665,9 @@ msgstr "en el llavero del sistema"
+@@ -12352,6 +13668,9 @@ msgstr "en el llavero del sistema"
  msgid "in title, artist or record"
  msgstr "en título, artista o disco"
  
@@ -9772,7 +9802,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "in {}"
  msgstr "en {}"
  
-@@ -12505,23 +13821,45 @@ msgstr "dice manejar su propia cuenta, pero eso solo puede hacerlo un plugin de
+@@ -12505,23 +13824,45 @@ msgstr "dice manejar su propia cuenta, pero eso solo puede hacerlo un plugin de
  msgid "it went over the compute it was allowed and was stopped"
  msgstr "se pasó del cómputo que tenía permitido y se detuvo"
  
@@ -9818,7 +9848,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "metadata is being saved; scan when it is done"
  msgstr "se están guardando metadatos; escanea cuando termine"
  
-@@ -12537,12 +13875,27 @@ msgstr "minutos"
+@@ -12537,12 +13878,27 @@ msgstr "minutos"
  msgid "mono"
  msgstr "mono"
  
@@ -9846,7 +9876,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "no FILE directive"
  msgstr "no hay ninguna directiva FILE"
  
-@@ -12561,6 +13914,9 @@ msgstr "no hay pistas de audio"
+@@ -12561,6 +13917,9 @@ msgstr "no hay pistas de audio"
  msgid "no covers were found"
  msgstr "no se encontraron carátulas"
  
@@ -9856,7 +9886,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "no pulse"
  msgstr "sin pulso"
  
-@@ -12588,12 +13944,27 @@ msgstr "ninguno de los archivos de ese disco está aquí ahorita"
+@@ -12588,12 +13947,27 @@ msgstr "ninguno de los archivos de ese disco está aquí ahorita"
  msgid "none of that server's addresses answers from here"
  msgstr "ninguna de las direcciones de ese servidor responde desde aquí"
  
@@ -9884,7 +9914,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "nothing matched"
  msgstr "nada coincidió"
  
-@@ -12606,6 +13977,12 @@ msgstr "no se guardó nada en el servidor: {}"
+@@ -12606,6 +13980,12 @@ msgstr "no se guardó nada en el servidor: {}"
  msgid "now at {}"
  msgstr "ahora en {}"
  
@@ -9897,7 +9927,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "one or more SACD images have no matching external XML"
  msgstr "Una o más imágenes SACD no tienen un XML externo correspondiente"
  
-@@ -12630,12 +14007,24 @@ msgstr "ábrelo otra vez desde donde aparece"
+@@ -12630,12 +14010,24 @@ msgstr "ábrelo otra vez desde donde aparece"
  msgid "outside the image"
  msgstr "fuera de la imagen"
  
@@ -9922,7 +9952,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "plays takes non-negative whole numbers or a range with the lower bound first"
  msgstr "plays acepta enteros no negativos o un rango con el límite inferior primero"
  
-@@ -12663,6 +14052,9 @@ msgstr "quality acepta lossy, cd, hires o dsd"
+@@ -12663,6 +14055,9 @@ msgstr "quality acepta lossy, cd, hires o dsd"
  msgid "quarantined"
  msgstr "en cuarentena"
  
@@ -9932,7 +9962,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate acepta hercios o kilohercios como 44100 o 44.1k, o un rango con el límite menor primero"
  
-@@ -12678,12 +14070,21 @@ msgstr "salir a internet, solo a {}"
+@@ -12678,12 +14073,21 @@ msgstr "salir a internet, solo a {}"
  msgid "read catalogs from other enabled plugins, without accessing their credentials"
  msgstr "leer catálogos de otros plugins activos sin acceder a sus credenciales"
  
@@ -9954,7 +9984,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "run a desktop helper outside the plugin sandbox, with access to your files, browser and network"
  msgstr "ejecutar un auxiliar de escritorio fuera del sandbox del plugin, con acceso a tus archivos, navegador y red"
  
-@@ -12704,12 +14105,18 @@ msgstr "no se pudo leer el sector {}: {}"
+@@ -12704,12 +14108,18 @@ msgstr "no se pudo leer el sector {}: {}"
  msgid "sector {} is invalid: {}"
  msgstr "sector {} inválido: {}"
  
@@ -9973,7 +10003,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "shared"
  msgstr "compartido"
  
-@@ -12722,12 +14129,37 @@ msgstr "compartido contigo"
+@@ -12722,12 +14132,37 @@ msgstr "compartido contigo"
  msgid "sign in to {} again"
  msgstr "vuelve a iniciar sesión en {}"
  
@@ -10011,7 +10041,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "stereo"
  msgstr "estéreo"
  
-@@ -12740,9 +14172,15 @@ msgstr "detén lo que está sonando antes de escribir en su archivo, o guarda en
+@@ -12740,9 +14175,15 @@ msgstr "detén lo que está sonando antes de escribir en su archivo, o guarda en
  msgid "stumbling"
  msgstr "tropezando"
  
@@ -10027,7 +10057,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "that Plex account reaches no server"
  msgstr "esa cuenta de Plex no alcanza ningún servidor"
  
-@@ -13211,12 +14649,18 @@ msgstr "la salida no tomó audio durante {} segundos"
+@@ -13211,12 +14652,18 @@ msgstr "la salida no tomó audio durante {} segundos"
  msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  msgstr "la salida no tomó audio durante {} segundos. Esto puede pasar cuando otro programa ocupa la misma salida a otra frecuencia mientras el remuestreo está desactivado para Chilpa, como lo hace la regla de bit-perfect por aplicación del Asistente HiFi: detén ese programa o quita la regla (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  
@@ -10046,7 +10076,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "the plugin could not be asked"
  msgstr "no se le pudo preguntar al plugin"
  
-@@ -13466,6 +14910,9 @@ msgstr "el volumen no se movió ({})"
+@@ -13466,6 +14913,9 @@ msgstr "el volumen no se movió ({})"
  msgid "the wait ran out"
  msgstr "se acabó la espera"
  
@@ -10056,7 +10086,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "there is no audio output on this platform yet"
  msgstr "todavía no hay salida de audio en esta plataforma"
  
-@@ -13487,6 +14934,9 @@ msgstr "no hay ninguna parte que abrir"
+@@ -13487,6 +14937,9 @@ msgstr "no hay ninguna parte que abrir"
  msgid "there is no plugin \"{}\" with a manifest to approve"
  msgstr "no hay un plugin \"{}\" con manifest que aprobar"
  
@@ -10066,7 +10096,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "there is no queue to save"
  msgstr "no hay cola que guardar"
  
-@@ -13601,6 +15051,9 @@ msgstr "este usuario no tiene permiso para hacer eso en el servidor"
+@@ -13601,6 +15054,9 @@ msgstr "este usuario no tiene permiso para hacer eso en el servidor"
  msgid "through {}"
  msgstr "por {}"
  
@@ -10076,7 +10106,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "too many tracks"
  msgstr "demasiadas pistas"
  
-@@ -13622,9 +15075,15 @@ msgstr "escribe un título, un artista o un número de catálogo para buscar"
+@@ -13622,9 +15078,15 @@ msgstr "escribe un título, un artista o un número de catálogo para buscar"
  msgid "type takes album, single, ep, compilation, live or soundtrack"
  msgstr "type acepta album, single, ep, compilation, live o soundtrack"
  
@@ -10092,7 +10122,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "unrated"
  msgstr "sin estrellas"
  
-@@ -13649,15 +15108,42 @@ msgstr "lo que el servidor dice ahora no se pudo anotar en la biblioteca: {}; si
+@@ -13649,15 +15111,42 @@ msgstr "lo que el servidor dice ahora no se pudo anotar en la biblioteca: {}; si
  msgid "what was saved could not be written down in the library: {}; rescan to see it"
  msgstr "lo que se guardó no se pudo anotar en la biblioteca: {}; vuelve a escanear para verlo"
  
@@ -10135,7 +10165,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "your sources"
  msgstr "tus fuentes"
  
-@@ -13667,6 +15153,9 @@ msgstr "{1} de {2}"
+@@ -13667,6 +15156,9 @@ msgstr "{1} de {2}"
  msgid "{1}–{2} {3} {4}"
  msgstr "{1}–{2} de {3} de {4}"
  
@@ -10145,7 +10175,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} (split)"
  msgstr "{} (dividida)"
  
-@@ -13717,6 +15206,11 @@ msgid_plural "{} albumless tracks"
+@@ -13717,6 +15209,11 @@ msgid_plural "{} albumless tracks"
  msgstr[0] "{} pista sin álbum"
  msgstr[1] "{} pistas sin álbum"
  
@@ -10157,7 +10187,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} already manages this folder."
  msgstr "{} ya administra esta carpeta."
  
-@@ -13746,6 +15240,11 @@ msgstr "{} artistas"
+@@ -13746,6 +15243,11 @@ msgstr "{} artistas"
  msgid "{} available of {}"
  msgstr "{} disponibles de {}"
  
@@ -10169,7 +10199,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} bit"
  msgstr "{} bits"
  
-@@ -13755,9 +15254,17 @@ msgstr "{} bits a {} Hz, {}"
+@@ -13755,9 +15257,17 @@ msgstr "{} bits a {} Hz, {}"
  msgid "{} bits"
  msgstr "{} bits"
  
@@ -10187,7 +10217,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} channel"
  msgid_plural "{} channels"
  msgstr[0] "{} canal"
-@@ -13934,6 +15441,16 @@ msgstr "{} h {} min"
+@@ -13934,6 +15444,16 @@ msgstr "{} h {} min"
  msgid "{} has no place for \"{}\""
  msgstr "{} no tiene dónde guardar \"{}\""
  
@@ -10204,7 +10234,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} has to be https (or a loopback): sending someone to grant permission over http leaves their session on the road"
  msgstr "{} tiene que ser https (o loopback): mandar a alguien a dar permiso por http deja su sesión en el camino"
  
-@@ -13947,6 +15464,17 @@ msgid_plural "{} hrs"
+@@ -13947,6 +15467,17 @@ msgid_plural "{} hrs"
  msgstr[0] "{} h"
  msgstr[1] "{} h"
  
@@ -10222,7 +10252,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} is busy; try again in {} seconds"
  msgstr "{} está ocupado; intenta otra vez en {} segundos"
  
-@@ -13968,6 +15496,9 @@ msgstr "{} todavía no está disponible: {}"
+@@ -13968,6 +15499,9 @@ msgstr "{} todavía no está disponible: {}"
  msgid "{} is not available. The record will open when it is back."
  msgstr "{} no está disponible. El disco se abrirá cuando regrese."
  
@@ -10232,7 +10262,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} is not responding right now."
  msgstr "{} no responde en este momento."
  
-@@ -13977,6 +15508,12 @@ msgstr "{} ahora está oculto"
+@@ -13977,6 +15511,12 @@ msgstr "{} ahora está oculto"
  msgid "{} is now visible"
  msgstr "{} ahora está visible"
  
@@ -10245,7 +10275,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} is reading its library again; the sync follows."
  msgstr "{} está leyendo de nuevo su biblioteca; después sigue la sincronización."
  
-@@ -14230,6 +15767,11 @@ msgstr[1] "{} selecciones"
+@@ -14230,6 +15770,11 @@ msgstr[1] "{} selecciones"
  msgid "{} shown"
  msgstr "{} visibles"
  
@@ -10257,7 +10287,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} song"
  msgid_plural "{} songs"
  msgstr[0] "{} canción"
-@@ -14240,6 +15782,16 @@ msgid_plural "{} songs added"
+@@ -14240,6 +15785,16 @@ msgid_plural "{} songs added"
  msgstr[0] "{} canción agregada"
  msgstr[1] "{} canciones agregadas"
  
@@ -10274,7 +10304,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} star"
  msgid_plural "{} stars"
  msgstr[0] "{} estrella"
-@@ -14281,6 +15833,11 @@ msgid_plural "{} tracks"
+@@ -14281,6 +15836,11 @@ msgid_plural "{} tracks"
  msgstr[0] "{} pista"
  msgstr[1] "{} pistas"
  
@@ -10286,7 +10316,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
  msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
  msgstr[0] "{} pista no es un archivo de esta computadora y se dejó fuera; un archivo XSPF o JSON la conserva por su nombre."
-@@ -14324,6 +15881,9 @@ msgid_plural "{} tracks came in; {} folders of the server could not be read and
+@@ -14324,6 +15884,9 @@ msgid_plural "{} tracks came in; {} folders of the server could not be read and
  msgstr[0] "Llegaron {} pistas; {} carpeta del servidor no se pudo leer y se dejó fuera. No se quitó nada; sincroniza otra vez."
  msgstr[1] "Llegaron {} pistas; {} carpetas del servidor no se pudieron leer y se dejaron fuera. No se quitó nada; sincroniza otra vez."
  
@@ -10296,7 +10326,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} tracks in {} records"
  msgstr "{} pistas en {} discos"
  
-@@ -14338,9 +15898,27 @@ msgid_plural "{} values changed"
+@@ -14338,9 +15901,27 @@ msgid_plural "{} values changed"
  msgstr[0] "{} valor cambió"
  msgstr[1] "{} valores cambiaron"
  
@@ -10324,7 +10354,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} was removed"
  msgstr "Se quitó {}"
  
-@@ -14368,6 +15946,11 @@ msgstr[1] "{} años"
+@@ -14368,6 +15949,11 @@ msgstr[1] "{} años"
  msgid "{} {}"
  msgstr "{} de {}"
  
@@ -10336,7 +10366,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{} {} {}"
  msgstr "{} de {} de {}"
  
-@@ -14401,6 +15984,12 @@ msgstr "{}, {}, {} bloqueados (desactivado)"
+@@ -14401,6 +15987,12 @@ msgstr "{}, {}, {} bloqueados (desactivado)"
  msgid "{}-bit / {}"
  msgstr "{} bits / {}"
  
@@ -10349,7 +10379,7 @@ index c0a0ccc36..de846a7e3 100644
  msgid "{}s"
  msgstr "{}s"
  
-@@ -14430,3 +16019,21 @@ msgstr "«{}» solo acepta pistas de {}. Para mezclar fuentes, guarda sus pistas
+@@ -14430,3 +16022,21 @@ msgstr "«{}» solo acepta pistas de {}. Para mezclar fuentes, guarda sus pistas
  
  msgid "“{}” saved"
  msgstr "«{}» guardada"
@@ -10372,7 +10402,7 @@ index c0a0ccc36..de846a7e3 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
-index 12d2b4707..62d45eed7 100644
+index 12d2b4707..9d6b1f2b8 100644
 --- a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -13015,7 +13045,17 @@ index 12d2b4707..62d45eed7 100644
  msgid "Where should it go?"
  msgstr "Où doit-elle aller ?"
  
-@@ -11813,6 +13023,9 @@ msgstr "Œuvre"
+@@ -11804,6 +13014,9 @@ msgstr "Mots"
+ msgid "Words alone look in titles, artists and records"
+ msgstr "Des mots seuls cherchent dans les titres, les artistes et les albums"
+ 
++msgid "Words before a search"
++msgstr "Mots avant une recherche"
++
+ msgid "Words in the record title and in the track title"
+ msgstr "Des mots dans le titre de l’album et dans celui de la piste"
+ 
+@@ -11813,6 +13026,9 @@ msgstr "Œuvre"
  msgid "Work type"
  msgstr ""
  
@@ -13025,7 +13065,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
  msgstr "Œuvres nommées par leur étiquette d’œuvre ou par les titres de leurs parties, avec leurs compositeurs. Les enregistrements gardent leur album et leurs interprètes."
  
-@@ -11897,6 +13110,14 @@ msgstr "Vous pouvez enregistrer au maximum 64 profils de stockage de périphéri
+@@ -11897,6 +13113,14 @@ msgstr "Vous pouvez enregistrer au maximum 64 profils de stockage de périphéri
  msgid "You can save up to 64 queries."
  msgstr "Vous pouvez enregistrer jusqu’à 64 requêtes."
  
@@ -13040,7 +13080,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "You said: {}"
  msgstr "Vous avez dit : {}"
  
-@@ -12098,6 +13319,9 @@ msgstr "added attend une durée comme 30d, 6w, 3m ou 1y"
+@@ -12098,6 +13322,9 @@ msgstr "added attend une durée comme 30d, 6w, 3m ou 1y"
  msgid "aggregate"
  msgstr "agrégé"
  
@@ -13050,7 +13090,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "albums"
  msgstr "albums"
  
-@@ -12148,6 +13372,12 @@ msgstr "l’un de ceux-ci"
+@@ -12148,6 +13375,12 @@ msgstr "l’un de ceux-ci"
  msgid "any per artist"
  msgstr "sans limite par artiste"
  
@@ -13063,7 +13103,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "at least"
  msgstr "au moins"
  
-@@ -12187,14 +13417,25 @@ msgstr "entre"
+@@ -12187,14 +13420,25 @@ msgstr "entre"
  msgid "bits takes whole numbers like 16 or 24, or a range with the lower bound first"
  msgstr "bits accepte des nombres entiers comme 16 ou 24, ou une plage avec la borne basse d'abord"
  
@@ -13090,7 +13130,7 @@ index 12d2b4707..62d45eed7 100644
  
  msgid "calling \"{}\", which did not load"
  msgstr "appel de « {} », qui n'a pas été chargé"
-@@ -12214,6 +13455,63 @@ msgstr "impossible"
+@@ -12214,6 +13458,63 @@ msgstr "impossible"
  msgid "changing how the library is stored"
  msgstr "modification du stockage de la bibliothèque"
  
@@ -13154,7 +13194,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "choose at least one folder that holds your music"
  msgstr "choisissez au moins un dossier qui contient votre musique"
  
-@@ -12268,9 +13566,15 @@ msgstr "dédié"
+@@ -12268,9 +13569,15 @@ msgstr "dédié"
  msgid "display"
  msgstr "écran"
  
@@ -13170,7 +13210,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "encrypted and tied to this machine (there is no system keyring)"
  msgstr "chiffré et lié à cette machine (il n'y a pas de trousseau de clés système)"
  
-@@ -12292,6 +13596,9 @@ msgstr "fichier"
+@@ -12292,6 +13599,9 @@ msgstr "fichier"
  msgid "fine"
  msgstr "fonctionnel"
  
@@ -13180,7 +13220,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "format not supported: {}"
  msgstr "format non pris en charge : {}"
  
-@@ -12304,6 +13611,9 @@ msgstr "depuis un fichier"
+@@ -12304,6 +13614,9 @@ msgstr "depuis un fichier"
  msgid "from its record"
  msgstr "via son album"
  
@@ -13190,7 +13230,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "giving every track a number that is never used again"
  msgstr "attribution à chaque piste d'un numéro jamais réutilisé"
  
-@@ -12343,6 +13653,9 @@ msgstr "hw : la carte seule"
+@@ -12343,6 +13656,9 @@ msgstr "hw : la carte seule"
  msgid "impossible packet counts"
  msgstr "nombres de paquets impossibles"
  
@@ -13200,7 +13240,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "in the last"
  msgstr "il y a moins de"
  
-@@ -12352,6 +13665,9 @@ msgstr "dans le trousseau de clés système"
+@@ -12352,6 +13668,9 @@ msgstr "dans le trousseau de clés système"
  msgid "in title, artist or record"
  msgstr "dans le titre, l’artiste ou l’album"
  
@@ -13210,7 +13250,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "in {}"
  msgstr "dans {}"
  
-@@ -12505,23 +13821,45 @@ msgstr "il dit gérer lui-même son compte, mais seul un plugin en processus sé
+@@ -12505,23 +13824,45 @@ msgstr "il dit gérer lui-même son compte, mais seul un plugin en processus sé
  msgid "it went over the compute it was allowed and was stopped"
  msgstr "il a dépassé le temps de calcul autorisé et a été arrêté"
  
@@ -13256,7 +13296,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "metadata is being saved; scan when it is done"
  msgstr "les métadonnées sont en cours d'enregistrement ; analysez une fois terminé"
  
-@@ -12537,12 +13875,27 @@ msgstr "minutes"
+@@ -12537,12 +13878,27 @@ msgstr "minutes"
  msgid "mono"
  msgstr "mono"
  
@@ -13284,7 +13324,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "no FILE directive"
  msgstr "aucune directive FILE"
  
-@@ -12561,6 +13914,9 @@ msgstr "aucune piste audio"
+@@ -12561,6 +13917,9 @@ msgstr "aucune piste audio"
  msgid "no covers were found"
  msgstr "aucune pochette trouvée"
  
@@ -13294,7 +13334,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "no pulse"
  msgstr "pas de pulsation"
  
-@@ -12588,12 +13944,27 @@ msgstr "aucun des fichiers de ce disque n'est disponible pour le moment"
+@@ -12588,12 +13947,27 @@ msgstr "aucun des fichiers de ce disque n'est disponible pour le moment"
  msgid "none of that server's addresses answers from here"
  msgstr "aucune des adresses de ce serveur ne répond d'ici"
  
@@ -13322,7 +13362,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "nothing matched"
  msgstr "aucune correspondance"
  
-@@ -12606,6 +13977,12 @@ msgstr "rien n'a été enregistré sur le serveur : {}"
+@@ -12606,6 +13980,12 @@ msgstr "rien n'a été enregistré sur le serveur : {}"
  msgid "now at {}"
  msgstr "maintenant à {}"
  
@@ -13335,7 +13375,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "one or more SACD images have no matching external XML"
  msgstr "une ou plusieurs images SACD n'ont aucun XML externe correspondant"
  
-@@ -12630,12 +14007,24 @@ msgstr "rouvrez-le depuis l'endroit où il est listé"
+@@ -12630,12 +14010,24 @@ msgstr "rouvrez-le depuis l'endroit où il est listé"
  msgid "outside the image"
  msgstr "en dehors de l'image"
  
@@ -13360,7 +13400,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "plays takes non-negative whole numbers or a range with the lower bound first"
  msgstr "plays accepte des entiers positifs ou nuls, ou une plage avec la borne inférieure en premier"
  
-@@ -12663,6 +14052,9 @@ msgstr "quality accepte lossy, cd, hires ou dsd"
+@@ -12663,6 +14055,9 @@ msgstr "quality accepte lossy, cd, hires ou dsd"
  msgid "quarantined"
  msgstr "en quarantaine"
  
@@ -13370,7 +13410,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate accepte des hertz ou des kilohertz comme 44100 ou 44.1k, ou une plage avec la borne basse d'abord"
  
-@@ -12678,12 +14070,21 @@ msgstr "accéder à Internet, uniquement à {}"
+@@ -12678,12 +14073,21 @@ msgstr "accéder à Internet, uniquement à {}"
  msgid "read catalogs from other enabled plugins, without accessing their credentials"
  msgstr "lire les catalogues des autres plugins activés, sans accéder à leurs identifiants"
  
@@ -13392,7 +13432,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "run a desktop helper outside the plugin sandbox, with access to your files, browser and network"
  msgstr ""
  
-@@ -12704,12 +14105,18 @@ msgstr "le secteur {} n'a pas pu être lu : {}"
+@@ -12704,12 +14108,18 @@ msgstr "le secteur {} n'a pas pu être lu : {}"
  msgid "sector {} is invalid: {}"
  msgstr "le secteur {} est invalide : {}"
  
@@ -13411,7 +13451,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "shared"
  msgstr "partagé"
  
-@@ -12722,12 +14129,37 @@ msgstr "partagé avec vous"
+@@ -12722,12 +14132,37 @@ msgstr "partagé avec vous"
  msgid "sign in to {} again"
  msgstr "reconnectez-vous à {}"
  
@@ -13449,7 +13489,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "stereo"
  msgstr "stéréo"
  
-@@ -12740,9 +14172,15 @@ msgstr "arrêtez la lecture avant d'écrire dans son fichier, ou enregistrez dan
+@@ -12740,9 +14175,15 @@ msgstr "arrêtez la lecture avant d'écrire dans son fichier, ou enregistrez dan
  msgid "stumbling"
  msgstr "instable"
  
@@ -13465,7 +13505,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "that Plex account reaches no server"
  msgstr "ce compte Plex n'accède à aucun serveur"
  
-@@ -13211,12 +14649,18 @@ msgstr "la sortie n'a pris aucun audio pendant {} secondes"
+@@ -13211,12 +14652,18 @@ msgstr "la sortie n'a pris aucun audio pendant {} secondes"
  msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  msgstr "la sortie n'a pris aucun audio pendant {} secondes. Cela peut arriver quand un autre programme occupe la même sortie à une autre fréquence alors que le rééchantillonnage est désactivé pour Chilpa, comme le fait la règle bit-perfect par application de l'Assistant HiFi : arrêtez ce programme ou supprimez la règle (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  
@@ -13484,7 +13524,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "the plugin could not be asked"
  msgstr "le plugin n'a pas pu être interrogé"
  
-@@ -13466,6 +14910,9 @@ msgstr "le volume n'a pas pu être modifié ({})"
+@@ -13466,6 +14913,9 @@ msgstr "le volume n'a pas pu être modifié ({})"
  msgid "the wait ran out"
  msgstr "l'attente a expiré"
  
@@ -13494,7 +13534,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "there is no audio output on this platform yet"
  msgstr "il n'y a pas encore de sortie audio sur cette plateforme"
  
-@@ -13487,6 +14934,9 @@ msgstr "il n'y a aucune partie à ouvrir"
+@@ -13487,6 +14937,9 @@ msgstr "il n'y a aucune partie à ouvrir"
  msgid "there is no plugin \"{}\" with a manifest to approve"
  msgstr "il n'y a aucun plugin « {} » avec un manifeste à approuver"
  
@@ -13504,7 +13544,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "there is no queue to save"
  msgstr "il n'y a aucune file d'attente à enregistrer"
  
-@@ -13601,6 +15051,9 @@ msgstr "cet utilisateur n'a pas le droit de faire cela sur le serveur"
+@@ -13601,6 +15054,9 @@ msgstr "cet utilisateur n'a pas le droit de faire cela sur le serveur"
  msgid "through {}"
  msgstr "via {}"
  
@@ -13514,7 +13554,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "too many tracks"
  msgstr "trop de pistes"
  
-@@ -13622,9 +15075,15 @@ msgstr "saisissez un titre, un artiste ou un numéro de catalogue pour recherche
+@@ -13622,9 +15078,15 @@ msgstr "saisissez un titre, un artiste ou un numéro de catalogue pour recherche
  msgid "type takes album, single, ep, compilation, live or soundtrack"
  msgstr "type accepte album, single, ep, compilation, live ou soundtrack"
  
@@ -13530,7 +13570,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "unrated"
  msgstr "sans note"
  
-@@ -13649,15 +15108,42 @@ msgstr "ce que le serveur indique maintenant n'a pas pu être inscrit dans la bi
+@@ -13649,15 +15111,42 @@ msgstr "ce que le serveur indique maintenant n'a pas pu être inscrit dans la bi
  msgid "what was saved could not be written down in the library: {}; rescan to see it"
  msgstr "ce qui a été enregistré n'a pas pu être consigné dans la bibliothèque : {} ; analysez à nouveau pour le voir"
  
@@ -13573,7 +13613,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "your sources"
  msgstr "vos sources"
  
-@@ -13667,6 +15153,9 @@ msgstr "{1} {2}"
+@@ -13667,6 +15156,9 @@ msgstr "{1} {2}"
  msgid "{1}–{2} {3} {4}"
  msgstr "{1}–{2} {3} {4}"
  
@@ -13583,7 +13623,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} (split)"
  msgstr "{} (séparée)"
  
-@@ -13717,6 +15206,11 @@ msgid_plural "{} albumless tracks"
+@@ -13717,6 +15209,11 @@ msgid_plural "{} albumless tracks"
  msgstr[0] ""
  msgstr[1] ""
  
@@ -13595,7 +13635,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} already manages this folder."
  msgstr "{} gère déjà ce dossier."
  
-@@ -13746,6 +15240,11 @@ msgstr "{} artistes"
+@@ -13746,6 +15243,11 @@ msgstr "{} artistes"
  msgid "{} available of {}"
  msgstr "{} disponibles sur {}"
  
@@ -13607,7 +13647,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} bit"
  msgstr "{} bits"
  
-@@ -13755,9 +15254,17 @@ msgstr "{} bits à {} Hz, {}"
+@@ -13755,9 +15257,17 @@ msgstr "{} bits à {} Hz, {}"
  msgid "{} bits"
  msgstr "{} bits"
  
@@ -13625,7 +13665,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} channel"
  msgid_plural "{} channels"
  msgstr[0] "{} canal"
-@@ -13934,6 +15441,16 @@ msgstr "{} h {} min"
+@@ -13934,6 +15444,16 @@ msgstr "{} h {} min"
  msgid "{} has no place for \"{}\""
  msgstr "{} n'a pas d'emplacement pour « {} »"
  
@@ -13642,7 +13682,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} has to be https (or a loopback): sending someone to grant permission over http leaves their session on the road"
  msgstr "{} doit être en https (ou en loopback) : envoyer quelqu'un accorder une autorisation en http expose sa session en chemin"
  
-@@ -13947,6 +15464,17 @@ msgid_plural "{} hrs"
+@@ -13947,6 +15467,17 @@ msgid_plural "{} hrs"
  msgstr[0] "{} h"
  msgstr[1] "{} h"
  
@@ -13660,7 +13700,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} is busy; try again in {} seconds"
  msgstr "{} est occupé ; réessayez dans {} secondes"
  
-@@ -13968,6 +15496,9 @@ msgstr "{} n'est pas encore disponible : {}"
+@@ -13968,6 +15499,9 @@ msgstr "{} n'est pas encore disponible : {}"
  msgid "{} is not available. The record will open when it is back."
  msgstr "{} n'est pas disponible. Le disque s'ouvrira à son retour."
  
@@ -13670,7 +13710,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} is not responding right now."
  msgstr "{} ne répond pas pour le moment."
  
-@@ -13977,6 +15508,12 @@ msgstr "{} est maintenant masqué"
+@@ -13977,6 +15511,12 @@ msgstr "{} est maintenant masqué"
  msgid "{} is now visible"
  msgstr "{} est maintenant visible"
  
@@ -13683,7 +13723,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} is reading its library again; the sync follows."
  msgstr "{} relit sa bibliothèque ; la synchronisation suivra."
  
-@@ -14230,6 +15767,11 @@ msgstr[1] "{} sélections"
+@@ -14230,6 +15770,11 @@ msgstr[1] "{} sélections"
  msgid "{} shown"
  msgstr "{} affichés"
  
@@ -13695,7 +13735,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} song"
  msgid_plural "{} songs"
  msgstr[0] "{} piste"
-@@ -14240,6 +15782,16 @@ msgid_plural "{} songs added"
+@@ -14240,6 +15785,16 @@ msgid_plural "{} songs added"
  msgstr[0] "{} morceau ajouté"
  msgstr[1] "{} morceaux ajoutés"
  
@@ -13712,7 +13752,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} star"
  msgid_plural "{} stars"
  msgstr[0] "{} étoile"
-@@ -14281,6 +15833,11 @@ msgid_plural "{} tracks"
+@@ -14281,6 +15836,11 @@ msgid_plural "{} tracks"
  msgstr[0] "{} piste"
  msgstr[1] "{} pistes"
  
@@ -13724,7 +13764,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
  msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
  msgstr[0] "{} titre n’est pas un fichier de cet ordinateur et a été laissé de côté ; un fichier XSPF ou JSON le garde par son nom."
-@@ -14324,6 +15881,9 @@ msgid_plural "{} tracks came in; {} folders of the server could not be read and
+@@ -14324,6 +15884,9 @@ msgid_plural "{} tracks came in; {} folders of the server could not be read and
  msgstr[0] "{} pistes sont arrivées ; {} dossier du serveur n'a pas pu être lu et a été laissé de côté. Rien n'a été retiré ; synchronisez à nouveau."
  msgstr[1] "{} pistes sont arrivées ; {} dossiers du serveur n'ont pas pu être lus et ont été laissés de côté. Rien n'a été retiré ; synchronisez à nouveau."
  
@@ -13734,7 +13774,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} tracks in {} records"
  msgstr "{} pistes dans {} disques"
  
-@@ -14338,9 +15898,27 @@ msgid_plural "{} values changed"
+@@ -14338,9 +15901,27 @@ msgid_plural "{} values changed"
  msgstr[0] "{} valeur modifiée"
  msgstr[1] "{} valeurs modifiées"
  
@@ -13762,7 +13802,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} was removed"
  msgstr "{} a été supprimé"
  
-@@ -14368,6 +15946,11 @@ msgstr[1] "{} ans"
+@@ -14368,6 +15949,11 @@ msgstr[1] "{} ans"
  msgid "{} {}"
  msgstr "{} {}"
  
@@ -13774,7 +13814,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{} {} {}"
  msgstr "{} {} {}"
  
-@@ -14401,6 +15984,12 @@ msgstr "{}, {}, {} bloqués (désactivé)"
+@@ -14401,6 +15987,12 @@ msgstr "{}, {}, {} bloqués (désactivé)"
  msgid "{}-bit / {}"
  msgstr "{} bits / {}"
  
@@ -13787,7 +13827,7 @@ index 12d2b4707..62d45eed7 100644
  msgid "{}s"
  msgstr "{}s"
  
-@@ -14430,3 +16019,21 @@ msgstr "« {} » n'accepte que des pistes de {}. Pour mélanger les sources, enr
+@@ -14430,3 +16022,21 @@ msgstr "« {} » n'accepte que des pistes de {}. Pour mélanger les sources, enr
  
  msgid "“{}” saved"
  msgstr "« {} » enregistrée"
@@ -13810,7 +13850,7 @@ index 12d2b4707..62d45eed7 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
-index f2e1169bf..09b7441cc 100644
+index f2e1169bf..9caa3bffe 100644
 --- a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -16409,7 +16449,17 @@ index f2e1169bf..09b7441cc 100644
  msgid "Where should it go?"
  msgstr "どこに保存しますか？"
  
-@@ -11787,6 +12953,9 @@ msgstr "作品"
+@@ -11778,6 +12944,9 @@ msgstr "キーワード"
+ msgid "Words alone look in titles, artists and records"
+ msgstr "フィールドなしの語は、タイトル・アーティスト・アルバムを検索します"
+ 
++msgid "Words before a search"
++msgstr "検索の前に置く言葉"
++
+ msgid "Words in the record title and in the track title"
+ msgstr "アルバム名とトラック名に含まれる語"
+ 
+@@ -11787,6 +12956,9 @@ msgstr "作品"
  msgid "Work type"
  msgstr ""
  
@@ -16419,7 +16469,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
  msgstr "作品タグまたはパートのタイトルから名付けられた作品と、その作曲者。録音はアルバムと演奏者の情報を保ちます。"
  
-@@ -11871,6 +13040,13 @@ msgstr "保存できるデバイスのストレージプロファイルは最大
+@@ -11871,6 +13043,13 @@ msgstr "保存できるデバイスのストレージプロファイルは最大
  msgid "You can save up to 64 queries."
  msgstr "保存できるクエリは64件までです。"
  
@@ -16433,7 +16483,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "You said: {}"
  msgstr "あなたの指示：{}"
  
-@@ -12072,6 +13248,9 @@ msgstr "added には 30d、6w、3m、1y のような期間を指定します"
+@@ -12072,6 +13251,9 @@ msgstr "added には 30d、6w、3m、1y のような期間を指定します"
  msgid "aggregate"
  msgstr "アグリゲート"
  
@@ -16443,7 +16493,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "albums"
  msgstr "アルバム"
  
-@@ -12121,6 +13300,12 @@ msgstr "いずれかを含む"
+@@ -12121,6 +13303,12 @@ msgstr "いずれかを含む"
  msgid "any per artist"
  msgstr "アーティストごとの上限なし"
  
@@ -16456,7 +16506,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "at least"
  msgstr "以上"
  
-@@ -12160,14 +13345,24 @@ msgstr "範囲"
+@@ -12160,14 +13348,24 @@ msgstr "範囲"
  msgid "bits takes whole numbers like 16 or 24, or a range with the lower bound first"
  msgstr "bits には 16 や 24 のような整数、または下限を先に書いた範囲を指定できます"
  
@@ -16482,7 +16532,7 @@ index f2e1169bf..09b7441cc 100644
  
  msgid "calling \"{}\", which did not load"
  msgstr "「{}」を呼び出していますが、読み込まれていません"
-@@ -12187,6 +13382,63 @@ msgstr "非対応"
+@@ -12187,6 +13385,63 @@ msgstr "非対応"
  msgid "changing how the library is stored"
  msgstr "ライブラリの保存形式を変更しています"
  
@@ -16546,7 +16596,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "choose at least one folder that holds your music"
  msgstr "音楽が入っているフォルダを1つ以上選んでください"
  
-@@ -12241,9 +13493,15 @@ msgstr "ディスクリート"
+@@ -12241,9 +13496,15 @@ msgstr "ディスクリート"
  msgid "display"
  msgstr "ディスプレイ"
  
@@ -16562,7 +16612,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "encrypted and tied to this machine (there is no system keyring)"
  msgstr "暗号化され、このコンピューターに紐づけられています（システムのキーリングがありません）"
  
-@@ -12265,6 +13523,9 @@ msgstr "ファイル"
+@@ -12265,6 +13526,9 @@ msgstr "ファイル"
  msgid "fine"
  msgstr "良好"
  
@@ -16572,7 +16622,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "format not supported: {}"
  msgstr "サポートされていないフォーマット: {}"
  
-@@ -12277,6 +13538,9 @@ msgstr "ファイルから"
+@@ -12277,6 +13541,9 @@ msgstr "ファイルから"
  msgid "from its record"
  msgstr "アルバムから"
  
@@ -16582,7 +16632,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "giving every track a number that is never used again"
  msgstr "各トラックに二度と使われない番号を割り当てています"
  
-@@ -12316,6 +13580,9 @@ msgstr "hw: カード単独"
+@@ -12316,6 +13583,9 @@ msgstr "hw: カード単独"
  msgid "impossible packet counts"
  msgstr "パケット数が不正です"
  
@@ -16592,7 +16642,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "in the last"
  msgstr "過去"
  
-@@ -12325,6 +13592,9 @@ msgstr "システムのキーリング内"
+@@ -12325,6 +13595,9 @@ msgstr "システムのキーリング内"
  msgid "in title, artist or record"
  msgstr "曲名・アーティスト・アルバムで"
  
@@ -16602,7 +16652,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "in {}"
  msgstr "保存先: {}"
  
-@@ -12478,22 +13748,42 @@ msgstr "自分のアカウントを自分で扱うと宣言していますが、
+@@ -12478,22 +13751,42 @@ msgstr "自分のアカウントを自分で扱うと宣言していますが、
  msgid "it went over the compute it was allowed and was stopped"
  msgstr "許可された計算量を超えたため停止されました"
  
@@ -16645,7 +16695,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "metadata is being saved; scan when it is done"
  msgstr "メタデータを保存中です。終わってからスキャンしてください"
  
-@@ -12509,12 +13799,27 @@ msgstr "分"
+@@ -12509,12 +13802,27 @@ msgstr "分"
  msgid "mono"
  msgstr "モノラル"
  
@@ -16673,7 +16723,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "no FILE directive"
  msgstr "FILE 指定がありません"
  
-@@ -12533,6 +13838,9 @@ msgstr "オーディオトラックがありません"
+@@ -12533,6 +13841,9 @@ msgstr "オーディオトラックがありません"
  msgid "no covers were found"
  msgstr "カバーが見つかりませんでした"
  
@@ -16683,7 +16733,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "no pulse"
  msgstr "ビートなし"
  
-@@ -12560,12 +13868,27 @@ msgstr "そのアルバムのファイルは現在どれもここにありませ
+@@ -12560,12 +13871,27 @@ msgstr "そのアルバムのファイルは現在どれもここにありませ
  msgid "none of that server's addresses answers from here"
  msgstr "そのサーバーのアドレスはここからどれも応答しません"
  
@@ -16711,7 +16761,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "nothing matched"
  msgstr "一致するものはありません"
  
-@@ -12578,6 +13901,12 @@ msgstr "サーバーには何も保存されませんでした: {}"
+@@ -12578,6 +13904,12 @@ msgstr "サーバーには何も保存されませんでした: {}"
  msgid "now at {}"
  msgstr "現在{}"
  
@@ -16724,7 +16774,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "one or more SACD images have no matching external XML"
  msgstr "1つ以上のSACDイメージに対応する外部XMLがありません"
  
-@@ -12602,12 +13931,24 @@ msgstr "一覧された場所からもう一度開いてください"
+@@ -12602,12 +13934,24 @@ msgstr "一覧された場所からもう一度開いてください"
  msgid "outside the image"
  msgstr "イメージの外です"
  
@@ -16749,7 +16799,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "plays takes non-negative whole numbers or a range with the lower bound first"
  msgstr "plays には0以上の整数、または下限を先にした範囲を指定します"
  
-@@ -12635,6 +13976,9 @@ msgstr "quality には lossy、cd、hires、dsd を指定します"
+@@ -12635,6 +13979,9 @@ msgstr "quality には lossy、cd、hires、dsd を指定します"
  msgid "quarantined"
  msgstr "隔離済み"
  
@@ -16759,7 +16809,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate には 44100 や 44.1k のようなヘルツまたはキロヘルツ、または下限を先に書いた範囲を指定できます"
  
-@@ -12650,12 +13994,21 @@ msgstr "インターネットに接続する（{}のみ）"
+@@ -12650,12 +13997,21 @@ msgstr "インターネットに接続する（{}のみ）"
  msgid "read catalogs from other enabled plugins, without accessing their credentials"
  msgstr "有効な他のプラグインのカタログを、その認証情報にアクセスせずに読み取る"
  
@@ -16781,7 +16831,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "run a desktop helper outside the plugin sandbox, with access to your files, browser and network"
  msgstr ""
  
-@@ -12675,12 +14028,18 @@ msgstr "セクター{}を読み取れませんでした: {}"
+@@ -12675,12 +14031,18 @@ msgstr "セクター{}を読み取れませんでした: {}"
  msgid "sector {} is invalid: {}"
  msgstr "セクター{}が無効です: {}"
  
@@ -16800,7 +16850,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "shared"
  msgstr "共有"
  
-@@ -12693,12 +14052,35 @@ msgstr "あなたと共有"
+@@ -12693,12 +14055,35 @@ msgstr "あなたと共有"
  msgid "sign in to {} again"
  msgstr "{}にもう一度ログインしてください"
  
@@ -16836,7 +16886,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "stereo"
  msgstr "ステレオ"
  
-@@ -12711,9 +14093,15 @@ msgstr "再生中のものを停止してからファイルに書き込むか、
+@@ -12711,9 +14096,15 @@ msgstr "再生中のものを停止してからファイルに書き込むか、
  msgid "stumbling"
  msgstr "不安定"
  
@@ -16852,7 +16902,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "that Plex account reaches no server"
  msgstr "そのPlexアカウントではどのサーバーにも接続できません"
  
-@@ -13182,12 +14570,18 @@ msgstr "出力が{}秒間オーディオを受け取りませんでした"
+@@ -13182,12 +14573,18 @@ msgstr "出力が{}秒間オーディオを受け取りませんでした"
  msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  msgstr "出力が{}秒間オーディオを受け取りませんでした。HiFiウィザードのアプリごとのビットパーフェクトのルールのようにChilpaのリサンプリングが無効になっているとき、別のプログラムが同じ出力を異なるレートで使用していると、こうなることがあります。そのプログラムを停止するか、ルールを削除してください（~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf）"
  
@@ -16871,7 +16921,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "the plugin could not be asked"
  msgstr "プラグインに問い合わせられませんでした"
  
-@@ -13437,6 +14831,9 @@ msgstr "音量を変更できませんでした（{}）"
+@@ -13437,6 +14834,9 @@ msgstr "音量を変更できませんでした（{}）"
  msgid "the wait ran out"
  msgstr "待機がタイムアウトしました"
  
@@ -16881,7 +16931,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "there is no audio output on this platform yet"
  msgstr "このプラットフォームには、まだオーディオ出力がありません"
  
-@@ -13458,6 +14855,9 @@ msgstr "開くパートがありません"
+@@ -13458,6 +14858,9 @@ msgstr "開くパートがありません"
  msgid "there is no plugin \"{}\" with a manifest to approve"
  msgstr "承認するマニフェストを持つ「{}」というプラグインはありません"
  
@@ -16891,7 +16941,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "there is no queue to save"
  msgstr "保存するキューがありません"
  
-@@ -13572,6 +14972,9 @@ msgstr "このユーザーには、サーバー上でその操作は許可され
+@@ -13572,6 +14975,9 @@ msgstr "このユーザーには、サーバー上でその操作は許可され
  msgid "through {}"
  msgstr "{}経由"
  
@@ -16901,7 +16951,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "too many tracks"
  msgstr "トラックが多すぎます"
  
-@@ -13593,9 +14996,15 @@ msgstr "検索するには、タイトル、アーティスト、またはカタ
+@@ -13593,9 +14999,15 @@ msgstr "検索するには、タイトル、アーティスト、またはカタ
  msgid "type takes album, single, ep, compilation, live or soundtrack"
  msgstr "type には album、single、ep、compilation、live、soundtrack を指定します"
  
@@ -16917,7 +16967,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "unrated"
  msgstr "未評価"
  
-@@ -13620,15 +15029,42 @@ msgstr "サーバーの現在の内容をライブラリに記録できません
+@@ -13620,15 +15032,42 @@ msgstr "サーバーの現在の内容をライブラリに記録できません
  msgid "what was saved could not be written down in the library: {}; rescan to see it"
  msgstr "保存した内容をライブラリに記録できませんでした: {}。再スキャンして確認してください"
  
@@ -16960,7 +17010,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "your sources"
  msgstr "あなたのソース"
  
-@@ -13638,6 +15074,9 @@ msgstr "{2}{1}日"
+@@ -13638,6 +15077,9 @@ msgstr "{2}{1}日"
  msgid "{1}–{2} {3} {4}"
  msgstr "{4}年{3}{1}日–{2}日"
  
@@ -16970,7 +17020,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} (split)"
  msgstr "{}（分割）"
  
-@@ -13681,6 +15120,10 @@ msgid "{} albumless track"
+@@ -13681,6 +15123,10 @@ msgid "{} albumless track"
  msgid_plural "{} albumless tracks"
  msgstr[0] ""
  
@@ -16981,7 +17031,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} already manages this folder."
  msgstr "{}がすでにこのフォルダーを管理しています。"
  
-@@ -13709,6 +15152,10 @@ msgstr "{}アーティスト"
+@@ -13709,6 +15155,10 @@ msgstr "{}アーティスト"
  msgid "{} available of {}"
  msgstr "{2}のうち{1}が利用可能"
  
@@ -16992,7 +17042,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} bit"
  msgstr "{}ビット"
  
-@@ -13718,9 +15165,16 @@ msgstr "{}ビット・{} Hz、{}"
+@@ -13718,9 +15168,16 @@ msgstr "{}ビット・{} Hz、{}"
  msgid "{} bits"
  msgstr "{} ビット"
  
@@ -17009,7 +17059,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} channel"
  msgid_plural "{} channels"
  msgstr[0] "{}チャンネル"
-@@ -13875,6 +15329,14 @@ msgstr "{}時間{}分"
+@@ -13875,6 +15332,14 @@ msgstr "{}時間{}分"
  msgid "{} has no place for \"{}\""
  msgstr "{}に「{}」の置き場所がありません"
  
@@ -17024,7 +17074,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} has to be https (or a loopback): sending someone to grant permission over http leaves their session on the road"
  msgstr "{}はhttps（またはループバック）である必要があります。httpで誰かを権限付与に誘導すると、そのセッションが無防備になります"
  
-@@ -13886,6 +15348,16 @@ msgid "{} hr"
+@@ -13886,6 +15351,16 @@ msgid "{} hr"
  msgid_plural "{} hrs"
  msgstr[0] "{}時間"
  
@@ -17041,7 +17091,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} is busy; try again in {} seconds"
  msgstr "{}はビジー状態です。{}秒後にもう一度お試しください"
  
-@@ -13907,6 +15379,9 @@ msgstr "{}はまだ利用できません: {}"
+@@ -13907,6 +15382,9 @@ msgstr "{}はまだ利用できません: {}"
  msgid "{} is not available. The record will open when it is back."
  msgstr "{}は利用できません。戻り次第、アルバムが開きます。"
  
@@ -17051,7 +17101,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} is not responding right now."
  msgstr "{}は現在応答していません。"
  
-@@ -13916,6 +15391,12 @@ msgstr "{}を非表示にしました"
+@@ -13916,6 +15394,12 @@ msgstr "{}を非表示にしました"
  msgid "{} is now visible"
  msgstr "{}の非表示を解除しました"
  
@@ -17064,7 +17114,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} is reading its library again; the sync follows."
  msgstr "{}がライブラリを読み直しています。終わると同期します。"
  
-@@ -14146,6 +15627,10 @@ msgstr[0] "{}件の選択"
+@@ -14146,6 +15630,10 @@ msgstr[0] "{}件の選択"
  msgid "{} shown"
  msgstr "{}件を表示"
  
@@ -17075,7 +17125,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} song"
  msgid_plural "{} songs"
  msgstr[0] "{}トラック"
-@@ -14154,6 +15639,14 @@ msgid "{} song added"
+@@ -14154,6 +15642,14 @@ msgid "{} song added"
  msgid_plural "{} songs added"
  msgstr[0] "{} 曲を追加"
  
@@ -17090,7 +17140,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} star"
  msgid_plural "{} stars"
  msgstr[0] "{}つ星"
-@@ -14191,6 +15684,10 @@ msgid "{} track"
+@@ -14191,6 +15687,10 @@ msgid "{} track"
  msgid_plural "{} tracks"
  msgstr[0] "{}トラック"
  
@@ -17101,7 +17151,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
  msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
  msgstr[0] "{} トラックはこのコンピューター上のファイルではないため除外されました。XSPF または JSON ファイルなら名前で残せます。"
-@@ -14226,6 +15723,9 @@ msgid "{} tracks came in; {} folder of the server could not be read and was left
+@@ -14226,6 +15726,9 @@ msgid "{} tracks came in; {} folder of the server could not be read and was left
  msgid_plural "{} tracks came in; {} folders of the server could not be read and were left out. Nothing was taken out; sync again."
  msgstr[0] "{}トラックを取り込みました。サーバーの{}フォルダーを読み取れず、除外しました。何も削除されていません。もう一度同期してください。"
  
@@ -17111,7 +17161,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} tracks in {} records"
  msgstr "{}トラック（{}アルバム）"
  
-@@ -14239,9 +15739,24 @@ msgid "{} value changed"
+@@ -14239,9 +15742,24 @@ msgid "{} value changed"
  msgid_plural "{} values changed"
  msgstr[0] "{} 件の値を変更しました"
  
@@ -17136,7 +17186,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} was removed"
  msgstr "{}を削除しました"
  
-@@ -14266,6 +15781,10 @@ msgstr[0] "{}年"
+@@ -14266,6 +15784,10 @@ msgstr[0] "{}年"
  msgid "{} {}"
  msgstr "{2}年{1}"
  
@@ -17147,7 +17197,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{} {} {}"
  msgstr "{3}年{2}{1}日"
  
-@@ -14299,6 +15818,12 @@ msgstr "{}、{}、{}をブロック中（無効）"
+@@ -14299,6 +15821,12 @@ msgstr "{}、{}、{}をブロック中（無効）"
  msgid "{}-bit / {}"
  msgstr "{}ビット / {}"
  
@@ -17160,7 +17210,7 @@ index f2e1169bf..09b7441cc 100644
  msgid "{}s"
  msgstr "{}年代"
  
-@@ -14328,3 +15853,21 @@ msgstr "「{}」に追加できるのは {} のトラックだけです。ソー
+@@ -14328,3 +15856,21 @@ msgstr "「{}」に追加できるのは {} のトラックだけです。ソー
  
  msgid "“{}” saved"
  msgstr "「{}」を保存しました"
@@ -17183,7 +17233,7 @@ index f2e1169bf..09b7441cc 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
-index fb298781c..96cb6ae63 100644
+index fb298781c..83bfd38a6 100644
 --- a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -19826,7 +19876,17 @@ index fb298781c..96cb6ae63 100644
  msgid "Where should it go?"
  msgstr "Waar moet hij heen?"
  
-@@ -11813,6 +13023,9 @@ msgstr "Werk"
+@@ -11804,6 +13014,9 @@ msgstr "Woorden"
+ msgid "Words alone look in titles, artists and records"
+ msgstr "Losse woorden zoeken in titels, artiesten en albums"
+ 
++msgid "Words before a search"
++msgstr "Woorden voor een zoekopdracht"
++
+ msgid "Words in the record title and in the track title"
+ msgstr "Woorden in de albumtitel en in de titel van het nummer"
+ 
+@@ -11813,6 +13026,9 @@ msgstr "Werk"
  msgid "Work type"
  msgstr ""
  
@@ -19836,7 +19896,7 @@ index fb298781c..96cb6ae63 100644
  msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
  msgstr "Werken benoemd door werktags of door de titels van hun delen, met hun componisten. Opnamen behouden hun album en uitvoerders."
  
-@@ -11897,6 +13110,14 @@ msgstr "Je kunt maximaal 64 opslagprofielen voor apparaten opslaan."
+@@ -11897,6 +13113,14 @@ msgstr "Je kunt maximaal 64 opslagprofielen voor apparaten opslaan."
  msgid "You can save up to 64 queries."
  msgstr "U kunt maximaal 64 zoekopdrachten opslaan."
  
@@ -19851,7 +19911,7 @@ index fb298781c..96cb6ae63 100644
  msgid "You said: {}"
  msgstr "Je zei: {}"
  
-@@ -12098,6 +13319,9 @@ msgstr "added neemt een periode zoals 30d, 6w, 3m of 1y"
+@@ -12098,6 +13322,9 @@ msgstr "added neemt een periode zoals 30d, 6w, 3m of 1y"
  msgid "aggregate"
  msgstr "samengesteld"
  
@@ -19861,7 +19921,7 @@ index fb298781c..96cb6ae63 100644
  msgid "albums"
  msgstr "albums"
  
-@@ -12148,6 +13372,12 @@ msgstr "een van"
+@@ -12148,6 +13375,12 @@ msgstr "een van"
  msgid "any per artist"
  msgstr "onbeperkt per artiest"
  
@@ -19874,7 +19934,7 @@ index fb298781c..96cb6ae63 100644
  msgid "at least"
  msgstr "minstens"
  
-@@ -12187,14 +13417,25 @@ msgstr "tussen"
+@@ -12187,14 +13420,25 @@ msgstr "tussen"
  msgid "bits takes whole numbers like 16 or 24, or a range with the lower bound first"
  msgstr "bits accepteert hele getallen zoals 16 of 24, of een bereik met de ondergrens eerst"
  
@@ -19901,7 +19961,7 @@ index fb298781c..96cb6ae63 100644
  
  msgid "calling \"{}\", which did not load"
  msgstr "het aanroepen van ‘{}', die niet is geladen"
-@@ -12214,6 +13455,63 @@ msgstr "kan niet"
+@@ -12214,6 +13458,63 @@ msgstr "kan niet"
  msgid "changing how the library is stored"
  msgstr "opslag van de bibliotheek aanpassen"
  
@@ -19965,7 +20025,7 @@ index fb298781c..96cb6ae63 100644
  msgid "choose at least one folder that holds your music"
  msgstr "kies minstens één map met je muziek"
  
-@@ -12268,9 +13566,15 @@ msgstr "discreet"
+@@ -12268,9 +13569,15 @@ msgstr "discreet"
  msgid "display"
  msgstr "beeldscherm"
  
@@ -19981,7 +20041,7 @@ index fb298781c..96cb6ae63 100644
  msgid "encrypted and tied to this machine (there is no system keyring)"
  msgstr "versleuteld en gekoppeld aan deze machine (er is geen systeemsleutelhanger)"
  
-@@ -12292,6 +13596,9 @@ msgstr "bestand"
+@@ -12292,6 +13599,9 @@ msgstr "bestand"
  msgid "fine"
  msgstr "in orde"
  
@@ -19991,7 +20051,7 @@ index fb298781c..96cb6ae63 100644
  msgid "format not supported: {}"
  msgstr "formaat niet ondersteund: {}"
  
-@@ -12304,6 +13611,9 @@ msgstr "uit een bestand"
+@@ -12304,6 +13614,9 @@ msgstr "uit een bestand"
  msgid "from its record"
  msgstr "via het album"
  
@@ -20001,7 +20061,7 @@ index fb298781c..96cb6ae63 100644
  msgid "giving every track a number that is never used again"
  msgstr "elke track een nummer geven dat nooit opnieuw wordt gebruikt"
  
-@@ -12343,6 +13653,9 @@ msgstr "hw: alleen de kaart"
+@@ -12343,6 +13656,9 @@ msgstr "hw: alleen de kaart"
  msgid "impossible packet counts"
  msgstr "onmogelijke pakketaantallen"
  
@@ -20011,7 +20071,7 @@ index fb298781c..96cb6ae63 100644
  msgid "in the last"
  msgstr "in de afgelopen"
  
-@@ -12352,6 +13665,9 @@ msgstr "in de systeemsleutelhanger"
+@@ -12352,6 +13668,9 @@ msgstr "in de systeemsleutelhanger"
  msgid "in title, artist or record"
  msgstr "in titel, artiest of album"
  
@@ -20021,7 +20081,7 @@ index fb298781c..96cb6ae63 100644
  msgid "in {}"
  msgstr "in {}"
  
-@@ -12505,23 +13821,45 @@ msgstr "het zegt zijn eigen account af te handelen, maar dat kan alleen een plug
+@@ -12505,23 +13824,45 @@ msgstr "het zegt zijn eigen account af te handelen, maar dat kan alleen een plug
  msgid "it went over the compute it was allowed and was stopped"
  msgstr "het heeft meer rekenkracht gebruikt dan was toegestaan en is gestopt"
  
@@ -20067,7 +20127,7 @@ index fb298781c..96cb6ae63 100644
  msgid "metadata is being saved; scan when it is done"
  msgstr "metadata wordt opgeslagen; scan als dat klaar is"
  
-@@ -12537,12 +13875,27 @@ msgstr "minuten"
+@@ -12537,12 +13878,27 @@ msgstr "minuten"
  msgid "mono"
  msgstr "mono"
  
@@ -20095,7 +20155,7 @@ index fb298781c..96cb6ae63 100644
  msgid "no FILE directive"
  msgstr "geen FILE-opdracht"
  
-@@ -12561,6 +13914,9 @@ msgstr "geen audionummers"
+@@ -12561,6 +13917,9 @@ msgstr "geen audionummers"
  msgid "no covers were found"
  msgstr "er zijn geen hoezen gevonden"
  
@@ -20105,7 +20165,7 @@ index fb298781c..96cb6ae63 100644
  msgid "no pulse"
  msgstr "geen puls"
  
-@@ -12588,12 +13944,27 @@ msgstr "geen enkel bestand van dat album is nu aanwezig"
+@@ -12588,12 +13947,27 @@ msgstr "geen enkel bestand van dat album is nu aanwezig"
  msgid "none of that server's addresses answers from here"
  msgstr "geen enkel adres van die server antwoordt van hieruit"
  
@@ -20133,7 +20193,7 @@ index fb298781c..96cb6ae63 100644
  msgid "nothing matched"
  msgstr "niets kwam overeen"
  
-@@ -12606,6 +13977,12 @@ msgstr "er is niets op de server opgeslagen: {}"
+@@ -12606,6 +13980,12 @@ msgstr "er is niets op de server opgeslagen: {}"
  msgid "now at {}"
  msgstr "nu op {}"
  
@@ -20146,7 +20206,7 @@ index fb298781c..96cb6ae63 100644
  msgid "one or more SACD images have no matching external XML"
  msgstr "een of meer SACD-images hebben geen bijbehorende externe XML"
  
-@@ -12630,12 +14007,24 @@ msgstr "open het opnieuw vanuit de plek waar het staat"
+@@ -12630,12 +14010,24 @@ msgstr "open het opnieuw vanuit de plek waar het staat"
  msgid "outside the image"
  msgstr "buiten de image"
  
@@ -20171,7 +20231,7 @@ index fb298781c..96cb6ae63 100644
  msgid "plays takes non-negative whole numbers or a range with the lower bound first"
  msgstr "plays accepteert niet-negatieve gehele getallen of een bereik met de ondergrens eerst"
  
-@@ -12663,6 +14052,9 @@ msgstr "quality accepteert lossy, cd, hires of dsd"
+@@ -12663,6 +14055,9 @@ msgstr "quality accepteert lossy, cd, hires of dsd"
  msgid "quarantined"
  msgstr "in quarantaine"
  
@@ -20181,7 +20241,7 @@ index fb298781c..96cb6ae63 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate accepteert hertz of kilohertz zoals 44100 of 44.1k, of een bereik met de ondergrens eerst"
  
-@@ -12678,12 +14070,21 @@ msgstr "internet gebruiken, maar alleen {}"
+@@ -12678,12 +14073,21 @@ msgstr "internet gebruiken, maar alleen {}"
  msgid "read catalogs from other enabled plugins, without accessing their credentials"
  msgstr "catalogi van andere ingeschakelde plug-ins lezen, zonder toegang tot hun inloggegevens"
  
@@ -20203,7 +20263,7 @@ index fb298781c..96cb6ae63 100644
  msgid "run a desktop helper outside the plugin sandbox, with access to your files, browser and network"
  msgstr ""
  
-@@ -12704,12 +14105,18 @@ msgstr "sector {} kon niet worden gelezen: {}"
+@@ -12704,12 +14108,18 @@ msgstr "sector {} kon niet worden gelezen: {}"
  msgid "sector {} is invalid: {}"
  msgstr "sector {} is ongeldig: {}"
  
@@ -20222,7 +20282,7 @@ index fb298781c..96cb6ae63 100644
  msgid "shared"
  msgstr "gedeeld"
  
-@@ -12722,12 +14129,37 @@ msgstr "met jou gedeeld"
+@@ -12722,12 +14132,37 @@ msgstr "met jou gedeeld"
  msgid "sign in to {} again"
  msgstr "log opnieuw in bij {}"
  
@@ -20260,7 +20320,7 @@ index fb298781c..96cb6ae63 100644
  msgid "stereo"
  msgstr "stereo"
  
-@@ -12740,9 +14172,15 @@ msgstr "stop wat wordt afgespeeld voordat je naar het bestand schrijft, of sla o
+@@ -12740,9 +14175,15 @@ msgstr "stop wat wordt afgespeeld voordat je naar het bestand schrijft, of sla o
  msgid "stumbling"
  msgstr "haperend"
  
@@ -20276,7 +20336,7 @@ index fb298781c..96cb6ae63 100644
  msgid "that Plex account reaches no server"
  msgstr "dat Plex-account heeft toegang tot geen enkele server"
  
-@@ -13211,12 +14649,18 @@ msgstr "de uitvoer heeft {} seconden lang geen audio aangenomen"
+@@ -13211,12 +14652,18 @@ msgstr "de uitvoer heeft {} seconden lang geen audio aangenomen"
  msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  msgstr "de uitvoer heeft {} seconden lang geen audio aangenomen. Dit kan gebeuren als een ander programma dezelfde uitvoer op een andere rate bezet terwijl resampling voor Chilpa is uitgeschakeld, zoals de bit-perfect-per-app-regel van de HiFi-wizard doet: stop dat programma of verwijder de regel (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  
@@ -20295,7 +20355,7 @@ index fb298781c..96cb6ae63 100644
  msgid "the plugin could not be asked"
  msgstr "de plug-in kon niet worden aangesproken"
  
-@@ -13466,6 +14910,9 @@ msgstr "het volume kon niet worden gewijzigd ({})"
+@@ -13466,6 +14913,9 @@ msgstr "het volume kon niet worden gewijzigd ({})"
  msgid "the wait ran out"
  msgstr "de wachttijd is verstreken"
  
@@ -20305,7 +20365,7 @@ index fb298781c..96cb6ae63 100644
  msgid "there is no audio output on this platform yet"
  msgstr "er is nog geen audio-uitvoer op dit platform"
  
-@@ -13487,6 +14934,9 @@ msgstr "er is geen deel om te openen"
+@@ -13487,6 +14937,9 @@ msgstr "er is geen deel om te openen"
  msgid "there is no plugin \"{}\" with a manifest to approve"
  msgstr "er is geen plug-in ‘{}' met een manifest om goed te keuren"
  
@@ -20315,7 +20375,7 @@ index fb298781c..96cb6ae63 100644
  msgid "there is no queue to save"
  msgstr "er is geen wachtrij om op te slaan"
  
-@@ -13601,6 +15051,9 @@ msgstr "deze gebruiker mag dat niet doen op de server"
+@@ -13601,6 +15054,9 @@ msgstr "deze gebruiker mag dat niet doen op de server"
  msgid "through {}"
  msgstr "via {}"
  
@@ -20325,7 +20385,7 @@ index fb298781c..96cb6ae63 100644
  msgid "too many tracks"
  msgstr "te veel nummers"
  
-@@ -13622,9 +15075,15 @@ msgstr "typ een titel, een artiest of een catalogusnummer om te zoeken"
+@@ -13622,9 +15078,15 @@ msgstr "typ een titel, een artiest of een catalogusnummer om te zoeken"
  msgid "type takes album, single, ep, compilation, live or soundtrack"
  msgstr "type accepteert album, single, ep, compilation, live of soundtrack"
  
@@ -20341,7 +20401,7 @@ index fb298781c..96cb6ae63 100644
  msgid "unrated"
  msgstr "zonder sterren"
  
-@@ -13649,15 +15108,42 @@ msgstr "wat de server nu zegt kon niet in de bibliotheek worden opgenomen: {}; s
+@@ -13649,15 +15111,42 @@ msgstr "wat de server nu zegt kon niet in de bibliotheek worden opgenomen: {}; s
  msgid "what was saved could not be written down in the library: {}; rescan to see it"
  msgstr "wat is opgeslagen kon niet in de bibliotheek worden vastgelegd: {}; scan opnieuw om het te zien"
  
@@ -20384,7 +20444,7 @@ index fb298781c..96cb6ae63 100644
  msgid "your sources"
  msgstr "je bronnen"
  
-@@ -13667,6 +15153,9 @@ msgstr "{1} {2}"
+@@ -13667,6 +15156,9 @@ msgstr "{1} {2}"
  msgid "{1}–{2} {3} {4}"
  msgstr "{1}–{2} {3} {4}"
  
@@ -20394,7 +20454,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} (split)"
  msgstr "{} (gesplitst)"
  
-@@ -13717,6 +15206,11 @@ msgid_plural "{} albumless tracks"
+@@ -13717,6 +15209,11 @@ msgid_plural "{} albumless tracks"
  msgstr[0] ""
  msgstr[1] ""
  
@@ -20406,7 +20466,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} already manages this folder."
  msgstr "{} beheert deze map al."
  
-@@ -13746,6 +15240,11 @@ msgstr "{} artiesten"
+@@ -13746,6 +15243,11 @@ msgstr "{} artiesten"
  msgid "{} available of {}"
  msgstr "{} van {} beschikbaar"
  
@@ -20418,7 +20478,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} bit"
  msgstr "{} bit"
  
-@@ -13755,9 +15254,17 @@ msgstr "{} bit op {} Hz, {}"
+@@ -13755,9 +15257,17 @@ msgstr "{} bit op {} Hz, {}"
  msgid "{} bits"
  msgstr "{} bits"
  
@@ -20436,7 +20496,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} channel"
  msgid_plural "{} channels"
  msgstr[0] "{} kanaal"
-@@ -13934,6 +15441,16 @@ msgstr "{} u {} min"
+@@ -13934,6 +15444,16 @@ msgstr "{} u {} min"
  msgid "{} has no place for \"{}\""
  msgstr "{} heeft geen plek voor ‘{}'"
  
@@ -20453,7 +20513,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} has to be https (or a loopback): sending someone to grant permission over http leaves their session on the road"
  msgstr "{} moet https zijn (of een loopback): iemand via http toestemming laten geven stelt de sessie bloot"
  
-@@ -13947,6 +15464,17 @@ msgid_plural "{} hrs"
+@@ -13947,6 +15467,17 @@ msgid_plural "{} hrs"
  msgstr[0] "{} u"
  msgstr[1] "{} u"
  
@@ -20471,7 +20531,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} is busy; try again in {} seconds"
  msgstr "{} is bezig; probeer het over {} seconden opnieuw"
  
-@@ -13968,6 +15496,9 @@ msgstr "{} is nog niet beschikbaar: {}"
+@@ -13968,6 +15499,9 @@ msgstr "{} is nog niet beschikbaar: {}"
  msgid "{} is not available. The record will open when it is back."
  msgstr "{} is niet beschikbaar. Het item wordt geopend zodra het weer beschikbaar is."
  
@@ -20481,7 +20541,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} is not responding right now."
  msgstr "{} reageert momenteel niet."
  
-@@ -13977,6 +15508,12 @@ msgstr "{} is nu verborgen"
+@@ -13977,6 +15511,12 @@ msgstr "{} is nu verborgen"
  msgid "{} is now visible"
  msgstr "{} is nu zichtbaar"
  
@@ -20494,7 +20554,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} is reading its library again; the sync follows."
  msgstr "{} leest zijn bibliotheek opnieuw in; daarna volgt de synchronisatie."
  
-@@ -14230,6 +15767,11 @@ msgstr[1] "{} selecties"
+@@ -14230,6 +15770,11 @@ msgstr[1] "{} selecties"
  msgid "{} shown"
  msgstr "{} getoond"
  
@@ -20506,7 +20566,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} song"
  msgid_plural "{} songs"
  msgstr[0] "{} nummer"
-@@ -14240,6 +15782,16 @@ msgid_plural "{} songs added"
+@@ -14240,6 +15785,16 @@ msgid_plural "{} songs added"
  msgstr[0] "{} nummer toegevoegd"
  msgstr[1] "{} nummers toegevoegd"
  
@@ -20523,7 +20583,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} star"
  msgid_plural "{} stars"
  msgstr[0] "{} ster"
-@@ -14281,6 +15833,11 @@ msgid_plural "{} tracks"
+@@ -14281,6 +15836,11 @@ msgid_plural "{} tracks"
  msgstr[0] "{} nummer"
  msgstr[1] "{} nummers"
  
@@ -20535,7 +20595,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
  msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
  msgstr[0] "{} nummer is geen bestand op deze computer en is weggelaten; een XSPF- of JSON-bestand bewaart het op naam."
-@@ -14324,6 +15881,9 @@ msgid_plural "{} tracks came in; {} folders of the server could not be read and
+@@ -14324,6 +15884,9 @@ msgid_plural "{} tracks came in; {} folders of the server could not be read and
  msgstr[0] "{} nummers zijn binnengekomen; {} map van de server kon niet worden gelezen en is overgeslagen. Er is niets verwijderd; synchroniseer opnieuw."
  msgstr[1] "{} nummers zijn binnengekomen; {} mappen van de server konden niet worden gelezen en zijn overgeslagen. Er is niets verwijderd; synchroniseer opnieuw."
  
@@ -20545,7 +20605,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} tracks in {} records"
  msgstr "{} nummers in {} albums"
  
-@@ -14338,9 +15898,27 @@ msgid_plural "{} values changed"
+@@ -14338,9 +15901,27 @@ msgid_plural "{} values changed"
  msgstr[0] "{} waarde gewijzigd"
  msgstr[1] "{} waarden gewijzigd"
  
@@ -20573,7 +20633,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} was removed"
  msgstr "{} is verwijderd"
  
-@@ -14368,6 +15946,11 @@ msgstr[1] "{} jaar"
+@@ -14368,6 +15949,11 @@ msgstr[1] "{} jaar"
  msgid "{} {}"
  msgstr "{} {}"
  
@@ -20585,7 +20645,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{} {} {}"
  msgstr "{} {} {}"
  
-@@ -14401,6 +15984,12 @@ msgstr "{}, {}, {} geblokkeerd (uitgeschakeld)"
+@@ -14401,6 +15987,12 @@ msgstr "{}, {}, {} geblokkeerd (uitgeschakeld)"
  msgid "{}-bit / {}"
  msgstr "{}-bit / {}"
  
@@ -20598,7 +20658,7 @@ index fb298781c..96cb6ae63 100644
  msgid "{}s"
  msgstr "{}s"
  
-@@ -14430,3 +16019,21 @@ msgstr "‘{}’ accepteert alleen nummers van {}. Sla de nummers op in een geme
+@@ -14430,3 +16022,21 @@ msgstr "‘{}’ accepteert alleen nummers van {}. Sla de nummers op in een geme
  
  msgid "“{}” saved"
  msgstr "“{}” opgeslagen"
@@ -20621,7 +20681,7 @@ index fb298781c..96cb6ae63 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
-index 2a72526af..38a5caa9c 100644
+index 2a72526af..a7bc715c2 100644
 --- a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -23264,7 +23324,17 @@ index 2a72526af..38a5caa9c 100644
  msgid "Where should it go?"
  msgstr "Para onde vai?"
  
-@@ -11813,6 +13023,9 @@ msgstr "Obra"
+@@ -11804,6 +13014,9 @@ msgstr "Palavras"
+ msgid "Words alone look in titles, artists and records"
+ msgstr "Palavras soltas buscam em títulos, artistas e álbuns"
+ 
++msgid "Words before a search"
++msgstr "Palavras antes de uma pesquisa"
++
+ msgid "Words in the record title and in the track title"
+ msgstr "Palavras no título do álbum e no da faixa"
+ 
+@@ -11813,6 +13026,9 @@ msgstr "Obra"
  msgid "Work type"
  msgstr ""
  
@@ -23274,7 +23344,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
  msgstr "Obras nomeadas pela tag de obra ou pelos títulos de suas partes, com seus compositores. As gravações mantêm seu álbum e intérpretes."
  
-@@ -11897,6 +13110,14 @@ msgstr "Você pode salvar no máximo 64 perfis de armazenamento de dispositivo."
+@@ -11897,6 +13113,14 @@ msgstr "Você pode salvar no máximo 64 perfis de armazenamento de dispositivo."
  msgid "You can save up to 64 queries."
  msgstr "Você pode salvar até 64 consultas."
  
@@ -23289,7 +23359,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "You said: {}"
  msgstr "Você disse: {}"
  
-@@ -12098,6 +13319,9 @@ msgstr "added recebe um período como 30d, 6w, 3m ou 1y"
+@@ -12098,6 +13322,9 @@ msgstr "added recebe um período como 30d, 6w, 3m ou 1y"
  msgid "aggregate"
  msgstr "agregado"
  
@@ -23299,7 +23369,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "albums"
  msgstr "álbuns"
  
-@@ -12148,6 +13372,12 @@ msgstr "qualquer uma destas"
+@@ -12148,6 +13375,12 @@ msgstr "qualquer uma destas"
  msgid "any per artist"
  msgstr "sem limite por artista"
  
@@ -23312,7 +23382,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "at least"
  msgstr "pelo menos"
  
-@@ -12187,14 +13417,25 @@ msgstr "entre"
+@@ -12187,14 +13420,25 @@ msgstr "entre"
  msgid "bits takes whole numbers like 16 or 24, or a range with the lower bound first"
  msgstr "bits aceita números inteiros como 16 ou 24, ou um intervalo com o limite inferior primeiro"
  
@@ -23339,7 +23409,7 @@ index 2a72526af..38a5caa9c 100644
  
  msgid "calling \"{}\", which did not load"
  msgstr "chamando “{}”, que não foi carregado"
-@@ -12214,6 +13455,63 @@ msgstr "não é possível"
+@@ -12214,6 +13458,63 @@ msgstr "não é possível"
  msgid "changing how the library is stored"
  msgstr "mudando como a biblioteca é armazenada"
  
@@ -23403,7 +23473,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "choose at least one folder that holds your music"
  msgstr "escolha pelo menos uma pasta que tenha a sua música"
  
-@@ -12268,9 +13566,15 @@ msgstr "dedicada"
+@@ -12268,9 +13569,15 @@ msgstr "dedicada"
  msgid "display"
  msgstr "tela"
  
@@ -23419,7 +23489,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "encrypted and tied to this machine (there is no system keyring)"
  msgstr "criptografado e vinculado a este computador (não há chaveiro do sistema)"
  
-@@ -12292,6 +13596,9 @@ msgstr "arquivo"
+@@ -12292,6 +13599,9 @@ msgstr "arquivo"
  msgid "fine"
  msgstr "funcionando"
  
@@ -23429,7 +23499,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "format not supported: {}"
  msgstr "formato não compatível: {}"
  
-@@ -12304,6 +13611,9 @@ msgstr "de um arquivo"
+@@ -12304,6 +13614,9 @@ msgstr "de um arquivo"
  msgid "from its record"
  msgstr "pelo álbum"
  
@@ -23439,7 +23509,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "giving every track a number that is never used again"
  msgstr "dando a cada faixa um número que nunca é reutilizado"
  
-@@ -12343,6 +13653,9 @@ msgstr "hw: só a placa"
+@@ -12343,6 +13656,9 @@ msgstr "hw: só a placa"
  msgid "impossible packet counts"
  msgstr "contagens de pacotes impossíveis"
  
@@ -23449,7 +23519,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "in the last"
  msgstr "há menos de"
  
-@@ -12352,6 +13665,9 @@ msgstr "no chaveiro do sistema"
+@@ -12352,6 +13668,9 @@ msgstr "no chaveiro do sistema"
  msgid "in title, artist or record"
  msgstr "no título, artista ou álbum"
  
@@ -23459,7 +23529,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "in {}"
  msgstr "em {}"
  
-@@ -12505,23 +13821,45 @@ msgstr "diz que gerencia a própria conta, mas só um plugin de processo separad
+@@ -12505,23 +13824,45 @@ msgstr "diz que gerencia a própria conta, mas só um plugin de processo separad
  msgid "it went over the compute it was allowed and was stopped"
  msgstr "excedeu a capacidade de processamento permitida e foi interrompido"
  
@@ -23505,7 +23575,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "metadata is being saved; scan when it is done"
  msgstr "os metadados estão sendo salvos; escaneie quando terminar"
  
-@@ -12537,12 +13875,27 @@ msgstr "minutos"
+@@ -12537,12 +13878,27 @@ msgstr "minutos"
  msgid "mono"
  msgstr "mono"
  
@@ -23533,7 +23603,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "no FILE directive"
  msgstr "nenhuma diretiva FILE"
  
-@@ -12561,6 +13914,9 @@ msgstr "nenhuma faixa de áudio"
+@@ -12561,6 +13917,9 @@ msgstr "nenhuma faixa de áudio"
  msgid "no covers were found"
  msgstr "nenhuma capa foi encontrada"
  
@@ -23543,7 +23613,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "no pulse"
  msgstr "sem pulso"
  
-@@ -12588,12 +13944,27 @@ msgstr "nenhum arquivo desse disco está aqui agora"
+@@ -12588,12 +13947,27 @@ msgstr "nenhum arquivo desse disco está aqui agora"
  msgid "none of that server's addresses answers from here"
  msgstr "nenhum dos endereços desse servidor responde daqui"
  
@@ -23571,7 +23641,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "nothing matched"
  msgstr "nada correspondeu"
  
-@@ -12606,6 +13977,12 @@ msgstr "nada foi salvo no servidor: {}"
+@@ -12606,6 +13980,12 @@ msgstr "nada foi salvo no servidor: {}"
  msgid "now at {}"
  msgstr "agora em {}"
  
@@ -23584,7 +23654,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "one or more SACD images have no matching external XML"
  msgstr "uma ou mais imagens de SACD não têm um XML externo correspondente"
  
-@@ -12630,12 +14007,24 @@ msgstr "abra-o novamente a partir de onde ele está listado"
+@@ -12630,12 +14010,24 @@ msgstr "abra-o novamente a partir de onde ele está listado"
  msgid "outside the image"
  msgstr "fora da imagem"
  
@@ -23609,7 +23679,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "plays takes non-negative whole numbers or a range with the lower bound first"
  msgstr "plays aceita números inteiros não negativos ou um intervalo com o limite inferior primeiro"
  
-@@ -12663,6 +14052,9 @@ msgstr "quality aceita lossy, cd, hires ou dsd"
+@@ -12663,6 +14055,9 @@ msgstr "quality aceita lossy, cd, hires ou dsd"
  msgid "quarantined"
  msgstr "em quarentena"
  
@@ -23619,7 +23689,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate aceita hertz ou quilohertz como 44100 ou 44.1k, ou um intervalo com o limite inferior primeiro"
  
-@@ -12678,12 +14070,21 @@ msgstr "acessar a internet, somente {}"
+@@ -12678,12 +14073,21 @@ msgstr "acessar a internet, somente {}"
  msgid "read catalogs from other enabled plugins, without accessing their credentials"
  msgstr "ler catálogos de outros plugins ativados, sem acessar as credenciais deles"
  
@@ -23641,7 +23711,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "run a desktop helper outside the plugin sandbox, with access to your files, browser and network"
  msgstr ""
  
-@@ -12704,12 +14105,18 @@ msgstr "não foi possível ler o setor {}: {}"
+@@ -12704,12 +14108,18 @@ msgstr "não foi possível ler o setor {}: {}"
  msgid "sector {} is invalid: {}"
  msgstr "o setor {} é inválido: {}"
  
@@ -23660,7 +23730,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "shared"
  msgstr "compartilhado"
  
-@@ -12722,12 +14129,37 @@ msgstr "compartilhado com você"
+@@ -12722,12 +14132,37 @@ msgstr "compartilhado com você"
  msgid "sign in to {} again"
  msgstr "entre novamente em {}"
  
@@ -23698,7 +23768,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "stereo"
  msgstr "estéreo"
  
-@@ -12740,9 +14172,15 @@ msgstr "pare o que está tocando antes de gravar no arquivo ou salve em um arqui
+@@ -12740,9 +14175,15 @@ msgstr "pare o que está tocando antes de gravar no arquivo ou salve em um arqui
  msgid "stumbling"
  msgstr "instável"
  
@@ -23714,7 +23784,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "that Plex account reaches no server"
  msgstr "essa conta do Plex não acessa nenhum servidor"
  
-@@ -13211,12 +14649,18 @@ msgstr "a saída não recebeu áudio durante {} segundos"
+@@ -13211,12 +14652,18 @@ msgstr "a saída não recebeu áudio durante {} segundos"
  msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  msgstr "a saída não recebeu áudio durante {} segundos. Isso pode acontecer quando outro programa ocupa a mesma saída a outra taxa enquanto a reamostragem está desativada para o Chilpa, como faz a regra de bit-perfect por aplicativo do Assistente HiFi: pare esse programa ou remova a regra (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  
@@ -23733,7 +23803,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "the plugin could not be asked"
  msgstr "não foi possível consultar o plugin"
  
-@@ -13466,6 +14910,9 @@ msgstr "o volume não pôde ser alterado ({})"
+@@ -13466,6 +14913,9 @@ msgstr "o volume não pôde ser alterado ({})"
  msgid "the wait ran out"
  msgstr "o tempo de espera esgotou"
  
@@ -23743,7 +23813,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "there is no audio output on this platform yet"
  msgstr "ainda não há saída de áudio nesta plataforma"
  
-@@ -13487,6 +14934,9 @@ msgstr "não há nenhuma parte para abrir"
+@@ -13487,6 +14937,9 @@ msgstr "não há nenhuma parte para abrir"
  msgid "there is no plugin \"{}\" with a manifest to approve"
  msgstr "não há nenhum plugin “{}” com manifesto para aprovar"
  
@@ -23753,7 +23823,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "there is no queue to save"
  msgstr "não há fila para salvar"
  
-@@ -13601,6 +15051,9 @@ msgstr "este usuário não pode fazer isso no servidor"
+@@ -13601,6 +15054,9 @@ msgstr "este usuário não pode fazer isso no servidor"
  msgid "through {}"
  msgstr "por {}"
  
@@ -23763,7 +23833,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "too many tracks"
  msgstr "faixas demais"
  
-@@ -13622,9 +15075,15 @@ msgstr "digite um título, um artista ou um número de catálogo para buscar"
+@@ -13622,9 +15078,15 @@ msgstr "digite um título, um artista ou um número de catálogo para buscar"
  msgid "type takes album, single, ep, compilation, live or soundtrack"
  msgstr "type aceita album, single, ep, compilation, live ou soundtrack"
  
@@ -23779,7 +23849,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "unrated"
  msgstr "sem estrelas"
  
-@@ -13649,15 +15108,42 @@ msgstr "o que o servidor diz agora não pôde ser registrado na biblioteca: {};
+@@ -13649,15 +15111,42 @@ msgstr "o que o servidor diz agora não pôde ser registrado na biblioteca: {};
  msgid "what was saved could not be written down in the library: {}; rescan to see it"
  msgstr "o que foi salvo não pôde ser registrado na biblioteca: {}; escaneie novamente para ver"
  
@@ -23822,7 +23892,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "your sources"
  msgstr "suas fontes"
  
-@@ -13667,6 +15153,9 @@ msgstr "{1} de {2}"
+@@ -13667,6 +15156,9 @@ msgstr "{1} de {2}"
  msgid "{1}–{2} {3} {4}"
  msgstr "{1}–{2} de {3} de {4}"
  
@@ -23832,7 +23902,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} (split)"
  msgstr "{} (dividida)"
  
-@@ -13717,6 +15206,11 @@ msgid_plural "{} albumless tracks"
+@@ -13717,6 +15209,11 @@ msgid_plural "{} albumless tracks"
  msgstr[0] ""
  msgstr[1] ""
  
@@ -23844,7 +23914,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} already manages this folder."
  msgstr "{} já gerencia esta pasta."
  
-@@ -13746,6 +15240,11 @@ msgstr "{} artistas"
+@@ -13746,6 +15243,11 @@ msgstr "{} artistas"
  msgid "{} available of {}"
  msgstr "{} disponíveis de {}"
  
@@ -23856,7 +23926,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} bit"
  msgstr "{} bits"
  
-@@ -13755,9 +15254,17 @@ msgstr "{} bits a {} Hz, {}"
+@@ -13755,9 +15257,17 @@ msgstr "{} bits a {} Hz, {}"
  msgid "{} bits"
  msgstr "{} bits"
  
@@ -23874,7 +23944,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} channel"
  msgid_plural "{} channels"
  msgstr[0] "{} canal"
-@@ -13934,6 +15441,16 @@ msgstr "{} h {} min"
+@@ -13934,6 +15444,16 @@ msgstr "{} h {} min"
  msgid "{} has no place for \"{}\""
  msgstr "{} não tem lugar para “{}”"
  
@@ -23891,7 +23961,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} has to be https (or a loopback): sending someone to grant permission over http leaves their session on the road"
  msgstr "{} precisa ser https (ou loopback): enviar alguém para conceder permissão por http deixa a sessão da pessoa exposta"
  
-@@ -13947,6 +15464,17 @@ msgid_plural "{} hrs"
+@@ -13947,6 +15467,17 @@ msgid_plural "{} hrs"
  msgstr[0] "{} h"
  msgstr[1] "{} h"
  
@@ -23909,7 +23979,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} is busy; try again in {} seconds"
  msgstr "{} está ocupado; tente novamente em {} segundos"
  
-@@ -13968,6 +15496,9 @@ msgstr "{} ainda não está disponível: {}"
+@@ -13968,6 +15499,9 @@ msgstr "{} ainda não está disponível: {}"
  msgid "{} is not available. The record will open when it is back."
  msgstr "{} não está disponível. O disco será aberto quando voltar."
  
@@ -23919,7 +23989,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} is not responding right now."
  msgstr "{} não está respondendo no momento."
  
-@@ -13977,6 +15508,12 @@ msgstr "{} agora está oculto"
+@@ -13977,6 +15511,12 @@ msgstr "{} agora está oculto"
  msgid "{} is now visible"
  msgstr "{} agora está visível"
  
@@ -23932,7 +24002,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} is reading its library again; the sync follows."
  msgstr "{} está lendo de novo a sua biblioteca; a sincronização vem depois."
  
-@@ -14230,6 +15767,11 @@ msgstr[1] "{} seleções"
+@@ -14230,6 +15770,11 @@ msgstr[1] "{} seleções"
  msgid "{} shown"
  msgstr "{} exibidos"
  
@@ -23944,7 +24014,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} song"
  msgid_plural "{} songs"
  msgstr[0] "{} música"
-@@ -14240,6 +15782,16 @@ msgid_plural "{} songs added"
+@@ -14240,6 +15785,16 @@ msgid_plural "{} songs added"
  msgstr[0] "{} música adicionada"
  msgstr[1] "{} músicas adicionadas"
  
@@ -23961,7 +24031,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} star"
  msgid_plural "{} stars"
  msgstr[0] "{} estrela"
-@@ -14281,6 +15833,11 @@ msgid_plural "{} tracks"
+@@ -14281,6 +15836,11 @@ msgid_plural "{} tracks"
  msgstr[0] "{} faixa"
  msgstr[1] "{} faixas"
  
@@ -23973,7 +24043,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
  msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
  msgstr[0] "{} faixa não é um arquivo deste computador e ficou de fora; um arquivo XSPF ou JSON a mantém pelo nome."
-@@ -14324,6 +15881,9 @@ msgid_plural "{} tracks came in; {} folders of the server could not be read and
+@@ -14324,6 +15884,9 @@ msgid_plural "{} tracks came in; {} folders of the server could not be read and
  msgstr[0] "Chegaram {} faixas; {} pasta do servidor não pôde ser lida e ficou de fora. Nada foi removido; sincronize novamente."
  msgstr[1] "Chegaram {} faixas; {} pastas do servidor não puderam ser lidas e ficaram de fora. Nada foi removido; sincronize novamente."
  
@@ -23983,7 +24053,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} tracks in {} records"
  msgstr "{} faixas em {} discos"
  
-@@ -14338,9 +15898,27 @@ msgid_plural "{} values changed"
+@@ -14338,9 +15901,27 @@ msgid_plural "{} values changed"
  msgstr[0] "{} valor alterado"
  msgstr[1] "{} valores alterados"
  
@@ -24011,7 +24081,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} was removed"
  msgstr "{} foi removido"
  
-@@ -14368,6 +15946,11 @@ msgstr[1] "{} anos"
+@@ -14368,6 +15949,11 @@ msgstr[1] "{} anos"
  msgid "{} {}"
  msgstr "{} de {}"
  
@@ -24023,7 +24093,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{} {} {}"
  msgstr "{} de {} de {}"
  
-@@ -14401,6 +15984,12 @@ msgstr "{}, {}, {} bloqueados (desativado)"
+@@ -14401,6 +15987,12 @@ msgstr "{}, {}, {} bloqueados (desativado)"
  msgid "{}-bit / {}"
  msgstr "{} bits / {}"
  
@@ -24036,7 +24106,7 @@ index 2a72526af..38a5caa9c 100644
  msgid "{}s"
  msgstr "anos {}"
  
-@@ -14430,3 +16019,21 @@ msgstr "“{}” só aceita faixas de {}. Para misturar fontes, salve as faixas
+@@ -14430,3 +16022,21 @@ msgstr "“{}” só aceita faixas de {}. Para misturar fontes, salve as faixas
  
  msgid "“{}” saved"
  msgstr "“{}” salva"
@@ -24059,7 +24129,7 @@ index 2a72526af..38a5caa9c 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
-index a100af0dc..434ad0547 100644
+index a100af0dc..1a3cdad48 100644
 --- a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -26753,7 +26823,17 @@ index a100af0dc..434ad0547 100644
  msgid "Where should it go?"
  msgstr "Куда сохранить плейлист?"
  
-@@ -11839,6 +13093,9 @@ msgstr "Произведение"
+@@ -11830,6 +13084,9 @@ msgstr "Слова"
+ msgid "Words alone look in titles, artists and records"
+ msgstr "Слова без поля ищутся в названиях, исполнителях и альбомах"
+ 
++msgid "Words before a search"
++msgstr "Слова перед поиском"
++
+ msgid "Words in the record title and in the track title"
+ msgstr "Слова в названии альбома и в названии трека"
+ 
+@@ -11839,6 +13096,9 @@ msgstr "Произведение"
  msgid "Work type"
  msgstr ""
  
@@ -26763,7 +26843,7 @@ index a100af0dc..434ad0547 100644
  msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
  msgstr "Произведения по тегам произведения или по названиям их частей, с композиторами. Записи сохраняют альбом и исполнителей."
  
-@@ -11923,6 +13180,15 @@ msgstr "Можно сохранить не больше 64 профилей на
+@@ -11923,6 +13183,15 @@ msgstr "Можно сохранить не больше 64 профилей на
  msgid "You can save up to 64 queries."
  msgstr "Можно сохранить до 64 запросов."
  
@@ -26779,7 +26859,7 @@ index a100af0dc..434ad0547 100644
  msgid "You said: {}"
  msgstr "Вы сказали: {}"
  
-@@ -12124,6 +13390,9 @@ msgstr "added принимает период вида 30d, 6w, 3m или 1y"
+@@ -12124,6 +13393,9 @@ msgstr "added принимает период вида 30d, 6w, 3m или 1y"
  msgid "aggregate"
  msgstr "агрегатный"
  
@@ -26789,7 +26869,7 @@ index a100af0dc..434ad0547 100644
  msgid "albums"
  msgstr "альбомов"
  
-@@ -12175,6 +13444,12 @@ msgstr "любой из"
+@@ -12175,6 +13447,12 @@ msgstr "любой из"
  msgid "any per artist"
  msgstr "без ограничения на исполнителя"
  
@@ -26802,7 +26882,7 @@ index a100af0dc..434ad0547 100644
  msgid "at least"
  msgstr "не менее"
  
-@@ -12214,14 +13489,26 @@ msgstr "между"
+@@ -12214,14 +13492,26 @@ msgstr "между"
  msgid "bits takes whole numbers like 16 or 24, or a range with the lower bound first"
  msgstr "bits принимает целые числа вроде 16 или 24 либо диапазон с нижней границей впереди"
  
@@ -26830,7 +26910,7 @@ index a100af0dc..434ad0547 100644
  
  msgid "calling \"{}\", which did not load"
  msgstr "вызов плагина «{}», который не загрузился"
-@@ -12241,6 +13528,63 @@ msgstr "невозможно"
+@@ -12241,6 +13531,63 @@ msgstr "невозможно"
  msgid "changing how the library is stored"
  msgstr "изменение способа хранения библиотеки"
  
@@ -26894,7 +26974,7 @@ index a100af0dc..434ad0547 100644
  msgid "choose at least one folder that holds your music"
  msgstr "выберите хотя бы одну папку с вашей музыкой"
  
-@@ -12295,9 +13639,15 @@ msgstr "дискретный"
+@@ -12295,9 +13642,15 @@ msgstr "дискретный"
  msgid "display"
  msgstr "дисплей"
  
@@ -26910,7 +26990,7 @@ index a100af0dc..434ad0547 100644
  msgid "encrypted and tied to this machine (there is no system keyring)"
  msgstr "зашифровано и привязано к этому компьютеру (системной связки ключей нет)"
  
-@@ -12319,6 +13669,9 @@ msgstr "файл"
+@@ -12319,6 +13672,9 @@ msgstr "файл"
  msgid "fine"
  msgstr "в порядке"
  
@@ -26920,7 +27000,7 @@ index a100af0dc..434ad0547 100644
  msgid "format not supported: {}"
  msgstr "формат не поддерживается: {}"
  
-@@ -12331,6 +13684,9 @@ msgstr "из файла"
+@@ -12331,6 +13687,9 @@ msgstr "из файла"
  msgid "from its record"
  msgstr "по альбому"
  
@@ -26930,7 +27010,7 @@ index a100af0dc..434ad0547 100644
  msgid "giving every track a number that is never used again"
  msgstr "присвоение каждому треку номера, который больше не используется повторно"
  
-@@ -12370,6 +13726,9 @@ msgstr "hw: только карта"
+@@ -12370,6 +13729,9 @@ msgstr "hw: только карта"
  msgid "impossible packet counts"
  msgstr "невозможное число пакетов"
  
@@ -26940,7 +27020,7 @@ index a100af0dc..434ad0547 100644
  msgid "in the last"
  msgstr "за последние"
  
-@@ -12379,6 +13738,9 @@ msgstr "в системной связке ключей"
+@@ -12379,6 +13741,9 @@ msgstr "в системной связке ключей"
  msgid "in title, artist or record"
  msgstr "в названии, исполнителе или альбоме"
  
@@ -26950,7 +27030,7 @@ index a100af0dc..434ad0547 100644
  msgid "in {}"
  msgstr "в {}"
  
-@@ -12532,24 +13894,48 @@ msgstr "заявляет, что сам управляет своей учётн
+@@ -12532,24 +13897,48 @@ msgstr "заявляет, что сам управляет своей учётн
  msgid "it went over the compute it was allowed and was stopped"
  msgstr "превысил выделенные вычислительные ресурсы и был остановлен"
  
@@ -26999,7 +27079,7 @@ index a100af0dc..434ad0547 100644
  msgid "metadata is being saved; scan when it is done"
  msgstr "метаданные сохраняются; сканируйте, когда это закончится"
  
-@@ -12565,12 +13951,27 @@ msgstr "мин"
+@@ -12565,12 +13954,27 @@ msgstr "мин"
  msgid "mono"
  msgstr "моно"
  
@@ -27027,7 +27107,7 @@ index a100af0dc..434ad0547 100644
  msgid "no FILE directive"
  msgstr "нет директивы FILE"
  
-@@ -12589,6 +13990,9 @@ msgstr "нет аудиотреков"
+@@ -12589,6 +13993,9 @@ msgstr "нет аудиотреков"
  msgid "no covers were found"
  msgstr "обложки не найдены"
  
@@ -27037,7 +27117,7 @@ index a100af0dc..434ad0547 100644
  msgid "no pulse"
  msgstr "без пульса"
  
-@@ -12616,12 +14020,27 @@ msgstr "ни одного файла этой записи сейчас нет"
+@@ -12616,12 +14023,27 @@ msgstr "ни одного файла этой записи сейчас нет"
  msgid "none of that server's addresses answers from here"
  msgstr "ни один из адресов этого сервера не отвечает отсюда"
  
@@ -27065,7 +27145,7 @@ index a100af0dc..434ad0547 100644
  msgid "nothing matched"
  msgstr "совпадений нет"
  
-@@ -12634,6 +14053,12 @@ msgstr "на сервере ничего не сохранено: {}"
+@@ -12634,6 +14056,12 @@ msgstr "на сервере ничего не сохранено: {}"
  msgid "now at {}"
  msgstr "сейчас: {}"
  
@@ -27078,7 +27158,7 @@ index a100af0dc..434ad0547 100644
  msgid "one or more SACD images have no matching external XML"
  msgstr "у одного или нескольких образов SACD нет подходящего внешнего XML"
  
-@@ -12658,12 +14083,24 @@ msgstr "откройте это снова из списка, где оно по
+@@ -12658,12 +14086,24 @@ msgstr "откройте это снова из списка, где оно по
  msgid "outside the image"
  msgstr "за пределами образа"
  
@@ -27103,7 +27183,7 @@ index a100af0dc..434ad0547 100644
  msgid "plays takes non-negative whole numbers or a range with the lower bound first"
  msgstr "plays принимает неотрицательные целые числа или диапазон с нижней границей в начале"
  
-@@ -12691,6 +14128,9 @@ msgstr "quality принимает lossy, cd, hires или dsd"
+@@ -12691,6 +14131,9 @@ msgstr "quality принимает lossy, cd, hires или dsd"
  msgid "quarantined"
  msgstr "в карантине"
  
@@ -27113,7 +27193,7 @@ index a100af0dc..434ad0547 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate принимает герцы или килогерцы вроде 44100 или 44.1k либо диапазон с нижней границей впереди"
  
-@@ -12706,12 +14146,21 @@ msgstr "выходить в интернет, только на {}"
+@@ -12706,12 +14149,21 @@ msgstr "выходить в интернет, только на {}"
  msgid "read catalogs from other enabled plugins, without accessing their credentials"
  msgstr "читать каталоги других включённых плагинов без доступа к их учётным данным"
  
@@ -27135,7 +27215,7 @@ index a100af0dc..434ad0547 100644
  msgid "run a desktop helper outside the plugin sandbox, with access to your files, browser and network"
  msgstr ""
  
-@@ -12733,12 +14182,18 @@ msgstr "не удалось прочитать сектор {}: {}"
+@@ -12733,12 +14185,18 @@ msgstr "не удалось прочитать сектор {}: {}"
  msgid "sector {} is invalid: {}"
  msgstr "сектор {} недопустим: {}"
  
@@ -27154,7 +27234,7 @@ index a100af0dc..434ad0547 100644
  msgid "shared"
  msgstr "общий"
  
-@@ -12751,12 +14206,39 @@ msgstr "доступно вам"
+@@ -12751,12 +14209,39 @@ msgstr "доступно вам"
  msgid "sign in to {} again"
  msgstr "войдите в {} снова"
  
@@ -27194,7 +27274,7 @@ index a100af0dc..434ad0547 100644
  msgid "stereo"
  msgstr "стерео"
  
-@@ -12769,9 +14251,15 @@ msgstr "остановите воспроизведение, прежде чем
+@@ -12769,9 +14254,15 @@ msgstr "остановите воспроизведение, прежде чем
  msgid "stumbling"
  msgstr "с перебоями"
  
@@ -27210,7 +27290,7 @@ index a100af0dc..434ad0547 100644
  msgid "that Plex account reaches no server"
  msgstr "эта учётная запись Plex не даёт доступа ни к одному серверу"
  
-@@ -13240,12 +14728,18 @@ msgstr "выход не принимал звук в течение {} с"
+@@ -13240,12 +14731,18 @@ msgstr "выход не принимал звук в течение {} с"
  msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  msgstr "выход не принимал звук в течение {} с. Такое может случиться, когда другая программа занимает тот же выход на другой частоте, а ресемплирование для Chilpa отключено, как это делает правило Bit-perfect для приложения из Мастера HiFi: остановите ту программу или удалите правило (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  
@@ -27229,7 +27309,7 @@ index a100af0dc..434ad0547 100644
  msgid "the plugin could not be asked"
  msgstr "не удалось обратиться к плагину"
  
-@@ -13495,6 +14989,9 @@ msgstr "регулировка громкости не сработала ({})"
+@@ -13495,6 +14992,9 @@ msgstr "регулировка громкости не сработала ({})"
  msgid "the wait ran out"
  msgstr "время ожидания истекло"
  
@@ -27239,7 +27319,7 @@ index a100af0dc..434ad0547 100644
  msgid "there is no audio output on this platform yet"
  msgstr "на этой платформе пока нет аудиовывода"
  
-@@ -13516,6 +15013,9 @@ msgstr "нет части, которую можно открыть"
+@@ -13516,6 +15016,9 @@ msgstr "нет части, которую можно открыть"
  msgid "there is no plugin \"{}\" with a manifest to approve"
  msgstr "нет плагина «{}» с манифестом для одобрения"
  
@@ -27249,7 +27329,7 @@ index a100af0dc..434ad0547 100644
  msgid "there is no queue to save"
  msgstr "нет очереди для сохранения"
  
-@@ -13630,6 +15130,9 @@ msgstr "этому пользователю это не разрешено на
+@@ -13630,6 +15133,9 @@ msgstr "этому пользователю это не разрешено на
  msgid "through {}"
  msgstr "через {}"
  
@@ -27259,7 +27339,7 @@ index a100af0dc..434ad0547 100644
  msgid "too many tracks"
  msgstr "слишком много треков"
  
-@@ -13651,9 +15154,15 @@ msgstr "введите название, исполнителя или ката
+@@ -13651,9 +15157,15 @@ msgstr "введите название, исполнителя или ката
  msgid "type takes album, single, ep, compilation, live or soundtrack"
  msgstr "type принимает album, single, ep, compilation, live или soundtrack"
  
@@ -27275,7 +27355,7 @@ index a100af0dc..434ad0547 100644
  msgid "unrated"
  msgstr "без оценки"
  
-@@ -13678,15 +15187,42 @@ msgstr "то, что сейчас сообщает сервер, не удало
+@@ -13678,15 +15190,42 @@ msgstr "то, что сейчас сообщает сервер, не удало
  msgid "what was saved could not be written down in the library: {}; rescan to see it"
  msgstr "сохранённое не удалось записать в библиотеку: {}; пересканируйте, чтобы это увидеть"
  
@@ -27318,7 +27398,7 @@ index a100af0dc..434ad0547 100644
  msgid "your sources"
  msgstr "ваши источники"
  
-@@ -13696,6 +15232,9 @@ msgstr "{1} {2}"
+@@ -13696,6 +15235,9 @@ msgstr "{1} {2}"
  msgid "{1}–{2} {3} {4}"
  msgstr "{1}–{2} {3} {4}"
  
@@ -27328,7 +27408,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} (split)"
  msgstr "{} (разделено)"
  
-@@ -13753,6 +15292,12 @@ msgstr[0] ""
+@@ -13753,6 +15295,12 @@ msgstr[0] ""
  msgstr[1] ""
  msgstr[2] ""
  
@@ -27341,7 +27421,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} already manages this folder."
  msgstr "Эту папку уже использует {}."
  
-@@ -13783,6 +15328,12 @@ msgstr "Исполнителей: {}"
+@@ -13783,6 +15331,12 @@ msgstr "Исполнителей: {}"
  msgid "{} available of {}"
  msgstr "Доступно {} из {}"
  
@@ -27354,7 +27434,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} bit"
  msgstr "{} бит"
  
-@@ -13792,9 +15343,18 @@ msgstr "{} бит на {} Hz, {}"
+@@ -13792,9 +15346,18 @@ msgstr "{} бит на {} Hz, {}"
  msgid "{} bits"
  msgstr "{} бит"
  
@@ -27373,7 +27453,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} channel"
  msgid_plural "{} channels"
  msgstr[0] "{} канал"
-@@ -13993,6 +15553,18 @@ msgstr "{} ч {} мин"
+@@ -13993,6 +15556,18 @@ msgstr "{} ч {} мин"
  msgid "{} has no place for \"{}\""
  msgstr "в {} нет места для «{}»"
  
@@ -27392,7 +27472,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} has to be https (or a loopback): sending someone to grant permission over http leaves their session on the road"
  msgstr "{} должен быть https (или loopback): при выдаче разрешения по http сеанс пользователя оказывается открыт для перехвата"
  
-@@ -14008,6 +15580,18 @@ msgstr[0] "{} ч"
+@@ -14008,6 +15583,18 @@ msgstr[0] "{} ч"
  msgstr[1] "{} ч"
  msgstr[2] "{} ч"
  
@@ -27411,7 +27491,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} is busy; try again in {} seconds"
  msgstr "{} занят; повторите через {} с"
  
-@@ -14029,6 +15613,9 @@ msgstr "{} пока недоступен: {}"
+@@ -14029,6 +15616,9 @@ msgstr "{} пока недоступен: {}"
  msgid "{} is not available. The record will open when it is back."
  msgstr "{} недоступен. Запись откроется, когда он вернётся."
  
@@ -27421,7 +27501,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} is not responding right now."
  msgstr "{} сейчас не отвечает."
  
-@@ -14038,6 +15625,12 @@ msgstr "{} теперь скрыт"
+@@ -14038,6 +15628,12 @@ msgstr "{} теперь скрыт"
  msgid "{} is now visible"
  msgstr "{} теперь виден"
  
@@ -27434,7 +27514,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} is reading its library again; the sync follows."
  msgstr "{} заново читает свою библиотеку; затем последует синхронизация."
  
-@@ -14314,6 +15907,12 @@ msgstr[2] "{} подборок"
+@@ -14314,6 +15910,12 @@ msgstr[2] "{} подборок"
  msgid "{} shown"
  msgstr "Показано: {}"
  
@@ -27447,7 +27527,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} song"
  msgid_plural "{} songs"
  msgstr[0] "{} песня"
-@@ -14326,6 +15925,18 @@ msgstr[0] "{} песня добавлена"
+@@ -14326,6 +15928,18 @@ msgstr[0] "{} песня добавлена"
  msgstr[1] "{} песни добавлены"
  msgstr[2] "{} песен добавлено"
  
@@ -27466,7 +27546,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} star"
  msgid_plural "{} stars"
  msgstr[0] "{} звезда"
-@@ -14371,6 +15982,12 @@ msgstr[0] "{} трек"
+@@ -14371,6 +15985,12 @@ msgstr[0] "{} трек"
  msgstr[1] "{} трека"
  msgstr[2] "{} треков"
  
@@ -27479,7 +27559,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
  msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
  msgstr[0] "{} трек не является файлом на этом компьютере и пропущен; файл XSPF или JSON сохранит его по названию."
-@@ -14422,6 +16039,9 @@ msgstr[0] "Получено треков: {}; {} папку сервера не
+@@ -14422,6 +16042,9 @@ msgstr[0] "Получено треков: {}; {} папку сервера не
  msgstr[1] "Получено треков: {}; {} папки сервера не удалось прочитать, они пропущены. Ничего не удалено; синхронизируйте снова."
  msgstr[2] "Получено треков: {}; {} папок сервера не удалось прочитать, они пропущены. Ничего не удалено; синхронизируйте снова."
  
@@ -27489,7 +27569,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} tracks in {} records"
  msgstr "Треков: {}, записей: {}"
  
-@@ -14437,9 +16057,30 @@ msgstr[0] "Изменено значение: {}"
+@@ -14437,9 +16060,30 @@ msgstr[0] "Изменено значение: {}"
  msgstr[1] "Изменено значения: {}"
  msgstr[2] "Изменено значений: {}"
  
@@ -27520,7 +27600,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} was removed"
  msgstr "{} удалён"
  
-@@ -14470,6 +16111,12 @@ msgstr[2] "{} лет"
+@@ -14470,6 +16114,12 @@ msgstr[2] "{} лет"
  msgid "{} {}"
  msgstr "{} {}"
  
@@ -27533,7 +27613,7 @@ index a100af0dc..434ad0547 100644
  msgid "{} {} {}"
  msgstr "{} {} {}"
  
-@@ -14503,6 +16150,12 @@ msgstr "Заблокировано: {}, {}, {} (отключено)"
+@@ -14503,6 +16153,12 @@ msgstr "Заблокировано: {}, {}, {} (отключено)"
  msgid "{}-bit / {}"
  msgstr "{} бит / {}"
  
@@ -27546,7 +27626,7 @@ index a100af0dc..434ad0547 100644
  msgid "{}s"
  msgstr "{}-е"
  
-@@ -14532,3 +16185,21 @@ msgstr "«{}» принимает только треки из {}. Чтобы о
+@@ -14532,3 +16188,21 @@ msgstr "«{}» принимает только треки из {}. Чтобы о
  
  msgid "“{}” saved"
  msgstr "«{}» сохранён"
@@ -27569,7 +27649,7 @@ index a100af0dc..434ad0547 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
-index b7bf18337..07451ead8 100644
+index b7bf18337..754ec4bdd 100644
 --- a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 @@ -15,6 +15,15 @@ msgstr ""
@@ -30168,7 +30248,17 @@ index b7bf18337..07451ead8 100644
  msgid "Where should it go?"
  msgstr "要存到哪裡？"
  
-@@ -11795,6 +12961,9 @@ msgstr "作品"
+@@ -11786,6 +12952,9 @@ msgstr "字詞"
+ msgid "Words alone look in titles, artists and records"
+ msgstr "僅搜尋字詞時會於標題、演出者與紀錄中尋找"
+ 
++msgid "Words before a search"
++msgstr "搜尋前的關鍵字"
++
+ msgid "Words in the record title and in the track title"
+ msgstr "紀錄標題與曲目標題中的字詞"
+ 
+@@ -11795,6 +12964,9 @@ msgstr "作品"
  msgid "Work type"
  msgstr ""
  
@@ -30178,7 +30268,7 @@ index b7bf18337..07451ead8 100644
  msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
  msgstr "依作品標籤或其樂章標題命名的作品及其作曲者。錄音保留其專輯與演出者。"
  
-@@ -11879,6 +13048,13 @@ msgstr "最多可儲存 64 個裝置儲存設定檔。"
+@@ -11879,6 +13051,13 @@ msgstr "最多可儲存 64 個裝置儲存設定檔。"
  msgid "You can save up to 64 queries."
  msgstr "最多可儲存 64 個查詢。"
  
@@ -30192,7 +30282,7 @@ index b7bf18337..07451ead8 100644
  msgid "You said: {}"
  msgstr "您說過：{}"
  
-@@ -12080,6 +13256,9 @@ msgstr "新增時間接受如 30d、6w、3m 或 1y 的時間跨度"
+@@ -12080,6 +13259,9 @@ msgstr "新增時間接受如 30d、6w、3m 或 1y 的時間跨度"
  msgid "aggregate"
  msgstr "聚合"
  
@@ -30202,7 +30292,7 @@ index b7bf18337..07451ead8 100644
  msgid "albums"
  msgstr "專輯"
  
-@@ -12129,6 +13308,12 @@ msgstr "包含任一"
+@@ -12129,6 +13311,12 @@ msgstr "包含任一"
  msgid "any per artist"
  msgstr "每位演出者不限數量"
  
@@ -30215,7 +30305,7 @@ index b7bf18337..07451ead8 100644
  msgid "at least"
  msgstr "至少"
  
-@@ -12168,14 +13353,24 @@ msgstr "介於"
+@@ -12168,14 +13356,24 @@ msgstr "介於"
  msgid "bits takes whole numbers like 16 or 24, or a range with the lower bound first"
  msgstr "bits 接受如 16 或 24 的整數，或下限在前的範圍（例如 16..24）"
  
@@ -30241,7 +30331,7 @@ index b7bf18337..07451ead8 100644
  
  msgid "calling \"{}\", which did not load"
  msgstr "呼叫「{}」，但該外掛未載入"
-@@ -12195,6 +13390,63 @@ msgstr "無法執行"
+@@ -12195,6 +13393,63 @@ msgstr "無法執行"
  msgid "changing how the library is stored"
  msgstr "正在變更音樂庫的儲存方式"
  
@@ -30305,7 +30395,7 @@ index b7bf18337..07451ead8 100644
  msgid "choose at least one folder that holds your music"
  msgstr "請至少選擇一個存放音樂的資料夾"
  
-@@ -12249,9 +13501,15 @@ msgstr "獨立"
+@@ -12249,9 +13504,15 @@ msgstr "獨立"
  msgid "display"
  msgstr "顯示"
  
@@ -30321,7 +30411,7 @@ index b7bf18337..07451ead8 100644
  msgid "encrypted and tied to this machine (there is no system keyring)"
  msgstr "已加密並綁定至此電腦（無系統金鑰圈）"
  
-@@ -12273,6 +13531,9 @@ msgstr "檔案"
+@@ -12273,6 +13534,9 @@ msgstr "檔案"
  msgid "fine"
  msgstr "良好"
  
@@ -30331,7 +30421,7 @@ index b7bf18337..07451ead8 100644
  msgid "format not supported: {}"
  msgstr "格式不支援：{}"
  
-@@ -12285,6 +13546,9 @@ msgstr "來自檔案"
+@@ -12285,6 +13549,9 @@ msgstr "來自檔案"
  msgid "from its record"
  msgstr "來自其專輯"
  
@@ -30341,7 +30431,7 @@ index b7bf18337..07451ead8 100644
  msgid "giving every track a number that is never used again"
  msgstr "正在為每首曲目指定不會再重複使用的編號"
  
-@@ -12324,6 +13588,9 @@ msgstr "hw：僅限音效卡本身"
+@@ -12324,6 +13591,9 @@ msgstr "hw：僅限音效卡本身"
  msgid "impossible packet counts"
  msgstr "不可能的封包數量"
  
@@ -30351,7 +30441,7 @@ index b7bf18337..07451ead8 100644
  msgid "in the last"
  msgstr "在最近"
  
-@@ -12333,6 +13600,9 @@ msgstr "在系統金鑰圈中"
+@@ -12333,6 +13603,9 @@ msgstr "在系統金鑰圈中"
  msgid "in title, artist or record"
  msgstr "於標題、演出者或紀錄中"
  
@@ -30361,7 +30451,7 @@ index b7bf18337..07451ead8 100644
  msgid "in {}"
  msgstr "於 {}"
  
-@@ -12486,22 +13756,42 @@ msgstr "它表示可自行處理帳號，但僅有獨立程序外掛能執行此
+@@ -12486,22 +13759,42 @@ msgstr "它表示可自行處理帳號，但僅有獨立程序外掛能執行此
  msgid "it went over the compute it was allowed and was stopped"
  msgstr "超過了允許的運算量並已停止"
  
@@ -30404,7 +30494,7 @@ index b7bf18337..07451ead8 100644
  msgid "metadata is being saved; scan when it is done"
  msgstr "中繼資料正在儲存中；請在完成後進行掃描"
  
-@@ -12517,12 +13807,27 @@ msgstr "分鐘"
+@@ -12517,12 +13810,27 @@ msgstr "分鐘"
  msgid "mono"
  msgstr "單聲道"
  
@@ -30432,7 +30522,7 @@ index b7bf18337..07451ead8 100644
  msgid "no FILE directive"
  msgstr "沒有 FILE 指令"
  
-@@ -12541,6 +13846,9 @@ msgstr "沒有音訊曲目"
+@@ -12541,6 +13849,9 @@ msgstr "沒有音訊曲目"
  msgid "no covers were found"
  msgstr "未找到封面"
  
@@ -30442,7 +30532,7 @@ index b7bf18337..07451ead8 100644
  msgid "no pulse"
  msgstr "無節拍"
  
-@@ -12568,12 +13876,27 @@ msgstr "該紀錄的檔案目前皆不在此處"
+@@ -12568,12 +13879,27 @@ msgstr "該紀錄的檔案目前皆不在此處"
  msgid "none of that server's addresses answers from here"
  msgstr "該伺服器的位址從此處均無回應"
  
@@ -30470,7 +30560,7 @@ index b7bf18337..07451ead8 100644
  msgid "nothing matched"
  msgstr "沒有相符的項目"
  
-@@ -12586,6 +13909,12 @@ msgstr "未儲存任何變更至伺服器：{}"
+@@ -12586,6 +13912,12 @@ msgstr "未儲存任何變更至伺服器：{}"
  msgid "now at {}"
  msgstr "目前於 {}"
  
@@ -30483,7 +30573,7 @@ index b7bf18337..07451ead8 100644
  msgid "one or more SACD images have no matching external XML"
  msgstr "一個或多個 SACD 映像檔沒有匹配的外部 XML"
  
-@@ -12610,12 +13939,24 @@ msgstr "請從其列出的位置重新開啟"
+@@ -12610,12 +13942,24 @@ msgstr "請從其列出的位置重新開啟"
  msgid "outside the image"
  msgstr "位於映像檔之外"
  
@@ -30508,7 +30598,7 @@ index b7bf18337..07451ead8 100644
  msgid "plays takes non-negative whole numbers or a range with the lower bound first"
  msgstr "plays 僅接受非負整數，或下限在前的數值範圍"
  
-@@ -12643,6 +13984,9 @@ msgstr "quality 接受 lossy、cd、hires 或 dsd"
+@@ -12643,6 +13987,9 @@ msgstr "quality 接受 lossy、cd、hires 或 dsd"
  msgid "quarantined"
  msgstr "已隔離"
  
@@ -30518,7 +30608,7 @@ index b7bf18337..07451ead8 100644
  msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
  msgstr "rate 接受赫茲或千赫茲數值（如 44100 或 44.1k），或下限在前的範圍"
  
-@@ -12658,12 +14002,21 @@ msgstr "存取網際網路，僅限 {}"
+@@ -12658,12 +14005,21 @@ msgstr "存取網際網路，僅限 {}"
  msgid "read catalogs from other enabled plugins, without accessing their credentials"
  msgstr "讀取其他已啟用外掛的目錄，且不存取其憑證"
  
@@ -30540,7 +30630,7 @@ index b7bf18337..07451ead8 100644
  msgid "run a desktop helper outside the plugin sandbox, with access to your files, browser and network"
  msgstr "在外掛沙盒之外執行桌面輔助程式，可存取您的檔案、瀏覽器與網路"
  
-@@ -12683,12 +14036,18 @@ msgstr "磁區 {} 無法讀取：{}"
+@@ -12683,12 +14039,18 @@ msgstr "磁區 {} 無法讀取：{}"
  msgid "sector {} is invalid: {}"
  msgstr "磁區 {} 無效：{}"
  
@@ -30559,7 +30649,7 @@ index b7bf18337..07451ead8 100644
  msgid "shared"
  msgstr "共用"
  
-@@ -12701,12 +14060,35 @@ msgstr "與您共享"
+@@ -12701,12 +14063,35 @@ msgstr "與您共享"
  msgid "sign in to {} again"
  msgstr "重新登入 {}"
  
@@ -30595,7 +30685,7 @@ index b7bf18337..07451ead8 100644
  msgid "stereo"
  msgstr "立體聲"
  
-@@ -12719,9 +14101,15 @@ msgstr "寫入檔案前請先停止播放，或儲存至附屬檔案"
+@@ -12719,9 +14104,15 @@ msgstr "寫入檔案前請先停止播放，或儲存至附屬檔案"
  msgid "stumbling"
  msgstr "卡頓"
  
@@ -30611,7 +30701,7 @@ index b7bf18337..07451ead8 100644
  msgid "that Plex account reaches no server"
  msgstr "該 Plex 帳號無法連線至任何伺服器"
  
-@@ -13190,12 +14578,18 @@ msgstr "輸出已有 {} 秒未接收任何音訊"
+@@ -13190,12 +14581,18 @@ msgstr "輸出已有 {} 秒未接收任何音訊"
  msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
  msgstr "輸出已有 {} 秒未接收任何音訊。當其他程式以不同的取樣率佔用同一個輸出，而 Chilpa 的重新取樣已被關閉時（HiFi 精靈的獨立應用程式位元完美規則就會這樣做），就可能發生這種情況：請停止該程式，或移除該規則（~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf）"
  
@@ -30630,7 +30720,7 @@ index b7bf18337..07451ead8 100644
  msgid "the plugin could not be asked"
  msgstr "無法對外掛進行請求"
  
-@@ -13445,6 +14839,9 @@ msgstr "無法調整音量（{}）"
+@@ -13445,6 +14842,9 @@ msgstr "無法調整音量（{}）"
  msgid "the wait ran out"
  msgstr "等待逾時"
  
@@ -30640,7 +30730,7 @@ index b7bf18337..07451ead8 100644
  msgid "there is no audio output on this platform yet"
  msgstr "此平台目前尚無音訊輸出功能"
  
-@@ -13466,6 +14863,9 @@ msgstr "沒有可開啟的部分"
+@@ -13466,6 +14866,9 @@ msgstr "沒有可開啟的部分"
  msgid "there is no plugin \"{}\" with a manifest to approve"
  msgstr "找不到包含可核准清單檔的外掛「{}」"
  
@@ -30650,7 +30740,7 @@ index b7bf18337..07451ead8 100644
  msgid "there is no queue to save"
  msgstr "沒有可儲存的佇列"
  
-@@ -13580,6 +14980,9 @@ msgstr "此使用者無權在伺服器上執行該操作"
+@@ -13580,6 +14983,9 @@ msgstr "此使用者無權在伺服器上執行該操作"
  msgid "through {}"
  msgstr "透過 {}"
  
@@ -30660,7 +30750,7 @@ index b7bf18337..07451ead8 100644
  msgid "too many tracks"
  msgstr "曲目太多"
  
-@@ -13601,9 +15004,15 @@ msgstr "輸入標題、演出者或目錄編號進行搜尋"
+@@ -13601,9 +15007,15 @@ msgstr "輸入標題、演出者或目錄編號進行搜尋"
  msgid "type takes album, single, ep, compilation, live or soundtrack"
  msgstr "Type 可取值為 album、single、ep、compilation、live 或 soundtrack"
  
@@ -30676,7 +30766,7 @@ index b7bf18337..07451ead8 100644
  msgid "unrated"
  msgstr "未評分"
  
-@@ -13628,15 +15037,42 @@ msgstr "無法將伺服器目前的狀態寫入音樂庫：{}；請手動同步
+@@ -13628,15 +15040,42 @@ msgstr "無法將伺服器目前的狀態寫入音樂庫：{}；請手動同步
  msgid "what was saved could not be written down in the library: {}; rescan to see it"
  msgstr "儲存的內容無法寫入音樂庫：{}; 請重新掃描以進行檢視"
  
@@ -30719,7 +30809,7 @@ index b7bf18337..07451ead8 100644
  msgid "your sources"
  msgstr "您的來源"
  
-@@ -13646,6 +15082,9 @@ msgstr "{1} {2}"
+@@ -13646,6 +15085,9 @@ msgstr "{1} {2}"
  msgid "{1}–{2} {3} {4}"
  msgstr "{1}–{2} {3} {4}"
  
@@ -30729,7 +30819,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} (split)"
  msgstr "{} (分割)"
  
-@@ -13689,6 +15128,10 @@ msgid "{} albumless track"
+@@ -13689,6 +15131,10 @@ msgid "{} albumless track"
  msgid_plural "{} albumless tracks"
  msgstr[0] "{} 首無所屬專輯的曲目"
  
@@ -30740,7 +30830,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} already manages this folder."
  msgstr "{} 已在管理此資料夾。"
  
-@@ -13717,6 +15160,10 @@ msgstr "{} 位演出者"
+@@ -13717,6 +15163,10 @@ msgstr "{} 位演出者"
  msgid "{} available of {}"
  msgstr "{}（共 {}）"
  
@@ -30751,7 +30841,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} bit"
  msgstr "{} 位元"
  
-@@ -13726,9 +15173,16 @@ msgstr "{} 位元 於 {} Hz，{}"
+@@ -13726,9 +15176,16 @@ msgstr "{} 位元 於 {} Hz，{}"
  msgid "{} bits"
  msgstr "{} 位元"
  
@@ -30768,7 +30858,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} channel"
  msgid_plural "{} channels"
  msgstr[0] "{} 聲道"
-@@ -13883,6 +15337,14 @@ msgstr "{} 小時 {} 分鐘"
+@@ -13883,6 +15340,14 @@ msgstr "{} 小時 {} 分鐘"
  msgid "{} has no place for \"{}\""
  msgstr "{} 沒有放置「{}」的位置"
  
@@ -30783,7 +30873,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} has to be https (or a loopback): sending someone to grant permission over http leaves their session on the road"
  msgstr "{} 必須為 https（或迴路位址）：透過 http 進行授權會暴露使用者工作階段風險"
  
-@@ -13894,6 +15356,16 @@ msgid "{} hr"
+@@ -13894,6 +15359,16 @@ msgid "{} hr"
  msgid_plural "{} hrs"
  msgstr[0] "{} 小時"
  
@@ -30800,7 +30890,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} is busy; try again in {} seconds"
  msgstr "{} 忙碌中；請於 {} 秒後再試"
  
-@@ -13915,6 +15387,9 @@ msgstr "{} 尚未就緒：{}"
+@@ -13915,6 +15390,9 @@ msgstr "{} 尚未就緒：{}"
  msgid "{} is not available. The record will open when it is back."
  msgstr "{} 無法使用。恢復後將開啟該紀錄。"
  
@@ -30810,7 +30900,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} is not responding right now."
  msgstr "{} 目前沒有回應。"
  
-@@ -13924,6 +15399,12 @@ msgstr "{} 已隱藏"
+@@ -13924,6 +15402,12 @@ msgstr "{} 已隱藏"
  msgid "{} is now visible"
  msgstr "{} 已取消隱藏"
  
@@ -30823,7 +30913,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} is reading its library again; the sync follows."
  msgstr "{} 正在重新讀取音樂庫，完成後會同步。"
  
-@@ -14154,6 +15635,10 @@ msgstr[0] "{} 個選擇"
+@@ -14154,6 +15638,10 @@ msgstr[0] "{} 個選擇"
  msgid "{} shown"
  msgstr "顯示{}"
  
@@ -30834,7 +30924,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} song"
  msgid_plural "{} songs"
  msgstr[0] "{} 首歌曲"
-@@ -14162,6 +15647,14 @@ msgid "{} song added"
+@@ -14162,6 +15650,14 @@ msgid "{} song added"
  msgid_plural "{} songs added"
  msgstr[0] "已新增 {} 首歌曲"
  
@@ -30849,7 +30939,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} star"
  msgid_plural "{} stars"
  msgstr[0] "{} 顆星"
-@@ -14199,6 +15692,10 @@ msgid "{} track"
+@@ -14199,6 +15695,10 @@ msgid "{} track"
  msgid_plural "{} tracks"
  msgstr[0] "{} 首曲目"
  
@@ -30860,7 +30950,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
  msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
  msgstr[0] "{} 首曲目不是這台電腦上的檔案，已略過；XSPF 或 JSON 檔案會以名稱保留它們。"
-@@ -14234,6 +15731,9 @@ msgid "{} tracks came in; {} folder of the server could not be read and was left
+@@ -14234,6 +15734,9 @@ msgid "{} tracks came in; {} folder of the server could not be read and was left
  msgid_plural "{} tracks came in; {} folders of the server could not be read and were left out. Nothing was taken out; sync again."
  msgstr[0] "已引入 {} 首曲目；伺服器上有 {} 個資料夾無法讀取並已排除。未移除任何內容，請重新同步。"
  
@@ -30870,7 +30960,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} tracks in {} records"
  msgstr "{} 首曲目，分屬 {} 筆紀錄"
  
-@@ -14247,9 +15747,24 @@ msgid "{} value changed"
+@@ -14247,9 +15750,24 @@ msgid "{} value changed"
  msgid_plural "{} values changed"
  msgstr[0] "已變更 {} 個值"
  
@@ -30895,7 +30985,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} was removed"
  msgstr "{} 已移除"
  
-@@ -14274,6 +15789,10 @@ msgstr[0] "{} 年"
+@@ -14274,6 +15792,10 @@ msgstr[0] "{} 年"
  msgid "{} {}"
  msgstr "{} {}"
  
@@ -30906,7 +30996,7 @@ index b7bf18337..07451ead8 100644
  msgid "{} {} {}"
  msgstr "{} {} {}"
  
-@@ -14307,6 +15826,12 @@ msgstr "已封鎖 {}、{}、{}（已停用）"
+@@ -14307,6 +15829,12 @@ msgstr "已封鎖 {}、{}、{}（已停用）"
  msgid "{}-bit / {}"
  msgstr "{}-bit / {}"
  
@@ -30919,7 +31009,7 @@ index b7bf18337..07451ead8 100644
  msgid "{}s"
  msgstr "{}s"
  
-@@ -14336,3 +15861,21 @@ msgstr "「{}」只接受來自 {} 的曲目。若要混合來源，請將曲目
+@@ -14336,3 +15864,21 @@ msgstr "「{}」只接受來自 {} 的曲目。若要混合來源，請將曲目
  
  msgid "“{}” saved"
  msgstr "已儲存「{}」"
