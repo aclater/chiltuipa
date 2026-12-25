@@ -171,12 +171,14 @@ pub struct Sound {
     pub summary: String,
     pub processing: String,
     pub trouble: String,
+    /// The id of the output the player uses (a 1.x addition; empty when the player does not say).
+    pub output_id: String,
 }
 
 impl Sound {
     /// Every text within the limit.
     pub(crate) fn ok(&self) -> bool {
-        [&self.locked, &self.source, &self.output, &self.route, &self.status, &self.summary, &self.processing, &self.trouble].iter().all(|s| s.len() <= MAX_TEXT)
+        [&self.locked, &self.source, &self.output, &self.route, &self.status, &self.summary, &self.processing, &self.trouble, &self.output_id].iter().all(|s| s.len() <= MAX_TEXT)
     }
 }
 

@@ -373,6 +373,20 @@ impl App {
         self.api.use_output_as_chosen(id);
     }
 
+    /// The output the player says it uses becomes the one this window's own facade has chosen, so that the outputs page and
+    /// the settings page show the player's and not the window's own (the facade of a window plays nothing).
+    pub(super) fn follow_player_output(&mut self, id: &str) {
+        let Playback::Remote(r) = &mut self.playback else { return };
+        if r.output_followed == id {
+            return;
+        }
+        r.output_followed = id.to_string();
+        if self.api.chosen_output().0 != id {
+            self.api.use_output_as_chosen(id);
+            self.outputs_seen = u64::MAX;
+        }
+    }
+
     /// A setting of the player and its output; false when it is not one.
     pub fn player_setting(&mut self, key: &str, value: &str) -> bool {
         if self.is_remote() {
@@ -382,6 +396,9 @@ impl App {
                 self.tell(vec![Cmd::Set { key: key.to_string(), value: value.to_string() }]);
                 if key != "playback.keepQueue" {
                     crate::player::engine::apply_setting(&mut self.api, key, value);
+                }
+                if crate::player::engine::mirrored_by_adjust(key) {
+                    self.api.adjust(key, value);
                 }
                 return true;
             }

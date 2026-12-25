@@ -214,6 +214,12 @@ fn seeded(key: &str) -> bool {
     SEEDED_SETTINGS.contains(&key)
 }
 
+/// Whether a window of a player keeps a change of this setting: it is the program's own (see `OWN_SETTINGS`), so its
+/// file is not made anew from Chilpa's at the next start.
+pub fn window_keeps(key: &str) -> bool {
+    own_setting(key)
+}
+
 fn own_setting(key: &str) -> bool {
     key != FOLLOWED_SETTING && (seeded(key) || OWN_SETTINGS.iter().any(|own| key == *own || (own.ends_with('.') && key.starts_with(own))))
 }

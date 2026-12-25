@@ -107,9 +107,39 @@ pub fn apply_setting(api: &mut Chilpa, key: &str, value: &str) -> bool {
 /// folders or the beets program through `Set`).
 const AUDIO_KEYS: &[&str] = &["audio.hwVolume", "audio.hwVolumeControl", "audio.channelMode", "audio.channelFallback", "audio.lockDevice"];
 
+/// The keys the settings schema puts in the sections "audio" and "playback" (what the music is played with), without the
+/// buttons: what the player does with its sound is set there. Read from Chilpa's own schema, so that a key it adds in
+/// those sections is the player's with no list of ours to forget.
+fn in_sound_sections(key: &str) -> bool {
+    use chilpa_api::settings_schema::{Control, SECTIONS};
+    SECTIONS
+        .iter()
+        .filter(|section| matches!(section.id, "audio" | "playback"))
+        .flat_map(|section| section.groups)
+        .flat_map(|group| group.settings)
+        .any(|setting| setting.key == key && !matches!(setting.control, Control::Button | Control::Link | Control::Status))
+}
+
+/// The keys `apply_setting` knows.
+fn applied(key: &str) -> bool {
+    matches!(
+        key,
+        "audio.backend" | "audio.device" | "audio.alsaPlugin" | "audio.dsdMode" | "audio.exclusive" | "audio.reserve" | "audio.forceRate"
+            | "playback.gapless" | "playback.normalize" | "playback.keepQueue"
+    )
+}
+
+/// Keys of the sound sections that only set a preference on the facade (the loudness target, the back button, shuffle):
+/// a window sets them on its own facade too, so that its settings page shows what it sent. Not the keys of the sound
+/// path, which a window's facade must not act on, and not the ones `apply_setting` knows.
+pub fn mirrored_by_adjust(key: &str) -> bool {
+    in_sound_sections(key) && !AUDIO_KEYS.contains(&key) && !applied(key)
+}
+
 /// Whether `Set` takes this key: the window sends it, the player applies it.
 pub fn is_player_setting(key: &str) -> bool {
     AUDIO_KEYS.contains(&key)
+        || in_sound_sections(key)
         || matches!(
             key,
             "audio.backend" | "audio.device" | "audio.alsaPlugin" | "audio.dsdMode" | "audio.exclusive" | "audio.reserve" | "audio.forceRate"
@@ -231,6 +261,7 @@ impl FacadeEngine {
             summary: text(&path["summary"]),
             processing: text(&path["stages"][1]["value"]),
             trouble: cut(&hide_addresses(&error)),
+            output_id: cut(&self.api.chosen_output().0),
         };
         if !sound.trouble.is_empty() && sound.trouble != self.sound.trouble {
             // The log gets the text a window gets: addresses cut to their host.

@@ -114,6 +114,9 @@ pub struct Sound {
     pub processing: String,
     #[serde(default)]
     pub trouble: String,
+    /// The id of the output the player uses; empty when not said (an older player).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub output_id: String,
 }
 
 /// Most minutes a sleep timer may be set to (a day).

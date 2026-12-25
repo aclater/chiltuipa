@@ -45,6 +45,8 @@ pub struct Remote {
     pub(super) failed: usize,
     /// How many times the queue page was built from the model.
     rebuilds: u64,
+    /// The output id of the player this window last made its own facade choose, so that the pages show the player's.
+    pub(super) output_followed: String,
 }
 
 impl Remote {
@@ -54,7 +56,7 @@ impl Remote {
     }
 
     pub fn new(player: RemotePlayer) -> Remote {
-        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: None, said_lost: false, restart: None, resume: false, failed: 0, rebuilds: 0 }
+        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: None, said_lost: false, restart: None, resume: false, failed: 0, rebuilds: 0, output_followed: String::new() }
     }
 }
 
@@ -303,7 +305,7 @@ impl App {
     pub(super) fn remote_sound(&self) -> Option<chilpa_remote::state::Sound> {
         let super::Playback::Remote(r) = &self.playback else { return None };
         let mut sound = r.player.model().sound.clone();
-        for text in [&mut sound.output, &mut sound.route, &mut sound.status, &mut sound.summary, &mut sound.processing] {
+        for text in [&mut sound.output, &mut sound.output_id, &mut sound.route, &mut sound.status, &mut sound.summary, &mut sound.processing] {
             *text = clean(text);
         }
         Some(sound)

@@ -599,3 +599,44 @@ fn infinite_play_in_a_window_says_it_cannot_yet_and_changes_nothing() {
         assert!(!app.infinite_on());
     }
 }
+
+#[test]
+fn a_setting_that_is_neither_the_players_nor_the_windows_is_refused_in_words_and_changes_nothing() {
+    let _turn = common::turn();
+    let rig = Rig::start();
+    let mut app = window(rig.client());
+    for key in ["integrations.offline", "integrations.proxy.enabled", "integrations.lyrics.enabled", "appearance.theme"] {
+        let before = app.api.preference(key);
+        app.notice.clear();
+        app.run("settings.set", &json!({"key": key, "argument": "true"}));
+        assert!(app.notice.contains("cannot be changed in a window of the player"), "{key}: {:?}", app.notice);
+        assert_eq!(app.api.preference(key), before, "{key} was written into the window's own profile, where it would be lost");
+    }
+}
+
+#[test]
+fn a_setting_of_the_sound_sections_goes_to_the_player_and_the_window_says_nothing_against_it() {
+    let _turn = common::turn();
+    let rig = Rig::start();
+    let mut app = window(rig.client());
+    // The loudness target and the back button are in the schema's playback section: the player's, though no list of ours named them.
+    for (key, value) in [("playback.normalizeTarget", "-14"), ("playback.backButton", "restart")] {
+        assert!(chiltuipa::player::engine::is_player_setting(key), "{key}");
+        app.notice.clear();
+        app.run("settings.set", &json!({"key": key, "argument": value}));
+        assert!(!app.notice.contains("cannot be changed"), "{key}: {}", app.notice);
+    }
+    assert!(!chiltuipa::player::engine::is_player_setting("integrations.lastfm.enabled"));
+}
+
+#[test]
+fn the_pages_of_a_window_follow_the_output_id_the_player_says() {
+    let _turn = common::turn();
+    let (_script, mut app, wire) = slow_player(Duration::from_millis(1), Arc::default());
+    assert_ne!(app.api.chosen_output().0, "file:other");
+    wire.change(Change::Sound(Sound { output: "Other".into(), output_id: "file:other".into(), ..Default::default() }));
+    wait_for("the window's facade follows", || {
+        app.tick();
+        app.api.chosen_output().0 == "file:other"
+    });
+}

@@ -76,6 +76,9 @@ impl App {
         let path: Value = serde_json::from_str(&self.api.audio_signal_path()).unwrap_or_default();
         let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
         let sound = self.remote_sound();
+        if let Some(id) = sound.as_ref().map(|s| s.output_id.clone()).filter(|id| !id.is_empty()) {
+            self.follow_player_output(&id);
+        }
         self.verdict = if let Some(s) = &sound {
             Verdict { status: s.status.clone(), summary: s.summary.clone(), processing: s.processing.clone() }
         } else if own { Verdict { status: text(&path["status"]), summary: text(&path["summary"]), processing: self.processing_words(&path) } } else { Verdict::default() };

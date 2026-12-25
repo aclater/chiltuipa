@@ -183,6 +183,13 @@ impl App {
     /// go to `adjust`; the engine's own have a method each, and which is
     /// which is only written in the desktop's `settings_page.rs`.
     pub(super) fn set(&mut self, key: &str, value: &str) {
+        // In a window of a player a setting is the player's (it goes there), the window's own (kept in its profile), or neither: a
+        // change of that kind would be written into a profile that is made anew from Chilpa's at the next start, and lost
+        // without a word. It is not made; the window says so.
+        if self.is_remote() && !crate::player::engine::is_player_setting(key) && !crate::overlay::window_keeps(key) {
+            self.notice = self.api.t("That setting cannot be changed in a window of the player yet: the change would be lost. End the player with :qa, change it and start chiltuipa again");
+            return;
+        }
         if !self.player_setting(key, value) {
             if key.starts_with("appearance.") {
                 self.api.remember_preference(key, value);

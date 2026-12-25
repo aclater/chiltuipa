@@ -92,11 +92,11 @@ pub fn examples() -> Vec<(&'static str, Message)> {
 // ---- generators ----
 
 pub fn sound() -> Sound {
-    Sound { muted: true, locked: "The device has its own volume knob".into(), source: "FLAC 24/96".into(), output: "Built-in".into(), route: "ALSA (plughw) · direct".into(), status: "unchanged".into(), summary: "Unchanged samples".into(), processing: "Unchanged".into(), trouble: String::new() }
+    Sound { muted: true, locked: "The device has its own volume knob".into(), source: "FLAC 24/96".into(), output: "Built-in".into(), route: "ALSA (plughw) · direct".into(), status: "unchanged".into(), summary: "Unchanged samples".into(), processing: "Unchanged".into(), trouble: String::new(), output_id: String::new() }
 }
 
 fn sound_s() -> impl Strategy<Value = Sound> {
-    (any::<bool>(), text(), text(), text(), text(), text()).prop_map(|(muted, locked, source, output, route, trouble)| Sound { muted, locked, source, output, route, trouble, ..Sound::default() })
+    (any::<bool>(), text(), text(), text(), text(), text()).prop_map(|(muted, locked, source, output, route, trouble)| Sound { muted, locked, source, output_id: output.clone(), output, route, trouble, ..Sound::default() })
 }
 
 fn text() -> impl Strategy<Value = String> {
