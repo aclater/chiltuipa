@@ -141,6 +141,12 @@ pub struct Reader {
 }
 
 impl Reader {
+    /// The row under the cursor is another one without a key (the shelves of the home page come one after the other): it
+    /// is said with the next frame.
+    pub(crate) fn say_row(&mut self) {
+        self.waiting = true;
+    }
+
     /// `Auto` starts with the mode off and asks the desktop on a thread of its own, so the start never waits.
     pub fn new(wanted: Wanted) -> Reader {
         let mut reader = Reader { on: wanted == Wanted::On, waiting: true, ..Reader::default() };

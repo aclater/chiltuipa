@@ -355,6 +355,8 @@ fn a_screen_reader_never_hears_the_waiting_place_and_starts_on_the_first_real_ti
     let api = chilpa_api::Chilpa::new();
     let mut app = App::new(api, common::terminal(true, false), true);
     app.reader = Reader::new(Wanted::On);
+    // Discover comes second, for certain: its tile takes the choice after another one was said.
+    app.discover_hang();
     let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).unwrap();
     let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
     let mut first = None;
@@ -369,6 +371,7 @@ fn a_screen_reader_never_hears_the_waiting_place_and_starts_on_the_first_real_ti
             if matches!(&app.page().rows, Rows::Mixed(items) if items.iter().any(|i| matches!(i, Item::Album(_)))) {
                 assert!(under.is_some(), "the cursor stands on no record at row {at}");
                 first = under;
+                app.discover_release();
             }
         } else {
             // Not moved: the first tile of the topmost shelf, which is Discover's once it is there (owner, 25 Dec).
@@ -378,6 +381,17 @@ fn a_screen_reader_never_hears_the_waiting_place_and_starts_on_the_first_real_ti
         if first.is_some() && !shelf(&mut app).is_empty() { break; }
         assert!(std::time::Instant::now() < until, "no result");
     }
+    // The shelves came one after the other: the tile that is chosen in the end was said, not only the first one that was.
+    let last = under_cursor(&mut app).expect("a record is chosen");
+    // Once in its row of the list, and once more in the place where a sentence for the reader stands.
+    let heard = |text: &str| text.matches(&format!("Discover. {last},")).count() >= 2;
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    let mut said = heard(&common::text(screen.backend()));
+    while !said && std::time::Instant::now() < end {
+        step(&mut app, &mut screen);
+        said = heard(&common::text(screen.backend()));
+    }
+    assert!(said, "the chosen tile was never said: {last}\n{}", common::text(screen.backend()));
 }
 
 #[test]

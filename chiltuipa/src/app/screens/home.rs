@@ -240,7 +240,14 @@ impl App {
         }
         let untouched = !page.moved;
         let (old_titles, new_titles) = (shelf_titles(&page.rows), shelf_titles_of(&rows));
+        let chosen = |page: &Page| match &page.rows { Rows::Mixed(items) => items.get(page.cursor).filter(|i| !matches!(i, Item::Heading(_) | Item::Waiting(_))).map(|i| (shelf_of(items, page.cursor).1, super::super::found::identity(i))), _ => None };
+        let was = chosen(page);
         keep_cursor(page, rows);
+        // The shelves come one after the other, and with them the choice of a listener who has not moved goes to the top
+        // one: a screen reader says it, else it speaks of a tile that is no longer the chosen one.
+        if untouched && self.reader.on && was.is_some() && chosen(page) != was {
+            self.reader.say_row();
+        }
         // The screen follows the shelves: what stood on top stays on top, and each shelf keeps its place along it.
         let scroll = &mut self.shelf.scroll;
         let offsets: Vec<usize> = new_titles.iter().map(|t| if untouched { 0 } else { old_titles.iter().position(|o| o == t).and_then(|n| scroll.offsets.get(n).copied()).unwrap_or(0) }).collect();

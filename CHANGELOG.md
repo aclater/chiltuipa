@@ -64,6 +64,7 @@ The packages are on its [release page](https://github.com/chiltuipa/chiltuipa/re
 
 ### Fixed
 
+- With a screen reader, the home page says the record that is chosen when its rows have arrived one after the other; it named the first one that came and was silent when the choice went to the top (#293).
 - When the sound output you chose goes away while music plays (a USB DAC pulled out) and Chilpa pauses and falls back to System, the program says once "The output X is gone. Paused at M:SS." It now remembers the output from before the pause, so Chilpa putting System in its place no longer hides the sentence; it shows in a window of its own player too and goes to the log. A pause you asked for, a change of output by you and "System" itself say nothing (#38).
   order: 63
   risk: The sentence is missing after an unplugged output, or it is said after a pause or a change of output the listener made
