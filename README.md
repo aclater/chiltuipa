@@ -10,7 +10,9 @@ Runs on its own; Chilpa doesn't have to be installed. If you have it, your setup
 
 Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open an issue here](https://github.com/chiltuipa/chiltuipa/issues).
 
-![An album page of chiltuipa in the kitty terminal: the track list on the left, the cover in full resolution on the right, and the playing track with its format at the bottom](docs/chiltuipa-kitty.png)
+![The home page of chiltuipa in the kitty terminal: recently played albums, recently added albums and most played tracks on the left, the cover of the selected album on the right, and the playing track with its format at the bottom](docs/chiltuipa-kitty-home.png)
+
+![An album page of chiltuipa in the kitty terminal: the track list with format and length on the left, the cover in full resolution on the right, and the playing track with its format and the sound path at the bottom](docs/chiltuipa-kitty.png)
 
 *An album page in kitty. Terminals without a picture protocol draw the cover with coloured characters.*
 
@@ -119,7 +121,7 @@ Folders, genres and translations are not there yet; see the [known limits](docs/
 
 ## Made for everybody
 
-Chiltuipa is being built to meet WCAG 2.1 AA (which also covers Section 508) and to work with a screen reader, as part of every feature and not as an extra at the end.
+Chiltuipa is built to be usable without seeing colours, with the keyboard alone and with a screen reader, as part of every feature and not as an extra at the end. It is tested with Orca; WCAG 2.1 AA (which also covers Section 508) is the measure where it fits a terminal.
 
 - **Today:** everything works from the keyboard alone, in three sets of keys, and without any colour (`NO_COLOR`), which a test checks.
 - **With a screen reader:** when the desktop reports a running screen reader, chiltuipa turns on its screen reader mode by itself. Lines, bars and pictures are left out, and the row you are on, the end of a list, messages, errors, play, pause and the volume are said as whole sentences, with the arrow keys as well as with `j` and `k`. Over ssh or on a text console, start it with `chiltuipa --screen-reader on`. More in the [guide](docs/guide.md#with-a-screen-reader).

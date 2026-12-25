@@ -39,6 +39,7 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 
 ## Libraries and servers
 
+- Chilpa 0.1.6 changes the library format (version 72). Chiltuipa 0.2.0 understands up to version 60: once Chilpa 0.1.6 has opened your library, chiltuipa says so at the start and changes nothing. Until chiltuipa moves to Chilpa 0.1.6, use Chilpa 0.1.5, the version this chiltuipa is built on, beside it ([#228](https://github.com/chiltuipa/chiltuipa/issues/228)).
 - Large libraries are tested with 100,000 synthetic files, measured once on the 0.2.0 release candidate program: the first scan took 139 s, the home page 2.9 s, the albums page 1.5 s and a search 0.06 s. Real libraries of that size were not tried, and scrolling and the queue were not measured ([#28](https://github.com/chiltuipa/chiltuipa/issues/28)).
 - A compilation from a music server can fall apart into several albums for servers that tear it into one album per artist ([#117](https://github.com/chiltuipa/chiltuipa/issues/117)), unless the guide says it is fixed.
 - Beside desktop Chilpa on one library: the media keys go to the program that started last, and if both save the queue the one that saves last wins.
