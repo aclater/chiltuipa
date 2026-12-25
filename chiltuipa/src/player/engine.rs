@@ -432,7 +432,13 @@ impl Engine for FacadeEngine {
                     return Err(EngineError::NotFound);
                 }
             }
-            PlayerCmd::SetOutput(id) => self.api.use_output_as_chosen(&id),
+            PlayerCmd::SetOutput(id) => {
+                // An id nobody lists is an error for the window, not a silent "done".
+                if !chilpa_outputs::read(&self.api).iter().any(|group| group.outputs.iter().any(|item| item.id == id)) {
+                    return Err(EngineError::NotFound);
+                }
+                self.api.use_output_as_chosen(&id);
+            }
             PlayerCmd::Shuffle(on) => self.api.set_shuffle(on),
             PlayerCmd::Repeat(mode) => self.api.set_repeat(match mode {
                 RepeatMode::All => FacadeRepeat::All,

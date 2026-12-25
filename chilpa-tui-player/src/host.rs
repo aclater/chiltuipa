@@ -551,11 +551,9 @@ impl<E: Engine> Core<E> {
         match (welcomed, msg) {
             (false, Message::Hello { protocol, .. }) => self.hello(id, protocol),
             (true, Message::Subscribe { .. }) => {
-                // A snapshot is costly: it counts for the rate limit like a command.
-                if !self.clients.get_mut(id).is_some_and(|c| c.limit.allow(Instant::now())) {
-                    self.clients.remove(id);
-                    return None;
-                }
+                // Never a reason to cut a window off: one that asks again after a burst of keys needs its snapshot. The
+                // queue of the writer is bounded (a full one drops the snapshots it holds and asks for one fresh), so asking over
+                // and over cannot grow memory; only a peer of the same user can do it.
                 if let Some(Client { phase: Phase::Welcomed { writer, subscribed }, .. }) = self.clients.get_mut(id) {
                     *subscribed = true;
                     if writer.request_snapshot().is_err() {

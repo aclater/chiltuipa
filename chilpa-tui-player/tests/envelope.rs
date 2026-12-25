@@ -205,32 +205,27 @@ fn a_remove_of_thousands_of_ids_is_answered_at_once() {
 }
 
 #[test]
-fn a_flood_of_subscribes_counts_against_the_rate_and_ends_that_window() {
+fn a_window_that_asks_for_a_fresh_snapshot_after_a_burst_of_keys_keeps_its_connection() {
     let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |c| c.commands_per_second = 20);
-    let mut raw = rig.raw();
-    write_frame(&mut raw, &hello(CURRENT)).unwrap();
-    assert!(matches!(recv(&mut raw, Duration::from_secs(5)), Some(Message::Welcome { .. })));
+    let mut w = rig.window();
+    // A storm of keys uses up the burst (some answers are RateLimited); the window then asks again, as after a gap.
     for _ in 0..60 {
-        if write_frame(&mut raw, &Message::Subscribe { topics: vec![Topic::Playback] }).is_err() {
-            break;
-        }
+        w.call(Cmd::Play);
     }
-    // The window is cut off; the host and another window go on.
-    let end = Instant::now() + Duration::from_secs(10);
-    loop {
-        match recv(&mut raw, Duration::from_millis(200)) {
-            None if Instant::now() < end => {
-                if raw.peer_addr().is_err() {
-                    break;
-                }
-                // `recv` returns None for a timeout and for a closed connection; a closed one stays closed.
-                if matches!(read_frame(&mut raw), Ok(None) | Err(_)) {
-                    break;
-                }
-            }
-            None => panic!("the flooding window was not cut off"),
-            Some(_) => {}
-        }
+    write_frame(&mut w.stream, &Message::Subscribe { topics: vec![Topic::Playback] }).unwrap();
+    let end = Instant::now() + Duration::from_secs(5);
+    let mut seen = Vec::new();
+    let mut fresh = false;
+    while !fresh && Instant::now() < end {
+        let m = recv(&mut w.stream, Duration::from_millis(200));
+        fresh = matches!(m, Some(Message::SnapshotBegin { .. }));
+        seen.push(format!("{m:?}").chars().take(60).collect::<String>());
     }
-    assert!(ok(rig.window().call(Cmd::Play)));
+    assert!(fresh, "no fresh snapshot: the window was cut off or not answered: {seen:?}");
+    // Asking over and over does not cut it off either (the writer queue is bounded); the host still answers.
+    for _ in 0..40 {
+        write_frame(&mut w.stream, &Message::Subscribe { topics: vec![Topic::Playback] }).unwrap();
+    }
+    let mut w2 = rig.window();
+    assert!(ok(w2.call(Cmd::Pause)));
 }

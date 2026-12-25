@@ -308,6 +308,8 @@ fn mute_sleep_set_and_save_as_do_what_a_window_of_its_own_does() {
     // The engine's own key, the facade's `adjust`, and a key nobody knows.
     e.player(PlayerCmd::Set { key: "playback.gapless".into(), value: "true".into() }).unwrap();
     assert_eq!(e.player(PlayerCmd::Set { key: "no.such.key".into(), value: "x".into() }), Err(EngineError::NotFound));
+    // An output nobody lists is an error, not "done".
+    assert_eq!(e.player(PlayerCmd::SetOutput("no-such-output".into())), Err(EngineError::NotFound));
     e.queue(QueueCmd::SaveAs("Evening".into())).unwrap();
     // Back goes through the setting like the key of a window: it answers and the track goes on.
     e.player(PlayerCmd::Previous).unwrap();
