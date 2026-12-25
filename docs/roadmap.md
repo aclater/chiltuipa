@@ -105,6 +105,6 @@ Finished lines, each with the version it came in.
 - [x] Sleep timer and A-B loop (part of [#24](https://github.com/chiltuipa/chiltuipa/issues/24)) (since 0.3.0)
 - [x] A manual page and shell completion ([#32](https://github.com/chiltuipa/chiltuipa/issues/32)) (since 0.3.0)
 - [x] Runs of silent filler tracks are folded on a record's page ([#116](https://github.com/chiltuipa/chiltuipa/issues/116)) (since 0.3.0)
-- [x] An album or playlist that a plugin found shows its songs when they come, or says why not; artists found by a plugin are not shown yet (part of [#242](https://github.com/chiltuipa/chiltuipa/issues/242)) (since 0.3.1)
+- [x] An album or playlist that a plugin found shows its songs when they come, or says why not; artists found by a plugin are not shown yet (part of [#242](https://github.com/chiltuipa/chiltuipa/issues/242)) (since 0.3.0)
 - [x] Every search result names where it comes from, in a column of its own (part of [#244](https://github.com/chiltuipa/chiltuipa/issues/244)) (since 0.3.1)
 - [x] `h`, `j`, `k` and `l` do what the arrow keys do on every page (part of [#243](https://github.com/chiltuipa/chiltuipa/issues/243)) (since 0.3.1)
