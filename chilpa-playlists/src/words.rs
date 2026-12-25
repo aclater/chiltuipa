@@ -124,9 +124,11 @@ fn group(mode: &str, rules: &[String]) -> String {
 }
 
 fn document(mode: &str, rules: &[String]) -> String {
-    format!(r#"{{"version":1,"root":{{"match_mode":"{mode}","rules":[{}]}},"sort":{{"field":"title"}}}}"#, rules.join(","))
+    format!(r#"{{"version":1,"root":{{"match_mode":"{mode}","rules":[{}]}},"sort":{{"field":"random"}}}}"#, rules.join(","))
 }
 
+/// Chilpa gives out at most 5,000 songs of a smart playlist, so the order is random: a theme larger than that is
+/// then not only its first titles.
 /// "This one only": the artist, or the album, by name. Chilpa's own rules; nothing here runs them.
 pub fn exact_rules(field: &str, name: &str) -> String {
     document("all", &[condition(field, "is", name)])

@@ -20,6 +20,7 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 12. [Keys](#keys)
 13. [The command line](#the-command-line)
 14. [Song Swarm](#song-swarm)
+    - [Play a kind of music without end](#play-a-kind-of-music-without-end)
 15. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
 16. [Problems](#problems)
 17. [Back up](#back-up)
@@ -317,6 +318,27 @@ Infinite play is Chilpa's own: when two songs are left, Chilpa adds up to 25 lik
 What the blacklist of Chilpa hides is in no Song Swarm.
 
 What it cannot do yet: songs you heard in the last hours are not left out, because Chilpa does not tell chiltuipa when a song was played. What you played together, similar artists and the label are not used. It takes songs from your library only, servers included, not from streaming services. A library with few genre tags gives short lists.
+
+### Play a kind of music without end
+
+Say what you want in words, in the shell or in the window:
+
+    chiltuipa --play "hip hop christmas"
+    :play hip hop christmas
+
+The words are matched against your library: a genre first (Hip-Hop, hip hop and HipHop are one), then an artist, an album and a song. With several words, the genre is taken out and the rest has to be in the genre, the album or the title: "hip hop christmas" is hip hop with Christmas in its genre, album or title. Christmas words find Christmas music in July as well; no date is looked at.
+
+One line says what was understood and how much there is, for example `Hip-Hop + "christmas": 43 songs, 2 h 51 min, without end`, and the music starts. Screen reader mode speaks that line. The words are kept as one of Chilpa's smart playlists named `Play: hip hop christmas` (the same words use the same one; Chilpa's window shows it, and a list you made yourself is never changed). It plays without end and stays on the theme: every song once in a mixed order, then a new order; music you add later joins. Chilpa's blacklist counts. Chilpa gives out at most 5,000 songs of a smart playlist, picked at random: of a larger theme the line says how many songs there are and not how long they play, and a new pick is read when the 5,000 were played.
+
+| What the words are | What happens |
+| --- | --- |
+| exactly one song, one album or one artist | a Song Swarm from it (see above) |
+| several things at once ("queen": an album and a song) | one line asks, `Which one? 1 album ... 2 song ...`; a number chooses, any other key leaves it |
+| nothing | nothing starts; the nearest genres are named; the shell gets the exit status 3 |
+| fewer than about 20 songs | the line says that they repeat soon; `--wider` lets in songs that have only part of the words |
+| something is playing already | the new list takes over, no second player starts |
+
+Playing stops being endless when you play a song of your own: the next song that is not from the theme ends it. A file whose name looks like an option stays a file: write `chiltuipa -- --play`. Loudness is not changed by it; the even loudness for mixes needs a call Chilpa does not offer yet. Playing in the background, with the window closed, comes later.
 
 ## Covers in your terminal, tmux and ssh
 

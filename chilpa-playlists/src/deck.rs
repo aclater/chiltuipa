@@ -7,9 +7,9 @@
 use std::collections::HashSet;
 
 /// A small generator (xorshift64*): the order must be mixed, not secret, and a seed makes a test repeatable.
-struct Dice(u64);
+struct Mixer(u64);
 
-impl Dice {
+impl Mixer {
     fn next(&mut self) -> u64 {
         self.0 ^= self.0 >> 12;
         self.0 ^= self.0 << 25;
@@ -23,7 +23,7 @@ impl Dice {
 }
 
 pub struct Deck {
-    dice: Dice,
+    mixer: Mixer,
     pool: Vec<String>,
     order: Vec<String>,
     next: usize,
@@ -32,7 +32,7 @@ pub struct Deck {
 
 impl Deck {
     pub fn new(seed: u64, pool: Vec<String>) -> Deck {
-        Deck { dice: Dice(seed | 1), pool, order: Vec::new(), next: 0, played: HashSet::new() }
+        Deck { mixer: Mixer(seed | 1), pool, order: Vec::new(), next: 0, played: HashSet::new() }
     }
 
     /// How many songs the rules give.
@@ -44,10 +44,15 @@ impl Deck {
         self.pool.is_empty()
     }
 
+    /// Every song of the round was given: the next one starts a new order.
+    pub fn round_over(&self) -> bool {
+        self.next >= self.order.len()
+    }
+
     fn shuffled(&mut self) {
         self.order = self.pool.clone();
         for i in (1..self.order.len()).rev() {
-            let j = self.dice.below(i + 1);
+            let j = self.mixer.below(i + 1);
             self.order.swap(i, j);
         }
         self.next = 0;
@@ -64,7 +69,7 @@ impl Deck {
                 self.shuffled();
                 // The new order does not start with the song that ended the old one.
                 if self.order.len() > 1 && self.order.first() == last.as_ref() {
-                    let at = 1 + self.dice.below(self.order.len() - 1);
+                    let at = 1 + self.mixer.below(self.order.len() - 1);
                     self.order.swap(0, at);
                 }
                 if self.order.is_empty() {
@@ -82,11 +87,15 @@ impl Deck {
     /// The rules answered again: songs that are gone leave the round, songs that came in are put in it
     /// at places of their own, and what was played in this round stays played.
     pub fn refresh(&mut self, pool: Vec<String>) {
+        // At the end of a round nothing counts as played any more: the new answer is a new round.
+        if self.round_over() {
+            self.played.clear();
+        }
         let wanted: HashSet<&String> = pool.iter().collect();
         let mut rest: Vec<String> = self.order.split_off(self.next.min(self.order.len())).into_iter().filter(|s| wanted.contains(s)).collect();
         let known: HashSet<String> = rest.iter().cloned().chain(self.played.iter().cloned()).collect();
         for song in pool.iter().filter(|s| !known.contains(*s)) {
-            let at = self.dice.below(rest.len() + 1);
+            let at = self.mixer.below(rest.len() + 1);
             rest.insert(at, song.clone());
         }
         self.played.retain(|s| wanted.contains(s));
@@ -122,6 +131,24 @@ mod tests {
             }
         }
         assert!(given > 10_000);
+    }
+
+    #[test]
+    fn a_refill_of_a_hundred_thousand_songs_takes_under_fifty_milliseconds() {
+        let theme = songs(100_000);
+        let mut deck = Deck::new(11, theme.clone());
+        let slowest = |f: &mut dyn FnMut()| {
+            let started = std::time::Instant::now();
+            f();
+            started.elapsed()
+        };
+        // The first order (a shuffle of all), a refill inside the round, and the end of the round with a new order.
+        let first = slowest(&mut || assert_eq!(deck.take(25).len(), 25));
+        let inside = slowest(&mut || assert_eq!(deck.take(1).len(), 1));
+        assert_eq!(deck.take(99_974).len(), 99_974);
+        let end = slowest(&mut || assert_eq!(deck.take(2).len(), 2));
+        let limit = std::time::Duration::from_millis(50);
+        assert!(first < limit && inside < limit && end < limit, "{first:?} {inside:?} {end:?}");
     }
 
     #[test]

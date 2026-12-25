@@ -24,9 +24,11 @@ use std::collections::HashSet;
 const MARK: &str = "Made by chiltuipa --play";
 /// Fewer songs than this repeat soon.
 const FEW: usize = 20;
-/// Songs given to the queue at a time, and the queue length below which the next ones are given.
+/// Songs given to the player at the start; the queue length below which more are given, and how many at a
+/// time: the player reads each file it is given, so a few a tick keep one tick short on a slow disk.
 const BATCH: usize = 25;
 const LOW: usize = 10;
+const REFILL: usize = 1;
 /// The most that are offered when several things are meant.
 const OFFERED: usize = 4;
 const NAME_SHOWN: usize = 22;
@@ -63,6 +65,8 @@ pub struct Theme {
     given: HashSet<String>,
     started: bool,
     stale: bool,
+    /// The rules match more songs than were read.
+    large: bool,
 }
 
 impl Theme {
@@ -107,10 +111,13 @@ fn keep(api: &mut Chilpa, name: &str, rules: &str) -> Result<i64, String> {
     }
 }
 
-/// The songs the rules choose now that can play, and how long they are together.
-fn pool(reader: &Reader, id: i64) -> (Vec<String>, u64) {
-    let rows: Vec<_> = reader.smart_list_page(id).1.into_iter().filter(|row| row.available).collect();
-    (rows.iter().map(|r| r.path.clone()).collect(), rows.iter().map(|r| r.duration_ms).sum())
+/// The songs the rules choose now that can play, how long they are together, and how many songs the rules
+/// match in all: Chilpa gives out at most 5,000 of them, picked at random (the order of these rules).
+fn pool(reader: &Reader, id: i64) -> (Vec<String>, u64, usize) {
+    let (page, rows) = reader.smart_list_page(id);
+    let matched = serde_json::from_str::<Value>(&page).ok().and_then(|p| p["matched"].as_u64()).unwrap_or(0) as usize;
+    let rows: Vec<_> = rows.into_iter().filter(|row| row.available).collect();
+    (rows.iter().map(|r| r.path.clone()).collect(), rows.iter().map(|r| r.duration_ms).sum(), matched.max(rows.len()))
 }
 
 fn seed_for(typed: &str) -> u64 {
@@ -133,17 +140,21 @@ fn theme_from(api: &mut Chilpa, reader: &Reader, typed: &str, label: &str, rules
         Ok(id) => id,
         Err(why) => return Outcome::Nothing(api.tf("The words could not be kept as a smart playlist: {}", "The words could not be kept as a smart playlist: {}", 1, &[&why])),
     };
-    let (songs, ms) = pool(reader, id);
+    let (songs, ms, all) = pool(reader, id);
     if songs.is_empty() {
         return Outcome::Nothing(api.tf("Nothing fits {}: no song can play", "Nothing fits {}: no song can play", 1, &[&plain(label, 60)]));
     }
-    let (n, shown) = (songs.len() as i64, plain(label, NAME_SHOWN));
-    let line = if songs.len() < FEW && !wider {
+    let songs_read = songs.len();
+    let (n, shown) = (all as i64, plain(label, NAME_SHOWN));
+    let line = if all > songs.len() {
+        // More than Chilpa gives out at once: the length of the whole is not known, only of what was read.
+        api.tf("{}: {} song, without end", "{}: {} songs, without end", n, &[&shown, &n.to_string()])
+    } else if songs.len() < FEW && !wider {
         api.tf("{}: {} song, {}. Few: they repeat soon; --wider lets others in", "{}: {} songs, {}. Few: they repeat soon; --wider lets others in", n, &[&shown, &n.to_string(), &time(api, ms)])
     } else {
         api.tf("{}: {} song, {}, without end", "{}: {} songs, {}, without end", n, &[&shown, &n.to_string(), &time(api, ms)])
     };
-    Outcome::Theme(Box::new(Theme { id, line, deck: Deck::new(seed_for(typed), songs), given: HashSet::new(), started: false, stale: false }))
+    Outcome::Theme(Box::new(Theme { id, line, deck: Deck::new(seed_for(typed), songs), given: HashSet::new(), started: false, stale: false, large: all > songs_read }))
 }
 
 /// What the words mean. Reads the library; writes only the smart playlist of a theme.
@@ -283,7 +294,7 @@ impl App {
     }
 
     /// Keeps the queue filled from the deck, and ends the endless play when the listener went elsewhere.
-    pub(super) fn play_tick(&mut self) -> bool {
+    pub fn play_tick(&mut self) -> bool {
         let Some(theme) = &mut self.play.theme else { return false };
         if !theme.started {
             theme.started = theme.given.contains(&self.now.path);
@@ -294,17 +305,19 @@ impl App {
             self.play.theme = None;
             return false;
         }
+        // A theme larger than Chilpa gives out at once is read again, at random, when a round is over.
+        theme.stale |= theme.deck.round_over() && theme.large;
         if theme.stale && !self.api.scan_status().running {
             theme.stale = false;
             if let Some(reader) = self.api.reader() {
-                let (songs, _) = pool(&reader, theme.id);
+                let (songs, _, _) = pool(&reader, theme.id);
                 if !songs.is_empty() {
                     theme.deck.refresh(songs);
                 }
             }
         }
         if self.now.count.saturating_sub(self.now.index + 1) < LOW {
-            let more = theme.deck.take(BATCH);
+            let more = theme.deck.take(REFILL);
             self.api.use_smart_list(theme.id, "queue", &more);
             theme.given.extend(more);
         }

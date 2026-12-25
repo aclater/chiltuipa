@@ -209,3 +209,53 @@ fn in_the_program_the_words_play_the_question_waits_and_nothing_that_fits_ends_w
     wait("none", "exit=3");
     let _ = tmux(&["kill-server"]);
 }
+
+/// Numbers on a big real library, run by hand: `CHILTUIPA_REAL_WORDS="a|b|c"` and the profile of a copy in the
+/// environment (see docs/test-plan.md). It prints kinds, counts and times only, never a name.
+#[test]
+#[ignore = "needs a big library of its own"]
+fn real_library_numbers() {
+    use std::time::Instant;
+    let Ok(words) = std::env::var("CHILTUIPA_REAL_WORDS") else { return };
+    for typed in words.split('|') {
+        let mut api = chilpa_api::Chilpa::new();
+        api.use_output("file:capture", false);
+        let _ = api.stats();
+        let started = Instant::now();
+        let outcome = understand(&mut api, typed, false);
+        let first = started.elapsed();
+        let (kind, count) = match &outcome {
+            Outcome::Theme(theme) => ("theme", theme.line().split(':').nth(1).unwrap_or("").split(' ').nth(1).unwrap_or("?").to_string()),
+            Outcome::Seed { .. } => ("seed", String::new()),
+            Outcome::Ask(options) => ("ask", options.len().to_string()),
+            Outcome::Nothing(_) => ("nothing", String::new()),
+        };
+        println!("REAL words={} kind={kind} n={count} first_line_ms={}", typed.split_whitespace().count(), first.as_millis());
+        if let Outcome::Theme(_) = outcome {
+            let mut app = App::new(api, common::terminal(true, false), true);
+            let begun = Instant::now();
+            app.play_begin(outcome);
+            let begin = begun.elapsed();
+            while !app.now.playing {
+                app.tick();
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            println!("REAL   until playing_ms={}", started.elapsed().as_millis());
+            let (mut heard, mut slowest) = (std::collections::HashSet::new(), 0u128);
+            for _ in 0..40 {
+                let before = app.now.path.clone();
+                app.api.next_track();
+                // Only the program's own tick counts (the refill is in it), not the wait for the player.
+                while app.now.path.is_empty() || app.now.path == before {
+                    app.tick();
+                    let started = Instant::now();
+                    app.play_tick();
+                    slowest = slowest.max(started.elapsed().as_micros());
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                heard.insert(app.now.path.clone());
+            }
+            println!("REAL   start_ms={} 40 skips, {} different songs, slowest play_tick_us={slowest}", begin.as_millis(), heard.len());
+        }
+    }
+}
