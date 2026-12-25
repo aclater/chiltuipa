@@ -67,6 +67,7 @@ fn info_shows_real_tags_as_rows_and_closes_with_escape() {
     press(&mut app, ":info\n");
     assert_eq!(app.sheet.as_ref().map(|s| s.title.as_str()), Some(TITLE));
     wait(&mut app, "the tags of Dew", |app| has(app, "Title", "Dew"));
+    wait(&mut app, "the rest is looked for", |app| !lines(app).iter().any(|(_, v)| v == LOADING));
     for (key, value) in [("Title", "Dew"), ("Artist", "Anna Bell"), ("Album", "Morning Field"), ("Release date", "2020"), ("Format", "WAV"), ("Sample rate", "44.1 kHz")] {
         assert!(has(&app, key, value), "{key}: {value} is not in {:?}", lines(&app));
     }
