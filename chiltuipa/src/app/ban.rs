@@ -77,7 +77,7 @@ impl App {
     }
 
     /// Whether anybody is on a list that is on; what Chilpa does not ask itself (a plugin's result) is asked then too.
-    fn listed_any(&self) -> bool {
+    pub(super) fn listed_any(&self) -> bool {
         self.ban.on && !self.ban.names.is_empty()
     }
 
@@ -100,7 +100,7 @@ impl App {
     }
 
     /// The sentence for songs that were left out.
-    fn left_out(&self, songs: usize) -> String {
+    pub(super) fn left_out(&self, songs: usize) -> String {
         chilpa_i18n::tf("{} song by a banned artist left out (B on the artist or :strictban off ends the ban)", "{} songs by a banned artist left out (B on the artist or :strictban off ends the ban)", songs as i64, &[&songs.to_string()])
     }
 
@@ -204,6 +204,24 @@ impl App {
         }
         self.notice = self.left_out(1);
         false
+    }
+
+    /// Whether a song of a service may go to the player; no sentence (the caller says how many were left out).
+    pub(super) fn song_allowed(&mut self, artist: &str, title: &str) -> bool {
+        !self.listed_any() || !self.banned_by(artist, title)
+    }
+
+    /// Whether the song of a card may go to the player: its artist is the one the service names in the hit itself, else every
+    /// part of the line under the title (`artist · album`) is asked.
+    pub(super) fn card_allowed(&mut self, card: &chilpa_remote::FoundCard) -> bool {
+        if !self.listed_any() {
+            return true;
+        }
+        let mut credits: Vec<String> = card.detail.split(" · ").map(str::to_string).collect();
+        if let Some(artist) = serde_json::from_str::<serde_json::Value>(&card.item).ok().and_then(|v| v.get("artist").and_then(|a| a.as_str().map(str::to_string))) {
+            credits.push(artist);
+        }
+        credits.iter().all(|credit| self.song_allowed(credit, &card.title))
     }
 
     /// Whether the row at `key` of its queue may be played; says so when not.

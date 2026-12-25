@@ -421,6 +421,11 @@ impl Engine for ProcessEngine {
         self.inner.asked_now();
         self.inner.queue(cmd)
     }
+    fn found(&mut self, act: &str, rows: Vec<chilpa_remote::FoundCard>) -> Result<(), EngineError> {
+        self.unsaved = Some(Instant::now());
+        self.inner.asked_now();
+        self.inner.found(act, rows)
+    }
     fn save(&mut self) -> Result<(), EngineError> { self.inner.save() }
     fn library_rev(&mut self) -> u64 { self.inner.library_rev() }
     fn intern(&mut self, path: &str) -> Option<u64> { self.inner.intern(path) }

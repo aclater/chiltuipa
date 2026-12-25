@@ -362,6 +362,10 @@ impl chilpa_tui_player::Engine for Slow {
     fn queue(&mut self, _: chilpa_tui_player::QueueCmd) -> std::result::Result<(), chilpa_tui_player::EngineError> { Ok(()) }
     fn save(&mut self) -> std::result::Result<(), chilpa_tui_player::EngineError> { Ok(()) }
     fn library_rev(&mut self) -> u64 { 1 }
+    fn found(&mut self, _: &str, _: Vec<chilpa_remote::FoundCard>) -> std::result::Result<(), chilpa_tui_player::EngineError> { Ok(()) }
+    fn intern(&mut self, _: &str) -> Option<u64> { None }
+    fn text(&mut self, _: u64) -> Option<chilpa_remote::observe::ObservedText> { None }
+    fn tick(&mut self) {}
 }
 
 impl Drop for Slow {

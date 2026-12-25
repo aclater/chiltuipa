@@ -60,7 +60,8 @@ impl Rig {
             api.use_output("file:capture", false);
             api.load_plugins();
             api.approve_plugin(ID);
-            FacadeEngine::new(api)
+            // Through the wrapper the real player has: a method it did not forward would answer "not yet" here too.
+            chiltuipa::player::process::ProcessEngine::with(FacadeEngine::new(api), None)
         }, Config::new(build, 9)).unwrap();
         Rig { host: Some(host), paths, _runtime: runtime }
     }
@@ -345,4 +346,73 @@ fn the_player_bar_of_a_window_of_the_player_has_the_cover_of_a_library_song() {
         !app.now.artwork.is_empty()
     });
     assert!(std::path::Path::new(&app.now.artwork).is_file(), "{}", app.now.artwork);
+}
+
+/// Asserts for a while that the player never plays, nor holds, a song of the banned artist.
+fn never_heard(app: &mut App, watcher: &RemotePlayer, what: &str) {
+    let end = Instant::now() + Duration::from_secs(4);
+    while Instant::now() < end {
+        app.tick();
+        let m = watcher.model();
+        assert!(m.transport.mode != Mode::Playing, "{what}: the player plays ({:?})", titles(&m));
+        assert!(titles(&m).iter().all(|t| !t.starts_with("Service Song")), "{what}: the player holds {:?}", titles(&m));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn banned() -> Option<(Rig, App, RemotePlayer)> {
+    let (rig, mut app, watcher) = searched(false)?;
+    assert_eq!(app.api.blacklist_toggle_artist("Fixture Band", ""), Some(true));
+    for _ in 0..20 {
+        common::settle(&mut app, 100, 30);
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Some((rig, app, watcher))
+}
+
+#[test]
+fn a_banned_song_of_a_service_is_not_started_by_enter_and_what_plays_goes_on() {
+    let _turn = common::turn();
+    let Some((_rig, mut app, watcher)) = banned() else { return };
+    onto(&mut app, "Service Song One");
+    press(&mut app, KeyCode::Enter);
+    assert!(!app.notice.is_empty(), "a sentence says why");
+    never_heard(&mut app, &watcher, "play");
+}
+
+#[test]
+fn a_banned_song_of_a_service_is_not_queued() {
+    let _turn = common::turn();
+    let Some((_rig, mut app, watcher)) = banned() else { return };
+    onto(&mut app, "Service Song One");
+    app.run("list.queue", &Value::Null);
+    never_heard(&mut app, &watcher, "queue");
+}
+
+#[test]
+fn a_banned_song_of_a_service_is_not_put_next() {
+    let _turn = common::turn();
+    let Some((_rig, mut app, watcher)) = banned() else { return };
+    onto(&mut app, "Service Song One");
+    app.run("list.next", &Value::Null);
+    never_heard(&mut app, &watcher, "next");
+}
+
+#[test]
+fn a_record_of_a_banned_artist_goes_over_its_page_and_no_song_of_it_plays() {
+    let _turn = common::turn();
+    let Some((_rig, mut app, watcher)) = banned() else { return };
+    onto(&mut app, "Fixture Record");
+    app.run("list.queue", &Value::Null);
+    never_heard(&mut app, &watcher, "record queue");
+    onto(&mut app, "Fixture Record");
+    app.run("list.play", &Value::Null);
+    never_heard(&mut app, &watcher, "record play");
+    until(&mut app, "the page of the record", |s| s.contains("Service Song Two"));
+    press(&mut app, KeyCode::Home);
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Enter);
+    never_heard(&mut app, &watcher, "page enter");
+    app.run("list.queue", &Value::Null);
+    never_heard(&mut app, &watcher, "page queue");
 }

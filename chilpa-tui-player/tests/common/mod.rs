@@ -111,6 +111,9 @@ impl Fake {
 }
 
 impl Engine for FakeEngine {
+    fn found(&mut self, _act: &str, _rows: Vec<chilpa_remote::FoundCard>) -> Result<(), EngineError> {
+        Err(EngineError::Unsupported)
+    }
     fn observe(&mut self) -> Observed {
         let mut f = self.0.lock().unwrap();
         f.observes += 1;
