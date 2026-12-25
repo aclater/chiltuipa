@@ -37,7 +37,7 @@ by hand, with their "since" text.
 - [ ] A headless player: leave it playing in the background and come back to it, like tmux but simpler; also with no window at all, for a music computer without a screen ([#38](https://github.com/chiltuipa/chiltuipa/issues/38))
 - [ ] Control Chilpa from chiltuipa and the other way round ([#9](https://github.com/chiltuipa/chiltuipa/issues/9)), with a setup of its own or in sync with Chilpa's ([#8](https://github.com/chiltuipa/chiltuipa/issues/8))
 - [ ] A home page: what you played last, what is new, with the view you choose, and a side bar ([#40](https://github.com/chiltuipa/chiltuipa/issues/40)); First version in 0.2.0 (recently played and added albums, most played tracks); the covers, the side bar and a discover section are open.
-- [x] Mouse support, a first part: rows, double click, wheel, tabs and the progress line (the rest stays on [#1](https://github.com/chiltuipa/chiltuipa/issues/1)) (since 0.2.0)
+- [x] Mouse support, a first part: rows, double click, wheel, tabs and the progress line (part of [#1](https://github.com/chiltuipa/chiltuipa/issues/1)) (since 0.2.0)
 - [ ] Colours, themes and a few icons ([#25](https://github.com/chiltuipa/chiltuipa/issues/25)); Themes (`:theme`) are in 0.2.0; icons are open.
 
 ## Then: a complete player
