@@ -20,6 +20,7 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 12. [Keys](#keys)
 13. [The command line](#the-command-line)
 14. [Song Swarm](#song-swarm)
+    - [Play a kind of music without end](#play-a-kind-of-music-without-end)
 15. [Music in the background](#music-in-the-background)
 16. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
 17. [Problems](#problems)
@@ -298,7 +299,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | Smart playlists | A smart playlist is a snapshot while it is open: what is added or changed in the library or in Chilpa's window shows after the page is opened again. Chilpa's smart playlists stand in the list under "Smart playlists", marked "smart playlist". Enter opens one with its rules in words (they are edited in Chilpa's window, not here). On its page or its row: `A` or `:playlist queue` adds it to the queue, `:playlist play` plays it, `W` or `:playlist freeze` keeps the songs as they are now as a playlist of their own, `D` deletes it after one question |
 | `:playlist play`, `:playlist delete` | play the open or selected playlist (a server that does not answer is named and nothing changes; the queue stays); delete one of your own after one question (`D`, then `y`; on the page of an open playlist `D` deletes that playlist, never the track under the cursor). A server's or plugin's playlist is not deleted from here |
 | `:info` | a page about the track under the cursor (or the one that plays) and its album; opening it may ask MusicBrainz and other text sources over the network, in the background |
-| `:swarm`, `:swarm 50`, `:swarm again`, `:swarm on`, `:swarm off`, `:swarm similar on`, `:swarm save` | [Song Swarm](#song-swarm): songs that fit the one under the cursor, 25 or the number you give (`R`); another list; infinite play on or off; save it as a playlist. `:mix` is the same command |
+| `:swarm words`, `:swarm`, `:swarm 50`, `:swarm again`, `:swarm on`, `:swarm off`, `:swarm similar on`, `:swarm save` | [Song Swarm](#song-swarm): songs that fit the one under the cursor, 25 or the number you give (`R`); another list; infinite play on or off; save it as a playlist. `:mix` is the same command |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
 | `:mouse off` | leave the mouse to the terminal, to select text |
@@ -340,6 +341,36 @@ Who sounds alike is read from what Chilpa keeps of its artist pages. Many librar
 What the blacklist of Chilpa hides is in no Song Swarm.
 
 What it cannot do yet: songs you heard in the last hours are not left out, because Chilpa does not tell chiltuipa when a song was played. What you played together is not used. It takes songs from your library only, servers included, not from streaming services. A list follows the genres the tags name. Songs tagged only "Rock" or "Alternative" get other songs of these broad genres, or a short list: a blues song by a garage rock band does not lead to blues without similar artists, and with them only as far as the answer goes (no real answer was tried in the tests).
+
+### Play a kind of music without end
+
+Say what you want in words, in the shell or in the window:
+
+    chiltuipa --play "hip hop christmas"
+    :play hip hop christmas
+
+The words are matched against your library: a genre first (Hip-Hop, hip hop and HipHop are one), then an artist, an album and a song. With several words, the genre is taken out and the rest has to be in the genre, the album or the title: "hip hop christmas" is hip hop with Christmas in its genre, album or title. Christmas words find Christmas music in July as well; no date is looked at.
+
+A playlist counts too. When all your words stand in the name of a playlist (Chilpa's own, one imported from a file, or one from a server; hyphens, spaces and case do not matter, only whole words do: "cosyfi" is "Cosy-Fi", "love" is not "Lovely"), its songs are the theme or join it. The order of meanings is simple: a playlist whose name is exactly your words wins and plays alone, because you named it yourself. Otherwise the genre with the words, and the playlists whose names hold all of them, are one theme, each song once. This is what finds music that is tagged "Electronic" or "Miscellaneous" but sits in a playlist called "Cosy-Fi Hip Hop Snow". One line says it, for example `Playlist "Cosy-Fi Hip Hop Snow": 92 songs`. The playlist is never changed; songs you add to it later join at the next round; what Chilpa's blacklist hides is not played. Playlist files (.m3u, .m3u8) are not read by Chilpa 0.1.6, which only writes them; a music server that reads them (Navidrome does, from the music folder) shows them as its playlists, and those count here.
+
+One line says what was understood and how much there is, for example `Hip-Hop + "christmas": 43 songs, 2 h 51 min, without end`, and the music starts. Screen reader mode speaks that line. The words are kept as one of Chilpa's smart playlists named `Play: hip hop christmas` (the same words use the same one; Chilpa's window shows it, and a list you made yourself is never changed). It plays without end and stays on the theme: every song once in a mixed order, then a new order; music you add later joins. Chilpa's blacklist counts. Chilpa gives out at most 5,000 songs of a smart playlist, picked at random: of a larger theme the line says how many songs there are and not how long they play, and a new pick is read when the 5,000 were played.
+
+| What the words are | What happens |
+| --- | --- |
+| exactly one song, one album or one artist | a Song Swarm from it (see above) |
+| several things at once ("queen": an album and a song) | one line asks, `Which one? 1 album ... 2 song ...`; a number chooses, any other key leaves it |
+| nothing | nothing starts; the nearest genres are named; the shell gets the exit status 3 |
+| fewer than fifteen songs of the words (no playlist) | they play once, in a mixed order, and a Song Swarm from the last of them goes on without end; the line says so: `"christmas": 7 songs, then a Song Swarm from "Song"` (a round of fewer than fifteen songs is under an hour; the same hour again is no theme) |
+| a playlist of fewer than about 20 songs | the line says "They repeat soon" |
+| a genre and words, and no song has both | the words alone play, never the whole genre, because the words say what you want and the genre only a class; the line says so: `Nothing is both Hip-Hop and "christmas". Playing "christmas": 496 songs`. With fewer than fifteen songs the line is `Nothing is both Rock and "christmas". Playing it: 4 songs, then a Song Swarm`. Only when the words have no song either, nothing starts and the shell gets the exit status 3 |
+| `--swarm "words"` or `:swarm words` | always a Song Swarm without end: from the one song, album or artist the words name, else from the best matching song (title and artist typed together, in any order, count); the line says from what, for example `Song Swarm from the song "Ball and Biscuit" by The White Stripes`; nothing fits: nothing starts, exit status 3. `--play` and `--swarm` together are an error |
+| something is playing already | the new list takes over, no second player starts |
+
+If a music server is still reading its playlists when the shell starts `--play`, it waits for them for five seconds at most and says so in one line, because its playlists count as well as Chilpa's own.
+
+A long name in the line is shortened to fit 80 columns, never the end of the sentence. The Song Swarm goes on in lists of 25, each another variation, without the last hundred songs again. It is refilled by the window: with the window closed and the music kept playing, what the window queued first stays and the refill goes on when a window is open again (the player itself does not refill yet).
+
+Playing stops being endless when you play a song of your own: the next song that is not from the theme ends it. A file whose name looks like an option stays a file: write `chiltuipa -- --play`. Loudness is not changed by it; the even loudness for mixes needs a call Chilpa does not offer yet. Playing in the background, with the window closed, comes later.
 
 ## Music in the background
 

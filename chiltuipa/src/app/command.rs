@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "block genre ", "blacklist", "detach", "discover again", "discover off", "discover on", "folders", "headless", "infinite", "infinite off", "infinite on", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mix", "mix 100", "mix 50", "mix again", "mix save", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "restart", "servers", "unblock genre ", "skipsilent off", "skipsilent on", "strictban off", "strictban on", "source icon", "source off", "source word", "start albums", "start home", "swarm", "swarm 100", "swarm 50", "swarm again", "swarm off", "swarm on", "swarm save", "swarm similar off", "swarm similar on", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
+const OWN_COMMANDS: &[&str] = &["add ", "blacklist", "block genre ", "detach", "discover again", "discover off", "discover on", "folders", "headless", "infinite off", "infinite on", "infinite", "info", "keyline off", "keyline on", "lyrics reject", "lyrics source", "lyrics", "mix 100", "mix 50", "mix again", "mix save", "mix", "mouse off", "mouse on", "open ", "outputs", "play ", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "restart", "servers", "skipsilent off", "skipsilent on", "source icon", "source off", "source word", "start albums", "start home", "strictban off", "strictban on", "swarm 100", "swarm 50", "swarm again", "swarm off", "swarm on", "swarm save", "swarm similar off", "swarm similar on", "swarm", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal", "unblock genre "];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -156,6 +156,7 @@ impl App {
                 (":restart".to_string(), chilpa_i18n::t("Start the player in the background again with this program, at the same place")),
                 (":outputs".to_string(), chilpa_i18n::t("Choose the audio output")),
                 (":servers".to_string(), chilpa_i18n::t("Add, sync and remove music servers")),
+                (":play words".to_string(), chilpa_i18n::t("Play this kind of music without end: a genre, an artist, an album or a song, for example :play hip hop christmas")),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
                 (":lyrics [reject|source]".to_string(), "Show the words of the song; ask for other lyrics".to_string()),
                 (":blacklist".to_string(), chilpa_i18n::t("Open the blacklist: what Chilpa never shows or plays (B blocks an artist or a record, b the open one)")),
@@ -167,7 +168,7 @@ impl App {
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
                 (":playlists [words]".to_string(), self.api.t("Open the list of playlists, or only those with these words in the name")),
                 (":playlist new name".to_string(), "Make an empty playlist (c on the list of playlists)".to_string()),
-                (":swarm [number|again|on|off|similar on|save]".to_string(), self.api.t("Song Swarm: songs that fit the one under the cursor or the one playing, 25 or the number you give, each with the reason (R); another list, infinite play on or off, or save it as a playlist (:mix is the same)")),
+                (":swarm [words|number|again|on|off|similar on|save]".to_string(), self.api.t("Song Swarm: with words, one that plays without end from the song, album or artist they name; else songs that fit the one under the cursor or the one playing, 25 or the number you give, each with the reason (R); another list, infinite play on or off, or save it as a playlist (:mix is the same)")),
                 (":playlist add".to_string(), "Choose a playlist for the track or record under the cursor (P)".to_string()),
                 (":playlist play".to_string(), "Play the open playlist, or the one under the cursor".to_string()),
                 (":playlist delete".to_string(), "Delete the open playlist, or the one under the cursor, after one question (D)".to_string()),
@@ -269,6 +270,7 @@ impl App {
             "source" => Some(self.set_source(rest)),
             "playlist" | "playlists" => self.playlist_command(typed),
             "open" => Some(self.open_typed(rest)),
+            "play" if !rest.is_empty() => Some(self.play_command(rest)),
             "keyline" => match rest {
                 "on" | "off" => {
                     self.config.keyline = rest == "on";

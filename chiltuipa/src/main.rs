@@ -41,6 +41,9 @@ struct Options {
     /// What was given to play: files and folders, or one link.
     open: Option<chilpa_open::Target>,
     upgrade_library: bool,
+    /// The words of `--play`, and those of `--swarm`.
+    play: Option<String>,
+    swarm: Option<String>,
     #[cfg_attr(not(unix), allow(dead_code))]
     log: Option<PathBuf>,
 }
@@ -64,11 +67,19 @@ fn options() -> Result<Options, String> {
             Some("--outputs") => found.outputs = true,
             Some("--art") => found.art = value()?.to_str().and_then(term::Wanted::named).ok_or("--art takes auto, kitty, iterm, sixel, cells or off")?,
             Some("--screen-reader") => found.reader = Some(value()?.to_str().and_then(Wanted::named).ok_or("--screen-reader takes auto, on or off")?),
+            Some("--play") => found.play = Some(value()?.to_string_lossy().into_owned()),
+            Some("--swarm") => found.swarm = Some(value()?.to_string_lossy().into_owned()),
             Some("--probe") => found.probe = true,
             Some("--no-mouse") => found.no_mouse = true,
             Some("--keep-playing") => found.keep_playing = true,
             Some("--upgrade-library") => found.upgrade_library = true,
             Some("--log") => found.log = Some(value()?.into()),
+            // After "--" every word is a file, also one that looks like an option.
+            Some("--") => {
+                for rest in args.by_ref() {
+                    words.push(rest.to_str().ok_or("a name that is not text cannot be opened")?.to_string());
+                }
+            }
             Some(word) if !word.starts_with('-') => words.push(word.to_string()),
             Some("--man") => { print_and_leave(&chiltuipa::cli::man(env!("CHILTUIPA_VERSION"))) }
             Some("--completion") => {
@@ -82,6 +93,18 @@ fn options() -> Result<Options, String> {
             Some("--version") => { println!("chiltuipa {} ({})", env!("CHILTUIPA_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
             _ => return Err(format!("unknown option {}\n\n{}", chilpa_open::plain(&arg.to_string_lossy().escape_debug().to_string(), 100), chiltuipa::cli::help())),
         }
+    }
+    if found.play.is_some() && !words.is_empty() {
+        return Err("--play takes words, not files: give the words in one piece, for example --play \"hip hop christmas\"".into());
+    }
+    if found.swarm.is_some() && !words.is_empty() {
+        return Err("--swarm takes words, not files: give the words in one piece, for example --swarm \"ball and biscuit\"".into());
+    }
+    if found.play.is_some() && found.swarm.is_some() {
+        return Err("--play and --swarm do not go together: --play chooses what fits the words, --swarm always starts a Song Swarm".into());
+    }
+    if found.swarm.as_deref().is_some_and(|words| words.trim().is_empty()) {
+        return Err("--swarm needs words to start from, for example --swarm \"ball and biscuit\"".into());
     }
     found.open = given(&words)?;
     Ok(found)
@@ -193,6 +216,22 @@ fn main() {
     let _ = api.stats();
     // Not start_services: it also starts Chilpa's own media controls, which call themselves Chilpa.
     // The library is current here (the gate above); each of these returns at once while the facade says the library is upgrading.
+    // The words of --play are understood before the window opens, so that nothing that fits leaves the shell an error code.
+    let begin = match (&options.play, &options.swarm) {
+        (Some(words), _) => {
+            // The playlists of a music server count: it is started and waited for before the words are read.
+            api.start_servers();
+            chiltuipa::app::play_words::wait_for_servers(&mut api, |line| println!("chiltuipa: {line}"));
+            Some(chiltuipa::app::play_words::understand(&mut api, words))
+        }
+        (None, Some(words)) => Some(chiltuipa::app::play_words::understand_swarm(&mut api, words)),
+        _ => None,
+    };
+    if let Some(chiltuipa::app::play_words::Outcome::Nothing(why)) = &begin {
+        chilpa_api::startup_chain::mark_healthy();
+        println!("chiltuipa: {why}");
+        std::process::exit(3);
+    }
     api.start_plugins();
     if remote.is_none() {
         api.start_scrobbling();
@@ -201,7 +240,7 @@ fn main() {
     if let Some(output) = &options.output {
         api.use_output(output, false);
     }
-    let ended = window(api, Plays { remote, lock, front }, &options, reader, started);
+    let ended = window(api, Plays { remote, lock, front }, &options, reader, started, begin);
     settle_settings();
     if let Err(why) = ended {
         let _ = writeln!(stdout(), "chiltuipa: {why}");
@@ -218,7 +257,7 @@ struct Plays {
     front: Option<Front>,
 }
 
-fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started: Instant) -> std::io::Result<()> {
+fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started: Instant, begin: Option<chiltuipa::app::play_words::Outcome>) -> std::io::Result<()> {
     on_signals();
     enable_raw_mode()?;
     let restore = Restore;
@@ -257,7 +296,9 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
     }
     app.pointer.refused = options.no_mouse;
     app.mouse_start();
-    if let Some(given) = &options.open {
+    if let Some(outcome) = begin {
+        app.play_begin(outcome);
+    } else if let Some(given) = &options.open {
         app.open_given(given);
     }
     // The player has the media keys; a window of it has none of its own.

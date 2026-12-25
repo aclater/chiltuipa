@@ -443,6 +443,21 @@ command_line "swarm similar on"; record ":swarm similar on"
 said_once "the switch says what it does, once" "Similar artists are (asked for: the names of the song.s artist and of up to five like it go to your music server, MusicBrainz and Last.fm|switched on, but Chilpa.s settings let nobody be asked)"
 command_line "swarm similar off"; record ":swarm similar off"
 said_once "and that it is off again, once" 'Similar artists are not asked for; what Chilpa keeps from its artist pages is used'
+
+press Escape; albums
+
+section "Play words"
+# A playlist named by its words plays without end (#241): the line that says so is spoken exactly once.
+# "Winter" is the playlist made in the section Playlists.
+press Escape; albums
+command_line "play winter"; record ":play winter"
+said_once "the line of a playlist played by its words is spoken exactly once" 'Playlist.{0,3}Winter.{0,3}: 1 song'
+no_garbage "no drawing characters in that line"
+# The same for words that start a Song Swarm: the line says from what, once.
+press Escape; albums
+command_line "swarm Jazz song 1"; record ":swarm Jazz song 1"
+said_once "the line of a Song Swarm from words is spoken exactly once" 'Song Swarm from the song.{0,3}Jazz song 1'
+no_garbage "no drawing characters in the swarm line"
 press Escape; albums
 
 section "Outputs page"
