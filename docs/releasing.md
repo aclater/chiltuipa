@@ -73,11 +73,11 @@ The tag must be an ancestor of main: tags on a squash-merged release branch are 
    say "Unreleased" until the number is known. `changelog.sh check` passes (see
    [Changelog fragments](#changelog-fragments)).
 2. **Build.** Packages are built from exactly the commit that will be tagged, with
-   `packaging/build.sh` (rpm, deb with the plain archive, Flatpak), and proved on fresh systems.
+   `packaging/build.sh` (rpm, deb with the plain archive, AppImage, Flatpak), and proved on fresh systems.
    (planned: a tag workflow does this; a release candidate `-rc.N` tag and the rule that the final
    tag is the same commit as its candidate belong to it.)
 3. **Tag.** The commit moves to `main`, then the annotated tag (`v0.2.0-rcN`, then `v0.2.0`) on that same commit; a candidate is a GitHub pre-release, the final release is marked Latest.
-4. **Publish.** The packages, the archive and `SHA256SUMS` go on the GitHub release. `SHA256SUMS` is
+4. **Publish.** The packages, the archive, the AppImage with its `.zsync` file and `SHA256SUMS` go on the GitHub release. `SHA256SUMS` is
    written by hand over all four files until `build.sh` includes the archive.
 
 ## Changelog fragments
@@ -101,10 +101,20 @@ touch the same lines. `.github/scripts/changelog.sh` (tests: `.github/scripts/te
 | File | For |
 | --- | --- |
 | `chiltuipa-VERSION-1.x86_64.rpm` | Fedora |
-| `chiltuipa_VERSION-1_amd64.deb` | Debian, Ubuntu (built on Ubuntu 24.04 so its glibc is the oldest it must run on) |
+| `chiltuipa_VERSION-1_amd64.deb` | Debian, Ubuntu, Linux Mint (the program is built on AlmaLinux 9, glibc 2.34; see "The oldest system" below) |
 | `io.github.chiltuipa.Chiltuipa-VERSION.x86_64.flatpak` | Any distribution with Flatpak |
-| `chiltuipa-VERSION-x86_64-linux.tar.gz` | Any Linux with a new enough glibc |
+| `chiltuipa-VERSION-x86_64-linux.tar.gz` | Any x86_64 Linux with glibc 2.34 or newer (the same program as in the deb) |
+| `chiltuipa-VERSION-x86_64.AppImage` and `.AppImage.zsync` | Any x86_64 Linux, also RHEL 9 and Ubuntu 22.04 (the same program, with its own SQLite and PipeWire client library; the zsync file is for AppImageUpdate; about 28 MB) |
 | `SHA256SUMS` | Checksums of the rpm, deb and Flatpak (written by `build.sh`); not the archive, see the checks below |
+
+## The oldest system
+
+The deb, the archive and the AppImage hold one and the same program, built by `packaging/inside/old.sh` in an AlmaLinux 9 container (`packaging/containers/old.Containerfile`). The rpm for Fedora is built on Fedora 45 and the Flatpak in its own runtime; neither is affected.
+
+- **glibc 2.34** is the lowest possible base: it is the glibc of RHEL 9, AlmaLinux 9 and Rocky 9, the oldest system on our list (Ubuntu 22.04 and Linux Mint 21 have 2.35, Debian 12 2.36, openSUSE Leap 15.6 2.38). A program built on glibc 2.34 runs on every newer glibc. `old.sh` stops the build if a symbol of a newer glibc or of OpenSSL newer than 3.0.0 gets in.
+- **Why not older**: Chilpa's PipeWire crate needs the PipeWire 1.0 headers to build (`crates/chilpa-pipewire/build.rs`), and AlmaLinux 9 is the oldest system that offers them in its own packages (pipewire-devel 1.4). Nothing was loosened: the build uses the same pins, flags and `--locked` as the rpm.
+- **The libraries are linked by name and found on the target system**: OpenSSL 3 (`libssl.so.3`; RHEL 9, Ubuntu 22.04 and Debian 12 all have 3.0), SQLite, ALSA, PulseAudio, D-Bus and PipeWire. Two of them have a floor higher than the oldest glibc, found by running the program on each system (not read from a table): **SQLite 3.38** (the program calls `unixepoch()`; on RHEL, Alma and Rocky 9, which have 3.34, the program starts and adds music but shows an empty library, (see #29)) and **PipeWire 0.3.50** (`pw_stream_get_time_n`; Ubuntu 22.04 and Linux Mint 21 have 0.3.48, where the archive stops with `undefined symbol`). So **the lowest honest minimum for the deb and the archive is glibc 2.34, OpenSSL 3.0, SQLite 3.38, PipeWire 0.3.50**, which is Debian 12 and everything newer on the list. The deb says so in its `Depends`, so on Ubuntu 22.04 and Mint 21 `apt` refuses it and says why. RHEL 9, Ubuntu 22.04 and Mint 21 use the AppImage (it carries a recent SQLite, and a PipeWire client library for hosts older than 0.3.50) or the Flatpak.
+- The deb's `Depends` are written by hand (`libasound2t64 | libasound2` and so on, because the library names changed with the 64-bit time_t change of Debian 13 and Ubuntu 24.04).
 
 x86_64 only today. Every package carries Chilpa's licence and the licences of the Rust crates
 linked in (`THIRD-PARTY-LICENSES.txt`).
@@ -177,3 +187,9 @@ the source rpm). Only release tags are built, and only commits of `main`:
   a tag `v0.1.N` whose N is not the commit count of the tagged commit, and a tag `v0.M.P` or
   `v0.M.P-rcN` that is not the tag the version came from (`v0.2.0-rc1` is built as `0.2.0~rc1`, `v0.2.0` as `0.2.0`).
 - A build takes 16 to 26 minutes (cargo-about and the program are built in the COPR builder, the chroots in parallel).
+
+## The install page
+
+`https://chiltuipa.github.io/chiltuipa/install/` is made by `.github/workflows/install-page.yml` from the newest GitHub release (`site/install/build.sh`, with `gh api repos/chiltuipa/chiltuipa/releases/latest`): version, date, file names, sizes and SHA-256 checksums are read from the release, so nothing about a version is in `site/`. It is made again when a release is published and once a day, so a release candidate (a pre-release) never shows. A release that lacks a file (the deb, AppImage, Flatpak or archive) drops that block's line and turns the run red after the page is published; a pull request only runs the test (`tests/install-page/test.sh`, with stored answers) and the accessibility check, and publishes nothing.
+
+Switched on once by the owner of the repository: Settings, Pages, Source "GitHub Actions", and in Settings, Environments, `github-pages`, the deployment rule must also allow the tags `v*` (the run for a published release has the tag as its ref; by default only the default branch may deploy). The job `publish the page` runs in the environment `github-pages` (rights `pages: write` and `id-token: write`, only in that job; the other jobs have `contents: read` or nothing). Once the AUR package is published, set `AUR=1` in `site/install/config.env` so that the Arch block shows it.
