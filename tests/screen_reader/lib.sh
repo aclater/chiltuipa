@@ -136,6 +136,10 @@ something_spoken() { # no silent state change
 # Box drawing, block elements, braille, private use, and the words a reader says for them.
 # For grep -P, all by number: private use characters are invisible written out, and were once lost that way.
 GARBAGE='[\x{2500}-\x{25FF}\x{2800}-\x{28FF}\x{E000}-\x{F8FF}\x{1CC00}-\x{1CEBF}\x{1FB00}-\x{1FBFF}]|\bescape\b|\bbox(es)?\b|characters? ?$|[0-9]+ [^ ]{1,2} characters'
+no_signs() { # no_signs NAME: no name of an emoji or a mark and no such character was spoken; silence is fine, the caller counts rows
+  ! grep -qiP 'house|building|headphone|full-?width|private use|combining|diacritic|replacement|[\x{0300}-\x{036F}\x{1F300}-\x{1FAFF}\x{FF01}-\x{FF5E}\x{10EEEE}]' <<<"$SAID_FLAT"
+  _result "$1" $? "" "a sign was spoken in: $(cut -c1-200 <<<"$SAID_FLAT")"
+}
 no_garbage() { # fails when nothing was spoken at all
   local bug; bug=$(_bug "$@")
   heard && ! grep -qP -- "$GARBAGE" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "nothing spoken, or garbage in: $(grep -oP -- ".{0,20}($GARBAGE).{0,20}" <<<"$SAID_FLAT" | head -3 | tr '\n' '|')"

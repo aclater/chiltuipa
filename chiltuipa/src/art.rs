@@ -178,6 +178,8 @@ pub struct Gallery {
     order: VecDeque<Wish>,
     /// What was asked for in the last frame and is not made yet.
     waiting: Vec<Wish>,
+    /// Counts the times every cover was sent anew; what else is sent once to the terminal follows it.
+    pub generation: u64,
 }
 
 impl Gallery {
@@ -206,7 +208,7 @@ impl Gallery {
                 }
             })
             .expect("the art thread starts");
-        Gallery { kind, ask, made: taken, ready: HashMap::new(), order: VecDeque::new(), waiting: Vec::new() }
+        Gallery { kind, ask, made: taken, ready: HashMap::new(), order: VecDeque::new(), waiting: Vec::new(), generation: 0 }
     }
 
     pub fn kind(&self) -> &Kind {
@@ -256,7 +258,9 @@ impl Gallery {
 
     /// Every cover again: another cell size, or a cover the listener chose.
     pub fn renew(&mut self, kind: Kind) {
+        let generation = self.generation + 1;
         *self = Gallery::new(kind);
+        self.generation = generation;
     }
 }
 

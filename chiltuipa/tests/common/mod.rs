@@ -168,7 +168,7 @@ fn wav_as(path: &Path, seconds: u32, rate: u32, bits: u16, tags: &[(&str, &str)]
 
 pub fn terminal(color: bool, art: bool) -> Terminal {
     let art = if art { Kind::Cells { shapes: Shapes::Octants, depth: Depth::True, cell: (10, 20) } } else { Kind::Off };
-    Terminal { name: "test".into(), tmux: false, colors: color.then_some(Depth::True), dark: true, art }
+    Terminal { name: "test".into(), tmux: false, colors: color.then_some(Depth::True), text: None, dark: true, art }
 }
 
 pub fn app(color: bool, art: bool) -> App {

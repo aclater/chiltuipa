@@ -32,6 +32,12 @@ for id in first second third; do
   mkdir -p "$XDG_DATA_HOME/chilpa/plugins/app.example.$id"
   printf '{"id":"app.example.%s","name":"Bench %s","version":"1.0.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{"type":"register_source"}]}' "$id" "$id" > "$XDG_DATA_HOME/chilpa/plugins/app.example.$id/manifest.json"
 done
+# Two sources that answer a search, for "Sources in a search" (sources.sh).
+[ -z "${BENCH_SOURCES:-}" ] || for id in quartz sunwave; do
+  folder="$XDG_DATA_HOME/chilpa/plugins/app.example.$id"; mkdir -p "$folder"
+  printf '{"id":"app.example.%s","name":"Bench %s","version":"1.0.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{"type":"register_source"},{"type":"register_panel"}]}' "$id" "$id" > "$folder/manifest.json"
+  sed "s/@NAME@/Bench $id/; s/@TITLE@/Morning ${id^}/g" /bench/conf/source-plugin.sh > "$folder/plugin"; chmod 755 "$folder/plugin"
+done
 # The file output takes as long as the music does, so there is time to pause it.
 export CHILPA_CAPTURE_REALTIME=1
 xfce4-terminal --disable-server --geometry=100x30 -e "${BENCH_CMD:-/opt/chiltuipa --art ${BENCH_ART:-off} --add /music --output file:/run/bench/capture --log /run/bench/chiltuipa.log}" >/run/bench/term.log 2>&1 &

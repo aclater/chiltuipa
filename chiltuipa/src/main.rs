@@ -205,6 +205,7 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
     let restore = Restore;
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
+        if chiltuipa::source_icon::making() { return; }
         put_back();
         hook(panic);
     }));
@@ -284,6 +285,7 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
         }
         if SUSPEND.swap(false, Ordering::Relaxed) {
             suspend(every_key);
+            app.icons.forget();
             app.mouse_resume();
             screen.clear()?;
             draw = true;
