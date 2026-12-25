@@ -26,19 +26,29 @@ A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github
 
 ## Install
 
-On Fedora 44 and 45 (x86_64 only), use the COPR repository. It has a new build of every change that passed the checks, so `sudo dnf update` keeps chiltuipa current:
+**One page for every system, always the newest release: <https://chiltuipa.github.io/chiltuipa/install/>.** Pick your system there; each block has the lines to copy. The same list, system by system, is in [docs/install.md](docs/install.md).
+
+Fedora 44 and 45 (x86_64 only) use the COPR repository, which has every release, so `sudo dnf update` keeps chiltuipa current:
 
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
 
-On other systems, download the file of your system from the [latest release](https://github.com/chiltuipa/chiltuipa/releases/latest), check it against `SHA256SUMS`, and install it with the system's own tool. All are x86_64 only. The version is in the file name; the names below are for 0.3.0 (see [releasing](docs/releasing.md) for how versions are numbered).
+Every other system has a package of its own, made for it, from the [latest release](https://github.com/chiltuipa/chiltuipa/releases/latest) (download the file and `SHA256SUMS`, then `sha256sum --ignore-missing -c SHA256SUMS`):
 
-| System | Command |
-| --- | --- |
-| Fedora 45 only (without COPR; on Fedora 44 use the COPR line above) | `sudo dnf install ./chiltuipa-0.3.0-1.x86_64.rpm` |
-| Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.3.0-1_amd64.deb` |
-| Flatpak (any distribution) | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.3.0.x86_64.flatpak` |
-| Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.3.0-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
+| System | File | Install |
+| --- | --- | --- |
+| Debian 12, 13, Ubuntu 24.04, Linux Mint 22 | `chiltuipa_VERSION-1_amd64.deb` | `sudo apt install ./FILE` |
+| Ubuntu 22.04, Linux Mint 21 | `chiltuipa_VERSION-1_ubuntu22.04_amd64.deb` | `sudo apt install ./FILE` |
+| RHEL, AlmaLinux, Rocky 10 | `chiltuipa-VERSION-1.generic.x86_64.rpm` | `sudo dnf install ./FILE` |
+| RHEL, AlmaLinux, Rocky 9 | `chiltuipa-VERSION-1.rhel9.x86_64.rpm` | `sudo dnf install ./FILE` |
+| openSUSE Leap, Tumbleweed | `chiltuipa-VERSION-1.generic.x86_64.rpm` | `sudo zypper install --allow-unsigned-rpm ./FILE` |
+| Arch Linux, Manjaro | `chiltuipa-bin-VERSION-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./FILE` |
+
+The two packages for Ubuntu 22.04 and RHEL 9 bring a SQLite (and, on Ubuntu 22.04, a PipeWire client library) of their own, because the system's is too old; they sit in `/usr/lib/chiltuipa`, are used by chiltuipa only, and replace nothing of the system. They get security fixes with our releases, not with the system's updates. Which systems were tried, and which only share a base, is in [docs/install.md](docs/install.md).
+
+If nothing above fits: an AppImage, a Flatpak file and a plain archive are on the release page and the install page, at the very end ("If nothing above fits").
+
+The archive and the other files are on the same page and in [docs/install.md](docs/install.md); how each is built and what it needs is below and in [releasing](docs/releasing.md#the-oldest-system). All are x86_64 only.
 
 If you have an earlier version, the update replaces it: `sudo dnf update` or the same `install` command. **Read "[Update](docs/guide.md#update)" in the guide first if you also use the desktop Chilpa:** 0.3.0 works on Chilpa 0.1.6's library (version 72), which raises your library once, with a copy kept; update Chilpa and chiltuipa together.
 
@@ -46,9 +56,20 @@ The package is called `chiltuipa` and the program `chiltuipa`. It owns no file o
 
 The Flatpak is started with `flatpak run io.github.chiltuipa.Chiltuipa`. It has its own profile (`~/.var/app/io.github.chiltuipa.Chiltuipa`), separate from an installed desktop Chilpa, so it does not share the library, queue or settings with it. The rpm and deb use Chilpa's own profile (below).
 
+### The AppImage
+
+`chiltuipa-0.4.0-x86_64.AppImage` is one file, about 28 MB, for any x86_64 Linux with glibc 2.34 or newer. It is the same program as the deb and the archive, plus what differs between systems:
+
+- **It starts in the terminal you call it from** (`./chiltuipa-0.4.0-x86_64.AppImage`, with the arguments you give it), and its menu entry has `Terminal=true`. It does not put a menu entry in your menu by itself; AppImageLauncher or Gear Lever can.
+- **Without FUSE** (a container, a system without `fusermount`): `./chiltuipa-0.4.0-x86_64.AppImage --appimage-extract-and-run`, or set `APPIMAGE_EXTRACT_AND_RUN=1`. It unpacks to a temporary folder for each start.
+- **Sound is your system's**: ALSA, PulseAudio and PipeWire client libraries, and D-Bus, are taken from the system, because they talk to its sound server. If one is missing, the AppImage says which and how to install it for your system (exit status 127) and does not start. A system whose PipeWire is older than 0.3.50 (Ubuntu 22.04, Mint 21) uses the PipeWire client library in the image; **SQLite** is always the image's own (3.55: RHEL 9 and Ubuntu 22.04 have 3.34 and 3.37, too old), and **OpenSSL 3** is used only when the system has none.
+- **Plugins** that run as separate programs use the system's `/usr/bin/bwrap` (package `bubblewrap`), as everywhere else; the image does not carry a sandbox of its own. Without `bubblewrap`, or on a system that forbids user namespaces, those plugins do not start; the rest works.
+- **Update**: the file knows where its newer versions are (GitHub releases, zsync). `appimageupdatetool chiltuipa-0.4.0-x86_64.AppImage` or AppImageUpdate downloads only the changed parts. Release candidates are not offered.
+- **Remove**: delete the file. Your library and settings are kept (see the guide).
+
 ### The plain archive
 
-`chiltuipa-0.3.0-x86_64-linux.tar.gz` holds the program, this README and the licence texts. It is built on Ubuntu 24.04, so it needs glibc 2.39 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. Checked on Fedora 45 (after `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`) and Debian 13 (after `sudo apt install libasound2t64 libdbus-1-3 libpipewire-0.3-0t64 libpulse0 libsqlite3-0 libssl3t64`).
+`chiltuipa-0.3.0-x86_64-linux.tar.gz` holds the program, this README, the licence texts and a `share` folder with the manual page, completions, menu entry, icons and appstream data (the AUR package copies them). It is built on AlmaLinux 9 (the same file as in the deb), so it needs glibc 2.34 or newer (RHEL, AlmaLinux and Rocky 9 and 10, Debian 12 and 13, Ubuntu 24.04, openSUSE Leap 15.6 and Tumbleweed, Arch), PipeWire 0.3.50 or newer, and these libraries (sonames): `libssl.so.3` and `libcrypto.so.3` (OpenSSL 3), `libpulse.so.0`, `libpulse-simple.so.0`, `libpipewire-0.3.so.0`, `libasound.so.2`, `libdbus-1.so.3`, `libsqlite3.so.0` and `libgcc_s.so.1`. The packages that hold them: Fedora 45 `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl3-libs`; Fedora 44, RHEL, AlmaLinux and Rocky `sudo dnf install alsa-lib dbus-libs pipewire-libs pulseaudio-libs sqlite-libs openssl-libs`; Debian 12 and Ubuntu 22.04 `sudo apt install libasound2 libdbus-1-3 libpipewire-0.3-0 libpulse0 libsqlite3-0 libssl3`; Debian 13 and Ubuntu 24.04 the same with `libasound2t64`, `libpipewire-0.3-0t64` and `libssl3t64`; openSUSE `sudo zypper install libasound2 libdbus-1-3 libpipewire-0_3-0 libpulse0 libsqlite3-0 libopenssl3`; Arch `sudo pacman -S alsa-lib dbus libpipewire libpulse sqlite openssl-3` (Arch's `openssl` is version 4). **Ubuntu 22.04 and Linux Mint 21 have PipeWire 0.3.48**, which lacks `pw_stream_get_time_n`: the archive stops with `undefined symbol`, and the deb refuses to install. Use the Flatpak or the AppImage there. RHEL, AlmaLinux and Rocky 9 have SQLite 3.34: the program starts but shows an empty library, so use the AppImage there. Which systems it was tried on is in [releasing](docs/releasing.md#the-oldest-system).
 
 Flatpak permissions, each with its reason:
 
@@ -193,7 +214,7 @@ To build all three packages from a clean clone of this repository, with podman a
 
     packaging/build.sh
 
-The deb is built on Ubuntu 24.04 so that its glibc is the oldest it has to run on. The Flatpak build fetches the Rust crates at build time, as `Cargo.lock` names them. `packaging/proof/prove.sh` is the install, run and remove check used for the release.
+The deb and the archive are built on AlmaLinux 9 so that their glibc (2.34) is the oldest of the systems they have to run on. The Flatpak build fetches the Rust crates at build time, as `Cargo.lock` names them. `packaging/proof/prove.sh` is the install, run and remove check used for the release.
 
 ## Licences
 

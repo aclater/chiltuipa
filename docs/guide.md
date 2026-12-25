@@ -410,6 +410,12 @@ chiltuipa asks your terminal what it can show and picks the best way. `chiltuipa
 
 GNOME finds the name and the icon of the media widget and the lock screen through the desktop file `io.github.chiltuipa.Chiltuipa.desktop`, so it must be installed. The rpm, deb and Flatpak packages install it; the plain archive and a build from source do not. After installing one by hand, copy the desktop file to `~/.local/share/applications` and the icon to `~/.local/share/icons/hicolor/scalable/apps` (both from `packaging/desktop`), then start chiltuipa again.
 
+### The AppImage does not start
+
+- `fuse: failed to exec fusermount` or `dlopen(): error loading libfuse.so.2`: the system has no FUSE. Start it with `./chiltuipa-VERSION-x86_64.AppImage --appimage-extract-and-run` (or `export APPIMAGE_EXTRACT_AND_RUN=1`).
+- `chiltuipa cannot start: this system lacks libasound.so.2 ...`: the sound libraries are the system's, not the image's. The message names the packages to install for your system.
+- Plugins as separate programs do not start: install `bubblewrap` (the sandbox is the system's `/usr/bin/bwrap`) and check that user namespaces are allowed.
+
 ### Running next to desktop Chilpa
 
 chiltuipa and desktop Chilpa can run at the same time, open or in the tray. chiltuipa does not ask Chilpa to quit and never shows its window. Both work on Chilpa's own data folder, used in place: the library, plugins, sign-ins, servers, covers, and the queue and resume places are the same files, so what one does the other sees. Only the settings are chiltuipa's own copy under `~/.local/share/chiltuipa/profile/config` (Flatpak: inside `~/.var/app/io.github.chiltuipa.Chiltuipa`): Chilpa's, except the tabs and keys, the scan settings (a scan that Chilpa scheduled is not started from here), and what chiltuipa saves itself (output, language, album order, last folder).

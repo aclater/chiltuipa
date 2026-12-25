@@ -31,6 +31,13 @@ if [ -z "${PKG_VERSION:-}" ]; then
   _rc=$(git tag --points-at HEAD | grep -E "^v0\\.$_m\\.$_p-rc[1-9][0-9]*\$" | sort -V | tail -n 1 || true)
   _final=$(git tag --points-at HEAD | grep -E "^v0\\.$_m\\.$_p\$" | sort -V | tail -n 1 || true)
   _merged=$(git tag --merged HEAD | grep -E "^v0\\.$_m\\.$_p\$" | sort -V | tail -n 1 || true)
+  # A release is tagged on main, and a commit of pre-launch need not have that tag in its history. So the newest final tag
+  # made at or before this commit is the base of the 0.M.P.N builds too (the count starts at the common ancestor of the
+  # tag and the commit), and a build after 0.3.0 is 0.3.0.N, below 0.4.0~rc1.
+  _base=$_merged; _headct=$(git log -1 --format=%ct HEAD)
+  for _t in $(git tag | grep -E "^v0\\.$_m\\.$_p\$" | sort -V); do
+    [ "$(git log -1 --format=%ct "$_t")" -le "$_headct" ] && _base=$_t
+  done
   if [ -n "$_final" ]; then
     PKG_VERSION=${_final#v}
   elif [ -n "$_rc" ]; then
@@ -43,12 +50,12 @@ if [ -z "${PKG_VERSION:-}" ]; then
     fi
     PKG_VERSION=${_rc#v}
     PKG_VERSION=${PKG_VERSION%-rc*}~rc${_rc##*-rc}
-  elif [ -n "$_merged" ]; then
-    PKG_VERSION=${_merged#v}.$(git rev-list --count "$_merged..HEAD")
+  elif [ -n "$_base" ]; then
+    PKG_VERSION=${_base#v}.$(git rev-list --count "$(git merge-base "$_base" HEAD 2>/dev/null || echo "$_base")..HEAD")
   else
     PKG_VERSION=0.1.$(git rev-list --count HEAD)
   fi
-  unset _m _p _rc _final _merged _rcbase _mergedbase
+  unset _m _p _rc _final _merged _rcbase _mergedbase _base _headct _t
   PKG_COMMIT=$(git rev-parse --short=8 HEAD)
 fi
 # File names: GitHub may rewrite a tilde in an asset name, so the files say -rcN, the package version keeps the tilde.
@@ -58,6 +65,11 @@ RPM_VERSION=$PKG_VERSION
 DEB_VERSION="$PKG_VERSION-$RELEASE"
 RPM_FILE=${RPM_FILE:-chiltuipa-$FILE_VERSION-$RELEASE.x86_64.rpm}
 DEB_FILE=${DEB_FILE:-chiltuipa_${FILE_VERSION}-${RELEASE}_amd64.deb}
+RPM_GENERIC_FILE=${RPM_GENERIC_FILE:-chiltuipa-$FILE_VERSION-$RELEASE.generic.x86_64.rpm}
+RPM_RHEL9_FILE=${RPM_RHEL9_FILE:-chiltuipa-$FILE_VERSION-$RELEASE.rhel9.x86_64.rpm}
+DEB_UBUNTU2204_FILE=${DEB_UBUNTU2204_FILE:-chiltuipa_${FILE_VERSION}-${RELEASE}_ubuntu22.04_amd64.deb}
+ARCH_FILE=${ARCH_FILE:-chiltuipa-bin-$PKG_VERSION-$RELEASE-x86_64.pkg.tar.zst}
 TAR_FILE=${TAR_FILE:-chiltuipa-$FILE_VERSION-x86_64-linux.tar.gz}
+APPIMAGE_FILE=${APPIMAGE_FILE:-chiltuipa-$FILE_VERSION-x86_64.AppImage}
 FLATPAK_FILE=${FLATPAK_FILE:-io.github.chiltuipa.Chiltuipa-$FILE_VERSION.x86_64.flatpak}
-export PKG_VERSION PKG_COMMIT RELEASE RPM_FILE DEB_FILE TAR_FILE FLATPAK_FILE
+export RPM_GENERIC_FILE RPM_RHEL9_FILE DEB_UBUNTU2204_FILE ARCH_FILE PKG_VERSION PKG_COMMIT RELEASE RPM_FILE DEB_FILE TAR_FILE FLATPAK_FILE APPIMAGE_FILE
