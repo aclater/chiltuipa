@@ -13,7 +13,6 @@
 //! notice says what the facade answered, not what was asked.
 
 use super::App;
-use chilpa_i18n::t_args;
 use chilpa_serverlist::{Input, Mode, Model, Request};
 use crossterm::event::{KeyEvent, KeyEventKind};
 use std::time::{Duration, Instant};
@@ -23,7 +22,7 @@ const REST: Duration = Duration::from_millis(700);
 
 /// What the notice says after `s`: the facade was asked, nothing is claimed about the outcome.
 pub fn asked_to_sync(name: &str) -> String {
-    t_args("Asked to sync \"{}\".", &[name])
+    chilpa_i18n::t_args("Asked to sync \"{}\".", &[name])
 }
 
 impl App {
@@ -62,9 +61,9 @@ impl App {
             Request::Enable(id, on) => {
                 let name = page.name_of(id);
                 Some(match (self.api.set_server_enabled(id, on), on) {
-                    (true, true) => t_args("Turned \"{}\" on.", &[&name]),
-                    (true, false) => t_args("Turned \"{}\" off.", &[&name]),
-                    (false, _) => t_args("\"{}\" could not be turned on or off.", &[&name]),
+                    (true, true) => chilpa_i18n::t_args("Turned \"{}\" on.", &[&name]),
+                    (true, false) => chilpa_i18n::t_args("Turned \"{}\" off.", &[&name]),
+                    (false, _) => chilpa_i18n::t_args("\"{}\" could not be turned on or off.", &[&name]),
                 })
             }
             Request::AskRemoval(id) => {
@@ -73,7 +72,7 @@ impl App {
             }
             Request::Remove(id) => {
                 let name = page.name_of(id);
-                Some(if self.api.remove_server(id) { t_args("Removing \"{}\".", &[&name]) } else { t_args("\"{}\" could not be removed now; another removal may be under way.", &[&name]) })
+                Some(if self.api.remove_server(id) { chilpa_i18n::t_args("Removing \"{}\".", &[&name]) } else { chilpa_i18n::t_args("\"{}\" could not be removed now; another removal may be under way.", &[&name]) })
             }
             Request::Begin(provider) => {
                 self.api.setup_server(provider);
