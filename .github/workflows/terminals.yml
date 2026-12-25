@@ -108,7 +108,7 @@ jobs:
           - { name: xterm, terminal: xterm, via: direct, packages: "xterm xorg-x11-server-Xvfb xdotool ImageMagick" }
           - { name: vte, terminal: vte, via: direct, packages: "xfce4-terminal mesa-dri-drivers xorg-x11-server-Xvfb xdotool ImageMagick" }
           - { name: foot, terminal: foot, via: direct, packages: "foot sway grim wtype wlrctl jq mesa-dri-drivers" }
-          - { name: alacritty, terminal: alacritty, via: direct, packages: "alacritty mesa-dri-drivers mesa-libEGL mesa-libGL xorg-x11-server-Xvfb xdotool ImageMagick" }
+          - { name: alacritty, terminal: alacritty, via: direct, packages: "alacritty libXi libXcursor libXrandr libxkbcommon-x11 mesa-dri-drivers mesa-libEGL mesa-libGL xorg-x11-server-Xvfb xdotool ImageMagick" }
           - { name: konsole, terminal: konsole, via: direct, packages: "konsole mesa-dri-drivers mesa-libEGL xorg-x11-server-Xvfb xdotool ImageMagick" }
           - { name: kitty-tmux, terminal: kitty, via: tmux, packages: "kitty mesa-dri-drivers mesa-libEGL mesa-libGL xorg-x11-server-Xvfb xdotool ImageMagick" }
           - { name: xterm-tmux, terminal: xterm, via: tmux, packages: "xterm xorg-x11-server-Xvfb xdotool ImageMagick" }

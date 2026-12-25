@@ -39,7 +39,7 @@ launch_$term "$here/inner.sh" &
 pids+=($!)
 
 # 1. starts: the probe answer, and the first frame
-t0=$(date +%s)
+t0=$(date +%s); probe=""
 for _ in $(seq 60); do
   [ -f "$CHECK_OUT/probe.log" ] && {
 sed -e 's/\x1b\[[0-9;?<>=]*[A-Za-z]//g' -e 's/\x1b[]_P][^\x1b\a]*\(\x1b\\\|\a\)//g' -e 's/\r//g' "$CHECK_OUT/probe.log" | tr -cd '[:print:]\n' > "$CHECK_OUT/probe.txt"
