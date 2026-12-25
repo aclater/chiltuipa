@@ -331,7 +331,7 @@ part_c() {
     nd_down "$N"; NDNAME=
 }
 
-# The sleep timer: it stops what plays at its time, also a folder that was opened after it was set. One minute is the shortest.
+# The sleep timer: it stops what plays at its time, also what was started after the queue was emptied. One minute is the shortest.
 part_d() {
     local D=$OUT/d
     note "== D: sleep timer"
@@ -340,8 +340,7 @@ part_d() {
     key r; seen "D1 the queue repeats" "repeat all" 5
     key Home Enter; sleep 1; key Enter; seen "D1 a song plays" "▶ " 20
     typeline ":sleep 1"; seen "D2 the timer shows beside the volume" "sleep 1 min left" 5
-    typeline ":open $MUSIC/Stone Garden/Stones"; seen "D2 a folder is opened" "Opened Stones" 10
-    sleep 2; playing_moves "D2 and plays"
+    typeline ":queue clear"; sleep 1; key Enter; sleep 2; playing_moves "D2 and plays"
     seen "D2 and the timer is still there" "sleep 1 min left" 3
     seen "D3 the timer ends by itself and says so" "Sleep timer ended, playback stopped" 75
     seen "D3 nothing plays any more" "■ " 3
