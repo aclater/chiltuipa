@@ -6,6 +6,12 @@ license.workspace = true
 rust-version.workspace = true
 description = "A terminal frontend for Chilpa, on chilpa-api alone."
 
+[features]
+# As in Chilpa's own crates: its Opus decoder is built from source by default (no system libopus needed);
+# a packager who wants the system's: `--no-default-features`.
+default = ["bundled-opus"]
+bundled-opus = ["chilpa-api/bundled-opus"]
+
 [dependencies]
 # The only part of Chilpa a frontend may use (ADR-001).
 chilpa-api.workspace = true

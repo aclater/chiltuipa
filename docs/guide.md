@@ -7,23 +7,24 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 ## Contents
 
 1. [Do I need Chilpa installed?](#do-i-need-chilpa-installed)
-2. [Where is everything stored?](#where-is-everything-stored)
-3. [Add music](#add-music)
-4. [Scan again, remove a folder, network shares](#scan-again-remove-a-folder-network-shares)
-5. [Change a setting](#change-a-setting)
-6. [Useful settings](#useful-settings)
-7. [Choose the sound output](#choose-the-sound-output)
-8. [What the line at the bottom means](#what-the-line-at-the-bottom-means)
-9. [Plugins](#plugins)
-10. [Music servers](#music-servers)
-11. [Keys](#keys)
-12. [The command line](#the-command-line)
-13. [Song Swarm](#song-swarm)
-14. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
-15. [Problems](#problems)
-16. [Back up](#back-up)
-17. [Remove everything](#remove-everything)
-18. [With a screen reader](#with-a-screen-reader)
+2. [Update](#update)
+3. [Where is everything stored?](#where-is-everything-stored)
+4. [Add music](#add-music)
+5. [Scan again, remove a folder, network shares](#scan-again-remove-a-folder-network-shares)
+6. [Change a setting](#change-a-setting)
+7. [Useful settings](#useful-settings)
+8. [Choose the sound output](#choose-the-sound-output)
+9. [What the line at the bottom means](#what-the-line-at-the-bottom-means)
+10. [Plugins](#plugins)
+11. [Music servers](#music-servers)
+12. [Keys](#keys)
+13. [The command line](#the-command-line)
+14. [Song Swarm](#song-swarm)
+15. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
+16. [Problems](#problems)
+17. [Back up](#back-up)
+18. [Remove everything](#remove-everything)
+19. [With a screen reader](#with-a-screen-reader)
 
 ## Do I need Chilpa installed?
 
@@ -43,6 +44,21 @@ If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or a
 The Flatpak is different: it has its own profile and shares nothing with desktop Chilpa.
 
 Some things cannot be done from chiltuipa yet and need desktop Chilpa once, such as removing a library folder. They are marked below. Desktop Chilpa is at <https://github.com/vicrodh/chilpa> and its install page is <https://github.com/vicrodh/chilpa/blob/main/INSTALL.md>.
+
+## Update
+
+**Update desktop Chilpa and chiltuipa together.** chiltuipa 0.3.0 is built on Chilpa 0.1.6, and Chilpa 0.1.6 keeps its library in a new format (library version 72). The two programs share one library, so they have to speak the same version: with desktop Chilpa 0.1.5 or older, 0.3.0 asks first (below); once the library is version 72, Chilpa 0.1.5 and chiltuipa 0.2.0 no longer open it, and say to update. Both programs in one step: `sudo dnf update` (Fedora) or the install command of your system for each of them.
+
+**What the library question means.** If your library is still from an older Chilpa (chiltuipa 0.2.0 and Chilpa 0.1.5 make version 60), chiltuipa 0.3.0 does not start and changes nothing: it says so and offers two ways on.
+
+1. Start the desktop Chilpa 0.1.6 or newer once. It raises the library itself.
+2. Close desktop Chilpa and run `chiltuipa --upgrade-library`. It says which version your library has, where the copy will lie, and asks: "Type yes to go on:". Anything but `yes` leaves everything as it was. With `yes` the library is raised once, which can take a moment on a big one, and the program ends with "Start chiltuipa again."
+
+Your ratings, hearts, plays and playlists are in the library and come over with it. The library is raised once; it is never raised a second time, and a library of a newer Chilpa than this chiltuipa knows is never written to (the message says to update chiltuipa).
+
+**Where the copy lies.** Before the library is raised, a copy of it is kept beside it, named `library.db.before-upgrade`: `~/.local/share/chilpa/library.db.before-upgrade` for the rpm, the deb and the archive, `~/.var/app/io.github.chiltuipa.Chiltuipa/data/chilpa/library.db.before-upgrade` for the Flatpak. It is a whole copy and takes as much room as the library. To go back to Chilpa 0.1.5 and chiltuipa 0.2.0, close every program, put the copy in place of `library.db` and install the older versions; whatever you did after the update (plays, ratings, new music) is not in the copy. If the disk is full the upgrade says so and stops; nothing is lost, free room and run it again.
+
+**The Flatpak** has its own application ID since 0.2.0 and its own library; see [I have the old Flatpak](#i-have-the-old-flatpak-before-020).
 
 ## Where is everything stored?
 
@@ -435,3 +451,14 @@ In this mode:
 - A long list turns page by page and does not scroll line by line. The playing time is the one at your last key, so nothing is spoken while you press nothing.
 
 First steps: Down and Up, or `j` and `k`, move; Enter opens or plays; Esc goes back; Space pauses; `a` adds to the queue and `q` opens it; `/` searches; `*` and then `0` to `5` rates a song; `g t` goes to the next tab; `?` lists all keys; Ctrl+Q quits. The pages are opened with `:go settings`, `:outputs`, `:plugins` and `:lyrics`.
+
+### Which terminals work with Orca
+
+Only terminals that hand their text to the desktop's accessibility service (AT-SPI) can be read by Orca. What is known, and how:
+
+- **Xfce Terminal** (VTE): tried, with Orca 51 in the machine test ([screen reader bench](screen-reader-bench.md)). GNOME Terminal and Ptyxis also use VTE and are likely to work, but are not tried.
+- **Ghostty**: the Linux (GTK) version has a first step: the change "gtk: implement GtkAccessibleText for the terminal surface" ([pull request 13779](https://github.com/ghostty-org/ghostty/pull/13779), merged on 30 November 2026) lets Orca read the visible text and the cursor (GTK 4.14 or newer; two of the calls need GTK 4.16). The release v1.4.0, made on 27 October 2026, is older than that change. Not tried.
+- **Alacritty**: its maintainers wrote in 2022 that it does not support screen readers ([issue 5933](https://github.com/alacritty/alacritty/issues/5933), about Windows); in April 2024 one of them said AccessKit might be added later, behind a feature or option. Nothing later found. Not tried.
+- **kitty, foot, xterm**: not tried, and no statement of their projects was found that they give their text to AT-SPI. Treat them as not working until you or their documentation say otherwise.
+
+If you use one of these with a screen reader, please say what happened [in the accessibility issue](https://github.com/chiltuipa/chiltuipa/issues/26).
