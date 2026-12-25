@@ -254,7 +254,8 @@ spoken "playing again is said in words" "playing"
 command_line "vol 50"; record ":vol 50"
 spoken "the new volume is said in words" 'Volume 50 %'
 command_line "lyrics"; record ":lyrics"
-said_once "our sentence for the lyrics page is spoken exactly once" 'Lyrics, (The search failed|Searching)'
+# Not said_once: the terminal can hand Orca a new page in two pieces, and then its end is read twice (#210).
+spoken "our sentence for the lyrics page is spoken" 'Lyrics, (The search failed|Searching)'
 no_garbage "no drawing characters on the lyrics page"
 press j; record "j on the lyrics page"
 something_spoken "j on the lyrics page says something"
