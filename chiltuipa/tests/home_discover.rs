@@ -397,7 +397,9 @@ fn a_place_that_waits_for_ever_says_so_after_a_few_seconds_and_goes_when_the_wor
     let mut app = settled(100, 40);
     app.discover_stall(1);
     let rows = |app: &mut App| -> Vec<String> {
-        let _ = settle(app, 100, 40);
+        // Not `settle`: it waits until nothing is busy, and the stalled list is busy on purpose.
+        let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 40)).unwrap();
+        for _ in 0..5 { step(app, &mut screen); std::thread::sleep(std::time::Duration::from_millis(20)); }
         let Rows::Mixed(items) = &app.page().rows else { panic!() };
         items.iter().filter_map(|i| if let Item::Waiting(t) = i { Some(t.clone()) } else { None }).collect()
     };

@@ -21,18 +21,37 @@ fn titles(app: &mut chiltuipa::app::App) -> Vec<String> {
     }
 }
 
+/// The search for `song`, and its "All songs" group opened: the search page shows the best copy of a recording and
+/// keeps the other copies behind that group, where each has a row of its own.
+fn all_songs(app: &mut chiltuipa::app::App, song: &str) -> String {
+    press(app, &format!(":search {song}\n"));
+    let page = settle(app, 100, 24);
+    let more = match &app.page().rows {
+        Rows::Mixed(items) => items.iter().position(|i| matches!(i, Item::More { .. })),
+        _ => None,
+    };
+    let Some(more) = more else { return page };
+    app.page().cursor = more;
+    press(app, "\n");
+    settle(app, 100, 24)
+}
+
 /// The search for `song` lists a row for each copy; a swarm started from each of them in turn starts with
 /// the very copy chosen, holds the song once, and says nothing about a missing song.
 fn swarm_from_each_copy(song: &str, copies: usize) {
     let mut app = app(true, false);
-    press(&mut app, &format!(":search {song}\n"));
-    let screen = settle(&mut app, 100, 24);
+    let screen = all_songs(&mut app, song);
     let rows = screen.lines().filter(|l| l.contains(song) && l.contains("WAV")).count();
     assert_eq!(rows, copies, "one row for each copy\n{screen}");
     for at in 0..copies {
-        press(&mut app, &format!(":search {song}\n"));
-        settle(&mut app, 100, 24);
-        press(&mut app, &"j".repeat(at));
+        all_songs(&mut app, song);
+        // The `at`-th row of this song (each copy has one), wherever the page puts it.
+        let rows = match &app.page().rows {
+            Rows::Mixed(items) => items.iter().enumerate().filter(|(_, i)| matches!(i, Item::Track { row, .. } if row.title == song)).map(|(n, _)| n).collect::<Vec<_>>(),
+            _ => Vec::new(),
+        };
+        assert_eq!(rows.len(), copies, "one row for each copy");
+        app.page().cursor = rows[at];
         settle(&mut app, 100, 24);
         press(&mut app, ":swarm 6\n");
         let page = settle(&mut app, 100, 24);
