@@ -88,7 +88,7 @@ Finished lines, each with the version it came in.
 - [x] The sound that is calculated is measured in CI with audioproof: DSD to PCM and the volume (part of [#113](https://github.com/chiltuipa/chiltuipa/issues/113)) (since 0.1.217)
 - [x] The copies of an album are one entry and the album page shows each copy (part of [#5](https://github.com/chiltuipa/chiltuipa/issues/5)) (since 0.1.176)
 - [x] Mouse support, a first part: rows, double click, wheel, tabs and the progress line (part of [#1](https://github.com/chiltuipa/chiltuipa/issues/1)) (since 0.2.0)
-- [x] The arrow keys speak the row in a screen reader (since 0.1.217)
+- [x] The arrow keys speak the row in a screen reader; `j`, `k` and Down at the end of a list not yet (part of [#26](https://github.com/chiltuipa/chiltuipa/issues/26)) (since 0.1.217)
 - [x] Chilpa 0.1.6: chiltuipa opens its library (version 72), asks before it raises an older library and keeps a copy, and respects Chilpa's blacklist wherever music starts ([#228](https://github.com/chiltuipa/chiltuipa/issues/228)) (since 0.3.0)
 - [x] Song Swarm: one key on a song gives a playlist of songs that fit it, each with its reason; `:infinite` switches Chilpa's endless play (part of [#143](https://github.com/chiltuipa/chiltuipa/issues/143)) (since 0.3.0)
 - [x] The folders of the library: look through them, add, read again and take out ([#13](https://github.com/chiltuipa/chiltuipa/issues/13)) (since 0.3.0)

@@ -43,7 +43,7 @@ The packages are on its [release page](https://github.com/chiltuipa/chiltuipa/re
 
 ## [0.2.0] - 2026-12-25
 
-The packages are on its [release page](https://github.com/chiltuipa/chiltuipa/releases/tag/v0.2.0); The first full release.
+The packages are on its [release page](https://github.com/chiltuipa/chiltuipa/releases/tag/v0.2.0); the first full release.
 
 ### Added
 

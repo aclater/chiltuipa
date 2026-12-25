@@ -14,6 +14,8 @@ check:
 
     chilpa-api = { git = "https://github.com/vicrodh/chilpa", rev = "67dfb086", version = "0.1.6" }
 
+Chiltuipa's default feature `bundled-opus` builds Chilpa's Opus decoder from source, as Chilpa's own crates do, so no system libopus is needed; a packager who wants the system's builds with `--no-default-features`.
+
 A commit, not a branch, so that a build is the same tomorrow and a change in Chilpa does not
 reach this project unseen. The commit is the one the packages are built against.
 `deny.toml` allows exactly one git source, Chilpa's repository.
