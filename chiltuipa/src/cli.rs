@@ -36,7 +36,7 @@ pub const SHELLS: &[&str] = &["bash", "zsh", "fish"];
 pub const OPTIONS: &[Opt] = &[
     Opt { long: "add", short: None, takes: Takes::Folder("FOLDER"), help: "add a folder to the library and read it" },
     Opt { long: "play", short: None, takes: Takes::Word("WORDS"), help: "play this kind of music without end: a genre, artist, album or song, for example \"hip hop christmas\"" },
-    Opt { long: "wider", short: None, takes: Takes::Nothing, help: "with --play: when fewer than about 20 songs fit, let other songs in" },
+    Opt { long: "wider", short: None, takes: Takes::Nothing, help: "with --play: when no song is in the genre and has the words, play the words alone" },
     Opt { long: "output", short: None, takes: Takes::Word("ID"), help: "play to this output from now on" },
     Opt { long: "outputs", short: None, takes: Takes::Nothing, help: "list the outputs and leave" },
     Opt { long: "art", short: None, takes: Takes::Choice("HOW", ART), help: "auto, kitty, iterm, sixel, cells or off" },
@@ -104,7 +104,7 @@ pub fn man(version: &str) -> String {
          One line says what was understood and how much there is, and the words are kept as one of Chilpa's smart playlists (the same words use the same one). \
          It plays without end and stays on the theme: every song once in a mixed order, then a new order; music added later joins. Chilpa's blacklist counts. \
          Exactly one song, album or artist starts a Song Swarm from it; several meanings are asked; when nothing fits, the nearest genres are named and nothing starts. \
-         Fewer than about 20 songs repeat soon, and the line says so; \\fB\\-\\-wider\\fR lets other songs in. Inside the window the same is \\fB:play\\fR WORDS.\n\
+         A playlist whose name is the words plays alone; playlists whose names hold all the words join the theme, each song once. Fewer than about 20 songs repeat soon, and the line says so. When a genre and words fit separately and no song has both, the line gives the numbers and nothing starts (exit status 3); \\fB\\-\\-wider\\fR then plays the words alone. Inside the window the same is \\fB:play\\fR WORDS.\n\
          .SH OPTIONS\n",
         roff(version)
     );
@@ -124,7 +124,7 @@ pub fn man(version: &str) -> String {
          .TP\n1\nChilpa's library could not be used safely, the log could not be written, or the window failed. \
          The message says what was left unchanged.\n\
          .TP\n2\nAn unknown option or a missing value, or no terminal to run in.\n\
-         .TP\n3\nNothing in the library fits the words of \\fB\\-\\-play\\fR: nothing was started.\n\
+         .TP\n3\nNothing in the library fits the words of \\fB\\-\\-play\\fR, or a genre and words fit only apart: nothing was started.\n\
          .SH FILES\n.TP\n.I $XDG_STATE_HOME/chiltuipa/chiltuipa.log\nWhere Chilpa's messages go (\\fB\\-\\-log\\fR names another file). \
          The folder is private to the user. Without XDG_STATE_HOME it is under \\fI~/.local/state\\fR.\n\
          .SH SEE ALSO\nThe user guide in the package documentation, and https://github.com/chiltuipa/chiltuipa\n",

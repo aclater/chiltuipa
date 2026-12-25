@@ -14,7 +14,7 @@
 
 use super::App;
 use chilpa_api::{Chilpa, Reader};
-use chilpa_playlists::words::{find_genre, genre_words_rules, has_words, key, nearest_genres, rest, split, theme_rules, words_rules};
+use chilpa_playlists::words::{find_genre, genre_words_rules, has_words, key, name_has_words, name_is, nearest_genres, rest, split, theme_rules, words_rules};
 use chilpa_playlists::{plain, Deck};
 use crossterm::event::{KeyCode, KeyEvent};
 use serde_json::Value;
@@ -31,7 +31,7 @@ const LOW: usize = 10;
 const REFILL: usize = 1;
 /// The most that are offered when several things are meant.
 const OFFERED: usize = 4;
-const NAME_SHOWN: usize = 22;
+const NAME_SHOWN: usize = 48;
 const NEAREST: usize = 3;
 
 /// One song, one album or one artist that is the seed of a Song Swarm.
@@ -59,7 +59,12 @@ pub enum Outcome {
 
 /// A theme that plays: the smart playlist, the deck and what was given to the queue.
 pub struct Theme {
-    id: i64,
+    /// Where the songs are read from: the smart playlist of the words and the playlists named by them.
+    sources: Vec<Source>,
+    /// The smart playlist of the words, which the queue is said to come from; none for playlists alone.
+    origin: Option<i64>,
+    /// Playlists are part of it: they are read again at each round, as nothing tells when one changed.
+    lists: bool,
     line: String,
     deck: Deck,
     given: HashSet<String>,
@@ -111,13 +116,76 @@ fn keep(api: &mut Chilpa, name: &str, rules: &str) -> Result<i64, String> {
     }
 }
 
-/// The songs the rules choose now that can play, how long they are together, and how many songs the rules
-/// match in all: Chilpa gives out at most 5,000 of them, picked at random (the order of these rules).
-fn pool(reader: &Reader, id: i64) -> (Vec<String>, u64, usize) {
-    let (page, rows) = reader.smart_list_page(id);
-    let matched = serde_json::from_str::<Value>(&page).ok().and_then(|p| p["matched"].as_u64()).unwrap_or(0) as usize;
-    let rows: Vec<_> = rows.into_iter().filter(|row| row.available).collect();
-    (rows.iter().map(|r| r.path.clone()).collect(), rows.iter().map(|r| r.duration_ms).sum(), matched.max(rows.len()))
+/// Where a theme's songs are read from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Source {
+    /// A playlist of the library, of a server or of a plugin.
+    Plain(i64),
+    /// A smart playlist.
+    Smart(i64),
+}
+
+/// The playlists the words name: those whose name is the words, and those whose name holds all of them.
+#[derive(Default)]
+struct Named {
+    exact: Vec<(Source, String)>,
+    holding: Vec<(Source, String)>,
+}
+
+/// Looks at the names of the playlists (Chilpa's own, imported ones, a server's) and of the smart playlists,
+/// except the ones this program made for earlier words: those are no list of the listener's and must not
+/// find themselves. Nothing is changed. An empty playlist is no theme.
+fn named_playlists(api: &mut Chilpa, words: &[String]) -> Named {
+    let mut all: Vec<(Source, String)> = api.cached_playlists().into_iter().filter(|p| p.track_count > 0).map(|p| (Source::Plain(p.id), p.name)).collect();
+    let smart: Vec<Value> = serde_json::from_str(&api.smart_lists_json()).unwrap_or_default();
+    all.extend(smart.iter().filter(|l| l["description"] != MARK).filter_map(|l| Some((Source::Smart(l["id"].as_i64()?), l["name"].as_str()?.to_string()))));
+    let mut named = Named::default();
+    for (source, name) in all {
+        if name_is(&name, words) {
+            named.exact.push((source, name));
+        } else if name_has_words(&name, words) {
+            named.holding.push((source, name));
+        }
+    }
+    named
+}
+
+fn lists_label(api: &Chilpa, lists: &[(Source, String)]) -> String {
+    match lists {
+        [(_, name)] => api.tf("Playlist \"{}\"", "Playlist \"{}\"", 1, &[&plain(name, 40)]),
+        _ => api.tf("{} playlist", "{} playlists", lists.len() as i64, &[&lists.len().to_string()]),
+    }
+}
+
+/// The songs of the sources now that can play (each once, in the order of the sources), how long they are
+/// together, and how many songs there are in all: Chilpa gives out at most 5,000 of a smart playlist, picked
+/// at random (the order of our rules).
+fn pool(api: &mut Chilpa, reader: &Reader, sources: &[Source]) -> (Vec<String>, u64, usize) {
+    let (mut songs, mut ms, mut unread) = (Vec::new(), 0u64, 0usize);
+    let mut seen: HashSet<String> = HashSet::new();
+    for source in sources {
+        let (rows, matched) = match source {
+            Source::Smart(id) => {
+                let (page, rows) = reader.smart_list_page(*id);
+                let matched = serde_json::from_str::<Value>(&page).ok().and_then(|p| p["matched"].as_u64()).unwrap_or(0) as usize;
+                (rows, matched)
+            }
+            Source::Plain(id) => {
+                let rows = if *id < 0 { api.album_track_rows(*id) } else { api.playlist_rows(*id) };
+                let all = rows.len();
+                (rows, all)
+            }
+        };
+        unread += matched.saturating_sub(rows.len());
+        for row in rows.into_iter().filter(|row| row.available) {
+            if seen.insert(row.path.clone()) {
+                ms += row.duration_ms;
+                songs.push(row.path);
+            }
+        }
+    }
+    let all = songs.len() + unread;
+    (songs, ms, all)
 }
 
 fn seed_for(typed: &str) -> u64 {
@@ -125,39 +193,89 @@ fn seed_for(typed: &str) -> u64 {
     now ^ typed.len() as u64
 }
 
-/// A theme made of these rules: saved, read and ready to play, or why nothing fits.
-fn theme_from(api: &mut Chilpa, reader: &Reader, typed: &str, label: &str, rules: &str, wider: bool) -> Outcome {
-    let count = match matched(reader, rules) {
-        Ok(n) => n,
-        Err(why) => return Outcome::Nothing(why),
-    };
-    if count == 0 {
-        return Outcome::Nothing(api.tf("Nothing fits {}: no song has all of it", "Nothing fits {}: no song has all of it", 1, &[&plain(label, 60)]));
+/// A theme made of the rules (kept as one smart playlist) and of the playlists the words name: read and
+/// ready to play, or why nothing fits. Songs both have are there once. Without rules that match, the
+/// playlists alone are the theme.
+fn theme_from(api: &mut Chilpa, reader: &Reader, typed: &str, label: &str, rules: Option<&str>, lists: &[(Source, String)], wider: bool) -> Outcome {
+    let mut sources: Vec<Source> = lists.iter().map(|(source, _)| *source).collect();
+    let mut origin = None;
+    let mut shown = lists_label(api, lists);
+    if let Some(rules) = rules {
+        let count = match matched(reader, rules) {
+            Ok(n) => n,
+            Err(why) => return Outcome::Nothing(why),
+        };
+        if count == 0 && lists.is_empty() {
+            return Outcome::Nothing(api.tf("Nothing fits {}: no song has all of it", "Nothing fits {}: no song has all of it", 1, &[&plain(label, 60)]));
+        }
+        if count > 0 {
+            let words = split(typed).join(" ").to_lowercase();
+            let name = if wider { format!("Play: {words} (wider)") } else { format!("Play: {words}") };
+            let id = match keep(api, &plain(&name, 120), rules) {
+                Ok(id) => id,
+                Err(why) => return Outcome::Nothing(api.tf("The words could not be kept as a smart playlist: {}", "The words could not be kept as a smart playlist: {}", 1, &[&why])),
+            };
+            sources.insert(0, Source::Smart(id));
+            origin = Some(id);
+            let n = lists.len() as i64;
+            shown = if lists.is_empty() { label.to_string() } else { api.tf("{} + {} playlist", "{} + {} playlists", n, &[label, &n.to_string()]) };
+        }
     }
-    let words = split(typed).join(" ").to_lowercase();
-    let name = if wider { format!("Play: {words} (wider)") } else { format!("Play: {words}") };
-    let id = match keep(api, &plain(&name, 120), rules) {
-        Ok(id) => id,
-        Err(why) => return Outcome::Nothing(api.tf("The words could not be kept as a smart playlist: {}", "The words could not be kept as a smart playlist: {}", 1, &[&why])),
-    };
-    let (songs, ms, all) = pool(reader, id);
+    let (songs, ms, all) = pool(api, reader, &sources);
     if songs.is_empty() {
-        return Outcome::Nothing(api.tf("Nothing fits {}: no song can play", "Nothing fits {}: no song can play", 1, &[&plain(label, 60)]));
+        return Outcome::Nothing(api.tf("Nothing fits {}: no song can play", "Nothing fits {}: no song can play", 1, &[&plain(&shown, 60)]));
     }
     let songs_read = songs.len();
-    let (n, shown) = (all as i64, plain(label, NAME_SHOWN));
+    let with_lists = !lists.is_empty();
+    let (n, shown) = (all as i64, plain(&shown, NAME_SHOWN));
+    // A playlist theme says its count, as the playlist does; the length of the whole is of no use to say.
     let line = if all > songs.len() {
         // More than Chilpa gives out at once: the length of the whole is not known, only of what was read.
         api.tf("{}: {} song, without end", "{}: {} songs, without end", n, &[&shown, &n.to_string()])
+    } else if with_lists && songs.len() < FEW {
+        api.tf("{}: {} song. They repeat soon", "{}: {} songs. They repeat soon", n, &[&shown, &n.to_string()])
+    } else if with_lists {
+        api.tf("{}: {} song", "{}: {} songs", n, &[&shown, &n.to_string()])
     } else if songs.len() < FEW && !wider {
         api.tf("{}: {} song, {}. They repeat soon", "{}: {} songs, {}. They repeat soon", n, &[&shown, &n.to_string(), &time(api, ms)])
     } else {
         api.tf("{}: {} song, {}, without end", "{}: {} songs, {}, without end", n, &[&shown, &n.to_string(), &time(api, ms)])
     };
-    Outcome::Theme(Box::new(Theme { id, line, deck: Deck::new(seed_for(typed), songs), given: HashSet::new(), started: false, stale: false, large: all > songs_read }))
+    Outcome::Theme(Box::new(Theme {
+        sources,
+        origin,
+        lists: !lists.is_empty(),
+        line,
+        deck: Deck::new(seed_for(typed), songs),
+        given: HashSet::new(),
+        started: false,
+        stale: false,
+        large: all > songs_read,
+    }))
+}
+
+/// Both a genre and words were meant, each has songs and no song has both: the numbers, and the next step.
+fn none_both(api: &Chilpa, reader: &Reader, genre: &str, names: &[String], left: &str) -> Option<String> {
+    let (in_genre, with_words) = (matched(reader, &theme_rules(names, "", false)).ok()?, matched(reader, &theme_rules(&[], left, false)).ok()?);
+    if in_genre == 0 || with_words == 0 {
+        return None;
+    }
+    let (g, w) = (in_genre as i64, with_words as i64);
+    Some(format!(
+        "{} {} {} {}",
+        api.tf("{}: {} song.", "{}: {} songs.", g, &[&plain(genre, 30), &g.to_string()]),
+        api.tf("\"{}\": {} song.", "\"{}\": {} songs.", w, &[&plain(left, 30), &w.to_string()]),
+        api.t("None is both."),
+        api.tf("--wider plays \"{}\"", "--wider plays \"{}\"", 1, &[&plain(left, 30)]),
+    ))
 }
 
 /// What the words mean. Reads the library; writes only the smart playlist of a theme.
+///
+/// The order of meanings, simply: a playlist whose name is the words wins and plays alone (the listener
+/// named it, nothing is more exact). Otherwise a genre (with the rest of the words), a kind found in the
+/// titles and albums, or the playlists whose names hold all the words make one theme together, each song
+/// once. One artist, album or song is a Song Swarm, as before, and is asked about when it is not clear.
 pub fn understand(api: &mut Chilpa, typed: &str, wider: bool) -> Outcome {
     let words = split(typed);
     if words.is_empty() {
@@ -166,22 +284,38 @@ pub fn understand(api: &mut Chilpa, typed: &str, wider: bool) -> Outcome {
     let genres: Vec<String> = api.genres(usize::MAX).into_iter().map(|(name, _)| name).collect();
     let Some(reader) = api.reader() else { return Outcome::Nothing(api.t("The library cannot be read")) };
     let text = words.join(" ");
+    let named = named_playlists(api, &words);
+    if !named.exact.is_empty() {
+        return theme_from(api, &reader, typed, "", None, &named.exact, wider);
+    }
+    let lists = named.holding;
     if let Some(hit) = find_genre(&words, &genres) {
         let left = rest(&words, Some(&hit));
         let label = if left.is_empty() { hit.names[0].clone() } else { format!("{} + \"{left}\"", hit.names[0]) };
-        return theme_from(api, &reader, typed, &label, &theme_rules(&hit.names, &left, wider), wider);
+        // --wider keeps the words alone: they are what the listener asked for, the genre only a class.
+        let shown = if wider && !left.is_empty() { format!("\"{left}\"") } else { label };
+        let outcome = theme_from(api, &reader, typed, &shown, Some(&theme_rules(&hit.names, &left, wider)), &lists, wider);
+        if matches!(outcome, Outcome::Nothing(_)) && !wider && lists.is_empty() && !left.is_empty() {
+            if let Some(said) = none_both(api, &reader, &hit.names[0], &hit.names, &left) {
+                return Outcome::Nothing(said);
+            }
+        }
+        return outcome;
     }
     let found = reader.find(&text, 8);
     if let Some(artist) = found.artists.iter().find(|a| key(&a.name) == key(&text)) {
         return Outcome::Seed { seed: Seed::Artist(artist.name.clone()), label: plain(&artist.name, 60) };
     }
     if matched(&reader, &genre_words_rules(&text)).is_ok_and(|n| n > 0) {
-        return theme_from(api, &reader, typed, &format!("\"{text}\""), &theme_rules(&[], &text, wider), wider);
+        return theme_from(api, &reader, typed, &format!("\"{text}\""), Some(&theme_rules(&[], &text, wider)), &lists, wider);
     }
     // Words that stand in the names of many albums or songs are a kind of music: all of them play.
     let titled = matched(&reader, &words_rules("title", &text)).unwrap_or(0);
     if found.albums.len() >= 2 || titled >= 2 {
-        return theme_from(api, &reader, typed, &format!("\"{text}\""), &theme_rules(&[], &text, wider), wider);
+        return theme_from(api, &reader, typed, &format!("\"{text}\""), Some(&theme_rules(&[], &text, wider)), &lists, wider);
+    }
+    if !lists.is_empty() {
+        return theme_from(api, &reader, typed, "", None, &lists, wider);
     }
     let mut options: Vec<Choice> = Vec::new();
     for artist in found.artists.iter().take(2) {
@@ -263,7 +397,10 @@ impl App {
             }
             Outcome::Theme(mut theme) => {
                 let first = theme.deck.take(BATCH);
-                self.api.use_smart_list(theme.id, "play", &first);
+                match theme.origin {
+                    Some(id) => self.api.use_smart_list(id, "play", &first),
+                    None => Self::start_paths(&mut self.api, &first),
+                }
                 theme.given.extend(first);
                 self.notice = theme.line.clone();
                 self.play.theme = Some(*theme);
@@ -305,12 +442,13 @@ impl App {
             self.play.theme = None;
             return false;
         }
-        // A theme larger than Chilpa gives out at once is read again, at random, when a round is over.
-        theme.stale |= theme.deck.round_over() && theme.large;
+        // A theme larger than Chilpa gives out at once is read again, at random, when a round is over; so is one with
+        // playlists in it (nothing tells when one changed), so that songs added to them join at the next round.
+        theme.stale |= theme.deck.round_over() && (theme.large || theme.lists);
         if theme.stale && !self.api.scan_status().running {
             theme.stale = false;
             if let Some(reader) = self.api.reader() {
-                let (songs, _, _) = pool(&reader, theme.id);
+                let (songs, _, _) = pool(&mut self.api, &reader, &theme.sources);
                 if !songs.is_empty() {
                     theme.deck.refresh(songs);
                 }
@@ -318,7 +456,10 @@ impl App {
         }
         if self.now.count.saturating_sub(self.now.index + 1) < LOW {
             let more = theme.deck.take(REFILL);
-            self.api.use_smart_list(theme.id, "queue", &more);
+            match theme.origin {
+                Some(id) => self.api.use_smart_list(id, "queue", &more),
+                None => Self::queue_paths(&mut self.api, &more),
+            }
             theme.given.extend(more);
         }
         false

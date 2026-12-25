@@ -61,6 +61,34 @@ pub fn find_genre(words: &[String], genres: &[String]) -> Option<GenreHit> {
     None
 }
 
+
+/// The longest run of words of a name that one typed word may stand for ("hiphop" for "Hip-Hop").
+const RUN: usize = 3;
+
+/// The words of a name as they are read: letters and digits, lower case, "&" as "and".
+fn name_words(name: &str) -> Vec<String> {
+    name.replace('&', " and ").split(|c: char| !c.is_alphanumeric()).map(key).filter(|k| !k.is_empty()).collect()
+}
+
+/// Whether every typed word is a whole word of the name (hyphens, spaces and case ignored, so "cosyfi" is
+/// "Cosy-Fi" and "hip hop" is "Hip-Hop"). Part of a word is not enough: "love" is not "Lovely".
+pub fn name_has_words(name: &str, words: &[String]) -> bool {
+    let wanted: Vec<String> = words.iter().map(|w| key(w)).filter(|k| !k.is_empty()).collect();
+    if wanted.is_empty() {
+        return false;
+    }
+    let have = name_words(name);
+    let runs: std::collections::HashSet<String> =
+        (0..have.len()).flat_map(|from| (1..=RUN.min(have.len() - from)).map(move |len| (from, len))).map(|(from, len)| have[from..from + len].concat()).collect();
+    wanted.iter().all(|w| runs.contains(w))
+}
+
+/// Whether the words are the whole name, spelled any way ("cosyfi hip hop" is "Cosy-Fi Hip Hop").
+pub fn name_is(name: &str, words: &[String]) -> bool {
+    let wanted = key(&words.concat());
+    !wanted.is_empty() && wanted == key(name)
+}
+
 /// The words that are not the genre, as one text.
 pub fn rest(words: &[String], hit: Option<&GenreHit>) -> String {
     words.iter().enumerate().filter(|(i, _)| hit.is_none_or(|h| *i < h.from || *i >= h.to)).map(|(_, w)| w.as_str()).collect::<Vec<_>>().join(" ")
@@ -152,7 +180,7 @@ pub fn has_words(text: &str, words: &[String]) -> bool {
 
 /// The rules of a theme. The genres (the library's names for the one named) and the rest of the words:
 /// the rest is in the genre, the album or the title, never tied to a date, so Christmas words find
-/// Christmas music in July. `wider` lets in what has only one of the two.
+/// Christmas music in July. `wider` leaves the genre out and keeps the words alone: they are the more telling part, the genre only a class (a theme that is the genre alone is never played by it).
 pub fn theme_rules(genres: &[String], rest: &str, wider: bool) -> String {
     let near: Vec<String> = if rest.is_empty() {
         Vec::new()
@@ -165,7 +193,7 @@ pub fn theme_rules(genres: &[String], rest: &str, wider: bool) -> String {
     });
     match (genre, near.is_empty()) {
         (Some(genre), true) => document("all", &[genre]),
-        (Some(genre), false) if wider => document("any", &[genre, group("any", &near)]),
+        (Some(_), false) if wider => document("any", &near),
         (Some(genre), false) => document("all", &[genre, group("any", &near)]),
         (None, _) => document("any", &near),
     }
@@ -237,12 +265,30 @@ mod tests {
     }
 
     #[test]
+    fn a_playlist_is_meant_when_all_the_words_are_whole_words_of_its_name() {
+        let name = "Cosy-Fi Hip Hop Snow";
+        for typed in ["hip hop snow", "HIP-HOP Snow", "cosyfi snow", "cosy fi hiphop", "snow", "cosyfi hip hop snow"] {
+            assert!(name_has_words(name, &split(typed)), "{typed}");
+        }
+        for typed in ["hip hop snow jazz", "sno", "hop snows", "", "  "] {
+            assert!(!name_has_words(name, &split(typed)), "{typed:?}");
+        }
+        assert!(!name_has_words("Lovely Day", &split("love")));
+        assert!(name_has_words("Rock & Roll", &split("rock and roll")));
+        assert!(name_is(name, &split("cosyfi HIP-hop snow")));
+        assert!(!name_is(name, &split("hip hop snow")));
+        assert!(!name_is(name, &[]));
+    }
+
+    #[test]
     fn rules_are_chilpas_and_say_what_was_meant() {
         let both = theme_rules(&all(&["Hip-Hop", "Hip Hop"]), "christmas", false);
         assert!(both.contains(r#""match_mode":"all""#) && both.contains(r#""op":"in""#) && both.contains("Hip Hop"), "{both}");
         assert!(both.contains(r#""field":"genre","op":"contains""#) && both.contains(r#""field":"album","op":"has_words""#) && both.contains(r#""field":"title","op":"has_words""#), "{both}");
         assert!(!both.contains("added_at") && !both.contains("last_played") && !both.contains("year"), "no date in a theme: {both}");
-        assert!(theme_rules(&all(&["Hip-Hop"]), "christmas", true).starts_with(r#"{"version":1,"root":{"match_mode":"any""#));
+        let wider = theme_rules(&all(&["Hip-Hop"]), "christmas", true);
+        assert!(wider.starts_with(r#"{"version":1,"root":{"match_mode":"any""#), "{wider}");
+        assert!(!wider.contains(r#""op":"in""#), "wider never plays the whole genre: {wider}");
         assert!(theme_rules(&all(&["Jazz"]), "", false).contains(r#""match_mode":"all""#));
         assert!(theme_rules(&[], "christmas", false).contains(r#""match_mode":"any""#));
         let quoted = exact_rules("artist", "Say \"hi\" \\ there\n");

@@ -407,6 +407,15 @@ press E; record "E again"
 spoken "E again says that it is off" 'Infinite play is off'
 press Escape; albums
 
+section "Play words"
+# A playlist named by its words plays without end (#241): the line that says so is spoken exactly once.
+# "Winter" is the playlist made in the section Playlists.
+press Escape; albums
+command_line "play winter"; record ":play winter"
+said_once "the line of a playlist played by its words is spoken exactly once" 'Playlist.{0,3}Winter.{0,3}: 1 song'
+no_garbage "no drawing characters in that line"
+press Escape; albums
+
 section "Outputs page"
 # Last, because it leaves the output of the bench. The devices in the list are only names here: the container
 # has no sound device, so playing on one is the error a person gets when a device is gone.

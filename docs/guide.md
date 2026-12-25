@@ -338,6 +338,8 @@ Say what you want in words, in the shell or in the window:
 
 The words are matched against your library: a genre first (Hip-Hop, hip hop and HipHop are one), then an artist, an album and a song. With several words, the genre is taken out and the rest has to be in the genre, the album or the title: "hip hop christmas" is hip hop with Christmas in its genre, album or title. Christmas words find Christmas music in July as well; no date is looked at.
 
+A playlist counts too. When all your words stand in the name of a playlist (Chilpa's own, one imported from a file, or one from a server; hyphens, spaces and case do not matter, only whole words do: "cosyfi" is "Cosy-Fi", "love" is not "Lovely"), its songs are the theme or join it. The order of meanings is simple: a playlist whose name is exactly your words wins and plays alone, because you named it yourself. Otherwise the genre with the words, and the playlists whose names hold all of them, are one theme, each song once. This is what finds music that is tagged "Electronic" or "Miscellaneous" but sits in a playlist called "Cosy-Fi Hip Hop Snow". One line says it, for example `Playlist "Cosy-Fi Hip Hop Snow": 92 songs`. The playlist is never changed; songs you add to it later join at the next round; what Chilpa's blacklist hides is not played. Chilpa 0.1.6 reads a playlist file (.m3u8) only when you import it, not by itself when it lies in a library folder, so import the file first.
+
 One line says what was understood and how much there is, for example `Hip-Hop + "christmas": 43 songs, 2 h 51 min, without end`, and the music starts. Screen reader mode speaks that line. The words are kept as one of Chilpa's smart playlists named `Play: hip hop christmas` (the same words use the same one; Chilpa's window shows it, and a list you made yourself is never changed). It plays without end and stays on the theme: every song once in a mixed order, then a new order; music you add later joins. Chilpa's blacklist counts. Chilpa gives out at most 5,000 songs of a smart playlist, picked at random: of a larger theme the line says how many songs there are and not how long they play, and a new pick is read when the 5,000 were played.
 
 | What the words are | What happens |
@@ -345,7 +347,8 @@ One line says what was understood and how much there is, for example `Hip-Hop + 
 | exactly one song, one album or one artist | a Song Swarm from it (see above) |
 | several things at once ("queen": an album and a song) | one line asks, `Which one? 1 album ... 2 song ...`; a number chooses, any other key leaves it |
 | nothing | nothing starts; the nearest genres are named; the shell gets the exit status 3 |
-| fewer than about 20 songs | the line says "They repeat soon"; `--wider` lets in songs that have only part of the words |
+| fewer than about 20 songs | the line says "They repeat soon" |
+| a genre and words, and no song has both | nothing starts and the shell gets the exit status 3; the line gives the numbers and the next step, for example `Hip-Hop: 501 songs. "christmas": 507 songs. None is both. --wider plays "christmas"`; `--wider` plays the words alone, never the whole genre, because the words say what you want and the genre only a class |
 | something is playing already | the new list takes over, no second player starts |
 
 Playing stops being endless when you play a song of your own: the next song that is not from the theme ends it. A file whose name looks like an option stays a file: write `chiltuipa -- --play`. Loudness is not changed by it; the even loudness for mixes needs a call Chilpa does not offer yet. Playing in the background, with the window closed, comes later.

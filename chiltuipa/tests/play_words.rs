@@ -69,9 +69,9 @@ fn the_words_become_one_line_one_smart_playlist_and_music_that_plays() {
     assert_eq!(smart_names(&mut app).iter().filter(|n| *n == "Play: hip hop christmas").count(), 1);
     let lists: Vec<serde_json::Value> = serde_json::from_str(&app.api.smart_lists_json()).unwrap();
     assert_eq!(lists[0]["description"], "Made by chiltuipa --play");
-    // --wider lets in what has only one of the two.
+    // --wider keeps the words alone (never the whole genre).
     let wider = theme_line(&mut app, "hip hop christmas", true);
-    assert!(wider.starts_with("Hip-Hop + \"christmas\": 8 songs, ") && wider.ends_with("without end"), "{wider}");
+    assert!(wider.starts_with("\"christmas\": 6 songs, ") && wider.ends_with("without end"), "{wider}");
     assert!(smart_names(&mut app).contains(&"Play: hip hop christmas (wider)".to_string()));
 }
 
@@ -217,6 +217,17 @@ fn in_the_program_the_words_play_the_question_waits_and_nothing_that_fits_ends_w
 fn real_library_numbers() {
     use std::time::Instant;
     let Ok(words) = std::env::var("CHILTUIPA_REAL_WORDS") else { return };
+    // CHILTUIPA_REAL_LIST="a name|a search": a playlist of that name is made in the profile (a copy) from the songs
+    // the search finds, before the words are read.
+    if let Some(spec) = std::env::var("CHILTUIPA_REAL_LIST").ok().filter(|s| !s.is_empty()) {
+        let (name, search) = spec.split_once('|').expect("name|search");
+        let mut api = chilpa_api::Chilpa::new();
+        let _ = api.stats();
+        let paths: Vec<String> = api.reader().unwrap().find(search, 100).tracks.iter().map(|t| t.path.clone()).collect();
+        let id = api.create_playlist(name).expect("a playlist");
+        println!("REAL list made with {} songs", api.add_to_playlist(id, &paths));
+        chilpa_api::settle_preferences(std::time::Duration::from_secs(10));
+    }
     for typed in words.split('|') {
         let mut api = chilpa_api::Chilpa::new();
         api.use_output("file:capture", false);
@@ -228,7 +239,7 @@ fn real_library_numbers() {
             Outcome::Theme(theme) => ("theme", theme.line().split(':').nth(1).unwrap_or("").split(' ').nth(1).unwrap_or("?").to_string()),
             Outcome::Seed { .. } => ("seed", String::new()),
             Outcome::Ask(options) => ("ask", options.len().to_string()),
-            Outcome::Nothing(_) => ("nothing", String::new()),
+            Outcome::Nothing(why) => ("nothing", why.chars().filter(|c| c.is_ascii_digit() || *c == ' ').collect::<String>().split_whitespace().collect::<Vec<_>>().join(",")),
         };
         println!("REAL words={} kind={kind} n={count} first_line_ms={}", typed.split_whitespace().count(), first.as_millis());
         if let Outcome::Theme(_) = outcome {
