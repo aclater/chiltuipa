@@ -122,24 +122,18 @@ pub trait Engine: 'static {
     fn player(&mut self, cmd: PlayerCmd) -> Result<(), EngineError>;
     fn queue(&mut self, cmd: QueueCmd) -> Result<(), EngineError>;
     /// Plays or queues hits of a service (`act` is `play`, `queue`, `next` or `later`, already checked by the host). An engine
-    /// with no services says `Unsupported`.
-    fn found(&mut self, _act: &str, _rows: Vec<chilpa_remote::FoundCard>) -> Result<(), EngineError> {
-        Err(EngineError::Unsupported)
-    }
+    /// with no services says `Unsupported`. No default: an engine that wraps another must forward it.
+    fn found(&mut self, act: &str, rows: Vec<chilpa_remote::FoundCard>) -> Result<(), EngineError>;
     /// Writes the queue and settings so that the next player starts where this one stopped.
     fn save(&mut self) -> Result<(), EngineError>;
     /// The revision of the library; it goes up when the library changes under a window's lists.
     fn library_rev(&mut self) -> u64;
     /// A number for an entry that is not a library track, from a path a window sent as `path:...`
-    /// (the same number for the same path). `None`: the path cannot be used. The default has none.
-    fn intern(&mut self, _path: &str) -> Option<u64> {
-        None
-    }
+    /// (the same number for the same path). `None`: the path cannot be used.
+    fn intern(&mut self, path: &str) -> Option<u64>;
     /// The text of a track number the engine gave out; the host asks for new queue entries only.
-    fn text(&mut self, _track: u64) -> Option<ObservedText> {
-        None
-    }
+    fn text(&mut self, track: u64) -> Option<ObservedText>;
     /// Called by the loop every time round, before it looks at the engine, so that an engine that
     /// needs to be run now and then (the facade advances tracks in `poll`) is.
-    fn tick(&mut self) {}
+    fn tick(&mut self);
 }

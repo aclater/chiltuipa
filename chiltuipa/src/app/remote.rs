@@ -598,6 +598,17 @@ impl App {
     /// Sends songs, records or stations of services to the player: the first part as `act`, the rest after it.
     /// For `next` the parts go last to first, as the player puts each right after the song that plays.
     pub(super) fn send_found(&mut self, act: &str, cards: Vec<chilpa_remote::FoundCard>) {
+        // A banned artist is never heard: the songs the window knows are asked before they go; records and playlists are
+        // not sent here at all while there are bans (`act_on_found` takes them over their page).
+        let before = cards.len();
+        let cards: Vec<_> = if self.listed_any() {
+            cards.into_iter().filter(|c| !c.collection && self.card_allowed(c)).collect()
+        } else {
+            cards
+        };
+        if cards.len() < before {
+            self.notice = self.left_out(before - cards.len());
+        }
         if cards.is_empty() {
             return;
         }

@@ -255,6 +255,12 @@ impl App {
             if act == "open" && collection {
                 return self.api.act_on_found(&[row], 0, act);
             }
+            // Songs of a record or playlist are known only once it is loaded: while there are bans it opens on its page,
+            // where each song is asked before it goes.
+            if collection && act != "open" && self.listed_any() {
+                self.notice = chilpa_i18n::t("A banned artist is never played, not as a guest either");
+                return self.api.act_on_found(&[row], 0, "open");
+            }
             // A song, a record, a playlist or a station of a service: the player's to start.
             let wanted = match act {
                 "open" | "play" => Some("play"),

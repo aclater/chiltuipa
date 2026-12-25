@@ -433,6 +433,10 @@ fn the_engine_is_made_on_the_loop_thread_and_need_not_be_send() {
         fn queue(&mut self, c: chilpa_tui_player::QueueCmd) -> std::result::Result<(), chilpa_tui_player::EngineError> { self.1.queue(c) }
         fn save(&mut self) -> std::result::Result<(), chilpa_tui_player::EngineError> { self.1.save() }
         fn library_rev(&mut self) -> u64 { self.1.library_rev() }
+        fn found(&mut self, a: &str, r: Vec<chilpa_remote::FoundCard>) -> std::result::Result<(), chilpa_tui_player::EngineError> { self.1.found(a, r) }
+        fn intern(&mut self, p: &str) -> Option<u64> { self.1.intern(p) }
+        fn text(&mut self, t: u64) -> Option<chilpa_remote::observe::ObservedText> { self.1.text(t) }
+        fn tick(&mut self) { self.1.tick() }
     }
     let fake = FakeEngine::new(3, Mode::Paused);
     let inner = fake.clone();
