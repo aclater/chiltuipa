@@ -43,6 +43,10 @@ impl App {
                 page.replace(&title.1, fresh);
             }
             Request::Maintain { key } => {
+                if key == "blacklist.manage" {
+                    self.open_blacklist();
+                    return;
+                }
                 let title = page.current().map(|e| (e.title.clone(), e.section.clone())).unwrap_or_default();
                 page.notice = match self.api.maintain(&key) {
                     Some(said) if said.trim().is_empty() => chilpa_i18n::t_args("Started \"{}\".", &[&title.0]),

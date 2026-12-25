@@ -73,8 +73,9 @@ impl App {
 
     /// Plays a saved playlist, whose rows are `rows`. No song in the result: it has nothing to play.
     pub fn start_playlist(&mut self, id: i64, rows: &[TrackRow]) -> Went {
-        // A plugin's playlist is a card and no saved list.
-        if id < 0 {
+        // A plugin's playlist is a card and no saved list. Chilpa plays a saved list in its own order only, so
+        // a list shown in another order plays the rows as shown (Chilpa then does not count the play).
+        if id < 0 || self.song_order(id).0 != chilpa_playlists::SongOrder::Own {
             return self.start_all(rows);
         }
         let (device, exact) = self.api.chosen_output();

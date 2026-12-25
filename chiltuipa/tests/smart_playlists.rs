@@ -186,10 +186,17 @@ fn the_songs_of_a_playlist_have_orders_the_playlist_is_not_changed_and_playing_f
     // Playing follows the order shown: the first row is Dew.
     press(&mut app, "\n");
     wait(&mut app, "it plays", |app| app.now.playing && app.now.title == "Dew");
-    // The command and the list play in the order shown too, not in the playlist's own.
+    // The command plays in the order shown, not in the playlist's own. The own order starts with Lark; Dew
+    // (title order) is playing now. Newest added first shows Gate first: neither Lark nor Dew, so only the
+    // right rows can make Gate play.
+    app.api.set_playlist_track_order(id, "added");
+    press(&mut app, "\u{1b}");
+    press(&mut app, ":playlists\n\n");
+    let newest = settle(&mut app, 80, 24);
+    assert!(newest.find("Gate").unwrap() < newest.find("Dew").unwrap() && newest.find("Dew").unwrap() < newest.find("Lark").unwrap(), "{newest}");
     press(&mut app, ":playlist play\n");
-    wait(&mut app, "the command plays the first row shown", |app| app.now.playing && app.now.title == "Dew");
-    // The other way round, as Chilpa's window keeps it: Lark first, on the page and in playing.
+    wait(&mut app, "the command plays the first row shown", |app| app.now.playing && app.now.title == "Gate");
+    // The other way round, as Chilpa's window keeps it: Lark first, shown and heard.
     app.api.set_playlist_track_order(id, "title-desc");
     press(&mut app, "\u{1b}");
     press(&mut app, ":playlists\n\n");
@@ -202,8 +209,8 @@ fn the_songs_of_a_playlist_have_orders_the_playlist_is_not_changed_and_playing_f
     // The playlist itself is as it was.
     let stored: Vec<String> = app.api.playlist_rows(id).into_iter().map(|row| row.title).collect();
     assert_eq!(stored, ["Lark", "Dew", "Gate"]);
-    // Round to the playlist's own order again: four more presses (length, artist... back to own).
-    press(&mut app, "OOOO");
+    // Round to the playlist's own order again: five more presses (artist, album, length, plays, own).
+    press(&mut app, "OOOOO");
     let round = settle(&mut app, 80, 24);
     assert!(!round.contains("· by "), "{round}");
 }
@@ -265,4 +272,40 @@ fn in_the_program_a_smart_playlist_is_listed_opened_ordered_and_played() {
     keys(&["n"]);
     wait("Kept Anna only");
     let _ = tmux(&["kill-server"]);
+}
+
+/// Times on a playlist of 100,000 made-up songs, run by hand (see docs/test-plan.md): the profile in the
+/// environment holds the songs, `CHILTUIPA_BIG=1` turns it on. Prints milliseconds only.
+#[test]
+#[ignore = "needs a profile with 100,000 songs"]
+fn a_playlist_of_a_hundred_thousand_songs_opens_orders_and_plays() {
+    use std::time::Instant;
+    if std::env::var("CHILTUIPA_BIG").is_err() {
+        return;
+    }
+    let mut api = chilpa_api::Chilpa::new();
+    api.use_output("file:capture", false);
+    for old in api.cached_playlists() {
+        api.delete_playlist(old.id);
+    }
+    api.create_playlist("Big");
+    let id = api.cached_playlists().into_iter().find(|p| p.name == "Big").unwrap().id;
+    let ids: Vec<i64> = (1..=100_000).collect();
+    let started = Instant::now();
+    api.add_track_ids_to_playlist(id, &ids);
+    println!("BIG fill_ms={}", started.elapsed().as_millis());
+    let mut app = App::new(api, common::terminal(true, false), true);
+    press(&mut app, ":playlists\n\n");
+    let started = Instant::now();
+    settle(&mut app, 80, 24);
+    println!("BIG open_ms={}", started.elapsed().as_millis());
+    for (n, order) in ["added", "title", "artist", "album", "length", "plays"].iter().enumerate() {
+        let started = Instant::now();
+        press(&mut app, "O");
+        settle(&mut app, 80, 24);
+        println!("BIG sort {} {order} ms={}", n + 1, started.elapsed().as_millis());
+    }
+    let started = Instant::now();
+    press(&mut app, ":playlist play\n");
+    println!("BIG play_command_ms={}", started.elapsed().as_millis());
 }
