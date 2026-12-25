@@ -293,7 +293,7 @@ fn a_record_sent_to_the_player_plays_its_songs_and_what_is_not_allowed_is_refuse
     // Refused with an answer, nothing taken: an act that writes to an account, a plugin the player does not know, a row that
     // is no service's, an id with an escape sequence in it.
     let mut answers = Vec::new();
-    let mut ask = |act: &str, row: FoundCard| {
+    let ask = |act: &str, row: FoundCard| {
         watcher.send_all(vec![Cmd::Found { act: act.into(), rows: vec![row] }]).unwrap();
         let end = Instant::now() + Duration::from_secs(10);
         loop {
