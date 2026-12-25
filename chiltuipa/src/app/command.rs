@@ -158,7 +158,7 @@ impl App {
                 (":playlist add".to_string(), "Choose a playlist for the track or record under the cursor (P)".to_string()),
                 (":playlist play".to_string(), "Play the open playlist, or the one under the cursor".to_string()),
                 (":playlist delete".to_string(), "Delete the open playlist, or the one under the cursor, after one question (D)".to_string()),
-                (":infinite on | off".to_string(), self.api.t("Infinite play")),
+                (":infinite on | off".to_string(), self.api.t("Infinite play on or off; without a word it switches")),
                 (":mouse on | off".to_string(), "Read the mouse, or leave it to the terminal (to select text)".to_string()),
                 (":theme terminal | dark | light | high-contrast | none".to_string(), self.api.t("Choose the colors of the window")),
                 (":start home | albums".to_string(), self.api.t("Choose the page the program opens on")),
@@ -194,13 +194,13 @@ impl App {
                 Some(Ok(()))
             }
             "infinite" => Some(match rest {
-                "" | "on" | "off" => {
-                    let on = if rest.is_empty() { !self.api.infinite() } else { rest == "on" };
-                    self.set_infinite(on);
-                    self.notice = if on { self.api.t("Infinite play is on: more like the end of the queue comes in when it runs out") } else { format!("{}: {}", self.api.t("Infinite play"), self.api.t("Off")) };
-                    Ok(())
+                "" => {
+                    let on = !self.api.infinite();
+                    self.infinite_play(on)
                 }
-                _ => Err(self.api.t("Infinite play")),
+                "on" => self.infinite_play(true),
+                "off" => self.infinite_play(false),
+                _ => Err(self.api.t("Use :infinite, :infinite on or :infinite off")),
             }),
             "lyrics" => Some(match rest {
                 "" => { self.open_lyrics(); Ok(()) }

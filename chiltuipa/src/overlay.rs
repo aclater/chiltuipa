@@ -353,9 +353,11 @@ pub fn stored_schema(library: &Path) -> Option<u32> {
     }
     let version_of = |page: &[u8]| u32::from_be_bytes([page[60], page[61], page[62], page[63]]);
     let mut found = version_of(&head);
+    // SQLite allows 512 to 65536, a power of two; 1 means 65536. Anything else is no library.
     let page_size = match u16::from_be_bytes([head[16], head[17]]) {
         1 => 65_536usize,
-        n => usize::from(n),
+        n if (512..=32_768).contains(&n) && n.is_power_of_two() => usize::from(n),
+        _ => return None,
     };
     let mut wal = String::from(library.to_string_lossy());
     wal.push_str("-wal");
@@ -518,6 +520,32 @@ mod schema_tests {
         assert_eq!(stored_schema(&file), Some(57), "a migration that was cut short does not count");
         std::fs::write(&file, b"not a library").unwrap();
         assert_eq!(stored_schema(&file), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_page_size_that_sqlite_does_not_allow_is_unreadable_and_never_a_panic() {
+        let dir = std::env::temp_dir().join(format!("chiltuipa-schema-{}-pagesize", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("library.db");
+        for size in [0u16, 2, 63, 100, 511, 1000, 4097] {
+            let mut head = library_with(57);
+            head[16..18].copy_from_slice(&size.to_be_bytes());
+            std::fs::write(&file, &head).unwrap();
+            std::fs::write(dir.join("library.db-wal"), log_with(60, true)).unwrap();
+            assert_eq!(stored_schema(&file), None, "page size {size}");
+            let _ = std::fs::remove_file(dir.join("library.db-wal"));
+            assert_eq!(stored_schema(&file), None, "page size {size} without a log");
+        }
+        // 512 and 65536 (written as 1) are the edges that SQLite allows.
+        let mut head = library_with(57);
+        head[16..18].copy_from_slice(&512u16.to_be_bytes());
+        std::fs::write(&file, &head).unwrap();
+        assert_eq!(stored_schema(&file), Some(57));
+        head[16..18].copy_from_slice(&1u16.to_be_bytes());
+        std::fs::write(&file, &head).unwrap();
+        assert_eq!(stored_schema(&file), Some(57));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

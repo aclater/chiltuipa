@@ -422,7 +422,7 @@ fn upgrade_and_leave(mut api: Chilpa) -> ! {
     loop {
         let view: serde_json::Value = serde_json::from_str(&api.library_upgrade_view()).unwrap_or_default();
         if view["failed"] == true {
-            println!("chiltuipa: the library upgrade failed: {}", view["message"].as_str().unwrap_or_default());
+            println!("chiltuipa: the library upgrade failed: {}", view["message"].as_str().unwrap_or_default().escape_debug());
             let copy = chiltuipa::overlay::existing_library().map(|file| before_upgrade(&file));
             println!("Nothing was lost: the library is as it was, or stopped at a step that Chilpa carries on from. Free disk space (the upgrade needs room for a second copy of the library), then run `chiltuipa --upgrade-library` again.{}", copy.filter(|copy| copy.exists()).map(|copy| format!(" The copy from before the upgrade is at {}.", copy.display())).unwrap_or_default());
             std::process::exit(1);

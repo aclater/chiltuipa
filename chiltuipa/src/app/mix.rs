@@ -128,7 +128,7 @@ impl App {
 
     /// Switches Chilpa's infinite play. It is one switch for every queue and it is kept in this
     /// program's settings, which start as those of desktop Chilpa; that file is never written.
-    fn infinite_play(&mut self, on: bool) -> Result<(), String> {
+    pub(super) fn infinite_play(&mut self, on: bool) -> Result<(), String> {
         self.set_infinite(on);
         self.notice = if !on {
             self.api.t("Infinite play is off")
