@@ -9,6 +9,7 @@ ok() { echo "PASS: $*"; }
 bad() { echo "FAIL: $*"; fail=1; }
 repo=/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:aclater:chiltuipa.repo
 beta=/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:aclater:chiltuipa-beta.repo
+dnf -y -q install diffutils >/dev/null 2>&1
 dnf -y -q install 'dnf5-command(copr)' >/dev/null 2>&1 || dnf -y -q install dnf-plugins-core >/dev/null 2>&1
 # what dnf copr writes, kept as the reference
 dnf -y copr enable aclater/chiltuipa >/dev/null 2>&1; cp "$repo" /tmp/ref.repo; dnf -y copr remove aclater/chiltuipa >/dev/null 2>&1
