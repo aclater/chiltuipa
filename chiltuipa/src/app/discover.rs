@@ -369,7 +369,11 @@ impl App {
 
     /// The library changed (music came, a folder was read): a rest after an earlier list, made from what there was, ends
     /// now, so the next visit of the home page makes the list from what is there (and does not wait out the rest).
+    /// Only while there is no list: with one, a server that syncs all day would have it checked at every page of songs.
     pub(super) fn discover_library_changed(&mut self) {
+        if !self.discover.found.is_empty() {
+            return;
+        }
         self.discover.rest_until = None;
         self.discover.failed = None;
         self.discover.again_after = !matches!(self.discover.phase, Phase::Idle);
