@@ -60,9 +60,11 @@ fn clock(seconds: u64) -> String {
 impl OutputWatch {
     /// Looks once; the sentence to show while the output is gone, if there is one.
     pub fn look(&mut self, look: &Look) -> Option<String> {
-        // Chilpa puts another output in the chosen one's place while it is away (and says so itself): that is not
-        // a choice, the watch stays with the output that went. A choice somebody made (a command of ours) is.
-        if look.chosen != self.chosen && (self.chosen.is_empty() || self.gone.is_none() || look.asked) {
+        // Chilpa puts another output in the chosen one's place when the one it played to goes away (and says so
+        // itself), in the very look that sees the pause or after it: that is no choice, the watch stays with the
+        // output that went. A choice somebody made (a command of ours), or one made while the music plays or stands, is.
+        let stand_in = look.mode == Mode::Paused && !look.asked && (self.before == Some(Mode::Playing) || self.watch_until.is_some() || self.gone.is_some());
+        if look.chosen != self.chosen && (self.chosen.is_empty() || !stand_in) {
             *self = OutputWatch { chosen: look.chosen.to_string(), before: self.before, ..Default::default() };
         }
         let chosen = self.chosen.clone();
@@ -209,6 +211,31 @@ mod tests {
         assert!(r.at(3000, Mode::Paused, 5, "sys", (true, &["dac", "sys"]), false).unwrap().contains("is back"));
         // Somebody chooses an output: the sentence goes.
         assert_eq!(r.at(4000, Mode::Paused, 5, "sys", (true, &["dac", "sys"]), true), None);
+    }
+
+    #[test]
+    fn chilpa_putting_system_in_the_place_at_the_moment_of_the_pause_keeps_the_output_that_went() {
+        let mut r = Rig::new();
+        r.at(0, Mode::Playing, 10, "dac", (true, &["dac", "sys"]), false);
+        // The same look sees the pause, the stand-in as the choice and the list without the output.
+        assert_eq!(r.at(250, Mode::Paused, 10, "sys", (true, &["sys"]), false).as_deref(), Some("The output Label of dac is gone. Paused at 0:10."));
+        // Chilpa lists the output a moment later than the pause.
+        let mut r = Rig::new();
+        r.at(0, Mode::Playing, 10, "dac", (true, &["dac", "sys"]), false);
+        assert_eq!(r.at(250, Mode::Paused, 10, "sys", (true, &["dac", "sys"]), false), None);
+        assert!(r.at(1500, Mode::Paused, 10, "sys", (true, &["sys"]), false).unwrap().contains("dac is gone"));
+    }
+
+    #[test]
+    fn a_change_of_output_by_the_listener_or_system_chosen_says_nothing() {
+        let mut r = Rig::new();
+        r.at(0, Mode::Playing, 10, "dac", (true, &["dac", "sys"]), false);
+        assert_eq!(r.at(250, Mode::Playing, 11, "sys", (true, &["dac", "sys"]), true), None);
+        assert_eq!(r.at(500, Mode::Paused, 12, "sys", (true, &["dac", "sys"]), false), None);
+        assert_eq!(r.at(9000, Mode::Paused, 12, "sys", (true, &["dac", "sys"]), false), None);
+        let mut r = Rig::new();
+        r.at(0, Mode::Playing, 10, "sys", (true, &["sys"]), false);
+        assert_eq!(r.at(250, Mode::Paused, 10, "sys", (true, &[]), false), None);
     }
 
     #[test]

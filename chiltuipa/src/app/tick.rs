@@ -73,6 +73,12 @@ impl App {
             count: now.queue_len,
             error: if !self.chilpa_said.is_empty() && now.error == self.chilpa_said { String::new() } else { now.error },
         });
+        if own {
+            let gone = self.output_gone(shown.playing, shown.paused, shown.seconds);
+            if !gone.is_empty() && shown.error.is_empty() {
+                shown.error = gone;
+            }
+        }
         shown.artwork = self.standin(album_playing, std::mem::take(&mut shown.artwork));
         let moved = (shown.index, shown.count, shown.path != self.now.path) != (self.now.index, self.now.count, false);
         self.now = shown;
@@ -193,4 +199,40 @@ impl App {
 
 fn own_playback_is_remote(app: &App) -> bool {
     app.is_client()
+}
+
+impl App {
+    /// The sentence for an output that went away while this window's own music played; it goes to the log once.
+    /// A window that is a client of the player gets it from the player.
+    fn output_gone(&mut self, playing: bool, paused: bool, seconds: f64) -> String {
+        use chilpa_remote::state::Mode;
+        let mode = match (playing, paused) {
+            (true, false) => Mode::Playing,
+            (true, true) => Mode::Paused,
+            _ => Mode::Stopped,
+        };
+        if mode != Mode::Stopped {
+            self.api.outputs_changed();
+        }
+        let revision = self.api.outputs_revision();
+        if self.gone_list.0 != revision {
+            self.gone_list = (revision, self.api.outputs().into_iter().map(|o| (o.id, o.label)).collect());
+        }
+        let look = crate::player::output_watch::Look {
+            now: std::time::Instant::now(),
+            mode,
+            seconds: seconds.max(0.0) as u64,
+            chosen: &self.api.chosen_output().0,
+            listed: self.api.outputs_listed() && self.api.outputs_failure().is_none(),
+            outputs: &self.gone_list.1,
+            asked: self.last_input.is_some_and(|t| t.elapsed() < crate::player::output_watch::ASKED),
+        };
+        let said = self.gone.look(&look).unwrap_or_default();
+        self.api.watch_outputs(self.gone.watching());
+        if said != self.gone_said && !said.is_empty() {
+            eprintln!("chiltuipa: {said}");
+        }
+        self.gone_said = said;
+        self.gone_said.clone()
+    }
 }
