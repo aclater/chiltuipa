@@ -249,6 +249,12 @@ pub struct App {
     lyrics_seen: u64,
     volume_seen: u64,
     outputs_seen: u64,
+    /// Why the music of this window stopped when its output went away (the player says it itself for a window that is its client).
+    pub(super) gone: crate::player::output_watch::OutputWatch,
+    gone_list: (u64, Vec<(String, String)>),
+    /// The last key or mouse press: a pause so soon after is the listener's.
+    pub(super) last_input: Option<std::time::Instant>,
+    gone_said: String,
     /// The choice made on the outputs page and the error showing then, until the engine answers: (id, name, stale error).
     outputs_asked: Option<(String, String, String)>,
     /// The plugins page while it is open; it takes every key.
@@ -398,6 +404,10 @@ impl App {
             lyrics_seen: 0,
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,
+            gone: Default::default(),
+            gone_list: (u64::MAX, Vec::new()),
+            last_input: None,
+            gone_said: String::new(),
             outputs_asked: None,
             plugins: None,
             plugins_seen: None, plugins_updates: None,

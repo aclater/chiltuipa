@@ -39,6 +39,7 @@ impl App {
     }
 
     pub fn key(&mut self, event: KeyEvent) {
+        self.last_input = Some(std::time::Instant::now());
         let event = self.without_altgr(event);
         if self.hang_key(&event) {
             return;

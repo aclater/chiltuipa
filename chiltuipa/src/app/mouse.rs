@@ -154,6 +154,7 @@ impl App {
         if !self.mouse_on() {
             return false;
         }
+        self.last_input = Some(std::time::Instant::now());
         // Sideways along a shelf, when shelves are shown; a press on a tile is a press on its row.
         if self.shelf_sideways(&event) {
             return true;
