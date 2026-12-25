@@ -55,8 +55,11 @@ FILE_VERSION=$(printf '%s' "$PKG_VERSION" | sed 's/~/-/')
 RELEASE=${RELEASE:-1}
 RPM_VERSION=$PKG_VERSION
 DEB_VERSION="$PKG_VERSION-$RELEASE"
-RPM_FILE=${RPM_FILE:-chiltuipa-$FILE_VERSION-$RELEASE.x86_64.rpm}
-DEB_FILE=${DEB_FILE:-chiltuipa_${FILE_VERSION}-${RELEASE}_amd64.deb}
-TAR_FILE=${TAR_FILE:-chiltuipa-$FILE_VERSION-x86_64-linux.tar.gz}
-FLATPAK_FILE=${FLATPAK_FILE:-io.github.chiltuipa.Chiltuipa-$FILE_VERSION.x86_64.flatpak}
-export PKG_VERSION PKG_COMMIT RELEASE RPM_FILE DEB_FILE TAR_FILE FLATPAK_FILE
+# The machine the files are for, as rpm names it (PKG_ARCH, else this one); the deb has its own name for it.
+PKG_ARCH=${PKG_ARCH:-$(uname -m)}
+case $PKG_ARCH in x86_64) DEB_ARCH=amd64;; aarch64) DEB_ARCH=arm64;; *) DEB_ARCH=$PKG_ARCH;; esac
+RPM_FILE=${RPM_FILE:-chiltuipa-$FILE_VERSION-$RELEASE.$PKG_ARCH.rpm}
+DEB_FILE=${DEB_FILE:-chiltuipa_${FILE_VERSION}-${RELEASE}_$DEB_ARCH.deb}
+TAR_FILE=${TAR_FILE:-chiltuipa-$FILE_VERSION-$PKG_ARCH-linux.tar.gz}
+FLATPAK_FILE=${FLATPAK_FILE:-io.github.chiltuipa.Chiltuipa-$FILE_VERSION.$PKG_ARCH.flatpak}
+export PKG_VERSION PKG_COMMIT PKG_ARCH DEB_ARCH RELEASE RPM_FILE DEB_FILE TAR_FILE FLATPAK_FILE
