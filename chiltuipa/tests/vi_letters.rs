@@ -6,7 +6,7 @@ mod common;
 use chilpa_api::navigation::Screen;
 use chiltuipa::app::App;
 use common::{app, settle, turn};
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers};
 
 fn press(app: &mut App, code: KeyCode) {
     app.key(KeyEvent::new(code, KeyModifiers::NONE));
@@ -100,4 +100,74 @@ fn a_letter_the_listener_bound_by_hand_keeps_that_meaning() {
     assert_eq!(app.tabs.current().screen, Screen::Album);
     press(&mut app, KeyCode::Char('j'));
     assert_eq!(app.tabs.current().screen, Screen::Albums, "`j` was bound to Go Back and did not go back");
+}
+
+fn key_as(app: &mut App, code: KeyCode, kind: KeyEventKind) {
+    app.key(KeyEvent { code, modifiers: KeyModifiers::NONE, kind, state: KeyEventState::NONE });
+    settle(app, 100, 30);
+}
+
+type Opener = fn(&mut App);
+
+/// A page the listener opened over the albums, and what is seen after `key` on it.
+fn over(open: fn(&mut App), key: KeyCode) -> String {
+    let mut app = app(false, false);
+    open(&mut app);
+    settle(&mut app, 100, 30);
+    press(&mut app, key);
+    settle(&mut app, 100, 30)
+}
+
+#[test]
+fn the_letters_are_the_arrows_on_the_settings_and_folders_pages() {
+    let _turn = turn();
+    let pages: [(&str, Opener); 2] = [("settings", |app| app.open_settings()), ("folders", |app| app.open_folders())];
+    for (name, open) in pages {
+        for (letter, arrow) in [('h', KeyCode::Left), ('j', KeyCode::Down), ('k', KeyCode::Up), ('l', KeyCode::Right)] {
+            assert_eq!(over(open, KeyCode::Char(letter)), over(open, arrow), "`{letter}` is not {arrow:?} on the {name} page");
+        }
+    }
+    // And the arrows do something there, so the equality above is not two equal nothings.
+    assert_ne!(over(|app| app.open_folders(), KeyCode::Right), over(|app| app.open_folders(), KeyCode::Char('x')));
+}
+
+#[test]
+fn a_held_letter_is_a_repeat_like_its_arrow_and_enters_nothing() {
+    let _turn = turn();
+    for (letter, arrow) in [('l', KeyCode::Right), ('h', KeyCode::Left)] {
+        let mut by = Vec::new();
+        for key in [KeyCode::Char(letter), arrow] {
+            let mut app = app(false, false);
+            app.open_folders();
+            press(&mut app, KeyCode::Right);
+            let before = settle(&mut app, 100, 30);
+            key_as(&mut app, key, KeyEventKind::Repeat);
+            let after = settle(&mut app, 100, 30);
+            assert_eq!(before, after, "a held {key:?} moved on the folders page");
+            by.push(after);
+        }
+        assert_eq!(by[0], by[1]);
+    }
+}
+
+#[test]
+fn in_a_question_that_wants_y_or_n_the_letters_do_not_answer_or_move() {
+    let _turn = turn();
+    // `d` on the folders page asks whether to take the folder out of the library.
+    let asked = |key: Option<KeyCode>| {
+        let mut app = app(false, false);
+        app.open_folders();
+        press(&mut app, KeyCode::Char('d'));
+        let question = settle(&mut app, 100, 30);
+        assert!(question.contains("y yes") || question.contains("(y/n)") || question.contains("y/n"), "no question\n{question}");
+        if let Some(key) = key {
+            press(&mut app, key);
+        }
+        settle(&mut app, 100, 30)
+    };
+    let waiting = asked(None);
+    for (letter, arrow) in [('h', KeyCode::Left), ('j', KeyCode::Down), ('k', KeyCode::Up), ('l', KeyCode::Right)] {
+        assert_eq!(asked(Some(KeyCode::Char(letter))), asked(Some(arrow)), "`{letter}` is not {arrow:?} in the question");
+        assert_eq!(asked(Some(KeyCode::Char(letter))), waiting, "`{letter}` changed or answered the question");
+    }
 }

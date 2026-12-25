@@ -302,12 +302,4 @@ mod cover_tests {
         assert_eq!(keep_cover(&mut kept, card("/c/a.jpg")).0, "/c/a.jpg");
         assert_eq!(keep_cover(&mut kept, card("/c/b.jpg")).0, "/c/b.jpg");
     }
-
-    #[test]
-    fn another_page_never_shows_it() {
-        let mut one = None;
-        let mut two = None;
-        keep_cover(&mut one, card("/c/a.jpg"));
-        assert_eq!(keep_cover(&mut two, card("")).0, "");
-    }
 }

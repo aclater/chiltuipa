@@ -406,7 +406,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
             Span::styled(fit(&left, name), style),
             Span::styled(under, dim),
             Span::styled(format!(" {right} "), dim),
-            Span::styled(if label_width > 0 { format!("{:<label_width$}", label.unwrap_or_default()) } else { String::new() }, dim),
+            Span::styled(if label_width > 0 { fit(&label.unwrap_or_default(), label_width) } else { String::new() }, dim),
         ]), row);
     }
 }

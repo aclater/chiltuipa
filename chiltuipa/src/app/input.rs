@@ -158,7 +158,8 @@ impl App {
         if !event.modifiers.is_empty() || self.types_text() || !self.vi_in_use() || self.bound_by_hand(letter) {
             return event;
         }
-        KeyEvent::new(arrow, KeyModifiers::NONE)
+        // The kind and state stay: a held letter is a repeat, as its arrow would be.
+        KeyEvent { code: arrow, modifiers: KeyModifiers::NONE, kind: event.kind, state: event.state }
     }
 
     /// Whether the vi keymap is the one in use (the one chosen, or none chosen: chiltuipa starts with vi).
