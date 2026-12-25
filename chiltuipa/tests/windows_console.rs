@@ -133,6 +133,12 @@ impl Console {
         }
     }
 
+    /// What closing the window does.
+    fn close(&mut self) {
+        // SAFETY: the console belongs to this value and is closed once.
+        unsafe { ClosePseudoConsole(std::mem::replace(&mut self.console, std::mem::zeroed())) };
+    }
+
     fn end(&self) -> u32 {
         let mut code = 0;
         // SAFETY: the process handle is open until this value is dropped.
@@ -150,7 +156,9 @@ impl Drop for Console {
         unsafe {
             TerminateProcess(self.process, 1);
             CloseHandle(self.process);
-            ClosePseudoConsole(self.console);
+            if self.console != std::mem::zeroed() {
+                ClosePseudoConsole(self.console);
+            }
         }
     }
 }
@@ -197,5 +205,11 @@ fn from_an_empty_profile_to_the_right_samples_and_a_clean_terminal() {
     assert!(log().contains("first frame after"), "{}", log());
     println!("{}", log().lines().filter(|line| line.contains("first frame")).collect::<String>());
     drop((console, second));
+
+    // The window is closed while the program runs: it leaves in order and is not ended by Windows.
+    let mut closed = Console::start(&command);
+    closed.wait("Morning Field");
+    closed.close();
+    assert_eq!(closed.end(), 0, "{}", log());
     let _ = std::fs::remove_dir_all(&root);
 }
