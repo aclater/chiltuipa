@@ -483,7 +483,8 @@ fn a_reader_that_never_answers_closes_the_shelf_and_the_window_goes_on_ticking()
         assert!(std::time::Instant::now() < until, "the wait has no end");
     }
     assert!(slowest < std::time::Duration::from_millis(50), "a tick took {slowest:?}");
-    assert!(shelf(&mut app).is_empty());
+    // The list that was there stays when the new one could not be made (it is not taken away while the new one is awaited).
+    assert!(!shelf(&mut app).is_empty());
     let Rows::Mixed(items) = &app.page().rows else { panic!() };
     assert!(!items.iter().any(|i| matches!(i, Item::Waiting(_))), "the waiting place is still there");
 }
