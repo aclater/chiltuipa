@@ -90,8 +90,8 @@ pub struct Page {
     pub(super) raw: Option<RawList>,
     /// The last cover (path, title, artist) a streaming record's page had; it stays while the source has none.
     pub(super) cover: Option<(String, String, String)>,
-    /// Where the home page last put the cursor: the cursor is somewhere else once the listener has moved it.
-    pub(super) home_at: Option<usize>,
+    /// A key or a click moved the choice on the home page: until then it is the first tile of the topmost shelf.
+    pub(super) moved: bool,
 }
 
 /// The line at the bottom while a command is typed.
@@ -158,7 +158,7 @@ pub struct Verdict {
 
 impl Page {
     pub(super) fn move_to(&mut self, to: usize, direction: isize) {
-        self.home_at = None;
+        self.moved = true;
         self.cursor = to.min(self.rows.len().saturating_sub(1));
         self.settle(direction);
     }
