@@ -14,6 +14,7 @@ mod command;
 mod compilations;
 mod focus;
 mod folders;
+mod hang;
 mod help;
 mod info;
 mod input;

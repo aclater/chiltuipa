@@ -23,7 +23,10 @@ impl From<Version> for (u16, u16) {
 }
 
 /// The version this crate speaks.
-pub const CURRENT: Version = Version { major: 1, minor: 0 };
+pub const CURRENT: Version = Version { major: 1, minor: 1 };
+
+/// The first minor that has `Ping` and `Pong`: a window pings a player only when the two negotiated at least this.
+pub const PING_FROM: Version = Version { major: 1, minor: 1 };
 
 /// The two sides have no major in common.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

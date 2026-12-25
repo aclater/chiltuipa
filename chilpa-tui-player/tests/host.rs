@@ -531,3 +531,95 @@ fn a_command_from_the_future_does_nothing_and_is_answered_unsupported() {
     assert_eq!(answer, CmdResult::Err { code: Code::Unsupported, args: vec![] });
     assert_eq!(rig.engine.with(|f| (f.queue.clone(), f.cur, f.nexts, f.saved)), before, "nothing happened");
 }
+
+/// Sends one ping and waits up to `within` for its pong, reading past everything else.
+fn pong(w: &mut Win, n: u64, within: Duration) -> bool {
+    write_frame(&mut w.stream, &Message::Ping { n }).unwrap();
+    let end = Instant::now() + within;
+    while Instant::now() < end {
+        match recv(&mut w.stream, Duration::from_millis(50)) {
+            Some(Message::Pong { n: got }) if got == n => return true,
+            Some(other) => w.apply(&other),
+            None => {}
+        }
+    }
+    false
+}
+
+#[test]
+fn a_ping_is_answered_by_the_command_loop_with_the_same_number() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let mut w = rig.window();
+    for n in [1, 2, u64::MAX] {
+        assert!(pong(&mut w, n, Duration::from_secs(2)), "pong {n}");
+    }
+}
+
+#[test]
+fn an_engine_that_blocks_in_a_command_leaves_the_pong_away_while_the_socket_threads_live() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let mut other = rig.window();
+    let mut asker = rig.window();
+    rig.engine.with(|f| f.block_player = Some(Duration::from_secs(5)));
+    // The command goes in and the loop is now inside the engine.
+    write_frame(&mut asker.stream, &Message::Command { req: 1, cmd: Cmd::Play }).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    // The reader and writer threads work: a new window is accepted and read, its Hello is queued behind the stuck command.
+    let mut late = rig.raw();
+    write_frame(&mut late, &hello(CURRENT)).unwrap();
+    assert!(recv(&mut late, Duration::from_millis(1500)).is_none(), "no Welcome from a stuck loop");
+    // No pong while it is stuck, but the reader took the ping (it is not an error and the window is not cut off).
+    assert!(!pong(&mut other, 5, Duration::from_millis(1500)), "no pong from a loop stuck in the engine");
+    // Once the engine returns, the ping that waited is answered, in its order.
+    rig.engine.with(|f| f.block_player = None);
+    let end = Instant::now() + Duration::from_secs(6);
+    let mut answered = false;
+    while Instant::now() < end && !answered {
+        answered = matches!(recv(&mut other.stream, Duration::from_millis(100)), Some(Message::Pong { n: 5 }));
+    }
+    assert!(answered, "a late pong comes when the loop is free again");
+}
+
+#[test]
+fn a_slow_engine_that_answers_within_three_seconds_still_gives_its_pong() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let mut w = rig.window();
+    rig.engine.with(|f| f.block_player = Some(Duration::from_millis(1500)));
+    let mut asker = rig.window();
+    write_frame(&mut asker.stream, &Message::Command { req: 1, cmd: Cmd::Play }).unwrap();
+    assert!(pong(&mut w, 9, Duration::from_secs(4)), "the pong comes when the engine is back");
+}
+
+#[test]
+fn pings_are_not_activity_and_do_not_change_the_quiet_period() {
+    // No window: the quiet period ends the player as before.
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |c| c.quiet = Duration::from_millis(300));
+    assert_eq!(rig.host.unwrap().wait().reason, EndReason::Quiet);
+    // A connected window that does nothing but ping keeps it, as any connected window does today ...
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |c| c.quiet = Duration::from_millis(300));
+    let mut w = rig.window();
+    for n in 0..8 {
+        assert!(pong(&mut w, n, Duration::from_secs(2)));
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(!rig.host.as_ref().unwrap().has_ended());
+    // ... and when it leaves, the pings are no reason to go on: the period runs out as before.
+    drop(w);
+    assert_eq!(rig.host.unwrap().wait().reason, EndReason::Quiet);
+}
+
+#[test]
+fn a_window_that_hangs_or_reads_nothing_does_not_stop_the_player_or_the_others() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let mut deaf = rig.window();
+    let mut other = rig.window();
+    // The deaf one pings a lot and never reads.
+    for n in 0..2000 {
+        if write_frame(&mut deaf.stream, &Message::Ping { n }).is_err() {
+            break;
+        }
+    }
+    assert!(ok(other.call(Cmd::Play)), "the others are answered");
+    assert!(pong(&mut other, 1, Duration::from_secs(3)));
+    assert!(!rig.host.as_ref().unwrap().has_ended(), "the player plays on");
+}

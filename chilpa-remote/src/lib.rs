@@ -60,4 +60,4 @@ pub use frame::{
     MAX_FRAME, MAX_LIST, MAX_STRING,
 };
 pub use message::*;
-pub use version::{Mismatch, Version, CURRENT};
+pub use version::{Mismatch, Version, CURRENT, PING_FROM};

@@ -6,6 +6,7 @@ use super::client::{RemotePlayer, Why};
 use chilpa_remote::unix::{connect, Policy, SocketPaths, TransportError};
 use chilpa_remote::RefuseReason;
 use std::io::Read;
+use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -23,6 +24,8 @@ pub struct Limits {
     /// The version of Chilpa's library this window works with; a player that says another one, or none, is left alone
     /// (`Outcome::Library`) and the window's library is not opened. `None`: no check (the player's own start).
     pub library: Option<u32>,
+    /// How long a player that was there may take the connection without a Welcome before it counts as silent.
+    pub silent: Duration,
 }
 
 fn nothing() -> Result<(), String> {
@@ -30,7 +33,7 @@ fn nothing() -> Result<(), String> {
 }
 
 impl Limits {
-    pub const DEFAULT: Limits = Limits { total: Duration::from_secs(15), held: Duration::from_secs(6), before_threads: nothing, library: None };
+    pub const DEFAULT: Limits = Limits { total: Duration::from_secs(15), held: Duration::from_secs(6), before_threads: nothing, library: None, silent: Duration::from_secs(5) };
 }
 
 /// How a start ended.
@@ -45,6 +48,9 @@ pub enum Outcome {
     Refused(Refusal),
     /// A player that works with another version of the library holds the socket, or one that does not say.
     Library(OtherLibrary),
+    /// A player that was there before this window took the connection and said nothing for 5 seconds: stopped, or its command
+    /// loop is stuck. The window asks whether to end it (`silent_words`).
+    Silent,
     /// Anything else, as a sentence.
     Failed(String),
 }
@@ -77,6 +83,8 @@ pub fn start(paths: &SocketPaths, exe: &Path, env: &[(&str, &Path)], build: &str
     let begun = Instant::now();
     let mut child: Option<Child> = None;
     let mut held_since: Option<Instant> = None;
+    // Every attempt so far was a connection without a Welcome (the kernel takes the connection for a stopped player).
+    let mut only_silence = true;
     loop {
         match RemotePlayer::connect_checked(paths, build, ATTEMPT.max(Duration::from_secs(2)), limits.before_threads, limits.library) {
             Ok(player) => {
@@ -85,8 +93,12 @@ pub fn start(paths: &SocketPaths, exe: &Path, env: &[(&str, &Path)], build: &str
             }
             Err(Why::Refused { reason, protocol, build }) => return finish(child, Outcome::Refused(Refusal { reason, protocol, build })),
             Err(Why::Library { player, build }) => return finish(child, Outcome::Library(OtherLibrary { player, build })),
+            // A player that was running before this start and takes the connection but never says Welcome: not one this start is
+            // waiting for (that one is allowed its time), so the user is asked. 5 seconds, as for a window that is open.
+            Err(Why::Slow) if child.is_none() && only_silence && begun.elapsed() >= limits.silent => return Outcome::Silent,
             // Nobody yet, a slow start, or an old player that is just ending: go on.
-            Err(Why::NoPlayer | Why::Slow | Why::Closed | Why::Shutdown { .. }) => {}
+            Err(Why::Slow) => {}
+            Err(Why::NoPlayer | Why::Closed | Why::Shutdown { .. }) => only_silence = false,
             Err(other) => return finish(child, Outcome::Failed(other.msgid().to_string())),
         }
         if begun.elapsed() >= limits.total {
@@ -169,8 +181,10 @@ pub enum Stopped {
     Still,
     /// It did not answer `Shutdown` in half of the time and was ended by SIGTERM to the process that holds its socket.
     Terminated,
+    /// It did not answer to `Shutdown` or SIGTERM and was ended with SIGKILL (a stopped or stuck player: what it had saved is on disk).
     /// The socket is somebody else's or no process could be found.
     Failed(String),
+    Killed,
 }
 
 /// The process on the other end of the socket (SO_PEERCRED), after the uid check. Linux only: the
@@ -199,30 +213,142 @@ pub fn peer_pid(_paths: &SocketPaths) -> Result<i32, String> {
     Err("the process behind the socket cannot be found on this system".into())
 }
 
+/// The process on the other end of a connection, held by a pidfd: once it has ended, a signal goes nowhere, so a number that is
+/// used again by another process is never hit. Never by name; only a process of this user.
+pub struct Peer {
+    #[cfg(target_os = "linux")]
+    fd: std::os::fd::OwnedFd,
+    pid: i32,
+}
+
+#[cfg(target_os = "linux")]
+impl Peer {
+    /// The process behind `stream`, if it is of the user `own_uid`.
+    pub fn of_as(stream: &UnixStream, own_uid: u32) -> Result<Peer, String> {
+        use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+        if chilpa_remote::unix::peer_uid(stream).map_err(|e| e.to_string())? != own_uid {
+            return Err("the socket belongs to another user".into());
+        }
+        let mut cred = libc::ucred { pid: 0, uid: 0, gid: 0 };
+        let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+        // SAFETY: a valid socket and a buffer of the size given.
+        let r = unsafe { libc::getsockopt(stream.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, (&mut cred as *mut libc::ucred).cast(), &mut len) };
+        if r != 0 || cred.pid <= 0 {
+            return Err("the process behind the socket is not known".into());
+        }
+        // SO_PEERPIDFD (Linux 6.5): the kernel hands over the process itself, so nothing can come in between.
+        const SO_PEERPIDFD: libc::c_int = 77;
+        let mut fd: libc::c_int = -1;
+        let mut len = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+        // SAFETY: a valid socket and an int to write into.
+        let got = unsafe { libc::getsockopt(stream.as_raw_fd(), libc::SOL_SOCKET, SO_PEERPIDFD, (&mut fd as *mut libc::c_int).cast(), &mut len) };
+        if got == 0 && fd >= 0 {
+            // SAFETY: the kernel gave this descriptor to us alone.
+            return Ok(Peer { fd: unsafe { OwnedFd::from_raw_fd(fd) }, pid: cred.pid });
+        }
+        Peer::of_pid(cred.pid)
+    }
+
+    /// The process `pid`, held from now on; an error when it has ended already.
+    pub fn of_pid(pid: i32) -> Result<Peer, String> {
+        use std::os::fd::FromRawFd;
+        // SAFETY: pidfd_open takes a number and flags and returns a descriptor or -1.
+        let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) };
+        if fd < 0 {
+            return Err("the process behind the socket has ended".into());
+        }
+        // SAFETY: a descriptor that was just opened and is ours alone.
+        Ok(Peer { fd: unsafe { std::os::fd::OwnedFd::from_raw_fd(fd as i32) }, pid })
+    }
+
+    /// Sends `signal` to the process itself. False when it has ended (nothing was signalled).
+    pub fn signal(&self, signal: i32) -> bool {
+        use std::os::fd::AsRawFd;
+        // SAFETY: a pidfd of ours, a signal number, no siginfo, no flags.
+        unsafe { libc::syscall(libc::SYS_pidfd_send_signal, self.fd.as_raw_fd(), signal, std::ptr::null::<libc::c_void>(), 0) == 0 }
+    }
+
+    /// Waits until the process has ended; false when it is still there after `wait`.
+    pub fn wait_gone(&self, wait: Duration) -> bool {
+        use std::os::fd::AsRawFd;
+        let until = Instant::now() + wait;
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            let mut p = libc::pollfd { fd: self.fd.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+            // SAFETY: one valid pollfd.
+            let n = unsafe { libc::poll(&mut p, 1, left.as_millis().min(i32::MAX as u128) as i32) };
+            if n > 0 {
+                return true;
+            }
+            if left.is_zero() {
+                return false;
+            }
+        }
+    }
+
+    pub fn pid(&self) -> i32 {
+        self.pid
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+impl Peer {
+    pub fn of_as(_: &UnixStream, _: u32) -> Result<Peer, String> {
+        Err("the process behind the socket cannot be found on this system".into())
+    }
+    pub fn of_pid(_: i32) -> Result<Peer, String> {
+        Err("the process behind the socket cannot be found on this system".into())
+    }
+    pub fn signal(&self, _: i32) -> bool {
+        false
+    }
+    pub fn wait_gone(&self, _: Duration) -> bool {
+        false
+    }
+    pub fn pid(&self) -> i32 {
+        self.pid
+    }
+}
+
+/// How long the player gets after `Shutdown` before it is sent SIGTERM and SIGCONT, and after those before SIGKILL.
+const TERM_AFTER: Duration = Duration::from_secs(2);
+const KILL_AFTER: Duration = Duration::from_secs(5);
+
 /// Ends the player and waits for it up to `wait`. It is sent `Shutdown` as the first message of a
 /// connection, with no `Hello`: every version of the protocol takes that, so any version of this
-/// window can end any version of the player, and the player always saves. If the socket is still
-/// there after half of `wait`, the process behind it gets SIGTERM, which it also answers by saving.
+/// window can end any version of the player, and the player always saves. Still there after 2 seconds (a quarter of
+/// `wait` when that is less): SIGTERM, which it also answers by saving, and SIGCONT, so that a stopped one wakes up and
+/// can save; still there 5 seconds after that (or at `wait`): SIGKILL. The process is the one behind the socket (the
+/// kernel's word, same user, held by a pidfd); never one found by name.
 pub fn stop(paths: &SocketPaths, _build: &str, wait: Duration) -> Stopped {
     let mut stream = match connect(paths, Policy::current()) {
         Ok(stream) => stream,
         Err(TransportError::NoPlayer) => return Stopped::Nobody,
         Err(other) => return Stopped::Failed(format!("{other:?}")),
     };
+    // Found before anything is sent: the process that answers on the socket now is the one that is ended.
+    // SAFETY: geteuid has no arguments.
+    let peer = Peer::of_as(&stream, unsafe { libc::geteuid() });
     let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
     let sent = chilpa_remote::write_frame(&mut stream, &chilpa_remote::Message::Shutdown { save: true }).is_ok();
     drop(stream);
-    let half = wait / 2;
-    if sent && wait_gone(paths, half) {
+    let term_at = TERM_AFTER.min(wait / 4);
+    if sent && wait_gone(paths, term_at) {
         return Stopped::Gone;
     }
-    match peer_pid(paths) {
-        Ok(pid) => {
-            // SAFETY: a plain signal to the process that the kernel says holds the socket.
-            if unsafe { libc::kill(pid, libc::SIGTERM) } != 0 {
-                return Stopped::Failed("it could not be ended".into());
+    match peer {
+        Ok(peer) => {
+            if !peer.signal(libc::SIGTERM) {
+                return if wait_gone(paths, Duration::from_secs(1)) { Stopped::Gone } else { Stopped::Failed("it could not be ended".into()) };
             }
-            if wait_gone(paths, wait.saturating_sub(half)) { Stopped::Terminated } else { Stopped::Still }
+            // A stopped process takes the pending SIGTERM only when it goes on.
+            peer.signal(libc::SIGCONT);
+            let kill_at = (term_at + KILL_AFTER).min(wait).max(term_at);
+            if peer.wait_gone(kill_at - term_at) {
+                return Stopped::Terminated;
+            }
+            peer.signal(libc::SIGKILL);
+            if peer.wait_gone(Duration::from_secs(2)) { Stopped::Killed } else { Stopped::Still }
         }
         // Gone while we looked: it was just slow.
         Err(_) if !player_runs(paths) => Stopped::Gone,
@@ -252,9 +378,19 @@ pub fn paths() -> Result<SocketPaths, String> {
     SocketPaths::from_env(super::process::PROFILE).map_err(|why| format!("chiltuipa: no socket: {why}"))
 }
 
+/// The program that is started as a player: this one; a development run (CHILPA_DEV=1) may name another in CHILTUIPA_PLAYER_EXE for a test.
+fn own_exe() -> Result<std::path::PathBuf, String> {
+    if std::env::var_os("CHILPA_DEV").is_some_and(|v| v == "1") {
+        if let Some(exe) = std::env::var_os("CHILTUIPA_PLAYER_EXE") {
+            return Ok(exe.into());
+        }
+    }
+    std::env::current_exe().map_err(|why| format!("chiltuipa: {why}"))
+}
+
 /// [`start`] with this program, as the window asks for it: the answer is a player or one sentence.
 pub fn again() -> Result<RemotePlayer, String> {
-    let exe = std::env::current_exe().map_err(|why| format!("chiltuipa: {why}"))?;
+    let exe = own_exe()?;
     match start(&paths()?, &exe, &[], &super::identity().0, Limits::DEFAULT) {
         Outcome::Player(p) => Ok(p),
         other => Err(sentence(other)),
@@ -263,7 +399,7 @@ pub fn again() -> Result<RemotePlayer, String> {
 
 /// `:restart`: saves and ends the player that runs, starts this program's own. The new one has the queue and the place; whether it plays is the window's to say.
 pub fn restart() -> Result<RemotePlayer, String> {
-    let exe = std::env::current_exe().map_err(|why| format!("chiltuipa: {why}"))?;
+    let exe = own_exe()?;
     match replace(&paths()?, &exe, &[], &super::identity().0, Limits::DEFAULT) {
         Outcome::Player(p) => Ok(p),
         other => Err(sentence(other)),
@@ -279,6 +415,7 @@ pub fn sentence(outcome: Outcome) -> String {
         // Full is no fault of a version: the player is fine and says so.
         Outcome::Refused(Refusal { reason: RefuseReason::Busy, .. }) => chilpa_i18n::t("The player has no place for another window now; close one or try again in a moment"),
         Outcome::Refused(_) => REFUSED.to_string(),
+        Outcome::Silent => chilpa_i18n::t(SILENT),
         Outcome::Library(_) => chilpa_i18n::t("A player that works with another version of Chilpa's library is running. chiltuipa player --stop ends it."),
         Outcome::Failed(why) => format!("chiltuipa: {why}"),
     }
@@ -290,6 +427,8 @@ pub const REFUSED: &str = "A player of another version of chiltuipa is running. 
 pub const PLAYS_ON: &str = "The music plays on. chiltuipa opens the window again, chiltuipa player --stop ends it.";
 /// The same when nothing plays at that moment.
 pub const STAYS: &str = "The queue waits in the background. chiltuipa opens the window again, chiltuipa player --stop ends it.";
+/// The question for a player that does not answer, in the window and on the plain terminal.
+pub const SILENT: &str = "The player does not answer. End it and start it again? The queue and the place come back from the last save, and nothing plays by itself. [y/N]";
 /// A window of the player does not choose the output at its start.
 pub const NO_OUTPUT: &str = "chiltuipa: --output cannot be used with music that plays in the background: the player has its own output.";
 /// The first words of a window of the player.
@@ -332,7 +471,7 @@ pub fn confirm(input: &mut impl std::io::BufRead) -> bool {
 /// The answer was yes: the old player is ended (it saves) and this program's own is started.
 pub fn replace(paths: &SocketPaths, exe: &Path, env: &[(&str, &Path)], build: &str, limits: Limits) -> Outcome {
     match stop(paths, build, Duration::from_secs(8)) {
-        Stopped::Nobody | Stopped::Gone | Stopped::Terminated => start(paths, exe, env, build, limits),
+        Stopped::Nobody | Stopped::Gone | Stopped::Terminated | Stopped::Killed => start(paths, exe, env, build, limits),
         Stopped::Still => Outcome::Failed("The player of the other version did not end in time".into()),
         Stopped::Failed(why) => Outcome::Failed(why),
     }

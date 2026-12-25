@@ -142,3 +142,12 @@ This crate documents them on `Listener::accept` and does not duplicate them.
 - `Listener::bind` does not probe for a live player; the profile lock is what keeps two apart, and
   `HoldsProfileLock` is a marker that cannot be checked by the compiler. Only the last path
   component of the runtime directory is checked: the user's own environment is trusted.
+
+## Ping and Pong (protocol 1.1)
+
+`Ping { n }` from a window, `Pong { n }` from the player with the same `n`. The player's **command loop** writes the answer, in
+its order with the commands, never a reader or writer thread: a loop that is stuck inside the engine (or a process that is stopped)
+does not answer although its sockets still accept and read. So a window that has had no `Pong` for a while knows that the player
+does not answer, which a closed socket cannot tell it. A ping is not a command (no rate limit) and not activity: it does not
+restart the quiet period. A window pings only a player that negotiated 1.1 or more (`PING_FROM`); an older player ignores the
+message as any unknown one. What to do about silence is the window's business: this crate only carries the messages.
