@@ -233,7 +233,7 @@ Navidrome, Jellyfin, Plex and Subsonic servers (and DLNA) are Chilpa sources. Th
 
 ## Keys
 
-chiltuipa uses vi keys unless you chose another keymap; the table is in the README. Press `?` for all keys of the keymap in use, with their command names.
+chiltuipa uses vi keys unless you chose another keymap; the table is in the README. In the vi keymap `h`, `j`, `k` and `l` do exactly what Left, Down, Up and Right do on every page (`l` opens the row or plays the song, `h` goes back); while text is typed they are letters, and a letter you gave to an action in Chilpa's keymap editor keeps that action. Forward in the history is `Alt + Right` or `Ctrl + I`. Press `?` for all keys of the keymap in use, with their command names.
 
 **Another keymap:**
 
@@ -253,6 +253,16 @@ This is chiltuipa's own setting; desktop Chilpa keeps the one it has.
         ui.keys.own = {"playback.toggle":"p"}
 
    Other ids, from Chilpa's code (only the one above was tried): `playback.next`, `playback.prev`, `playback.mute`, `playback.shuffle`, `playback.repeat`, `playback.favorite`, `nav.search`, `ui.queue`, `ui.showShortcuts`, `nav.quit`. Keys are written like `p`, `Space`, `Shift+S`, `Ctrl+q`, `Ctrl+ArrowRight`, `Escape`.
+
+## The blacklist
+
+Chilpa keeps a list of artists, records and genres it never shows or plays, the same list as in desktop Chilpa; chiltuipa keeps none of its own.
+
+- `B` on an artist or a record blocks it, and unblocks it when it is blocked. `b` does the same for the artist or record whose page is open. Each says what happened and how to undo it.
+- `:block genre NAME` and `:unblock genre NAME` do it for a genre (there is no genre list here yet).
+- `:blacklist`, or Enter on **Manage** in the settings, opens the page: Left and Right change between artists, records and genres, `/` searches, `u` takes the entry off, `C` takes the whole list off after a question (`y` yes, `n` no), `s` turns the blacklist off and on again without losing what is on it, Esc closes.
+- A row that is on the list but that Chilpa still shows (the blacklist is off) says "blocked" or "blocked, list off" in words.
+- What is already in the queue stays there; Chilpa keeps it.
 
 ## The command line
 

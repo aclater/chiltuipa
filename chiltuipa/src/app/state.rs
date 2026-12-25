@@ -40,10 +40,10 @@ pub enum Item {
     /// A song of a mix, and why it is there (already in the listener's words and cleaned).
     Pick { row: TrackRow, why: String },
     /// A result of a source, by its place among the results.
-    Hit { at: usize, title: String, detail: String, playable: bool },
+    Hit { at: usize, title: String, detail: String, source: String, playable: bool },
     /// A result of a source that speaks the native protocol, as the window of
     /// Chilpa takes it: by its found row, and acted on through that.
-    Source { row: chilpa_api::FoundRow, title: String, detail: String, playable: bool },
+    Source { row: chilpa_api::FoundRow, title: String, detail: String, source: String, playable: bool },
     /// A row of silent filler tracks before a hidden song, folded into one line.
     Silent(Vec<TrackRow>),
     /// One edition of a record, when it has several: opens that edition alone.
@@ -78,6 +78,8 @@ pub struct Page {
     /// The albums of a list as the library gave them, before compilations were joined in; a compilation
     /// found later is joined into the list again from these.
     pub(super) raw: Option<RawList>,
+    /// The last cover (path, title, artist) a streaming record's page had; it stays while the source has none.
+    pub(super) cover: Option<(String, String, String)>,
 }
 
 /// The line at the bottom while a command is typed.

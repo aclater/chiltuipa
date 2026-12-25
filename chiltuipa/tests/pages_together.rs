@@ -72,6 +72,13 @@ fn window() -> App {
     }
     assert_eq!(app.tabs.current().screen, chilpa_api::navigation::Screen::Tracks);
     settle(&mut app, 100, 30);
+    // The rows of the page may still be on their way (a slow machine): the key is pressed when there are two.
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while app.page().rows.len() < 2 {
+        assert!(std::time::Instant::now() < end, "the tracks page still has {} rows after 20 seconds, the test cannot press Down", app.page().rows.len());
+        settle(&mut app, 100, 30);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
     press(&mut app, KeyCode::Down);
     assert_eq!(app.page().cursor, 1);
     app

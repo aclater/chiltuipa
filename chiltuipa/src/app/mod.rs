@@ -13,6 +13,7 @@ mod actions;
 mod command;
 mod compilations;
 mod focus;
+mod blacklist;
 mod folders;
 mod hang;
 mod help;
@@ -49,6 +50,7 @@ mod volume_start;
 pub use focus::Focus;
 pub use servers::asked_to_sync;
 pub use playback::Playback;
+pub use blacklist::{BlockMarks, Blocks, Entry as BlockedEntry};
 pub use folders::{Folders, Line as FolderLine};
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use mouse::{area_of, Capture, Release};
@@ -82,6 +84,12 @@ pub struct App {
     pub(super) queue_held: Option<queue_edit::Held>,
     /// The folders page, while it is open.
     pub folders: Option<Folders>,
+    /// The blacklist page, while it is open.
+    pub blocklist: Option<Blocks>,
+    /// What the blacklist holds, for the marks on rows.
+    pub blocked: BlockMarks,
+    /// What Chilpa said of a change made here: our own notice says it with how to undo it, so this is not shown.
+    pub(super) chilpa_said: String,
     folders_seen: u64,
     /// The whole library is being read again, asked for on the folders page.
     rescanning: bool,
@@ -250,6 +258,9 @@ impl App {
             queue_edits: Vec::new(),
             queue_held: None,
             folders: None,
+            blocklist: None,
+            blocked: BlockMarks::default(),
+            chilpa_said: String::new(),
             folders_seen: u64::MAX,
             rescanning: false,
             chord: false,
