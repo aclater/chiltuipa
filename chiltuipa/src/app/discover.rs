@@ -444,7 +444,16 @@ impl App {
 
     /// The rows of the shelf under its heading; none when there is no list.
     pub(super) fn discover_items(&mut self) -> Vec<Item> {
-        if !self.config.home_discover || self.discover.found.is_empty() {
+        if !self.config.home_discover {
+            return Vec::new();
+        }
+        // The place is kept from the first frame, at its final height, while the list is made or checked: when it
+        // arrives nothing moves, and the cursor, a key or a click stays on what the listener saw. Lines (the screen
+        // reader mode) have no place to keep, and nothing is put into what is being read.
+        if self.discover.busy() && !self.reader.on {
+            return vec![Item::Heading(self.api.t("Discover")), Item::Waiting(self.api.t("Putting the list together"))];
+        }
+        if self.discover.found.is_empty() {
             return Vec::new();
         }
         // A record played lately is never here, whatever list it was in when it was played.

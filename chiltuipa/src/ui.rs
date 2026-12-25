@@ -135,6 +135,7 @@ pub(crate) fn paint(frame: &mut Frame, app: &mut App) {
     app.drawn.clear();
     app.pointer.map.clear();
     app.shelf.tile = None;
+    app.shelf.stale = false;
     let area = frame.area();
     if area.width < 20 || area.height < 8 {
         frame.render_widget(Paragraph::new("chiltuipa needs 20x8"), area);
@@ -432,6 +433,10 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
             Item::Silent(rows) => {
                 left = format!("▸ {}", app.silent_label(&rows));
                 right = clock(rows.iter().map(|row| row.duration_ms).sum());
+            }
+            Item::Waiting(text) => {
+                left = text;
+                style = look.dim;
             }
             Item::More { label, .. } => {
                 left = format!("  {label}");

@@ -79,6 +79,11 @@ fn rate_in(columns: u32) {
     // Declared before the pane, so it is dropped after it: the folder goes also when an assertion fails.
     let _cleanup = Cleanup(root.clone());
     common::library(&root.join("music"));
+    // The test is about stars, on the first record of the home page. Discover is made a moment after the other
+    // shelves on the first start of a day, and a key pressed in that moment would meet a page that is still
+    // being put together; with Discover off the page is the same at every moment.
+    std::fs::create_dir_all(root.join("config/chiltuipa")).unwrap();
+    std::fs::write(root.join("config/chiltuipa/config"), "ui.home.discover = off\n").unwrap();
     let socket = root.join("tmux");
     let pane = Pane { socket: &socket };
     let command = format!(

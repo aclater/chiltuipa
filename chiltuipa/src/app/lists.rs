@@ -110,7 +110,7 @@ impl App {
             return;
         }
         match item {
-            Item::Heading(_) => {}
+            Item::Heading(_) | Item::Waiting(_) => {}
             Item::More { group, .. } => self.open_group(group),
             Item::Pick { .. } => self.play_mix_from(cursor),
             Item::Silent(_) => self.open_silent(),

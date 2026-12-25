@@ -224,23 +224,25 @@ impl App {
             }
         }
         let Some(page) = self.pages.get_mut(&visit) else { return };
+        if !matches!(&page.rows, Rows::Mixed(old) if old.len() == rows.len() && old.iter().zip(&rows).all(|(a, b)| same(a, b) || (matches!(a, Item::Heading(_)) && matches!(b, Item::Heading(_))))) {
+            self.shelf.stale = true;
+        }
         keep_cursor(page, rows);
     }
 }
 
 /// Replaces the rows and keeps the cursor on the same row when it is still
-/// there, or on the nearest row otherwise. On the first tile of the page it
-/// stays on the first tile when a shelf comes in above (Discover is ready a
-/// moment after the others), so the page opens at its top.
+/// there, or on the nearest row otherwise. A row is found again by what it is
+/// (its record or song), wherever it moved to: a shelf that comes in above
+/// (Discover, ready a moment after the others) moves the page and never the
+/// row under the cursor.
 fn keep_cursor(page: &mut Page, rows: Vec<Item>) {
     let before = match &page.rows {
         Rows::Mixed(old) => old.get(page.cursor).cloned(),
         _ => None,
     };
     // An album may be in two shelves: the nearest row of the same record, so the cursor does not jump to the first shelf.
-    let heading = |rows: &[Item]| match rows.first() { Some(Item::Heading(text)) => Some(text.clone()), _ => None };
-    let above = page.cursor <= 1 && matches!(&page.rows, Rows::Mixed(old) if heading(old) != heading(&rows));
-    if let Some(on) = before.filter(|_| !above) {
+    if let Some(on) = before {
         let old = page.cursor;
         if let Some(at) = (0..rows.len()).filter(|at| same(&rows[*at], &on)).min_by_key(|at| at.abs_diff(old)) {
             page.cursor = at;
@@ -304,16 +306,17 @@ mod tests {
         page.cursor = 1;
         keep_cursor(&mut page, two(&[9, 5, 1], &[2, 5]));
         assert_eq!(page.cursor, 2, "in the first shelf it stays in the first shelf");
-        // Another shelf above: the first tile of the page stays the first, any other row is kept.
-        page.cursor = 1;
+        // Another shelf comes in above: the cursor stays on its record, on the first tile as on any other.
         let mut more = items("Discover", &HomeRows::Albums(vec![album(20, "t"), album(21, "t")]));
         more.extend(two(&[9, 5, 1], &[2, 5]));
+        page.rows = Rows::Mixed(two(&[9, 5, 1], &[2, 5]));
+        page.cursor = 1;
         keep_cursor(&mut page, more.clone());
-        assert_eq!(page.cursor, 1, "the page opens at its top");
+        assert_eq!(page.cursor, 4, "record 9 was row 1 and is row 4 now: the listener has not moved");
         page.rows = Rows::Mixed(two(&[9, 5, 1], &[2, 5]));
         page.cursor = 2;
         keep_cursor(&mut page, more);
-        assert_eq!(page.cursor, 5, "a listener who has moved stays on the record");
+        assert_eq!(page.cursor, 5, "any other row is kept the same way");
     }
 
     #[test]

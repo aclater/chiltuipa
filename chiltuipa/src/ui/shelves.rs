@@ -118,7 +118,7 @@ fn words(item: &Item) -> (String, String, String) {
         Item::Artist(artist) => (artist.artwork_path.clone(), artist.name.clone(), String::new()),
         Item::Playlist { name, detail, .. } | Item::Smart { name, detail, .. } => (String::new(), name.clone(), detail.clone()),
         Item::Weekly { name, detail, cover, .. } => (cover.clone(), name.clone(), detail.clone()),
-        Item::Heading(name) => (String::new(), name.clone(), String::new()),
+        Item::Heading(name) | Item::Waiting(name) => (String::new(), name.clone(), String::new()),
         Item::Source { title, detail, .. } | Item::Hit { title, detail, .. } => (String::new(), title.clone(), detail.clone()),
         Item::Silent(_) | Item::Edition { .. } | Item::More { .. } => (String::new(), String::new(), String::new()),
     }

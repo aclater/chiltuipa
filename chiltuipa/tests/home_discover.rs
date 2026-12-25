@@ -289,3 +289,53 @@ fn a_playlist_that_was_played_is_a_tile_with_its_count_and_enter_opens_it() {
     assert_eq!(app.tabs.current().screen, chilpa_api::navigation::Screen::Playlist);
     assert_eq!(app.tabs.current().id, id);
 }
+
+/// One step of the window's loop: the tick, then a frame.
+fn step(app: &mut App, screen: &mut ratatui::Terminal<ratatui::backend::TestBackend>) {
+    app.tick();
+    screen.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
+}
+
+fn under_cursor(app: &mut App) -> Option<String> {
+    let at = app.page().cursor;
+    match app.item(at) {
+        Some(Item::Album(a) | Item::Found { album: a, .. }) => Some(a.title),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_discover_that_arrives_late_moves_nothing_under_a_listener_who_has_not_moved() {
+    let _turn = turn_with(more);
+    config("");
+    let _ = std::fs::remove_file(cache());
+    // Not settled: the frames from the first one on are the ones a listener sees.
+    let api = chilpa_api::Chilpa::new();
+    let mut app = App::new(api, common::terminal(true, true), true);
+    let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 40)).unwrap();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    // The other shelves are in (a record of Recently added is under the cursor, put there by a key).
+    let (mut kept, mut waited, mut arrived) = (None, false, false);
+    while !arrived {
+        step(&mut app, &mut screen);
+        let found = !shelf(&mut app).is_empty();
+        let Rows::Mixed(items) = &app.page().rows else { continue };
+        waited |= items.iter().any(|i| matches!(i, Item::Waiting(_)));
+        if kept.is_none() {
+            let Some(at) = items.iter().position(|i| matches!(i, Item::Album(_))) else { continue };
+            app.page().cursor = at;
+            kept = under_cursor(&mut app);
+        } else {
+            assert_eq!(under_cursor(&mut app), kept, "the record under the cursor changed without a key");
+        }
+        arrived = found;
+        assert!(std::time::Instant::now() < until, "Discover never arrived");
+    }
+    assert!(kept.is_some(), "no record of the other shelves was ever under the cursor");
+    // A press that comes before the next frame is not taken for a tile the listener has not seen.
+    app.shelf.stale = true;
+    let before = app.page().cursor;
+    app.mouse(crossterm::event::MouseEvent { kind: crossterm::event::MouseEventKind::Down(crossterm::event::MouseButton::Left), column: 13, row: 4, modifiers: KeyModifiers::NONE });
+    assert_eq!(app.page().cursor, before, "a click right after the rows changed does nothing");
+    assert!(waited, "the place of Discover was kept from the first frame");
+}

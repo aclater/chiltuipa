@@ -30,6 +30,8 @@ pub struct Drawn {
     pub tile: Option<Tile>,
     pub placed: Vec<Placed>,
     pub area: Rect,
+    /// The rows changed after the last frame: a press on a tile now would mean a tile the listener did not see.
+    pub stale: bool,
 }
 
 impl App {
@@ -150,6 +152,9 @@ impl App {
     /// elsewhere on the shelves (a heading, a gap) as one on nothing.
     pub(super) fn shelf_pointer(&self, pointer: chilpa_mouse::Pointer) -> chilpa_mouse::Pointer {
         let area = self.shelf.area;
+        if self.shelf.stale {
+            return chilpa_mouse::Pointer { x: u16::MAX, y: u16::MAX, ..pointer };
+        }
         if self.shelf.tile.is_none() || !area.contains((pointer.x, pointer.y).into()) {
             return pointer;
         }
