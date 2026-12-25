@@ -688,6 +688,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-ban"
+version = "0.1.0"
+dependencies = [
+ "icu_normalizer",
+]
+
+[[package]]
 name = "chilpa-bluos"
 version = "0.1.6"
 source = "git+https://github.com/vicrodh/chilpa?rev=67dfb086#67dfb0863f6a5c3af457e0c9b2f45c4a3879e1b4"
@@ -1412,6 +1419,7 @@ name = "chiltuipa"
 version = "0.1.0"
 dependencies = [
  "chilpa-api",
+ "chilpa-ban",
  "chilpa-copies",
  "chilpa-home",
  "chilpa-i18n",

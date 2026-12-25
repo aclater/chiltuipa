@@ -14,6 +14,7 @@ mod command;
 mod discover;
 mod compilations;
 mod focus;
+mod ban;
 mod blacklist;
 mod found;
 mod folders;
@@ -105,6 +106,8 @@ pub struct App {
     pub blocked: BlockMarks,
     /// What Chilpa said of a change made here: our own notice says it with how to undo it, so this is not shown.
     pub(super) chilpa_said: String,
+    /// Who is never played, as the list says it.
+    pub(super) ban: ban::Ban,
     folders_seen: u64,
     /// The whole library is being read again, asked for on the folders page.
     rescanning: bool,
@@ -300,6 +303,7 @@ impl App {
             blocklist: None,
             blocked: BlockMarks::default(),
             chilpa_said: String::new(),
+            ban: Default::default(),
             folders_seen: u64::MAX,
             rescanning: false,
             chord: false,
@@ -383,6 +387,7 @@ impl App {
         if let Some(said) = volume_notice {
             app.notice = said;
         }
+        app.blocked_read();
         app.load();
         app.tick();
         app

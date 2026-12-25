@@ -375,6 +375,34 @@ impl App {
         self.show_queue(items, &playing);
     }
 
+    /// The songs of the player's queue as the ban looks at them: the library's rows, or what the player says of a file of its own.
+    pub(super) fn remote_look(&mut self) -> super::playback::QueueLook {
+        let super::Playback::Remote(r) = &mut self.playback else { return super::playback::QueueLook { songs: Vec::new(), playing: String::new() } };
+        let model = r.player.model();
+        let ids: Vec<i64> = model.queue.iter().map(|q| q.track).filter(|t| *t < INTERNED_FROM).map(|t| t as i64).collect();
+        let reload = r.seen != model.library_rev || ids.iter().any(|id| !r.rows.contains_key(&(*id as u64)));
+        r.seen = model.library_rev;
+        if reload {
+            for piece in ids.chunks(1_000) {
+                for row in self.api.track_rows(piece).into_iter().flatten() {
+                    if let super::Playback::Remote(r) = &mut self.playback {
+                        r.rows.insert(row.id as u64, row);
+                    }
+                }
+            }
+        }
+        let super::Playback::Remote(r) = &self.playback else { return super::playback::QueueLook { songs: Vec::new(), playing: String::new() } };
+        let songs = model.queue.iter().map(|q| {
+            let row = match (r.rows.get(&q.track), &q.text) {
+                (Some(row), _) => row.clone(),
+                (None, Some(t)) => blank(format!("player:{}", q.id.0), &t.title, &t.artist, &t.album, t.duration_ms),
+                (None, None) => blank(format!("player:{}", q.id.0), "", "", "", 0),
+            };
+            (q.id.0.to_string(), row)
+        }).collect();
+        super::playback::QueueLook { songs, playing: model.current.map(|id| id.0.to_string()).unwrap_or_default() }
+    }
+
     pub(super) fn remote_found(&self, at: usize) -> Option<String> {
         self.api.found().get(at).filter(|hit| hit.source == "local").map(|hit| hit.id.clone())
     }
@@ -399,6 +427,17 @@ impl App {
     }
 
     /// Asks the player to save and end; false when there is none.
+    /// The window is about to go and the music stays: what the ban would have taken out of the queue goes now.
+    pub fn ban_leaving(&mut self) {
+        // The list as Chilpa holds it now, not as the last tick read it.
+        self.blocked_read();
+        if self.bans_any() {
+            self.ban_sweep(usize::MAX);
+            let id = self.ban_queue();
+            self.ban_clean(id, true, false);
+        }
+    }
+
     pub fn end_player(&self) -> bool {
         let super::Playback::Remote(r) = &self.playback else { return false };
         r.player.shutdown(true);

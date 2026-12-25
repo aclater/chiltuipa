@@ -132,6 +132,7 @@ impl App {
             self.reload();
             changed = true;
         }
+        changed |= self.ban_tick(library_changed);
         changed |= self.blacklist_follow(library_changed);
         if self.api.artwork_rev() != self.art_revision {
             self.art_revision = self.api.artwork_rev();

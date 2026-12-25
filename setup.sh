@@ -11,6 +11,7 @@ for p in "$here"/patches/*.patch; do
 done
 cp -r "$here/chiltuipa" crates/chiltuipa
 cp -r "$here/chilpa-copies" crates/chilpa-copies
+cp -r "$here/chilpa-ban" crates/chilpa-ban
 cp -r "$here/chilpa-open" crates/chilpa-open
 cp -r "$here/chilpa-media" crates/chilpa-media
 cp -r "$here/chilpa-playlists" crates/chilpa-playlists
