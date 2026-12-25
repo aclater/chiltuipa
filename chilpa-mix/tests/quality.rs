@@ -36,7 +36,6 @@ fn library() -> Vec<Track> {
             for b in 0..ALBUMS {
                 // The last album of each artist is a sampler of the scene, three artists on each.
                 let sampler = b == ALBUMS - 1;
-                let year = 1960 + s * 4 + rng.below(9) as i64;
                 for n in 0..if sampler { 2 } else { SONGS } {
                     let genre = match rng.below(15) {
                         0..=2 => None,
@@ -58,7 +57,6 @@ fn library() -> Vec<Track> {
                             format!("album {s} {a} {b}")
                         },
                         genres: genre.into_iter().collect(),
-                        year: if rng.below(10) == 0 { 0 } else { year as u16 },
                         ..Track::default()
                     });
                 }
@@ -68,18 +66,21 @@ fn library() -> Vec<Track> {
     lib
 }
 
-/// The share of all places that hold a song of the seed's scene by another artist.
-fn hits(lib: &[Track], list: &mut dyn FnMut(&Track) -> Vec<i64>) -> f64 {
+/// Songs of the seed's scene by another artist: their share of all places, and of the songs by others that are there.
+fn hits(lib: &[Track], list: &mut dyn FnMut(&Track) -> Vec<i64>) -> (f64, f64) {
+    let mut others = 0;
     let (mut hit, mut places) = (0, 0);
     for seed in lib.iter().step_by(23) {
         let artist = |id: i64| id / 100;
-        hit += list(seed)
+        let list = list(seed);
+        others += list.iter().filter(|&&id| artist(id) != artist(seed.id)).count();
+        hit += list
             .iter()
             .filter(|&&id| scene(id) == scene(seed.id) && artist(id) != artist(seed.id))
             .count();
         places += LEN - 1;
     }
-    hit as f64 / places as f64
+    (hit as f64 / places as f64, hit as f64 / others.max(1) as f64)
 }
 
 #[test]
@@ -92,8 +93,8 @@ fn clearly_better_than_the_same_genre_shuffled_and_than_chance() {
             .map(|_| from[rng.below(from.len() as u64) as usize])
             .collect()
     };
-    let chance = hits(&lib, &mut |_| pick(lib.iter().map(|t| t.id).collect()));
-    let genre = hits(&lib, &mut |s| {
+    let (chance, _) = hits(&lib, &mut |_| pick(lib.iter().map(|t| t.id).collect()));
+    let (genre, _) = hits(&lib, &mut |s| {
         pick(
             lib.iter()
                 .filter(|t| t.genres.iter().any(|g| s.genres.contains(g)))
@@ -119,7 +120,10 @@ fn clearly_better_than_the_same_genre_shuffled_and_than_chance() {
                 .collect()
         })
     };
-    let (best, again) = (lists(0), lists(5));
+    let ((best, right), (again, right_again)) = (lists(0), lists(5));
+    eprintln!("of the songs in the list: {right:.3}, again {right_again:.3}");
+    // Where nothing exact is known the list ends early: places may stay empty, wrong songs may not come.
+    assert!(right >= RIGHT && right_again >= RIGHT, "{right:.3}, again {right_again:.3}");
     eprintln!("chance {chance:.3}, same genre {genre:.3}, the list {best:.3}, again {again:.3}");
     assert!(
         best > 2.0 * genre && again > 2.0 * genre,
@@ -132,7 +136,8 @@ fn clearly_better_than_the_same_genre_shuffled_and_than_chance() {
 }
 
 /// What the score reached when it was measured, less a little. Raise it with a better score.
-const LIMIT: f64 = 0.78;
+const LIMIT: f64 = 0.68;
+const RIGHT: f64 = 0.95;
 
 #[test]
 fn again_gives_mostly_other_songs() {

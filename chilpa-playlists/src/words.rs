@@ -180,8 +180,8 @@ pub fn has_words(text: &str, words: &[String]) -> bool {
 
 /// The rules of a theme. The genres (the library's names for the one named) and the rest of the words:
 /// the rest is in the genre, the album or the title, never tied to a date, so Christmas words find
-/// Christmas music in July. `wider` leaves the genre out and keeps the words alone: they are the more telling part, the genre only a class (a theme that is the genre alone is never played by it).
-pub fn theme_rules(genres: &[String], rest: &str, wider: bool) -> String {
+/// Christmas music in July.
+pub fn theme_rules(genres: &[String], rest: &str) -> String {
     let near: Vec<String> = if rest.is_empty() {
         Vec::new()
     } else {
@@ -193,7 +193,6 @@ pub fn theme_rules(genres: &[String], rest: &str, wider: bool) -> String {
     });
     match (genre, near.is_empty()) {
         (Some(genre), true) => document("all", &[genre]),
-        (Some(_), false) if wider => document("any", &near),
         (Some(genre), false) => document("all", &[genre, group("any", &near)]),
         (None, _) => document("any", &near),
     }
@@ -282,15 +281,12 @@ mod tests {
 
     #[test]
     fn rules_are_chilpas_and_say_what_was_meant() {
-        let both = theme_rules(&all(&["Hip-Hop", "Hip Hop"]), "christmas", false);
+        let both = theme_rules(&all(&["Hip-Hop", "Hip Hop"]), "christmas");
         assert!(both.contains(r#""match_mode":"all""#) && both.contains(r#""op":"in""#) && both.contains("Hip Hop"), "{both}");
         assert!(both.contains(r#""field":"genre","op":"contains""#) && both.contains(r#""field":"album","op":"has_words""#) && both.contains(r#""field":"title","op":"has_words""#), "{both}");
         assert!(!both.contains("added_at") && !both.contains("last_played") && !both.contains("year"), "no date in a theme: {both}");
-        let wider = theme_rules(&all(&["Hip-Hop"]), "christmas", true);
-        assert!(wider.starts_with(r#"{"version":1,"root":{"match_mode":"any""#), "{wider}");
-        assert!(!wider.contains(r#""op":"in""#), "wider never plays the whole genre: {wider}");
-        assert!(theme_rules(&all(&["Jazz"]), "", false).contains(r#""match_mode":"all""#));
-        assert!(theme_rules(&[], "christmas", false).contains(r#""match_mode":"any""#));
+        assert!(theme_rules(&all(&["Jazz"]), "").contains(r#""match_mode":"all""#));
+        assert!(theme_rules(&[], "christmas").contains(r#""match_mode":"any""#));
         let quoted = exact_rules("artist", "Say \"hi\" \\ there\n");
         assert!(quoted.contains(r#"Say \"hi\" \\ there "#), "{quoted}");
     }

@@ -21,6 +21,7 @@ mod input;
 mod lists;
 mod lyricpage;
 mod mix;
+mod mix_alike;
 mod mouse;
 mod outputs;
 mod pagemouse;
@@ -123,6 +124,11 @@ pub struct App {
     pub source_patience: std::time::Duration,
     source_seen: (i32, i32),
     source_polled: Instant,
+    /// The pictures of the sources as last drawn, and when that was (`pictures_tick`).
+    pictures_seen: i32,
+    pictures_drawn: Instant,
+    /// The least time between two redraws for pictures that keep arriving. A test sets it.
+    pub pictures_every: std::time::Duration,
     /// How long the hands rest before typing counts again after that. A test sets it.
     pub servers_rest: std::time::Duration,
     /// Which server or choice each line of that page belongs to, as it was drawn last; for the mouse.
@@ -186,6 +192,7 @@ pub struct App {
     rating: rating::RatingState,
     /// What `mix.rs` keeps: the library as the mix reads it, and the lists seen.
     mix: mix::MixState,
+    mix_asked: mix_alike::Asked,
     /// What `timers.rs` last put into words.
     timers: timers::Timers,
     art_revision: i32,
@@ -236,6 +243,9 @@ impl App {
             shuffle: api.shuffle(),
             repeat: api.repeat(),
             art_revision: api.artwork_rev(),
+            pictures_seen: api.source_revisions().1,
+            pictures_drawn: Instant::now(),
+            pictures_every: source_album::PICTURES_EVERY,
             api,
             terminal,
             gallery,
@@ -309,6 +319,7 @@ impl App {
             marks: None,
             rating: Default::default(),
             mix: Default::default(),
+            mix_asked: Default::default(),
             timers: Default::default(),
             lyrics_seen: 0,
             volume_seen: u64::MAX,

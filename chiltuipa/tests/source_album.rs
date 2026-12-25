@@ -207,3 +207,136 @@ fn a_source_that_does_not_answer_in_time_ends_in_words_not_in_waiting() {
     let screen = until(&mut app, 6, "the end of the wait", |s| !s.contains("Reading it from"));
     assert!(screen.contains("Late fixture: It does not answer now; try again when it is back"), "{screen}");
 }
+
+fn png(path: &std::path::Path, shade: u8) {
+    image::RgbImage::from_pixel(64, 64, image::Rgb([shade, 40, 90])).save(path).unwrap();
+}
+
+/// What was written to the terminal, kept where the test can read it.
+#[derive(Clone, Default)]
+struct Sink(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Sink {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+type Screen = (ratatui::Terminal<ratatui::backend::CrosstermBackend<Sink>>, Sink);
+
+/// A window on a kitty picture terminal of 129 by 29 cells of 13 by 30 pixels, the bytes it is sent kept.
+#[allow(deprecated)] // the only way to give a picker a font size without asking a terminal
+fn kitty_app() -> (App, Screen) {
+    use chiltuipa::art::Kind;
+    use ratatui_image::picker::{Picker, ProtocolType};
+    let mut picker = Picker::from_fontsize(ratatui_image::FontSize::new(13, 30));
+    picker.set_protocol_type(ProtocolType::Kitty);
+    let terminal = chiltuipa::term::Terminal { name: "test".into(), tmux: false, colors: Some(chiltuipa::cells::Depth::True), dark: true, art: Kind::Pictures(Box::new(picker)) };
+    let mut api = chilpa_api::Chilpa::new();
+    api.clear_queue();
+    let app = App::new(api, terminal, true);
+    let sink = Sink::default();
+    let backend = ratatui::backend::CrosstermBackend::new(sink.clone());
+    let screen = ratatui::Terminal::with_options(backend, ratatui::TerminalOptions { viewport: ratatui::Viewport::Fixed(ratatui::layout::Rect::new(0, 0, 129, 29)) }).unwrap();
+    (app, (screen, sink))
+}
+
+/// What the window does between keys: a tick, and a drawn frame only when the tick said something changed.
+fn between_keys(app: &mut App, screen: &mut Screen, drawn: &mut bool) {
+    if app.tick() || !*drawn {
+        screen.0.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
+        *drawn = true;
+    }
+}
+
+fn sent(screen: &Screen) -> String {
+    String::from_utf8_lossy(&screen.1 .0.lock().unwrap()).into_owned()
+}
+
+/// A picture of a source that arrives after the page was opened is drawn without a key (#249): the tick
+/// says something changed, the frame is drawn, and the bytes of the new cover go out to a kitty terminal.
+/// Chilpa serves pictures over https only, so the picture is the cover a listener chooses for the record,
+/// which moves the same revision of pictures as an arriving one does.
+#[test]
+fn a_picture_that_arrives_late_is_sent_to_the_terminal_without_a_key() {
+    let _turn = turn();
+    plugin("1", SONGS);
+    let (mut app, mut screen) = kitty_app();
+    app.pictures_every = Duration::ZERO;
+    if !found(&mut app, "Fixture Record") {
+        return;
+    }
+    press(&mut app, KeyCode::Enter);
+    let mut drawn = false;
+    let end = Instant::now() + Duration::from_secs(20);
+    while !sent(&screen).contains("Late Song") && Instant::now() < end {
+        between_keys(&mut app, &mut screen, &mut drawn);
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    let id = app.tabs.current().id;
+    assert!(id < 0, "the page is not a record of a source");
+    assert!(!sent(&screen).contains("_G"), "a picture was sent before there was one");
+    // What the choice itself stirs up is taken in, so that only the picture is left to tell the window.
+    let dir = std::env::temp_dir().join(format!("chiltuipa-late-cover-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let first = dir.join("first.png");
+    png(&first, 200);
+    assert!(app.api.choose_album_art(id, Some(&first)));
+    app.api.library_changed();
+    let mark = sent(&screen).len();
+    // No key from here on.
+    let end = Instant::now() + Duration::from_secs(10);
+    while !sent(&screen)[mark..].contains("_G") && Instant::now() < end {
+        between_keys(&mut app, &mut screen, &mut drawn);
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    let after = sent(&screen);
+    let new = &after[mark..];
+    assert!(new.contains("_G"), "the new cover was never sent to the terminal");
+    for (at, _) in new.match_indices("_G") {
+        assert!(at > 0 && new.as_bytes()[at - 1] == 0x1b, "a picture command without its ESC at {at}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Pictures that keep arriving are drawn at most as often as the window allows, and the one held back is
+/// drawn when the time is up; the time is the test's to set.
+#[test]
+fn pictures_that_keep_arriving_are_drawn_at_most_four_times_a_second() {
+    let _turn = turn();
+    plugin("1", SONGS);
+    let mut app = app(true, false);
+    if !found(&mut app, "Fixture Record") {
+        return;
+    }
+    press(&mut app, KeyCode::Enter);
+    until(&mut app, 20, "the songs", |s| s.contains("Late Song"));
+    let id = app.tabs.current().id;
+    let dir = std::env::temp_dir().join(format!("chiltuipa-late-cover2-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (first, second) = (dir.join("first.png"), dir.join("second.png"));
+    png(&first, 200);
+    png(&second, 20);
+    app.pictures_every = Duration::ZERO;
+    app.pictures_tick();
+    let (before, _, _) = app.beside();
+    let seen = app.api.source_revisions().1;
+    assert!(app.api.choose_album_art(id, Some(&first)));
+    assert_ne!(app.api.source_revisions().1, seen, "the revision did not move");
+    assert!(app.pictures_tick(), "a picture arrived and the window was not told to draw");
+    let (after, _, _) = app.beside();
+    assert!(!after.is_empty() && after != before, "the cover of the page is not the new one: {before:?} -> {after:?}");
+    // The next one, while the window may not draw again: held back, then drawn once the time is up.
+    app.pictures_every = Duration::from_secs(3600);
+    assert!(app.api.choose_album_art(id, Some(&second)));
+    assert!(!app.pictures_tick(), "drawn again before the time was up");
+    app.pictures_every = Duration::ZERO;
+    assert!(app.pictures_tick(), "the held back picture was never drawn");
+    assert!(!app.pictures_tick(), "drawn twice for one picture");
+    assert!(!app.busy(), "the fast tick is on");
+    let _ = std::fs::remove_dir_all(&dir);
+}

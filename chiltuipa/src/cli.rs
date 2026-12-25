@@ -36,7 +36,7 @@ pub const SHELLS: &[&str] = &["bash", "zsh", "fish"];
 pub const OPTIONS: &[Opt] = &[
     Opt { long: "add", short: None, takes: Takes::Folder("FOLDER"), help: "add a folder to the library and read it" },
     Opt { long: "play", short: None, takes: Takes::Word("WORDS"), help: "play this kind of music without end: a genre, artist, album or song, for example \"hip hop christmas\"" },
-    Opt { long: "wider", short: None, takes: Takes::Nothing, help: "with --play: when no song is in the genre and has the words, play the words alone" },
+    Opt { long: "swarm", short: None, takes: Takes::Word("WORDS"), help: "start a Song Swarm without end from the song, album or artist the words name, else from the best matching song, for example \"ball and biscuit\"" },
     Opt { long: "output", short: None, takes: Takes::Word("ID"), help: "play to this output from now on" },
     Opt { long: "outputs", short: None, takes: Takes::Nothing, help: "list the outputs and leave" },
     Opt { long: "art", short: None, takes: Takes::Choice("HOW", ART), help: "auto, kitty, iterm, sixel, cells or off" },
@@ -103,8 +103,8 @@ pub fn man(version: &str) -> String {
          Several words together narrow it down: \"hip hop christmas\" is the genre hip hop with christmas in the genre, the album or the title. \
          One line says what was understood and how much there is, and the words are kept as one of Chilpa's smart playlists (the same words use the same one). \
          It plays without end and stays on the theme: every song once in a mixed order, then a new order; music added later joins. Chilpa's blacklist counts. \
-         Exactly one song, album or artist starts a Song Swarm from it; several meanings are asked; when nothing fits, the nearest genres are named and nothing starts. \
-         A playlist whose name is the words plays alone; playlists whose names hold all the words join the theme, each song once. Fewer than about 20 songs repeat soon, and the line says so. When a genre and words fit separately and no song has both, the line gives the numbers and nothing starts (exit status 3); \\fB\\-\\-wider\\fR then plays the words alone. Inside the window the same is \\fB:play\\fR WORDS.\n\
+         Exactly one song, album or artist starts a Song Swarm from it; several meanings are asked; when nothing fits, the nearest genres are named and nothing starts. \\fB\\-\\-swarm\\fR WORDS always starts a Song Swarm without end, from the one song, album or artist the words name, else from the best matching song (title and artist typed together, in any order, count); nothing fits: nothing starts. \\fB\\-\\-play\\fR and \\fB\\-\\-swarm\\fR together are refused. \
+         A playlist whose name is the words plays alone; playlists whose names hold all the words join the theme, each song once. Fewer than fifteen songs of the words are played once and a Song Swarm from one of them goes on without end, and the line says so. When a genre and words fit separately and no song has both, the words alone play, never the whole genre, and the line says so. Inside the window the same is \\fB:play\\fR WORDS.\n\
          .SH OPTIONS\n",
         roff(version)
     );
@@ -124,7 +124,7 @@ pub fn man(version: &str) -> String {
          .TP\n1\nChilpa's library could not be used safely, the log could not be written, or the window failed. \
          The message says what was left unchanged.\n\
          .TP\n2\nAn unknown option or a missing value, or no terminal to run in.\n\
-         .TP\n3\nNothing in the library fits the words of \\fB\\-\\-play\\fR, or a genre and words fit only apart: nothing was started.\n\
+         .TP\n3\nNothing in the library fits the words of \\fB\\-\\-play\\fR or \\fB\\-\\-swarm\\fR: nothing was started.\n\
          .SH FILES\n.TP\n.I $XDG_STATE_HOME/chiltuipa/chiltuipa.log\nWhere Chilpa's messages go (\\fB\\-\\-log\\fR names another file). \
          The folder is private to the user. Without XDG_STATE_HOME it is under \\fI~/.local/state\\fR.\n\
          .SH SEE ALSO\nThe user guide in the package documentation, and https://github.com/chiltuipa/chiltuipa\n",

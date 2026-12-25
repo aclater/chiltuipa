@@ -36,9 +36,9 @@ struct Options {
     /// What was given to play: files and folders, or one link.
     open: Option<chilpa_open::Target>,
     upgrade_library: bool,
-    /// The words of `--play`, and whether `--wider` lets other songs in.
+    /// The words of `--play`, and those of `--swarm`.
     play: Option<String>,
-    wider: bool,
+    swarm: Option<String>,
     #[cfg_attr(not(unix), allow(dead_code))]
     log: Option<PathBuf>,
 }
@@ -63,7 +63,7 @@ fn options() -> Result<Options, String> {
             Some("--art") => found.art = value()?.to_str().and_then(term::Wanted::named).ok_or("--art takes auto, kitty, iterm, sixel, cells or off")?,
             Some("--screen-reader") => found.reader = Some(value()?.to_str().and_then(Wanted::named).ok_or("--screen-reader takes auto, on or off")?),
             Some("--play") => found.play = Some(value()?.to_string_lossy().into_owned()),
-            Some("--wider") => found.wider = true,
+            Some("--swarm") => found.swarm = Some(value()?.to_string_lossy().into_owned()),
             Some("--probe") => found.probe = true,
             Some("--no-mouse") => found.no_mouse = true,
             Some("--upgrade-library") => found.upgrade_library = true,
@@ -88,11 +88,14 @@ fn options() -> Result<Options, String> {
             _ => return Err(format!("unknown option {}\n\n{}", chilpa_open::plain(&arg.to_string_lossy().escape_debug().to_string(), 100), chiltuipa::cli::help())),
         }
     }
-    if found.play.is_some() && !words.is_empty() {
-        return Err("--play takes words, not files: give the words in one piece, for example --play \"hip hop christmas\"".into());
+    if (found.play.is_some() || found.swarm.is_some()) && !words.is_empty() {
+        return Err("--play and --swarm take words, not files: give the words in one piece, for example --play \"hip hop christmas\"".into());
     }
-    if found.wider && found.play.is_none() {
-        return Err("--wider goes with --play".into());
+    if found.play.is_some() && found.swarm.is_some() {
+        return Err("--play and --swarm do not go together: --play chooses what fits the words, --swarm always starts a Song Swarm".into());
+    }
+    if found.swarm.as_deref().is_some_and(|words| words.trim().is_empty()) {
+        return Err("--swarm needs words to start from, for example --swarm \"ball and biscuit\"".into());
     }
     found.open = given(&words)?;
     Ok(found)
@@ -203,7 +206,11 @@ fn main() {
     // Not start_services: it also starts Chilpa's own media controls, which call themselves Chilpa.
     // The library is current here (the gate above); each of these returns at once while the facade says the library is upgrading.
     // The words of --play are understood before the window opens, so that nothing that fits leaves the shell an error code.
-    let begin = options.play.as_deref().map(|words| chiltuipa::app::play_words::understand(&mut api, words, options.wider));
+    let begin = match (&options.play, &options.swarm) {
+        (Some(words), _) => Some(chiltuipa::app::play_words::understand(&mut api, words)),
+        (None, Some(words)) => Some(chiltuipa::app::play_words::understand_swarm(&mut api, words)),
+        _ => None,
+    };
     if let Some(chiltuipa::app::play_words::Outcome::Nothing(why)) = &begin {
         chilpa_api::startup_chain::mark_healthy();
         println!("chiltuipa: {why}");
@@ -260,6 +267,7 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant, begi
     let mut draw = true;
     let mut first = true;
     let mut again = None;
+    let mut picture_again = chiltuipa::whole::Again::default();
     let mut adding: std::collections::VecDeque<PathBuf> = options.add.iter().cloned().collect();
     while !app.quit && !LEAVE.load(Ordering::Relaxed) {
         if draw {
@@ -273,7 +281,9 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant, begi
                 }
                 drawn.clone_from(&app.drawn);
             }
-            whole.send(&mut out)?;
+            let carried = whole.send(&mut out)?;
+            // kitty draws the cells of a new picture only when they are written once more.
+            picture_again.sent(carried, Instant::now());
             // tmux may pass a picture on after the cells that show it, and
             // kitty looks for one only when it draws a cell.
             if app.gallery.kind().overtaken() && app.drawn != drawn {
@@ -291,11 +301,14 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant, begi
             term::refresh_tmux();
         }
         draw = false;
+        if picture_again.due(Instant::now()) {
+            draw = true;
+        }
         let mut size_changed = false;
         // Keys typed while the terminal was asked something were read by `term`.
         let replayed = chiltuipa::typed::replay(&mut app);
         draw |= replayed;
-        let wait = if replayed { Duration::ZERO } else if app.busy() { SOON } else { TICK };
+        let wait = if replayed { Duration::ZERO } else if app.busy() || picture_again.waiting() { SOON } else { TICK };
         // Every key that is waiting is taken before anything is drawn.
         // Waited for here and not in crossterm, which reads a terminal that
         // went away for ever.
