@@ -66,7 +66,7 @@ fn end_of(automix: bool, own_queue: bool, rows: usize) -> Option<End> {
 /// Whether a song left at second `at` of `total` was listened to or skipped. `None` when its length
 /// was not known yet: that says nothing.
 fn was_heard(at: f64, total: f64) -> Option<bool> {
-    (total > 0.0).then(|| at >= total * HEARD || at + LEFT_SECONDS >= total)
+    (total > 0.0).then_some(at >= total * HEARD || at + LEFT_SECONDS >= total)
 }
 
 impl App {
