@@ -69,7 +69,9 @@ jobs:
           site/install/build.sh "$RUNNER_TEMP/release.json" site/_out || status=$?
           # status 3: a file of the release is missing; the page is made without its line and the run turns red at the end
           [ "$status" = 0 ] || [ "$status" = 3 ] || exit "$status"
-          echo "missing=$([ "$status" = 3 ] && tr '\n' ' ' < site/_out/MISSING || true)" >> "$GITHUB_OUTPUT"
+          missing=""
+          if [ "$status" = 3 ]; then missing=$(tr '\n' ' ' < site/_out/MISSING); fi
+          echo "missing=$missing" >> "$GITHUB_OUTPUT"
           rm -f site/_out/MISSING
           mkdir -p site/_pages/install && mv site/_out/* site/_out/.nojekyll site/_pages/install/ && mv site/_pages/install/.nojekyll site/_pages/
           printf '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>chiltuipa</title><meta http-equiv="refresh" content="0; url=install/"><p><a href="install/">Install chiltuipa</a></p></html>\n' > site/_pages/index.html
