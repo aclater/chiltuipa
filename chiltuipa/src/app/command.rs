@@ -18,6 +18,9 @@ impl App {
         let history: Vec<String> = serde_json::from_str(&self.api.command_history_json()).unwrap_or_default();
         self.sheet = None;
         self.command = Some(CommandLine { text: initial.to_string(), at: initial.len(), history_at: history.len(), history, ..Default::default() });
+        if initial.trim_start_matches(':').starts_with("search") {
+            self.search_hints = self.search_hints.saturating_add(1);
+        }
         self.complete();
     }
 
@@ -33,6 +36,12 @@ impl App {
             if own.starts_with(typed) && !choices.iter().any(|c| c == own) {
                 choices.push((*own).to_string());
             }
+        }
+        // The words that narrow a search (`artist:`, `song:`), for Tab, while the first word is being typed.
+        if let Some(first) = typed.strip_prefix("search ").map(str::trim_start).filter(|w| !w.is_empty() && !w.contains([' ', ':'])) {
+            let mut words: Vec<String> = chilpa_rank::WORDS.iter().filter(|w| w.starts_with(&first.to_lowercase())).map(|w| format!("search {w}:")).collect();
+            words.append(&mut choices);
+            choices = words;
         }
         line.choices = choices;
     }

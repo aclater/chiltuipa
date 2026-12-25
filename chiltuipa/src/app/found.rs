@@ -7,8 +7,10 @@
 
 use super::{App, Item, Page, Rows};
 use chilpa_api::navigation::Screen;
-use chilpa_rank::{arrange, Candidate, Kind};
+use chilpa_rank::{arrange_for, recording, Candidate, Kind, Parsed};
 use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// Rows of a group before "All songs (43)".
 const SHOWN: usize = 5;
@@ -16,13 +18,29 @@ const SHOWN: usize = 5;
 /// What the page was made from.
 #[derive(Default)]
 pub(super) struct View {
-    pub text: String,
     /// What the library found, as rows without headings; none until it answered.
     pub library: Option<Vec<Item>>,
     /// The groups opened in place.
     pub opened: HashSet<usize>,
     /// What the sources had found when this page was last made, for when another search page asked them since.
     pub sources: Vec<Item>,
+    /// The line taken apart, and what the order is made for: the line itself, or what it was mended to.
+    pub parsed: Parsed,
+    pub ranked: Parsed,
+    /// Where it was asked and what was sent to the services: the words without the keywords.
+    pub target: String,
+    pub sent: String,
+    /// 0 asked, 1 the whole line asked too (a guess), 2 the mended line asked, 3 done: never more.
+    pub stage: u8,
+    pub asked_at: Option<Instant>,
+    pub running_seen: bool,
+    /// What earlier answers of the sources held, kept when they are asked again.
+    pub stash: Vec<Item>,
+    /// The line over the page: what was searched in place of what was typed.
+    pub note: String,
+    /// What the library's own words mend the line to, written by the library's reader.
+    pub mended: Arc<Mutex<Option<String>>>,
+    pub mend_tried: bool,
 }
 
 /// What the search pages that are gone held is freed with them: only the visits in `keep` stay.
@@ -64,17 +82,31 @@ fn candidate(item: &Item, library: bool) -> Option<Candidate> {
 }
 
 /// The page, from rows of the library and rows of the sources: headings in Chilpa's own words.
-pub(super) fn compose(text: &str, rows: Vec<(Item, bool)>, opened: &HashSet<usize>, name: &dyn Fn(&str) -> String, all: &dyn Fn(usize, usize) -> String) -> Vec<Item> {
+pub(super) fn compose(line: &Parsed, note: &str, rows: Vec<(Item, bool)>, opened: &HashSet<usize>, name: &dyn Fn(&str) -> String, all: &dyn Fn(usize, usize) -> String) -> Vec<Item> {
     let kept: Vec<(Candidate, Item)> = rows.into_iter().filter_map(|(item, library)| Some((candidate(&item, library)?, item))).collect();
     let found: Vec<Candidate> = kept.iter().map(|(c, _)| c.clone()).collect();
-    let order = arrange(text, &found);
+    let order = arrange_for(&line.ranked(), &found, |c| line.worth(c));
     let mut items = Vec::new();
+    if !note.is_empty() {
+        items.push(Item::Heading(note.to_string()));
+    }
     if let Some(best) = order.best {
         items.push(Item::Heading(name("Top result")));
         items.push(kept[best].1.clone());
     }
     for (at, label) in ["Artists", "Songs", "Albums", "Playlists"].into_iter().enumerate() {
-        let group = &order.groups[at];
+        let mut group = order.groups[at].clone();
+        if at == 1 {
+            // One recording is one row: the same song on eight records stands once, the repeats behind "All songs".
+            let mut seen: Vec<String> = order.best.map(|b| recording(&found[b])).into_iter().collect();
+            let (mut first, mut repeats) = (Vec::new(), Vec::new());
+            for &i in &group {
+                let key = recording(&found[i]);
+                if seen.contains(&key) { repeats.push(i) } else { seen.push(key); first.push(i) }
+            }
+            first.append(&mut repeats);
+            group = first;
+        }
         if group.is_empty() {
             continue;
         }
@@ -112,8 +144,9 @@ pub fn place(items: &[Item], at: usize) -> Option<(String, usize, usize)> {
 
 impl App {
     /// A new search page: nothing is known of what the library finds yet. Each page keeps its own.
-    pub(super) fn begin_search(&mut self, visit: u64, text: &str, library: bool) {
-        self.searched.insert(visit, View { text: text.to_string(), library: (!library).then(Vec::new), opened: HashSet::new(), sources: Vec::new() });
+    pub(super) fn begin_search(&mut self, visit: u64, parsed: Parsed, target: &str, mended: Arc<Mutex<Option<String>>>, library: bool) {
+        let sent = parsed.text();
+        self.searched.insert(visit, View { library: (!library).then(Vec::new), parsed: parsed.clone(), ranked: parsed, target: target.to_string(), sent, asked_at: Some(Instant::now()), mended, ..Default::default() });
         self.asked_last = visit;
     }
 
@@ -145,9 +178,11 @@ impl App {
         }
         let Some(view) = self.searched.get(&visit) else { return };
         let Some(library) = view.library.clone() else { return };
-        let rows: Vec<(Item, bool)> = library.into_iter().map(|i| (i, true)).chain(view.sources.iter().cloned().map(|i| (i, false))).collect();
+        let rows: Vec<(Item, bool)> = library.into_iter().map(|i| (i, true)).chain(view.stash.iter().cloned().map(|i| (i, false))).chain(view.sources.iter().cloned().map(|i| (i, false))).collect();
+        let rows = dedupe(rows);
+        let rows = dedupe(rows);
         let api = &self.api;
-        let items = compose(&view.text, rows, &view.opened, &|label| api.t(label), &|group, count| Self::all_of(api, group, count));
+        let items = compose(&view.ranked, &view.note, rows, &view.opened, &|label| api.t(label), &|group, count| Self::all_of(api, group, count));
         let Some(page) = self.pages.get_mut(&visit) else { return };
         let Rows::Mixed(old) = &page.rows else { return };
         (page.cursor, page.top) = keep_cursor(old, page.cursor, page.top, &items);
@@ -179,6 +214,153 @@ impl App {
     }
 }
 
+
+
+/// What the library finds for the line: for the words without the keywords, and for the whole line when the
+/// keyword was a guess; when nothing near comes back, the library's own words mend a slip, and what they
+/// mend it to is left in `mended` for the sources to be asked once more.
+pub(super) fn library_rows(reader: &chilpa_api::Reader, parsed: &Parsed, mended: &Mutex<Option<String>>) -> Rows {
+    let items_of = |found: chilpa_api::Found| -> Vec<Item> {
+        let mut items: Vec<Item> = found.artists.into_iter().map(Item::Artist).collect();
+        items.extend(crate::copies::collapse(found.albums).into_iter().map(Item::Album));
+        items.extend(found.tracks.into_iter().map(|row| Item::Track { row, key: String::new() }));
+        items
+    };
+    let mut items = items_of(reader.find(&parsed.text(), 100));
+    if parsed.guess && parsed.whole != parsed.text() {
+        items.extend(items_of(reader.find(&parsed.whole, 100)));
+    }
+    let mut seen = HashSet::new();
+    items.retain(|i| seen.insert(identity(i)));
+    let near = items.iter().filter_map(|i| candidate(i, true)).any(|c| parsed.worth(&c) >= 30);
+    let typed = chilpa_rank::words(&parsed.ranked());
+    if !near && typed.iter().any(|w| w.chars().count() >= 4) {
+        let mut vocab: Vec<String> = Vec::new();
+        for word in typed.iter().filter(|w| w.chars().count() >= 4) {
+            let start: String = word.chars().take(4).collect();
+            for item in items_of(reader.find(&start, 60)) {
+                if let Some(c) = candidate(&item, true) {
+                    vocab.extend([c.title, c.by, c.album].iter().flat_map(|t| chilpa_rank::words(t)));
+                }
+            }
+        }
+        vocab.sort();
+        vocab.dedup();
+        if let Some(fixed) = chilpa_rank::mend(&typed, &vocab) {
+            let fixed = fixed.join(" ");
+            let more = items_of(reader.find(&fixed, 100));
+            items.extend(more);
+            items.retain({ let mut seen = HashSet::new(); move |i| seen.insert(identity(i)) });
+            if let Ok(mut slot) = mended.lock() { *slot = Some(fixed); }
+        }
+    }
+    Rows::Mixed(items)
+}
+
+/// The same row asked twice (the whole line after the words, the answers of a second try) stands once.
+fn dedupe(rows: Vec<(Item, bool)>) -> Vec<(Item, bool)> {
+    let mut seen = HashSet::new();
+    rows.into_iter().filter(|(item, _)| matches!(item, Item::Heading(_)) || seen.insert(identity(item))).collect()
+}
+
+/// "mississippi queen" as a title.
+fn proper(text: &str) -> String {
+    text.split(' ').map(|w| { let mut c = w.chars(); c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default() }).collect::<Vec<_>>().join(" ")
+}
+
+impl App {
+    /// `?` names the words that narrow a search.
+    pub(super) fn search_help(&mut self, lines: &mut Vec<(String, String)>) {
+        lines.push((self.api.t("Words before a search"), self.api.t("Narrow it: artist:  song:  album:  genre:  year:  or a source's name, then the words. Tab completes")));
+    }
+}
+
+impl App {
+    /// The sources have answered the line: when it was a guess the whole line is asked as well, and when
+    /// nothing near what was typed came back the line is mended and asked once more (a slip: "Missippi
+    /// Queen"). Each source is asked at most twice more, never silently: the page says what it showed.
+    pub(super) fn follow_search(&mut self) -> bool {
+        let visit = self.asked_last;
+        if self.tabs.visit() != visit || self.tabs.current().screen != Screen::Search {
+            return false;
+        }
+        let running = self.api.search_running();
+        let Some(view) = self.searched.get_mut(&visit) else { return false };
+        if view.stage >= 3 || view.library.is_none() {
+            return false;
+        }
+        if running {
+            view.running_seen = true;
+            return false;
+        }
+        if !view.running_seen && view.asked_at.is_none_or(|t| t.elapsed() < Duration::from_millis(2500)) {
+            return false;
+        }
+        let live = self.source_rows();
+        let api = &mut self.api;
+        let Some(view) = self.searched.get_mut(&visit) else { return false };
+        let everything: Vec<Item> = view.library.clone().unwrap_or_default().into_iter().chain(view.stash.clone()).chain(live.clone()).collect();
+        let found: Vec<Candidate> = everything.iter().filter_map(|i| candidate(i, false)).collect();
+        let near = found.iter().any(|c| view.parsed.worth(c) >= 30);
+        let native: Vec<Item> = live.into_iter().filter(|i| matches!(i, Item::Source { .. })).collect();
+        let typed = chilpa_rank::words(&view.parsed.ranked());
+        fn ask(api: &mut chilpa_api::Chilpa, view: &mut View, native: &[Item], text: &str) {
+            view.stash.extend(native.iter().cloned());
+            api.search_in(text, 200, &view.target);
+            view.asked_at = Some(Instant::now());
+            view.running_seen = false;
+        }
+        let line = view.parsed.text();
+        if view.stage == 0 && view.parsed.guess && view.parsed.whole != view.sent {
+            // Typed without a colon: the keyword may be the first word of a title; its exact hits come first.
+            view.stage = 1;
+            let whole = view.parsed.whole.clone();
+            ask(api, view, &native, &whole);
+        } else if view.stage <= 1 && !near && !view.mend_tried && typed.iter().any(|w| w.chars().count() >= 4) {
+            view.mend_tried = true;
+            view.stage = 2;
+            let fixed = view.mended.lock().ok().and_then(|m| m.clone());
+            let text = match fixed {
+                Some(fixed) => {
+                    view.note = api.tf("Nothing for {}. Showing {}", "Nothing for {}. Showing {}", 1, &[&line, &proper(&fixed)]);
+                    view.ranked = chilpa_rank::parse(&fixed, &[]);
+                    fixed
+                }
+                None => {
+                    // Without the word that is probably misspelt (the longest): the others, and what comes
+                    // back is ranked by nearness to the typed ones.
+                    let drop = (0..typed.len()).max_by_key(|&i| typed[i].chars().count()).unwrap_or(0);
+                    typed.iter().enumerate().filter(|(i, _)| *i != drop || typed.len() == 1).map(|(_, w)| w.as_str()).collect::<Vec<_>>().join(" ")
+                }
+            };
+            ask(api, view, &native, &text);
+        } else {
+            if view.stage == 2 && view.note.is_empty() {
+                match chilpa_rank::meant(&typed, &found) {
+                    Some(meant) => {
+                        view.note = api.tf("Nothing for {}. Showing {}", "Nothing for {}. Showing {}", 1, &[&line, &proper(&meant)]);
+                        view.ranked = chilpa_rank::parse(&meant, &[]);
+                    }
+                    None => view.note = api.tf("Nothing for {}", "Nothing for {}", 1, &[&line]),
+                }
+            } else if !near && view.note.is_empty() && !found.iter().any(|c| view.parsed.worth(c) > 0) {
+                view.note = api.tf("Nothing for {}", "Nothing for {}", 1, &[&line]);
+            }
+            view.stage = 3;
+        }
+        let noted = self.searched.get(&visit).is_some_and(|v| !v.note.is_empty());
+        self.arrange_page(visit);
+        if noted {
+            // The line that says what was searched in place of what was typed is the top of the page.
+            if let Some(page) = self.pages.get_mut(&visit) {
+                page.top = 0;
+                page.settle(1);
+            }
+        }
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -186,10 +368,10 @@ mod tests {
     #[test]
     fn the_rows_of_a_closed_search_tab_are_freed_and_the_open_one_keeps_its_own() {
         let mut searched = std::collections::HashMap::new();
-        for visit in [1, 2, 3] { searched.insert(visit, View { text: format!("search {visit}"), library: Some(vec![artist("a")]), ..Default::default() }); }
+        for visit in [1, 2, 3] { searched.insert(visit, View { target: format!("search {visit}"), library: Some(vec![artist("a")]), ..Default::default() }); }
         forget_closed(&mut searched, |visit| visit == 2);
         assert_eq!(searched.len(), 1, "two tabs were closed");
-        assert_eq!(searched[&2].text, "search 2");
+        assert_eq!(searched[&2].target, "search 2");
         assert!(searched[&2].library.is_some(), "the open tab keeps what it found");
     }
 
@@ -220,10 +402,10 @@ mod tests {
     #[test]
     fn five_of_a_group_show_and_the_rest_are_counted() {
         let rows: Vec<(Item, bool)> = (0..8).map(|n| (artist(&format!("Blue {n}")), true)).collect();
-        let shown = compose("blue", rows.clone(), &HashSet::new(), &|s| s.to_string(), &|_, n| format!("All artists ({n})"));
+        let shown = compose(&chilpa_rank::parse("blue", &[]), "", rows.clone(), &HashSet::new(), &|s| s.to_string(), &|_, n| format!("All artists ({n})"));
         assert_eq!(shown.len(), 1 + 5 + 1);
         assert!(matches!(shown.last(), Some(Item::More { hidden: 3, label, .. }) if label == "All artists (8)"));
-        assert_eq!(compose("blue", rows, &HashSet::from([0]), &|s| s.to_string(), &|_, n| format!("All artists ({n})")).len(), 9);
+        assert_eq!(compose(&chilpa_rank::parse("blue", &[]), "", rows, &HashSet::from([0]), &|s| s.to_string(), &|_, n| format!("All artists ({n})")).len(), 9);
     }
 
     #[test]
@@ -231,5 +413,25 @@ mod tests {
         let long = "a".repeat(100_000);
         let found = candidate(&artist(&long), false).unwrap();
         assert_eq!(found.title.chars().count(), 512);
+    }
+}
+
+#[cfg(test)]
+mod one_row {
+    use super::*;
+
+    fn hit(at: usize, title: &str, by: &str) -> (Item, bool) {
+        (Item::Hit { at, title: title.into(), detail: by.into(), source: "Fixture".into(), id: "fixture".into(), icon: String::new(), playable: true }, false)
+    }
+
+    #[test]
+    fn the_same_song_on_many_records_stands_once_and_the_repeats_wait_behind_all_songs() {
+        let mut rows: Vec<(Item, bool)> = (0..8).map(|n| hit(n, if n % 2 == 0 { "Delta Dawn Road" } else { "Delta Dawn Road (Album Version)" }, "Ridgeline")).collect();
+        for (n, by) in ["Cover Kings", "Bar Band", "Hit Factory", "Jam Session", "Garage Heroes", "Lounge Trio", "Rock Revival"].iter().enumerate() { rows.push(hit(8 + n, "Delta Dawn Road", by)); }
+        let shown = compose(&chilpa_rank::parse("delta dawn road", &[]), "", rows, &HashSet::new(), &|s| s.to_string(), &|_, n| format!("All songs ({n})"));
+        let titles: Vec<String> = shown.iter().filter_map(|i| if let Item::Hit { detail, .. } = i { Some(detail.clone()) } else { None }).collect();
+        assert_eq!(titles.iter().filter(|d| *d == "Ridgeline").count(), 1, "the song once among the first rows: {titles:?}");
+        assert!(titles.contains(&"Cover Kings".to_string()) && titles.contains(&"Bar Band".to_string()), "{titles:?}");
+        assert!(shown.iter().any(|i| matches!(i, Item::More { .. })), "the other seven are behind All songs");
     }
 }

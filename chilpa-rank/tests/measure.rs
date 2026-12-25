@@ -133,3 +133,95 @@ fn a_wrong_best_does_not_beat_the_exact_artist_and_title() {
     let best = &all[order.best.unwrap()];
     assert_eq!((best.title.as_str(), best.by.as_str()), ("Yesterday", "The Beatles"));
 }
+
+/// What a service answers for a title many bands have recorded, as the real ones do (#266, the report of the
+/// seventh row): rows of one-off names with exactly the title first, and the original's own rows (the studio
+/// song, the same song on its best-of, the live and the remastered ones) at places 4 to 10, with no "top".
+fn crowded(at: usize) -> Vec<Candidate> {
+    let (title, artist) = SONGS[at];
+    let bands = ["Studio Players", "The Cover Kings", "Hit Factory", "Rock Revival", "Bar Band Boys", "Jam Session", "Garage Heroes", "Lounge Trio"];
+    let mut out: Vec<Candidate> = Vec::new();
+    let mut original = vec![
+        Candidate { kind: Kind::Song, title: title.into(), by: artist.into(), album: format!("{artist}: the first record"), top: false, library: false },
+        Candidate { kind: Kind::Song, title: title.into(), by: artist.into(), album: format!("Best of {artist}"), top: false, library: false },
+        Candidate { kind: Kind::Song, title: format!("{title} (Live)"), by: artist.into(), album: "Live".into(), top: false, library: false },
+        Candidate { kind: Kind::Song, title: format!("{title} (2009 Remaster)"), by: artist.into(), album: "Remastered".into(), top: false, library: false },
+        Candidate { kind: Kind::Album, title: title.into(), by: artist.into(), album: String::new(), top: false, library: false },
+    ];
+    // Four to ten places before the first of the original's rows: one-off names that hold exactly the title.
+    let before = 3 + at % 7;
+    for (n, band) in bands.iter().cycle().take(before + 4).enumerate() {
+        out.push(Candidate { kind: if n % 3 == 2 { Kind::Album } else { Kind::Song }, title: title.into(), by: (*band).into(), album: format!("Hits {n}"), top: false, library: false });
+        if n == before - 1 { out.append(&mut original); }
+    }
+    out
+}
+
+fn place(rows: &[Candidate], at: usize) -> Option<usize> {
+    rows.iter().position(|c| c.kind == Kind::Song && c.title == SONGS[at].0 && c.by == SONGS[at].1)
+}
+
+fn page(order: chilpa_rank::Order, all: &[Candidate]) -> Vec<Candidate> {
+    order.best.into_iter().chain(order.groups.iter().flat_map(|g| g.iter().take(5).copied())).map(|i| all[i].clone()).collect()
+}
+
+#[test]
+fn the_original_of_a_title_that_many_have_recorded_is_in_the_first_three_from_the_rows_alone() {
+    let songs: Vec<usize> = (0..16).collect();
+    let (mut old_source, mut old_rank, mut new_rank) = (0, 0, 0);
+    let mut missed = Vec::new();
+    for &at in &songs {
+        let all = crowded(at);
+        let typed = SONGS[at].0.to_lowercase();
+        let in_source = place(&all, at).unwrap();
+        assert!((3..=9).contains(&in_source), "the shape: the original is at place {} of the source", in_source + 1);
+        old_source += usize::from(in_source < 3);
+        old_rank += usize::from(place(&page(chilpa_rank::arrange_alone(&typed, &all), &all), at).is_some_and(|p| p < 3));
+        let found = place(&page(arrange(&typed, &all), &all), at);
+        new_rank += usize::from(found.is_some_and(|p| p < 3));
+        if !found.is_some_and(|p| p < 3) { missed.push(typed); }
+    }
+    eprintln!("many covers, no best named, the original at places 4 to 10 of the source: first three rows, source order {old_source} of 16, #272's order {old_rank} of 16, now {new_rank} of 16; missed {missed:?}");
+    assert!(new_rank >= 15, "{new_rank} of 16; missed {missed:?}");
+}
+
+#[test]
+fn a_cover_the_listener_names_is_first_and_a_modern_song_is_not_pushed_down_by_an_older_namesake() {
+    let all = crowded(0);
+    let mut with_cover = all.clone();
+    with_cover.push(Candidate { kind: Kind::Song, title: "Mississippi Queen".into(), by: "Ozzy Osbourne".into(), album: "Covers".into(), top: false, library: false });
+    let order = arrange("mississippi queen ozzy osbourne", &with_cover);
+    assert_eq!(with_cover[order.best.unwrap()].by, "Ozzy Osbourne", "named, it is what was meant");
+    // "Hurt": an older song of a name held on four records, and a modern one the source calls its best.
+    let mut hurt: Vec<Candidate> = (0..4).map(|n| Candidate { kind: Kind::Song, title: "Hurt".into(), by: "Old Timer".into(), album: format!("Record {n}"), top: false, library: false }).collect();
+    hurt.push(Candidate { kind: Kind::Song, title: "Hurt".into(), by: "Modern Star".into(), album: "New".into(), top: true, library: false });
+    let order = arrange("hurt", &hurt);
+    assert_eq!(hurt[order.best.unwrap()].by, "Modern Star", "the source's best of the title stays first");
+}
+
+/// The shape of a real answer (made-up names): six records named like the song by unknown names and a
+/// karaoke channel first, then fourteen tracks where one artist holds ten rows on eight records.
+fn real_shape() -> Vec<Candidate> {
+    let mut rows: Vec<Candidate> = ["Blackout Lane", "Audio Pyre", "Tractor Girl", "Cry Baby Blues", "Gorgo Lord", "The Karaoke Channel"].iter()
+        .map(|by| Candidate { kind: Kind::Album, title: "Delta Dawn Road".into(), by: (*by).into(), album: String::new(), top: false, library: false }).collect();
+    for (title, album) in [("Delta Dawn Road", "Highlands"), ("Delta Dawn Road (Album Version)", "The Best Of Ridgeline"), ("Delta Dawn Road", "Highlands"), ("Delta Dawn Road", "Over The Hill"),
+        ("Delta Dawn Road", "Super Hits"), ("Delta Dawn Road (Album Version)", "Flowers"), ("Delta Dawn Road (Live at New Years 1971)", "Live in the 70s"), ("Delta Dawn Road", "Best Of Ridgeline")] {
+        rows.push(Candidate { kind: Kind::Song, title: title.into(), by: "Ridgeline".into(), album: album.into(), top: false, library: false });
+    }
+    rows
+}
+
+#[test]
+fn a_real_shaped_answer_puts_the_song_of_the_artist_with_most_records_first_with_the_artist_typed_or_not() {
+    let rows = real_shape();
+    for typed in ["delta dawn road", "delta dawn road ridgeline", "ridgeline delta dawn road"] {
+        let order = arrange(typed, &rows);
+        let best = &rows[order.best.unwrap()];
+        assert_eq!((best.kind, best.by.as_str(), best.album.as_str()), (Kind::Song, "Ridgeline", "Highlands"), "{typed}: the studio record comes before the best-of and the live one");
+        let first_songs: Vec<usize> = order.groups[1].iter().copied().take(3).collect();
+        assert!(first_songs.iter().all(|&i| rows[i].by == "Ridgeline"), "{typed}: the songs group leads with the artist's songs");
+    }
+    // Before: the order of #272 puts the unknown names' songs and records where the source had them.
+    let alone = chilpa_rank::arrange_alone("delta dawn road", &rows);
+    eprintln!("real shape, title alone: best before is an album: {}", rows[alone.best.unwrap()].kind == Kind::Album || rows[alone.best.unwrap()].by != "Ridgeline");
+}

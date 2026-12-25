@@ -62,21 +62,21 @@ impl App {
                 self.fill(visit, rows);
             }
             Screen::Search => {
-                let (target, text) = at.key.split_once(' ').unwrap_or(("all", &at.key));
-                let (target, text) = (target.to_string(), text.to_string());
+                let (target, line) = at.key.split_once(' ').unwrap_or(("all", &at.key));
+                // Words before the text (`artist mountain`, `song: mississippi queen`) narrow the search; what is sent
+                // to the sources is the text without them (#266).
+                let names: Vec<(String, String)> = self.api.source_panels().into_iter().filter(|p| !p.name.is_empty()).map(|p| (p.name.split_whitespace().next().unwrap_or_default().to_lowercase(), p.id)).collect();
+                let known: Vec<String> = names.iter().map(|(name, _)| name.clone()).collect();
+                let parsed = chilpa_rank::parse(line, &known);
+                let target = parsed.source().and_then(|s| names.iter().find(|(name, _)| name == s)).map_or(target.to_string(), |(_, id)| id.clone());
                 // Asks the plugins too; what they find arrives with a tick.
-                self.api.search_in(&text, 200, &target);
+                self.api.search_in(&parsed.text(), 200, &target);
                 let library = target == "all" || target == "local";
-                self.begin_search(visit, &text, library);
+                let mended = std::sync::Arc::new(std::sync::Mutex::new(None));
+                self.begin_search(visit, parsed.clone(), &target, mended.clone(), library);
                 if library {
-                    self.ask(visit, move |reader| {
-                        let found = reader.find(&text, 100);
-                        // Without headings: the page puts them where its order says (`found.rs`).
-                        let mut items: Vec<Item> = found.artists.into_iter().map(Item::Artist).collect();
-                        items.extend(crate::copies::collapse(found.albums).into_iter().map(Item::Album));
-                        items.extend(found.tracks.into_iter().map(|row| Item::Track { row, key: String::new() }));
-                        Rows::Mixed(items)
-                    });
+                    // Without headings: the page puts them where its order says (`found.rs`).
+                    self.ask(visit, move |reader| super::found::library_rows(reader, &parsed, &mended));
                 } else {
                     self.fill(visit, Rows::Mixed(Vec::new()));
                 }
