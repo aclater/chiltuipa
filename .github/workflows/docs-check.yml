@@ -11,14 +11,14 @@ name: docs-check
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, pre-launch]
   schedule:
     - cron: "41 7 * * 1"  # weekly
   workflow_dispatch:
 
 concurrency:
   # On main every commit has its own group, so a newer push never replaces a queued run.
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: ${{ github.workflow }}-${{ contains(fromJSON('["refs/heads/main","refs/heads/pre-launch"]'), github.ref) && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

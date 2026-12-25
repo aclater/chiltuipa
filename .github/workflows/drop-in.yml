@@ -24,15 +24,15 @@ on:
       - ".github/scripts/drop-in-lock.sh"
       - ".github/workflows/drop-in.yml"
   push:
-    branches: [main]
+    branches: [main, pre-launch]
   schedule:
     - cron: "43 3 * * *"
   workflow_dispatch:
 
 concurrency:
   # On main every commit has its own group, so a newer push never replaces a queued run.
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ contains(fromJSON('["refs/heads/main","refs/heads/pre-launch"]'), github.ref) && github.sha || github.ref }}
+  cancel-in-progress: ${{ !contains(fromJSON('["refs/heads/main","refs/heads/pre-launch"]'), github.ref) }}
 
 permissions:
   contents: read
@@ -111,7 +111,7 @@ jobs:
           # The script replaces Chilpa's checkout on every run, so what is kept is the
           # build directory beside it (CARGO_TARGET_DIR below) and the cargo registry.
           cache-directories: ${{ runner.temp }}/drop-in-target
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ contains(fromJSON('["refs/heads/main","refs/heads/pre-launch"]'), github.ref) }}
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
         with:
           tool: cargo-deny@0.19.9

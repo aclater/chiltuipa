@@ -6,7 +6,7 @@
 #   0.1.0-2            the first package, which users have installed
 #   0.1.0^20261224.150.gfa78d967-1   the first COPR builds, before this scheme
 #   0.1.N-1            every build: N is the number of commits of the history of the commit that is
-#                      built; it rises with each change on main. A release is the build of the
+#                      built; it rises with each change. A release is the build of the
 #                      commit tagged v0.1.N, so the COPR rpm and the release page have the same version.
 #   0.2.0~rcN-1, 0.2.0-1, 0.2.N-1   release candidates, the first full release, builds after it (see docs/releasing.md)
 #
