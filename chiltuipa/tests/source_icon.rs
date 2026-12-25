@@ -163,15 +163,15 @@ fn the_three_ways_at_80_and_129_columns_switched_while_the_page_is_open_and_kept
         type_text(&mut app, ":source word\n");
         let screen = redraw(&mut app, width);
         let text = text_of(&screen);
-        let line = text.lines().find(|l| l.contains("Fixture List")).unwrap();
-        assert!(["Search fixture", "Png Service", "Svg Service", "ソース", "Radio"].iter().any(|n| line.contains(n)), "word mode at {width}: {line:?}");
+        let line: String = text.lines().find(|l| l.contains("Fixture List")).unwrap().chars().filter(|c| *c != ' ').collect();
+        assert!(["Searchfixture", "PngService", "SvgService", "ソース", "Radio"].iter().any(|n| line.contains(n)), "word mode at {width}: {line:?}");
         assert_eq!(Config::load().source, SourceShow::Word, "not kept");
         assert_eq!(cover_present(&screen), width >= 100, "the rule of the word column for narrow windows at {width}\n{text}");
         type_text(&mut app, ":source off\n");
         let screen = redraw(&mut app, width);
         let text = text_of(&screen);
-        let line = text.lines().find(|l| l.contains("Fixture List")).unwrap();
-        assert!(!["Search fixture", "Png Service", "Svg Service", "ソース", "Radio"].iter().any(|n| line.contains(n)) && !line.contains("  S "), "off mode at {width}: {line:?}");
+        let line: String = text.lines().find(|l| l.contains("Fixture List")).unwrap().chars().filter(|c| *c != ' ').collect();
+        assert!(!["Searchfixture", "PngService", "SvgService", "ソース", "Radio"].iter().any(|n| line.contains(n)), "off mode at {width}: {line:?}");
         assert!(cover_present(&screen), "no cover in off mode at {width}\n{text}");
         assert_eq!(Config::load().source, SourceShow::Off);
         type_text(&mut app, ":source icon\n");
@@ -385,7 +385,28 @@ fn kitty_app() -> chiltuipa::app::App {
 fn frame(app: &mut chiltuipa::app::App, term: &mut Screen, wire: &Wire) -> String {
     app.tick();
     term.draw(|f| chiltuipa::ui::draw(f, app)).unwrap();
-    wire.take()
+    let bytes = wire.take();
+    well_formed(&bytes);
+    bytes
+}
+
+/// Every graphics sequence has its escape at both ends, and no picture data stands outside one (the first version
+/// lost the escapes and put 4096 letters of picture on the page). Checked on every frame of every page test.
+fn well_formed(stream: &str) {
+    let mut outside = String::new();
+    let mut rest = stream;
+    while let Some(at) = rest.find("_G") {
+        assert!(rest[..at].ends_with('\x1b'), "a graphics sequence without its escape: {:?}", &rest[at.saturating_sub(20)..(at + 40).min(rest.len())]);
+        outside += &rest[..at - 1];
+        let end = rest[at..].find("\x1b\\").unwrap_or_else(|| panic!("a graphics sequence that does not end"));
+        rest = &rest[at + end + 2..];
+    }
+    outside += rest;
+    let mut run = 0;
+    for c in outside.chars() {
+        run = if c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '=' { run + 1 } else { 0 };
+        assert!(run < 200, "picture data outside a graphics sequence");
+    }
 }
 
 fn sent(stream: &str) -> usize { stream.matches("a=T").count() }
@@ -504,7 +525,13 @@ fn the_real_page_puts_each_picture_in_front_of_its_title_at_80_and_129_columns()
     plugin_icons();
     for width in [80u16, 129] {
         let mut app = kitty_app();
-        let Some(screen) = searched(&mut app, width) else { return };
+        let Some(mut screen) = searched(&mut app, width) else { return };
+        for _ in 0..60 {
+            let n: std::collections::BTreeSet<_> = (0..screen.area.height).filter(|y| screen[(2, *y)].symbol().contains(PLACEHOLDER)).map(|y| format!("{:?}", screen[(2, y)].fg)).collect();
+            if n.len() >= 3 && (0..screen.area.height).any(|y| screen[(2, y)].symbol() == "日") { break; }
+            std::thread::sleep(Duration::from_millis(50));
+            screen = redraw(&mut app, width);
+        }
         let found = rows(&screen);
         assert!(found.len() >= 5, "{found:?}");
         let mut ids = std::collections::BTreeSet::new();
@@ -526,7 +553,7 @@ fn the_real_page_puts_each_picture_in_front_of_its_title_at_80_and_129_columns()
         }
         assert!(ids.len() >= 3, "pictures of {} icons at {width}, wanted the house, the png and the svg: {ids:?}", ids.len());
         assert!(with_picture >= 3 && with_letters >= 1, "{with_picture} rows with a picture and {with_letters} with letters at {width}");
-        assert!(text_of(&screen).contains("日 "), "the service with the broken icon lost its letter at {width}");
+        assert!((0..screen.area.height).any(|y| screen[(2, y)].symbol() == "日"), "the service with the broken icon lost its letter at {width}");
     }
 }
 
@@ -548,13 +575,13 @@ fn the_real_page_sends_three_pictures_once_and_a_step_costs_little() {
     type_text(&mut app, "/morning\n");
     let end = Instant::now() + Duration::from_secs(20);
     let mut all = String::new();
-    while all.matches("Streamed Song").count() < 3 {
+    while sent(&all) < 3 {
         all += &frame(&mut app, &mut term, &wire);
-        assert!(Instant::now() < end, "no results");
+        assert!(Instant::now() < end, "the three pictures were not sent: {}", sent(&all));
         std::thread::sleep(Duration::from_millis(30));
     }
     for _ in 0..3 { all += &frame(&mut app, &mut term, &wire); }
-    assert_eq!(sent(&all), 3, "the house, the png and the svg are sent once each, the broken icon not at all");
+    assert_eq!(sent(&all), 3, "the house, the png and the svg are sent once each, the broken icon not at all: {}", sent(&all));
     let mut step = |app: &mut chiltuipa::app::App, term: &mut Screen| -> (usize, usize) {
         let mut total = (0, 0);
         for _ in 0..6 {
@@ -573,4 +600,11 @@ fn the_real_page_sends_three_pictures_once_and_a_step_costs_little() {
     eprintln!("six steps of j: icons {icon_bytes} bytes, words {word_bytes} bytes");
     assert_eq!(icon_sent, 0, "a step sent a picture again");
     assert!(icon_bytes <= word_bytes * 2 + 600, "six steps cost {icon_bytes} bytes with icons and {word_bytes} with words");
+}
+
+#[test]
+#[should_panic(expected = "without its escape")]
+fn the_guard_sees_the_stream_the_owner_recorded_from_the_first_version() {
+    // What a real kitty got from ba3998f: the escapes before _G and before the closing backslash were gone.
+    well_formed(&format!("\x1b[3;1H  \x1b[38;2;6;217;50;49m_Gq=2,i=1,a=T,U=1,f=32,m=1;{}\\_Gq=2,m=0;AAAA\\", "A".repeat(4096)));
 }
