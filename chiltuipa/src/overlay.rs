@@ -460,13 +460,13 @@ mod schema_tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("library.db");
-        for (version, expected) in [(57, Gate::TooOld(57)), (61, Gate::TooNew(61)), (SCHEMA_WE_NEED, Gate::Go)] {
+        for (version, expected) in [(57, Gate::TooOld(57)), (60, Gate::TooOld(60)), (SCHEMA_WE_NEED - 1, Gate::TooOld(SCHEMA_WE_NEED - 1)), (SCHEMA_WE_NEED + 1, Gate::TooNew(SCHEMA_WE_NEED + 1)), (SCHEMA_WE_NEED, Gate::Go)] {
             std::fs::write(&file, library_with(version)).unwrap();
             assert_eq!(gate(&file), expected);
         }
         std::fs::write(&file, b"").unwrap();
         assert_eq!(gate(&file), Gate::Unreadable, "an empty file fails closed");
-        std::fs::write(&file, &library_with(60)[..50]).unwrap();
+        std::fs::write(&file, &library_with(SCHEMA_WE_NEED)[..50]).unwrap();
         assert_eq!(gate(&file), Gate::Unreadable, "a cut file fails closed");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -479,11 +479,11 @@ mod schema_tests {
         let file = dir.join("library.db");
         std::fs::write(&file, library_with(0)).unwrap();
         assert_eq!(gate(&file), Gate::Go);
-        std::fs::write(&file, library_with(61)).unwrap();
-        std::fs::write(dir.join("library.db-wal"), log_with(61, true)).unwrap();
+        std::fs::write(&file, library_with(SCHEMA_WE_NEED + 1)).unwrap();
+        std::fs::write(dir.join("library.db-wal"), log_with(SCHEMA_WE_NEED + 1, true)).unwrap();
         std::fs::write(dir.join("library.db-shm"), vec![7u8; 32768]).unwrap();
         let before: Vec<Vec<u8>> = ["library.db", "library.db-wal", "library.db-shm"].iter().map(|n| std::fs::read(dir.join(n)).unwrap()).collect();
-        assert_eq!(gate(&file), Gate::TooNew(61));
+        assert_eq!(gate(&file), Gate::TooNew(SCHEMA_WE_NEED + 1));
         let after: Vec<Vec<u8>> = ["library.db", "library.db-wal", "library.db-shm"].iter().map(|n| std::fs::read(dir.join(n)).unwrap()).collect();
         assert_eq!(before, after);
         let _ = std::fs::remove_dir_all(&dir);
