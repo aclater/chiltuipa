@@ -56,11 +56,8 @@ impl App {
                     self.volume = self.api.player_volume();
                 }
             }
-            "playback.sleep" => {
-                self.api.sleep_in_minutes(argument.and_then(|a| a.parse().ok()).unwrap_or(0));
-                self.notice = self.api.sleep_left();
-            }
-            "playback.loop" => {}
+            "playback.sleep" => self.sleep_action(argument),
+            "playback.loop" => self.loop_action(argument),
             "playback.next" => self.go_next(),
             "playback.prev" => self.go_back(),
             "playback.shuffle" => {

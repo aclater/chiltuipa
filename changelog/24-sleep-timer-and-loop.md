@@ -1,0 +1,2 @@
+type: Added
+Sleep timer and A-B loop (#24): `:sleep 30` stops playback after 30 minutes, also when another record was started in the meantime, and `:sleep off` takes it back (before, `:sleep off` did nothing). The time left shows beside the volume in whole minutes ("sleep 12 min left"), so the line changes once a minute, and the end is said. `:loop a` marks the start and `:loop b` the end of a part to repeat, `:loop off` lets it go; the marks show as "loop 1:05 to 2:10".

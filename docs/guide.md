@@ -81,17 +81,17 @@ or inside the program, type `:` and then:
 
 The folder is remembered and read. Albums appear as they are found. Flatpak: `flatpak run io.github.chiltuipa.Chiltuipa --add ~/Music`; the Flatpak may read only your Music folder, other folders need `flatpak override --user --filesystem=/path/to/folder:ro io.github.chiltuipa.Chiltuipa` (from the packaging notes, **not tried**).
 
-**Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/chiltuipa/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works.
+**Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/chiltuipa/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works. The same works on the folders page (`T`): `a` adds a folder.
 
 A folder that does not exist, or a file instead of a folder, gives an error at the bottom and nothing is added.
 
 ## Scan again, remove a folder, network shares
 
-**Scan again:** run `:add` with the same folder. New files appear; files you deleted from the disk disappear from the library. chiltuipa does not look for changes by itself when it starts: a new album is not there until you add the folder again.
+**Scan again:** press `T` for the folders of the library and then `r`: all of them are read again. For one folder run `:add` with it once more. New files appear; files you deleted from the disk disappear from the library. chiltuipa does not look for changes by itself when it starts: a new album is not there until you add the folder again.
 
-**Remove a folder from the library:** not from chiltuipa yet ([#13](https://github.com/chiltuipa/chiltuipa/issues/13)). In desktop Chilpa it is Settings, Library, Library folders. Chilpa's code says this forgets the folder and keeps your files and your listening history; **not tried**.
+**Remove a folder from the library:** press `T`, go to the folder and press `d`; chiltuipa asks, `y` takes it out. Your files are not touched, and Chilpa keeps your ratings and plays of its songs: they are back when you add the folder again.
 
-**Network shares (NFS, SMB, a NAS):** mount the share first, with your system's own tools, and add the mounted folder. If the share is away when you start, the albums stay listed and nothing is deleted (tried: a folder was moved away, the albums were still there). Adding a path that is not there gives "No such file or directory". Playing a track whose share is away: **not tried**. Flatpak: the share's mount point needs the folder override above.
+**Network shares (NFS, SMB, a NAS):** mount the share first, with your system's own tools, and add the mounted folder. If the share is away when you start, the albums stay listed and nothing is deleted (tried: a folder was moved away, the albums were still there); the same holds when you read the library again while only the empty mount point is there (from Chilpa's code, **not tried**). Adding a path that is not there gives "No such file or directory". Playing a track whose share is away: **not tried**. Flatpak: the share's mount point needs the folder override above.
 
 ## Change a setting
 
@@ -245,15 +245,16 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:seek +10`, `:seek 1:30` | jump |
 | `:vol 50`, `:vol +5` | volume; a new profile starts at 100 %, which leaves the samples unchanged, and the volume you set is kept |
 | `:mute` | mute or unmute |
-| `:sleep 30`, `:sleep off` | sleep timer in minutes |
+| `:sleep 30`, `:sleep off` | stop playback after 30 minutes (a day at most), whatever is played until then; take it back. The time left shows beside the volume; a computer that sleeps itself stops the clock too |
 | `:search night` | search; `/` does the same |
 | `:filter bo` | filter the library; `:filter` alone clears it |
 | `:queue save Mine`, `:queue clear` | save or clear the queue |
 | `:go album`, `:go artist` | go to the playing track's album or artist |
 | `:like` | like the track |
-| `:loop a`, `:loop b`, `:loop off` | repeat part of a track |
+| `:loop a`, `:loop b`, `:loop off` | mark the start and the end (at least two seconds later) of a part to repeat, and let it go; another track ends the loop too |
 | `:add FOLDER` | add a folder and read it |
 | `:open PATH` or `:open LINK` | play files or a folder without adding them to the library, or open an https music link; the same words can be given on the command line (`chiltuipa ~/Music/Album`). What is opened this way takes no stars and goes into no playlist |
+| `:folders` | the folders of the library (also the `T` key): look through them, play from them, `a` adds one, `r` reads them all again, `d` takes one out after a question. Your files are never changed |
 | `:servers` | add, sync, turn off and remove [music servers](#music-servers) |
 | `:playlists` | open the list of playlists, the library's own and those of your servers and plugins (marked with the server's name as you gave it; "read only" when you may not change it). Enter opens one, Enter on a track plays the list from there |
 | `:playlist new NAME` | make an empty playlist (`c` on the list of playlists) |
@@ -289,6 +290,12 @@ Without end, it goes on from the first song and from what you listened to since;
 
 What it cannot do yet: songs you heard in the last hours are not left out, because Chilpa does not tell chiltuipa when a song was played. What you played together, similar artists and the label are not used. It takes songs from your library only, servers included, not from streaming services. A library with few genre tags gives short lists.
 
+The options of the program itself (`chiltuipa --help`) are also in the manual page, `man chiltuipa`, and bash, zsh and fish complete them with the Tab key. The rpm and the deb install both. With the plain archive print them yourself, for example for bash:
+
+    mkdir -p ~/.local/share/bash-completion/completions ~/.local/share/man/man1
+    chiltuipa --completion bash > ~/.local/share/bash-completion/completions/chiltuipa
+    chiltuipa --man > ~/.local/share/man/man1/chiltuipa.1
+
 ## Covers in your terminal, tmux and ssh
 
 chiltuipa asks your terminal what it can show and picks the best way. `chiltuipa --probe` prints what it found. `--art kitty`, `--art iterm`, `--art sixel`, `--art cells` or `--art off` forces one way.
@@ -321,7 +328,7 @@ If Chilpa's library is from an older Chilpa than this chiltuipa needs, chiltuipa
 
 ### "chiltuipa needs a terminal"
 
-Run it in a terminal window, not from a script or a pipe. `chiltuipa --outputs` and `--version` work without one.
+Run it in a terminal window, not from a script or a pipe. `chiltuipa --outputs`, `--version`, `--help`, `--man` and `--completion` work without one.
 
 ### No sound
 
@@ -343,7 +350,7 @@ Run `chiltuipa --probe`. If it says `no art`, pictures are off: you gave `--art 
 
 ### A compilation shows as many albums with one song each
 
-Your music server found no album artist and no compilation flag in the files, so it made one album for each song's artist (Navidrome 0.66 does this). chiltuipa joins such albums into one, "Various Artists", in the album list, on its page and in a search, when they share title, year and folder, have different artists and their song numbers fill the gaps, and the list holds every part of the compilation (a filter or the albums of one artist show the parts as they are). To find them chiltuipa reads the songs of albums that share a title and a year and have at least three different artists, once after start and after each library change, up to 3000 songs in all; the first list waits for that read. Groups are taken in the order of their names, so in a library over the limit the compilations that come last in that order stay as separate albums, without a message. The lasting cure is in the files: tag every song of the compilation with `ALBUMARTIST=Various Artists` and `COMPILATION=1`, then scan again.
+Your music server found no album artist and no compilation flag in the files, so it made one album for each song's artist (Navidrome 0.66 does this). chiltuipa joins such albums into one, "Various Artists", in the album list, on its page and in a search, when they share title, year and folder, have different artists and their song numbers fill the gaps, and the list holds every part of the compilation (a filter or the albums of one artist show the parts as they are). To find them chiltuipa reads the songs of albums that share a title and a year and have at least three different artists, once after start and after each library change, in small slices between two screen updates: the album list is there at once, and each compilation joins in as it becomes known, with the cursor staying on the album it was on. A search made before that reading has ended shows the parts it does not know yet; search again a moment later. There is no limit on the size of the library; a group whose albums claim more than 20,000 songs is a name and not a compilation. The lasting cure is in the files: tag every song of the compilation with `ALBUMARTIST=Various Artists` and `COMPILATION=1`, then scan again.
 
 ### The log
 

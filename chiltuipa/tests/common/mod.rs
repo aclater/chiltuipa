@@ -98,6 +98,11 @@ pub fn many(root: &Path, count: u32) {
     }
 }
 
+/// A song of a fraction of a second, for libraries of many thousands of files.
+pub fn tiny_wav(path: &Path, tags: &[(&str, &str)]) {
+    wav_as(path, 1, 800, 16, tags);
+}
+
 /// One record, "Record 00", with four silent tracks of a second before its last song.
 pub fn silent(root: &Path) {
     let folder = root.join("Zed/Record 00");

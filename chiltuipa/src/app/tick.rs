@@ -106,11 +106,14 @@ impl App {
         changed |= self.home_tick();
         changed |= self.mix_tick();
         changed |= self.mix_on_tick();
+        changed |= self.hunt_tick();
         changed |= self.reach_tick();
         changed |= self.lyrics_tick();
         changed |= self.plugins_refresh();
         changed |= self.open_tick();
         changed |= self.info_tick();
+        changed |= self.timers_tick();
+        changed |= self.folders_tick();
         changed |= self.gallery.collect();
         changed |= self.servers_tick();
         changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone(), self.outputs_trouble.clone(), self.outputs.as_ref().map(|p| p.notice.clone()))
@@ -118,6 +121,6 @@ impl App {
 
     /// Whether something is on its way that should not wait for a slow tick.
     pub fn busy(&self) -> bool {
-        self.gallery.waiting() || self.mix_busy() || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
+        self.gallery.waiting() || self.mix_busy() || self.hunt.is_some() || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
     }
 }

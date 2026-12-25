@@ -8,6 +8,14 @@ cargo build --release --locked -p chiltuipa -j "$JOBS"
 root=/tmp/deb; rm -rf $root /tmp/shl; mkdir -p $root/usr/bin $root/usr/share/doc/chiltuipa $root/DEBIAN /tmp/shl/debian
 install -m755 /target/release/chiltuipa $root/usr/bin/chiltuipa
 strip --strip-unneeded $root/usr/bin/chiltuipa
+# The program prints its manual page and completions itself. Through files and not a pipe, so a program that fails stops the build.
+$root/usr/bin/chiltuipa --man > /tmp/shl/chiltuipa.1
+for sh in bash zsh fish; do $root/usr/bin/chiltuipa --completion $sh > /tmp/shl/chiltuipa.$sh; done
+gzip -9n /tmp/shl/chiltuipa.1
+install -Dm644 /tmp/shl/chiltuipa.1.gz $root/usr/share/man/man1/chiltuipa.1.gz
+install -Dm644 /tmp/shl/chiltuipa.bash $root/usr/share/bash-completion/completions/chiltuipa
+install -Dm644 /tmp/shl/chiltuipa.zsh $root/usr/share/zsh/vendor-completions/_chiltuipa
+install -Dm644 /tmp/shl/chiltuipa.fish $root/usr/share/fish/vendor_completions.d/chiltuipa.fish
 for s in 16 32 48 64 128 256; do install -Dm644 /packaging/desktop/icons/$s.png $root/usr/share/icons/hicolor/${s}x${s}/apps/io.github.chiltuipa.Chiltuipa.png; done
 install -Dm644 /packaging/desktop/io.github.chiltuipa.Chiltuipa.svg $root/usr/share/icons/hicolor/scalable/apps/io.github.chiltuipa.Chiltuipa.svg
 install -Dm644 /packaging/desktop/io.github.chiltuipa.Chiltuipa.desktop $root/usr/share/applications/io.github.chiltuipa.Chiltuipa.desktop

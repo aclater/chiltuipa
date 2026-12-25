@@ -12,7 +12,7 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 - A password typed on the servers page is overwritten in memory by chiltuipa after use; the copy the sign-in makes is freed without that ([#218](https://github.com/chiltuipa/chiltuipa/issues/218)).
 - With the mouse: right click, the cover grid, clicks on the lyrics and the buttons of the player ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)).
 - Running in the background and coming back to it ([#38](https://github.com/chiltuipa/chiltuipa/issues/38)).
-- Genres, years and saved filters, folders, other languages ([#14](https://github.com/chiltuipa/chiltuipa/issues/14), [#27](https://github.com/chiltuipa/chiltuipa/issues/27)); the new pages show English in every language until their texts are translated.
+- Genres, years and saved filters, other languages ([#14](https://github.com/chiltuipa/chiltuipa/issues/14), [#27](https://github.com/chiltuipa/chiltuipa/issues/27)); the new pages show English in every language until their texts are translated.
 - Playing on Sonos or Roon, in sync on several machines, or as a speaker in the Spotify app ([#47](https://github.com/chiltuipa/chiltuipa/issues/47), [#48](https://github.com/chiltuipa/chiltuipa/issues/48), [#43](https://github.com/chiltuipa/chiltuipa/issues/43), [#122](https://github.com/chiltuipa/chiltuipa/issues/122)).
 
 ## Sound

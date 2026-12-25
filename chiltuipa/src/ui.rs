@@ -15,6 +15,7 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
+mod folders;
 mod playlists;
 
 /// Under this many columns there is no room beside the list.
@@ -182,6 +183,8 @@ fn page_over(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
         let (list, lines) = chilpa_tui_serverlist::draw(frame, body, servers, &looks, fit);
         app.servers_lines = lines;
         list
+    } else if app.folders.is_some() {
+        folders::draw(frame, app, look, body)
     } else {
         return;
     };
@@ -439,7 +442,9 @@ fn verdict(app: &App, look: &Look) -> Span<'static> {
 
 fn transport(app: &App) -> String {
     let volume = if app.volume.locked { "volume fixed".into() } else if app.volume.muted { "muted".into() } else { format!("volume {}%", app.volume.percent) };
+    // The timers come before the switches: on a narrow line the end is cut off.
     let mut parts = vec![volume];
+    parts.extend(app.timers_text());
     if app.shuffle { parts.push("shuffle".into()); }
     match app.repeat {
         Repeat::Off => {}

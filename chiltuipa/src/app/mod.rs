@@ -13,6 +13,7 @@ mod actions;
 mod command;
 mod compilations;
 mod focus;
+mod folders;
 mod help;
 mod info;
 mod input;
@@ -39,10 +40,12 @@ mod state;
 mod tabsay;
 mod theme;
 mod tick;
+mod timers;
 mod volume_start;
 
 pub use focus::Focus;
 pub use servers::asked_to_sync;
+pub use folders::{Folders, Line as FolderLine};
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use mouse::{area_of, Capture, Release};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
@@ -69,6 +72,13 @@ pub struct App {
     pub queue: Option<Page>,
     /// The edits of the queue page that can be taken back, newest last.
     pub(super) queue_edits: Vec<queue_edit::Edit>,
+    /// The folders page, while it is open.
+    pub folders: Option<Folders>,
+    folders_seen: u64,
+    /// The whole library is being read again, asked for on the folders page.
+    rescanning: bool,
+    /// The last key began a sequence of the keymap ("g" of "gT"): the next one belongs to it.
+    chord: bool,
     pub lyrics: bool,
     /// The cover and nothing else: the immersive view.
     pub immersive: bool,
@@ -140,6 +150,18 @@ pub struct App {
     every_album: Option<Vec<chilpa_api::Album>>,
     /// The compilations a server tore apart, as the ids of their parts; read with `every_album`.
     torn: Option<Vec<Vec<i64>>>,
+    /// The reading that finds `torn` in slices between ticks, until it has met every group.
+    hunt: Option<crate::torn::Hunt>,
+    /// What that reading found so far. `torn` keeps the groups of the last reading until this one is
+    /// done, so a library that changed does not tear every list apart for a while.
+    fresh: Vec<Vec<i64>>,
+    /// The library changed since `torn` was read.
+    torn_old: bool,
+    /// Compilations were found that the lists on show do not have yet, and when the lists were joined last.
+    unjoined: bool,
+    rejoined: Option<std::time::Instant>,
+    /// The song rows that one tick of that reading may read.
+    pub hunt_slice: usize,
     tell: Sender<Loaded>,
     told: Receiver<Loaded>,
     /// The listener's marks as last read; none after a change.
@@ -152,6 +174,8 @@ pub struct App {
     mix_on: Option<mix_on::On>,
     /// One that was ended by its key, to go on where it was.
     mix_rests: Option<mix_on::On>,
+    /// What `timers.rs` last put into words.
+    timers: timers::Timers,
     art_revision: i32,
     lyrics_seen: u64,
     volume_seen: u64,
@@ -205,6 +229,10 @@ impl App {
             pages: HashMap::new(),
             queue: None,
             queue_edits: Vec::new(),
+            folders: None,
+            folders_seen: u64::MAX,
+            rescanning: false,
+            chord: false,
             lyrics: false,
             immersive: false,
             command: None,
@@ -249,6 +277,12 @@ impl App {
             more_folders: 0,
             every_album: None,
             torn: None,
+            hunt: None,
+            fresh: Vec::new(),
+            torn_old: false,
+            unjoined: false,
+            rejoined: None,
+            hunt_slice: crate::torn::SLICE_SONGS,
             tell,
             told,
             marks: None,
@@ -256,6 +290,7 @@ impl App {
             mix: Default::default(),
             mix_on: None,
             mix_rests: None,
+            timers: Default::default(),
             lyrics_seen: 0,
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,

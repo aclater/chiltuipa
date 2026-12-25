@@ -12,24 +12,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-const HELP: &str = "Chilpa in a terminal.
-
-With a screen reader: chiltuipa turns its screen reader mode on by itself when the desktop reports one.
-Over ssh or on a text console start it with --screen-reader on (or set CHILTUIPA_SCREEN_READER=on).
-
-  FILE-OR-FOLDER...  play files or folders without adding them (or one https music link)
-  --add FOLDER    add a folder to the library and read it
-  --output ID     play to this output from now on
-  --outputs       list the outputs and leave
-  --art HOW       auto, kitty, iterm, sixel, cells or off
-  --screen-reader HOW  auto, on or off; say on over ssh and on a text console, where no desktop reports one
-  --upgrade-library  upgrade an older Chilpa library (asks first), then end: start chiltuipa again
-  --no-mouse      leave the mouse to the terminal in this run (also :mouse off)
-  --probe         say what the terminal can show and leave
-  --log FILE      where Chilpa's messages go
-
-In the window, ? shows the keys and : opens the command line.";
-
 /// How often the facade is asked what happened: the desktop's own tick.
 const TICK: Duration = Duration::from_millis(250);
 /// The same while a cover or a page is on its way.
@@ -58,6 +40,13 @@ struct Options {
     log: Option<PathBuf>,
 }
 
+/// Text that is read by another program (`man`, a shell, a package build): a short write is an error, a reader that
+/// stops early (`| head`) is no reason to panic.
+fn print_and_leave(text: &str) -> ! {
+    let mut out = stdout();
+    std::process::exit(i32::from(out.write_all(text.as_bytes()).and_then(|()| out.flush()).is_err()))
+}
+
 fn options() -> Result<Options, String> {
     let mut found = Options::default();
     let mut args = std::env::args_os().skip(1);
@@ -75,9 +64,17 @@ fn options() -> Result<Options, String> {
             Some("--upgrade-library") => found.upgrade_library = true,
             Some("--log") => found.log = Some(value()?.into()),
             Some(word) if !word.starts_with('-') => words.push(word.to_string()),
-            Some("--help" | "-h") => { println!("{HELP}"); std::process::exit(0) }
+            Some("--man") => { print_and_leave(&chiltuipa::cli::man(env!("CHILTUIPA_VERSION"))) }
+            Some("--completion") => {
+                let shell = value()?;
+                match shell.to_str().and_then(chiltuipa::cli::completion) {
+                    Some(text) => print_and_leave(&text),
+                    None => return Err("--completion takes bash, zsh or fish".into()),
+                }
+            }
+            Some("--help" | "-h") => { println!("{}", chiltuipa::cli::help()); std::process::exit(0) }
             Some("--version") => { println!("chiltuipa {} ({})", env!("CHILTUIPA_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
-            _ => return Err(format!("unknown option {}\n\n{HELP}", chilpa_open::plain(&arg.to_string_lossy().escape_debug().to_string(), 100))),
+            _ => return Err(format!("unknown option {}\n\n{}", chilpa_open::plain(&arg.to_string_lossy().escape_debug().to_string(), 100), chiltuipa::cli::help())),
         }
     }
     found.open = given(&words)?;

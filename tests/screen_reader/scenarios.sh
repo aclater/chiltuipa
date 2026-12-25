@@ -203,6 +203,26 @@ press P; record "P on an opened file"
 spoken "why it goes into no playlist is said" 'Only tracks in the library can be added to a playlist'
 press Escape; albums
 
+section "Library folders"
+press shift+t; record "T (library folders)"
+spoken "the folders page and its first folder are spoken" 'music.*tracks'
+no_garbage "no drawing characters on the folders page"
+press Return; record "Enter on a folder"
+spoken "the first line of the folder is spoken" 'Anna Bell'
+press j; record "j on the folders page"
+spoken "j speaks the next line" 'Stone Garden|tracks'
+press Left; record "Left (one folder up)"
+spoken "going up says where one is" 'music.*tracks'
+press d; record "d (take the folder out)"
+spoken "the question is spoken with its keys" 'Take this folder out of the library\? y yes, n no'
+press n; record "n (keep it)"
+spoken "keeping it is said" 'Kept'
+press r; settle 3; collect; record "r (read again)"
+spoken "reading the library again is said" 'Reading the folders of the library again|The library was read again'
+press Escape; record "leaving the folders page"
+spoken "leaving the folders page speaks the row one is on" 'Morning Field'
+albums
+
 section "Silent tracks"
 command_line "skipsilent on"; record ":skipsilent on"
 spoken "leaving silent tracks out is said in words" 'silent tracks are left out'
@@ -297,6 +317,16 @@ press space; record "Space (play again)"
 spoken "playing again is said in words" "playing"
 command_line "vol 50"; record ":vol 50"
 spoken "the new volume is said in words" 'Volume 50 %'
+command_line "sleep 30"; record ":sleep 30"
+spoken "the sleep timer is said in words" 'sleep 30 min left'
+settle 1; mark; sleep 5; collect
+silent "a running sleep timer is quiet"
+command_line "sleep off"; record ":sleep off"
+spoken "taking the timer back is said" 'Sleep timer off'
+command_line "loop a"; record ":loop a"
+spoken "the start of a loop is said" 'loop from'
+command_line "loop off"; record ":loop off"
+spoken "letting the loop go is said" 'Loop off'
 command_line "lyrics"; record ":lyrics"
 spoken "our sentence for the lyrics page is spoken" 'Lyrics, (The search failed|Searching)'
 # Observed only, because it comes and goes: the terminal can hand Orca a new page in two pieces, and then its end is

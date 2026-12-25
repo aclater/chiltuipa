@@ -1,7 +1,7 @@
 #!/bin/bash
 # The daily things in the real program, and a music server that goes away and comes back (#156, #10).
 #
-#   tests/daily/daily.sh -b /path/to/chiltuipa [-a /path/to/add_server] [-o OUTDIR] [-p A|B|C|ABC] [-m MUTANT]
+#   tests/daily/daily.sh -b /path/to/chiltuipa [-a /path/to/add_server] [-o OUTDIR] [-p A|B|C|D|E|ABCDE] [-m MUTANT]
 #
 # -b  the program under test: a build, or the one installed by a package (/usr/bin/chiltuipa).
 # -a  `add_server` (cargo build --release -p chiltuipa --example add_server; a helper for part B, which wants the
@@ -9,7 +9,7 @@
 # -p  A: the daily things (about 6 minutes). B: the server that goes away and comes back (about 5 minutes,
 #     needs podman and the public Navidrome image). C: files from
 #     outside, silent tracks, the information page, a server added on its page (about 3 minutes, needs podman).
-#     D: Song Swarm (about 1 minute). Default ABCD.
+#     D: Song Swarm (1 minute). E: the sleep timer, the folders of the library (3 minutes). Default ABCDE.
 # -m  a mutant, to see a check go red when the thing is broken (see MUTANTS below); the run then only says
 #     whether the named check turned red.
 # Needs: tmux, ffmpeg, dbus-daemon, busctl, podman and ncat (B). No sound goes to a device (Chilpa's file output),
@@ -17,7 +17,7 @@
 # Exit: 0 when no check is red (known faults, "xfail", do not count); 1 otherwise.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); export HERE
-BIN=; ADD=; OUT=; PARTS=ABCD; MUTANT=
+BIN=; ADD=; OUT=; PARTS=ABCDE; MUTANT=
 while getopts b:a:o:p:m: o; do case $o in b) BIN=$OPTARG;; a) ADD=$OPTARG;; o) OUT=$OPTARG;; p) PARTS=$OPTARG;; m) MUTANT=$OPTARG;; *) exit 2;; esac; done
 [ -n "$BIN" ] && [ -x "$BIN" ] || { echo "-b PROGRAM is needed" >&2; exit 2; }
 BIN=$(readlink -f "$BIN")
@@ -370,10 +370,45 @@ part_d() {
     terminal_clean "D5 the terminal is clean after quitting"
 }
 
+# The sleep timer: it stops what plays at its time, also what was started after the queue was emptied. One minute is the shortest.
+part_e() {
+    local D=$OUT/d
+    note "== E: sleep timer, folders of the library"
+    COLS=110 start_app "$D"
+    typeline ":add $MUSIC"; seen "E1 the folder is read" "Finished reading" 30
+    key r; seen "E1 the queue repeats" "repeat all" 5
+    key Home Enter; sleep 1; key Enter; seen "E1 a song plays" "▶ " 20
+    typeline ":sleep 1"; seen "E2 the timer shows beside the volume" "sleep 1 min left" 5
+    typeline ":queue clear"; seen "E2 the queue is emptied" "Nothing playing" 5; key Escape; sleep 0.4; key Home Enter; sleep 1; key Enter; sleep 2; clock_moves "E2 and plays"
+    seen "E2 and the timer is still there" "sleep 1 min left" 3
+    seen "E3 the timer ends by itself and says so" "Sleep timer ended, playback stopped" 75
+    seen "E3 nothing plays any more" "■ " 3
+    not_seen "E3 the timer is gone from the line" "min left" 3
+    # --- the folders of the library ---
+    find "$MUSIC" -type f -exec sha256sum {} + | sort -k2 >"$OUT/e-before.txt"
+    mkdir -p "$OUT/music-e"; tone "$OUT/music-e/New/One/01 - Fern.flac" 12 330 "New" "New" "One" "Fern" 1
+    key T; seen "E4 the folders page opens" "Library folders" 5
+    key a; T send-keys -t chilpa -l "$OUT/music-e"; key Enter; seen "E4 a folder is added from inside the program" "Finished reading" 30
+    seen "E4 and is on the list" "music-e · 1 track" 5
+    key Home; screen | grep -q '^> music-e' || key j
+    key Enter Enter Enter; seen "E5 its song is found by looking through it" "> Fern" 5
+    key Enter; seen "E5 and plays" "▶ Fern" 15; key Space
+    key Left Left Left; key d; seen "E6 taking it out asks" "Take this folder out of the library?" 5
+    key n; seen "E6 no keeps it" "Kept" 5
+    key d; seen "E6 it asks again" "Take this folder out of the library?" 5
+    key y; seen "E6 yes takes it out" "Out of the library" 5
+    not_seen "E6 and it is off the list" "music-e · 1 track" 5
+    [ -s "$OUT/music-e/New/One/01 - Fern.flac" ]; check "E6 its file is still there" $? "gone"
+    find "$MUSIC" -type f -exec sha256sum {} + | sort -k2 | cmp -s - "$OUT/e-before.txt"; check "E6 no music file was changed" $? "the sums differ"
+    key Escape
+    key C-q; seen "E7 the program was still open and quits" "left with 0" 10
+}
+
 case $PARTS in *A*) part_a;; esac
 case $PARTS in *B*) part_b;; esac
 case $PARTS in *C*) part_c;; esac
 case $PARTS in *D*) part_d;; esac
+case $PARTS in *E*) part_e;; esac
 note "== result: $PASS ok, $FAIL red, $KNOWN_RED known (xfail), $XPASS unexpectedly green (XPASS)"
 if [ -n "$MUTANT" ]; then
     case $MUTANT in
