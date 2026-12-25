@@ -21,9 +21,6 @@ pub const STOPPED: &str = "The player has stopped. Start it again to go on";
 /// The line while the player is started again.
 pub const STARTING: &str = "Starting the player";
 
-/// How long the window waits for the answer to an edit of the queue.
-const ANSWER: std::time::Duration = std::time::Duration::from_millis(500);
-
 /// The player and what the window keeps of it between ticks.
 pub struct Remote {
     pub(super) player: RemotePlayer,
@@ -38,6 +35,9 @@ pub struct Remote {
     restart: Option<std::sync::mpsc::Receiver<Result<RemotePlayer, String>>>,
     /// The restart was asked while music played: it plays again when the new player is there.
     resume: bool,
+    /// How many commands the player has refused since the window opened: a queue edit that waits for its answer
+    /// compares it with the number at the time it was sent.
+    pub(super) failed: usize,
 }
 
 impl Remote {
@@ -47,7 +47,7 @@ impl Remote {
     }
 
     pub fn new(player: RemotePlayer) -> Remote {
-        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: u64::MAX, said_lost: false, restart: None, resume: false }
+        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: u64::MAX, said_lost: false, restart: None, resume: false, failed: 0 }
     }
 }
 
@@ -96,19 +96,11 @@ impl App {
         }
     }
 
-    /// Sends the commands and waits for the answers, half a second at most: the changes come before
-    /// the answer, so the model has them when this returns. True when the player did it.
+    /// Sends the commands and goes on: the answer is taken up at a later tick (`queue_held_tick`), and the
+    /// changes come before it, so the model has them then. True when the commands were sent.
     pub(super) fn ask_player(&mut self, cmds: Vec<Cmd>) -> bool {
         let super::Playback::Remote(r) = &self.playback else { return false };
-        r.player.sentences(&|s| s.to_string());
-        if r.player.send_all(cmds).is_err() {
-            return false;
-        }
-        let until = std::time::Instant::now() + ANSWER;
-        while r.player.waiting() > 0 && std::time::Instant::now() < until {
-            std::thread::sleep(std::time::Duration::from_millis(2));
-        }
-        r.player.waiting() == 0 && matches!(r.player.state(), State::Connected) && r.player.answers().is_empty()
+        r.player.send_all(cmds).is_ok()
     }
 
     /// The facade's `move`, by ids: going forward the row lands after the target, going back before it.
@@ -229,6 +221,16 @@ impl App {
         }
     }
 
+    /// Takes the sentences of the commands the player refused: the last one is the notice, and each is counted.
+    pub(super) fn player_said(&mut self) {
+        let super::Playback::Remote(r) = &mut self.playback else { return };
+        let said = r.player.sentences(&|s| self.api.t(s));
+        r.failed += said.len();
+        if let Some(said) = said.into_iter().last() {
+            self.notice = said;
+        }
+    }
+
     /// What the transport shows, from the player's model; none when the window plays itself.
     pub(super) fn remote_now(&mut self) -> Option<Playing> {
         let super::Playback::Remote(r) = &mut self.playback else { return None };
@@ -241,9 +243,8 @@ impl App {
             r.said_lost = true;
             self.notice = self.api.t(STOPPED);
         }
-        if let Some(said) = r.player.sentences(&|s| self.api.t(s)).pop() {
-            self.notice = said;
-        }
+        self.player_said();
+        let super::Playback::Remote(r) = &mut self.playback else { return None };
         let current = model.current.map(|id| id.0);
         if r.current.as_ref().map(|(id, _)| *id) != current {
             let track = current.and_then(|id| model.queue.iter().find(|q| q.id.0 == id)).map(|q| q.track);

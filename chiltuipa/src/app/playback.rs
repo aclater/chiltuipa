@@ -310,15 +310,29 @@ impl App {
         self.api.listen_row_action(key, "remove", "")
     }
 
-    /// Puts one track at the end of the open queue without starting it.
-    pub fn add_row(&mut self, path: &str) {
+    /// Puts one track in the open queue without starting it: at the end, or in a window of a player right after the
+    /// entry `after` (its key). False when it could not be sent.
+    pub fn add_row(&mut self, row: &chilpa_api::TrackRow, after: Option<&str>) -> bool {
+        let path = row.path.as_str();
         if self.is_remote() {
-            let refs = self.refs(&[path.to_string()], None);
-            self.ask_player(vec![Cmd::Enqueue { tracks: refs, at: chilpa_remote::At::Later }]);
-            return;
+            // A library song goes by its number; a song the library does not have is only the player's to name.
+            let reference = if row.id > 0 {
+                row.id.to_string()
+            } else if path.starts_with("player:") {
+                return false;
+            } else {
+                format!("path:{path}")
+            };
+            let at = match after.and_then(|id| id.parse().ok()) {
+                Some(id) => chilpa_remote::At::After { id },
+                None => chilpa_remote::At::Next,
+            };
+            return self.ask_player(vec![Cmd::Enqueue { tracks: vec![reference], at }]);
         }
+
         let id = self.api.listen_selected();
         self.api.listen_add(id, &[path.to_string()]);
+        true
     }
 
     /// Files and folders opened with `:open`: a window that plays by itself takes them as its own queue (true: show
