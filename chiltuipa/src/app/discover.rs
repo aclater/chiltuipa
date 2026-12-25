@@ -118,11 +118,15 @@ pub struct Discover {
     block_looked: Option<std::time::Instant>,
     /// Jobs given to the query thread (checks and listings), for the tests.
     jobs: u32,
+    /// When the job now on its way was given (the making of a list, or a check).
+    job_since: Option<std::time::Instant>,
+    /// How long a job may take before it is given up.
+    limit: std::time::Duration,
 }
 
 impl Default for Discover {
     fn default() -> Discover {
-        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0 }
+        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0, job_since: None, limit: JOB_LIMIT }
     }
 }
 
@@ -131,6 +135,9 @@ const PACE: std::time::Duration = std::time::Duration::from_secs(60);
 /// A list made without a taste is made anew when the first plays are there, but not more often than this.
 const REMAKE: std::time::Duration = std::time::Duration::from_secs(180);
 /// The most time the genres of the library are read for; a list is on the page soon even on a slow machine.
+/// A job of Discover (the making of a list, or a check) that takes longer is given up: the page gets the list of
+/// records never played, from the library's own album listing, and the query thread is started anew.
+const JOB_LIMIT: std::time::Duration = std::time::Duration::from_secs(20);
 const GATHER_BUDGET: std::time::Duration = std::time::Duration::from_secs(3);
 
 impl Discover {
@@ -399,6 +406,7 @@ impl App {
         });
         if sent {
             self.discover.jobs += 1;
+            self.discover.job_since = Some(std::time::Instant::now());
             self.discover.phase = Phase::Reading { day, job };
         } else {
             self.worker = None;
@@ -422,6 +430,7 @@ impl App {
         });
         if sent {
             self.discover.jobs += 1;
+            self.discover.job_since = Some(std::time::Instant::now());
             self.discover.check_blocks = self.discover.block_seen.clone();
             self.discover.check = Some(answer);
         } else {
@@ -492,6 +501,10 @@ impl App {
                 self.discover_want(false);
             }
         }
+        if self.discover.busy() && self.discover.job_since.is_some_and(|at| at.elapsed() >= self.discover.limit) {
+            self.discover_give_up();
+            new = true;
+        }
         let stepped = self.discover_step();
         // The place of the shelf does not stand there for ever: after a few seconds without a list it says so, in
         // the same row (nothing moves), and it is taken away when the work ends with nothing to show. Only when
@@ -510,6 +523,34 @@ impl App {
             new = true;
         }
         stepped || new
+    }
+
+    /// A job took longer than `limit`: it is dropped (its answer, if it ever comes, is not read), the query thread is
+    /// started anew so the next job does not wait behind it, and the page gets the list of records never played,
+    /// read by the library's own listing. One line in the program's log says why.
+    fn discover_give_up(&mut self) {
+        let what = if matches!(self.discover.phase, Phase::Idle) { "a check of the list" } else { "the making of the list" };
+        let waited = self.discover.job_since.map_or(0, |at| at.elapsed().as_secs());
+        eprintln!("chiltuipa: Discover gave up {what} after {waited} s (the library did not answer); showing records never played");
+        self.discover.phase = Phase::Idle;
+        self.discover.check = None;
+        self.discover.job_since = None;
+        self.worker = None;
+        if !self.config.home_discover {
+            return;
+        }
+        let records: Vec<(Record, Album)> = self.api.albums_sorted(chilpa_api::AlbumSort::Added, CANDIDATES, 0).into_iter().filter(|a| a.play_count == 0).map(|album| {
+            (Record { id: album.id, title: album.title.clone(), artist: album.artist.clone(), genres: Vec::new(), year: album.year, plays: 0, last_played_day: None }, album)
+        }).collect();
+        // No taste: the list is shown for the session and made again later, as any list made without a taste.
+        self.discover_finish(today(), &[], records);
+        self.discover.rest();
+    }
+
+    /// For tests: the time a job may take before it is given up.
+    #[doc(hidden)]
+    pub fn discover_limit(&mut self, limit: std::time::Duration) {
+        self.discover.limit = limit;
     }
 
     /// Moves a list that is being made one step on.
@@ -614,6 +655,7 @@ impl App {
             let (_keep, job) = std::sync::mpsc::channel();
             std::mem::forget(_keep);
             self.discover.phase = Phase::Reading { day: 0, job };
+            self.discover.job_since = std::time::Instant::now().checked_sub(std::time::Duration::from_secs(seconds));
             self.discover.asked = std::time::SystemTime::now().checked_sub(std::time::Duration::from_secs(seconds));
         }
         self.discover.late = false;
