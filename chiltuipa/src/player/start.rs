@@ -456,7 +456,7 @@ pub fn no_output() -> String {
 }
 /// The first words of a window of the player.
 pub fn connected() -> String {
-    chilpa_i18n::t("Connected to the player in the background; :q leaves it running, :qa ends it")
+    chilpa_i18n::t("Connected to the player in the background; :q ends it, :detach leaves it running")
 }
 pub fn nothing_playing() -> String {
     chilpa_i18n::t("Nothing is playing in the background.")
