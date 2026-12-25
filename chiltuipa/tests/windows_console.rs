@@ -136,7 +136,7 @@ impl Console {
     /// What closing the window does.
     fn close(&mut self) {
         // SAFETY: the console belongs to this value and is closed once.
-        unsafe { ClosePseudoConsole(std::mem::replace(&mut self.console, std::mem::zeroed())) };
+        unsafe { ClosePseudoConsole(std::mem::take(&mut self.console)) };
     }
 
     fn end(&self) -> u32 {
@@ -156,7 +156,7 @@ impl Drop for Console {
         unsafe {
             TerminateProcess(self.process, 1);
             CloseHandle(self.process);
-            if self.console != std::mem::zeroed() {
+            if self.console != 0 {
                 ClosePseudoConsole(self.console);
             }
         }
