@@ -298,6 +298,7 @@ part_c() {
     key Space
     # --- information ---
     key Home; typeline ":info"; seen "C4 the information page opens" "Track and album information" 5
+    for _ in $(seq 50); do screen | grep -qE "Title +Door" && break; sleep 0.2; done
     screen | grep -qE "Title +Door"; check "C4 with the tags of the track under the cursor" $? "no title row"
     key Escape; not_seen "C4 Escape closes it" "Track and album information" 5
     # --- a music server, added on its page ---
@@ -311,7 +312,9 @@ part_c() {
     key a 1; seen "C5 it asks for the address" "Address of the server:" 5
     T send-keys -t chilpa -l "http://127.0.0.1:$PORT"; key Enter
     seen "C5 then for the user" "User:" 20
-    T send-keys -t chilpa -l "$ND_USER"; key Tab; T send-keys -t chilpa -l "$ND_PASS"; sleep 0.5
+    T send-keys -t chilpa -l "$ND_USER"; key Tab
+    # The @ as terminals report it that take AltGr for Ctrl+Alt.
+    T send-keys -t chilpa -l "${ND_PASS%@*}"; T send-keys -t chilpa -l "$(printf '\033[64;7u')"; T send-keys -t chilpa -l "${ND_PASS#*@}"; sleep 0.5
     screen | grep -qF "$ND_PASS"; [ $? = 1 ]; check "C5 the password is not on the screen" $? "it is"
     seen "C5 but as dots" "••••" 3
     key Enter; seen "C5 then for the libraries" "[x] " 30

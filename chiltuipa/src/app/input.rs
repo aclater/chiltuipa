@@ -4,7 +4,8 @@
 //! Invariants: while a command line is open every key goes to it and
 //! nothing else, and then an open page (settings, outputs, plugins, servers) takes
 //! every key but the global ones of `page_passes`; Escape never reaches the facade's table when nothing is
-//! open (it goes back a page instead); the keys added here are never
+//! open (it goes back a page instead); a printable character with Ctrl+Alt held (AltGr) is text while a line
+//! of text is typed; the keys added here are never
 //! written into Chilpa's keymap.
 
 use super::App;
@@ -15,9 +16,30 @@ use serde_json::Value;
 use std::time::{Duration, Instant};
 
 impl App {
+    /// Whether a line of text takes the keys: the command line, the name of a playlist, the search of the settings,
+    /// a field of the servers page.
+    fn types_text(&self) -> bool {
+        self.command.is_some()
+            || self.picker.is_some()
+            || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search)
+            || self.servers_page.as_ref().is_some_and(|page| page.typing())
+    }
+
+    /// AltGr is Ctrl+Alt to some terminals: `@`, `{` or `€` then come with both held. In a line of text such a
+    /// character is what was typed, unless the keymap has the chord for quitting.
+    fn without_altgr(&mut self, mut event: KeyEvent) -> KeyEvent {
+        let altgr = KeyModifiers::CONTROL | KeyModifiers::ALT;
+        let printable = matches!(event.code, KeyCode::Char(c) if !c.is_control());
+        if printable && event.modifiers.contains(altgr) && self.types_text() && !self.quits(&event) {
+            event.modifiers -= altgr;
+        }
+        event
+    }
+
     pub fn key(&mut self, event: KeyEvent) {
+        let event = self.without_altgr(event);
         if self.reader.on {
-            let typing = self.command.is_some() || self.picker.is_some() || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search) || self.servers_page.as_ref().is_some_and(|page| page.typing());
+            let typing = self.types_text();
             self.reader.key(&event, typing);
             // What was said for the key before is over; a question that waits for a key stays.
             if !self.rating_waits() {

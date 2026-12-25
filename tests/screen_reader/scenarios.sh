@@ -175,7 +175,7 @@ spoken "the kinds of server are spoken" '1 Navidrome'
 press 1; record "1 (Navidrome)"
 spoken "the field that waits for text is named" 'Address of the server'
 typeit "http://127.0.0.1:9"; press Return; settle 3; collect; record "Enter on an address nothing answers at"
-spoken "the error is spoken and the field is named again" 'ERRTEXT.*Address of the server'
+spoken "the error is spoken and the field is named again" 'the connection failed.*Address of the server'
 no_garbage "no drawing characters on the servers page"
 press Escape; record "leaving the setup"
 spoken "leaving the setup says where one is" 'No servers yet'

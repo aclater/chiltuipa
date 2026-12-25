@@ -413,6 +413,14 @@ fn pinned_fit_drops_a_right_to_left_override() {
     assert!(!out.contains('\u{202e}'), "{out:?}");
 }
 
+/// Fault the property found: a joiner between a heart and a flag belongs to neither, and a terminal may still join the two.
+#[test]
+fn pinned_fit_drops_a_joiner_that_joins_nothing() {
+    let out = ui::fit("\u{2764}\u{fe0f}\u{200d}🇩🇪", 4);
+    assert_eq!((out.as_str(), out.width()), ("\u{2764}\u{fe0f}🇩🇪", 4));
+    assert_eq!(ui::fit("👨\u{200d}👩\u{200d}👧", 2), "👨\u{200d}👩\u{200d}👧", "a family stays one");
+}
+
 #[test]
 fn pinned_fit_counts_an_emoji_presentation_sequence_as_two_columns() {
     let out = ui::fit("\u{2764}\u{fe0f}", 2);
