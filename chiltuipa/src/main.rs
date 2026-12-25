@@ -2,6 +2,7 @@
 
 use chilpa_api::Chilpa;
 use chiltuipa::app::App;
+use chiltuipa::reader::{Reader, Wanted};
 use chiltuipa::{term, ui};
 use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen};
@@ -13,10 +14,14 @@ use std::time::{Duration, Instant};
 
 const HELP: &str = "Chilpa in a terminal.
 
+With a screen reader: chiltuipa turns its screen reader mode on by itself when the desktop reports one.
+Over ssh or on a text console start it with --screen-reader on (or set CHILTUIPA_SCREEN_READER=on).
+
   --add FOLDER    add a folder to the library and read it
   --output ID     play to this output from now on
   --outputs       list the outputs and leave
   --art HOW       auto, kitty, iterm, sixel, cells or off
+  --screen-reader HOW  auto, on or off; say on over ssh and on a text console, where no desktop reports one
   --upgrade-library  upgrade an older Chilpa library (asks first), then end: start chiltuipa again
   --no-mouse      leave the mouse to the terminal in this run (also :mouse off)
   --probe         say what the terminal can show and leave
@@ -42,6 +47,7 @@ struct Options {
     output: Option<String>,
     outputs: bool,
     art: term::Wanted,
+    reader: Option<Wanted>,
     probe: bool,
     no_mouse: bool,
     upgrade_library: bool,
@@ -59,6 +65,7 @@ fn options() -> Result<Options, String> {
             Some("--output") => found.output = Some(value()?.to_string_lossy().into_owned()),
             Some("--outputs") => found.outputs = true,
             Some("--art") => found.art = value()?.to_str().and_then(term::Wanted::named).ok_or("--art takes auto, kitty, iterm, sixel, cells or off")?,
+            Some("--screen-reader") => found.reader = Some(value()?.to_str().and_then(Wanted::named).ok_or("--screen-reader takes auto, on or off")?),
             Some("--probe") => found.probe = true,
             Some("--no-mouse") => found.no_mouse = true,
             Some("--upgrade-library") => found.upgrade_library = true,
@@ -115,6 +122,9 @@ fn main() {
             std::process::exit(1);
         }
     };
+    // Asked early and answered on a thread of its own, so the first page is already the right one and nothing waits.
+    let asked = std::env::var("CHILTUIPA_SCREEN_READER").ok().and_then(|how| Wanted::named(&how));
+    let reader = Reader::new(options.reader.or(asked).unwrap_or(chiltuipa::config::Config::load().screen_reader));
     // Chilpa's library is looked at before anything opens it, and is never
     // upgraded from here unless that was asked for.
     let mut upgrading = false;
@@ -174,13 +184,13 @@ fn main() {
     if let Some(output) = &options.output {
         api.use_output(output, false);
     }
-    if let Err(why) = window(api, &options, started) {
+    if let Err(why) = window(api, &options, reader, started) {
         let _ = writeln!(stdout(), "chiltuipa: {why}");
         std::process::exit(1);
     }
 }
 
-fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<()> {
+fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> std::io::Result<()> {
     on_signals();
     enable_raw_mode()?;
     let restore = Restore;
@@ -196,8 +206,15 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
     if every_key {
         execute!(stdout(), PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES))?;
     }
-    let mut screen = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(stdout()))?;
+    // Each frame reaches the terminal in one write, so nobody sees or hears half of one.
+    let whole = chiltuipa::whole::Whole::default();
+    let mut out = chiltuipa::whole::terminal()?;
+    let mut screen = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(whole.clone()))?;
     let mut app = App::new(api, terminal, every_key);
+    app.reader = reader;
+    if app.reader.woke() || app.reader.on {
+        app.gallery.renew(chiltuipa::art::Kind::Off);
+    }
     app.pointer.refused = options.no_mouse;
     app.mouse_start();
     let mut media = chiltuipa::media::start();
@@ -218,6 +235,7 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
                 }
                 drawn.clone_from(&app.drawn);
             }
+            whole.send(&mut out)?;
             // tmux may pass a picture on after the cells that show it, and
             // kitty looks for one only when it draws a cell.
             if app.gallery.kind().overtaken() && app.drawn != drawn {
@@ -270,6 +288,11 @@ fn window(api: Chilpa, options: &Options, started: Instant) -> std::io::Result<(
             resized(&mut app, options);
         }
         draw |= app.tick();
+        if app.reader.woke() {
+            app.gallery.renew(chiltuipa::art::Kind::Off);
+            app.notice = app.api.t("Screen reader mode is on");
+            draw = true;
+        }
         if let Some(media) = media.as_mut() {
             media.sync(&mut app);
         }
@@ -314,7 +337,7 @@ fn resized(app: &mut App, options: &Options) {
     // The window's padding is in some terminals' pixels: one off is the same.
     if now.0.abs_diff(known.0) > 1 || now.1.abs_diff(known.1) > 1 {
         app.terminal = term::probe(options.art);
-        app.gallery.renew(app.terminal.art.clone());
+        app.gallery.renew(if app.reader.on { chiltuipa::art::Kind::Off } else { app.terminal.art.clone() });
     }
 }
 

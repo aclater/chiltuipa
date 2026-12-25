@@ -19,7 +19,7 @@ The name is Chilpa with a tui inside.
 A terminal frontend with vi keys ([all keys](#keys)) for [Chilpa](https://github.com/vicrodh/chilpa), a music player under the MIT licence. It is built on Chilpa's `chilpa-api` crate and on nothing else of Chilpa's. The Chilpa copyright line and licence text are kept in `LICENSE`.
 
 - `chiltuipa/`: the crate. It belongs in Chilpa's workspace as `crates/chiltuipa`.
-- `patches/`: the whole change to Chilpa: one line in the workspace's member list, and the lock file.
+- `patches/`: the whole change to Chilpa: one line in the workspace's member list, and the lock file (the lock part is generated: `.github/scripts/drop-in-lock.sh --write`).
 - `packaging/`: the recipes for the .deb, .rpm and Flatpak, and the script that builds them.
 
 ## Install
@@ -35,12 +35,12 @@ On other systems, download the file of your system from the [prerelease](https:/
 | --- | --- |
 | Fedora 45 (without COPR) | `sudo dnf install ./chiltuipa-0.1.217-1.x86_64.rpm` |
 | Debian 13, Ubuntu 24.04 | `sudo apt install ./chiltuipa_0.1.217-1_amd64.deb` |
-| Flatpak (any distribution) | `flatpak install --user ./io.github.aclater.Chiltuipa-0.1.217.x86_64.flatpak` |
+| Flatpak (any distribution) | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.1.217.x86_64.flatpak` |
 | Any Linux with glibc 2.39 or newer | unpack `chiltuipa-0.1.217-x86_64-linux.tar.gz` and run `./chiltuipa`; see below for the libraries it needs |
 
 The package is called `chiltuipa` and the program `chiltuipa`. It owns no file of the Chilpa packages and does not conflict with them.
 
-The Flatpak is started with `flatpak run io.github.aclater.Chiltuipa`. It has its own profile (`~/.var/app/io.github.aclater.Chiltuipa`), separate from an installed desktop Chilpa, so it does not share the library, queue or settings with it. The rpm and deb use Chilpa's own profile (below).
+The Flatpak is started with `flatpak run io.github.chiltuipa.Chiltuipa`. It has its own profile (`~/.var/app/io.github.chiltuipa.Chiltuipa`), separate from an installed desktop Chilpa, so it does not share the library, queue or settings with it. The rpm and deb use Chilpa's own profile (below).
 
 ### The plain archive
 
@@ -55,7 +55,7 @@ Flatpak permissions, each with its reason:
 | `--device=all` | the sound cards in `/dev/snd` for the direct ALSA output; this also allows the graphics device nodes, which a terminal program does not use |
 | `--share=network` | music servers, radio and the streaming plugins are reached over the network |
 | `--own-name=org.freedesktop.ReserveDevice1.*` | Chilpa's exclusive mode asks the session bus for the sound card's reservation name |
-| `--filesystem=xdg-music:ro` | the music folder, read only; other folders need an override such as `flatpak override --user --filesystem=/path/to/folder:ro io.github.aclater.Chiltuipa` |
+| `--filesystem=xdg-music:ro` | the music folder, read only; other folders need an override such as `flatpak override --user --filesystem=/path/to/folder:ro io.github.chiltuipa.Chiltuipa` |
 
 No home directory. Besides Flatpak's defaults, the only session bus name is the sound card reservation. The network permission and the reservation name are the ones Chilpa's own Flatpak has (Chilpa notes that Flathub refuses the reservation name, so a build for Flathub would leave that one out); its window, display, Discord and tray permissions are left out.
 
@@ -83,6 +83,7 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `a`, `o`, `f` | for the marked track: add to the queue, menu, like |
 | `*` then `0` to `5` | rate the track (0 or the same number again clears it; Esc cancels) |
 | `q`, `z` | show the queue, full-screen view |
+| `Alt+Up` / `Alt+Down`, `d`, `t`, `u` | in the queue: move the song, remove it, play it next, undo |
 | `?` | all keys |
 | `:` | command line |
 | `:q`, `:quit`, `:q!`, `:qa`, `:wq`, `:x`, `ZZ`, `Ctrl+Q`, `Ctrl+C` twice | quit |
@@ -90,12 +91,15 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `:add ~/Music` | add a folder of music and read it |
 | `:keyline off` | hide the line with the keys at the bottom |
 | `:mouse off` | leave the mouse to the terminal (`:mouse on` reads it again) |
+| `:go settings`, `:outputs`, `:plugins`, `:lyrics` | the pages for the settings, the sound output, the plugins and the words of the song; `Esc` closes them |
+| `:theme dark` | the colors of the window: `terminal`, `dark`, `light`, `high-contrast` or `none` |
+| `:start albums` | the page the program opens on: `home` or `albums` |
 
-**The mouse** ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)): a click on a row puts the cursor there, a second click on it within 0.4 s opens it or plays it (like Enter), the wheel moves the list three rows a notch, a click on a tab opens it, a click on the progress line jumps there. Right click, the cover grid, the lyrics and the buttons of the player are not done yet. Nothing is reachable by mouse only. While the mouse is on, the terminal does not select text as usual; hold Shift (most terminals) or turn the mouse off: `:mouse off` (kept for the next start), `--no-mouse` for one run, or `mouse = off` in `~/.config/chiltuipa/config`. `double_click = 250` in the same file sets the double-click time in milliseconds (100 to 1500). The mouse is switched on only while the window is open and is switched off again when it ends, on Ctrl+C, on SIGTERM, SIGHUP, a stop (SIGTSTP) and a panic.
+**The mouse** ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)): a click on a row puts the cursor there, a second click on it within 0.4 s opens it or plays it (like Enter), the wheel moves the list three rows a notch, a click on a tab opens it, a click on the progress line jumps there. On the settings, outputs and plugins pages a click selects a row, a second click is Enter and the wheel moves; a question is answered with the keys only. Right click, the cover grid, clicks on the lyrics and the buttons of the player are not done yet. Nothing is reachable by mouse only. While the mouse is on, the terminal does not select text as usual; hold Shift (most terminals) or turn the mouse off: `:mouse off` (kept for the next start), `--no-mouse` for one run, or `mouse = off` in `~/.config/chiltuipa/config`. `double_click = 250` in the same file sets the double-click time in milliseconds (100 to 1500). The mouse is switched on only while the window is open and is switched off again when it ends, on Ctrl+C, on SIGTERM, SIGHUP, a stop (SIGTSTP) and a panic.
 
 ### First steps
 
-1. `chiltuipa --add ~/Music` once (Flatpak: `flatpak run io.github.aclater.Chiltuipa --add ~/Music`). Or start it and type `:add ~/Music` and Enter.
+1. `chiltuipa --add ~/Music` once (Flatpak: `flatpak run io.github.chiltuipa.Chiltuipa --add ~/Music`). Or start it and type `:add ~/Music` and Enter.
 2. `/` and a word to search; `Enter` opens a result; `Enter` on a track plays it.
 3. `Esc` goes back, `Space` pauses, `:q` quits.
 
@@ -107,25 +111,19 @@ The rpm and deb version uses Chilpa's own data folder in place, so it shows the 
 
 ## What is missing
 
-<!-- RELEASE 0.2.0: on course as open pull requests at 24 Dec 22:00, not on main: mouse #142, playlists #134, server playlists #140, home #141, settings #155, queue #153, outputs #178, track info #175, themes #181, genres #157. Ratings (#15) and compilations from a server (#131) are in. Playlists (#12), home (#40), settings (#11), output (#17): move each that is in from this list to the guide; keep the rest. -->
-Playlists, settings, choosing the sound output, folders, genres and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track.
+<!-- RELEASE 0.2.0: server playlists #140, track info #175 and genres #157 were not in when this was written. -->
+Folders, genres, the playlists of music servers and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track. Playlists can be made, filled, played and deleted (`:playlists`). The program opens on a home page and has pages for the settings (`:go settings`), the sound output (`:outputs`), the plugins (`:plugins`) and the lyrics (`:lyrics`).
 
 ## Made for everybody
 
 Chiltuipa is being built to meet WCAG 2.1 AA (which also covers Section 508) and to work with a screen reader, as part of every feature and not as an extra at the end.
 
 - **Today:** everything works from the keyboard alone, in three sets of keys, and without any colour (`NO_COLOR`), which a test checks.
-- **In progress ([#26](https://github.com/chiltuipa/chiltuipa/issues/26)):** a plain mode in one column, a cursor a screen reader can follow, and tests in which a real screen reader, Orca, reads the program and its words are checked.
+- **With a screen reader:** when the desktop reports a running screen reader, chiltuipa turns on its screen reader mode by itself. Lines, bars and pictures are left out, and the row you are on, the end of a list, messages, errors, play, pause and the volume are said as whole sentences, with the arrow keys as well as with `j` and `k`. Over ssh or on a text console, start it with `chiltuipa --screen-reader on`. More in the [guide](docs/guide.md#with-a-screen-reader).
 
-In an earlier run on 24 December (not rerun since the cursor fix), a machine test ran Orca (a screen reader) in a container with a VTE terminal and checked what was spoken ([`docs/screen-reader-bench.md`](docs/screen-reader-bench.md)). It is not usable with a screen reader yet. The problems found:
+A machine test runs a real screen reader, Orca, on every page and checks what is spoken ([`docs/screen-reader-bench.md`](docs/screen-reader-bench.md)). What is known to be missing is in the [known limits](docs/known-limits.md#screen-readers).
 
-- `j`, `k` and Down at the end of a list are still not spoken; Up and Down on the album list were spoken in an earlier bench run, because the cursor now sits on the selected row ([#99](https://github.com/chiltuipa/chiltuipa/issues/99)).
-- Lines and progress bars are read as "100 ─ characters" ([#100](https://github.com/chiltuipa/chiltuipa/issues/100)).
-- The active tab is shown by colour only ([#101](https://github.com/chiltuipa/chiltuipa/issues/101)).
-- Whether the cursor is on the selected row on the queue, album and search pages is not yet verified ([#102](https://github.com/chiltuipa/chiltuipa/issues/102)).
-- Smaller ones: error wording, split words, the repeated status line ([#103](https://github.com/chiltuipa/chiltuipa/issues/103)).
-
-Fixes are in progress. Only Orca was tried; braille displays and other screen readers were not. Do you use a screen reader? Say what gets in your way [in the accessibility issue](https://github.com/chiltuipa/chiltuipa/issues/26).
+Only Orca in one terminal (VTE) was tried; braille displays and other screen readers were not. Do you use a screen reader? Say what gets in your way [in the accessibility issue](https://github.com/chiltuipa/chiltuipa/issues/26).
 
 ## Built the way Chilpa is built
 

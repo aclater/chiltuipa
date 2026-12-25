@@ -92,6 +92,17 @@ pub fn typed(shown: &str) -> String {
     }
 }
 
+/// The key as the keys sheet writes it: the arrows and the signs for Enter and Backspace in words, so a
+/// screen reader says "Ctrl + Right" and not a symbol's name (#103). `typed` stays the key itself.
+pub fn spoken(shown: &str) -> String {
+    let words = [("◀", chilpa_i18n::t("Left")), ("▶", chilpa_i18n::t("Right")), ("▲", chilpa_i18n::t("Up")), ("▼", chilpa_i18n::t("Down")), ("↵", chilpa_i18n::t("Enter")), ("⌫", chilpa_i18n::t("Backspace"))];
+    let mut text = typed(shown);
+    for (sign, word) in words {
+        text = text.replace(sign, &word);
+    }
+    text
+}
+
 /// Whether a terminal without a keyboard protocol can send this shortcut at
 /// all, written as the facade shows it ("Ctrl + ,"). The bytes for Ctrl and
 /// a key exist only for letters and a few signs.
@@ -126,6 +137,10 @@ mod tests {
         assert_eq!(typed("Shift + Tab"), "Shift + Tab");
         assert_eq!(typed("F1"), "F1");
         assert_eq!(typed("?"), "?");
+        assert_eq!(spoken("Ctrl + ▶"), "Ctrl + Right");
+        assert_eq!(spoken("Ctrl + Shift + ▲"), "Ctrl + Shift + Up");
+        assert_eq!(spoken("↵"), "Enter");
+        assert_eq!(spoken("M"), "m");
     }
 
     #[test]

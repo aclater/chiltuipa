@@ -1,0 +1,2 @@
+type: Added
+An outputs page (`:outputs`): every audio stack Chilpa lists, with what Chilpa itself says about it (its fidelity word and, for a stack that is not here, why), the outputs of each, and the one in use. Up and Down move, Enter uses the output under the cursor, Esc closes; the line at the top is the route Chilpa reports for the output in use. The page only repeats what the engine answers and claims nothing more. If Chilpa cannot list the outputs, or the output cannot be opened (for example it is held by another program), the message is in the bar. Part of #17.

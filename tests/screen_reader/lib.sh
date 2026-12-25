@@ -2,6 +2,8 @@
 # Helpers for the screen reader bench. Runs INSIDE the container.
 # shellcheck disable=SC1091
 . /run/bench/env
+# Character ranges and cutting by characters need it; without it a range is a set of bytes.
+export LC_ALL=C.UTF-8
 LOG=/run/bench/speech.log
 RESULTS=${RESULTS:-/run/bench/results}
 mkdir -p "$RESULTS"
@@ -43,7 +45,7 @@ TERM_OBJ=$(find_terminal) || { echo "no terminal on the AT-SPI bus" >&2; exit 2;
 caret_line_text() {
   local off
   off=$(ab get-property $TERM_OBJ org.a11y.atspi.Text CaretOffset | awk '{print $2}')
-  ab call $TERM_OBJ org.a11y.atspi.Text GetStringAtOffset iu "$off" 3 | sed 's/^(sii) "\(.*\)" [0-9-]* [0-9-]*$/\1/'
+  ab call $TERM_OBJ org.a11y.atspi.Text GetStringAtOffset iu "$off" 3 | sed 's/^(*sii)* "\(.*\)" [0-9-]* [0-9-]*$/\1/; s/\\n$//'
 }
 caret_line_no() {
   local off pre
@@ -52,7 +54,7 @@ caret_line_no() {
   grep -o '\\n' <<<"$pre" | wc -l
 }
 screen_text() { # whole terminal text, newlines kept
-  ab call $TERM_OBJ org.a11y.atspi.Text GetText ii 0 -1 | sed 's/^s "//; s/"$//' | sed 's/\\n/\n/g; s/\\"/"/g'
+  ab call $TERM_OBJ org.a11y.atspi.Text GetText ii 0 100000 | sed 's/^s "//; s/"$//' | sed 's/\\n/\n/g; s/\\"/"/g'
 }
 
 size() { stat -c %s "$LOG"; }
@@ -79,8 +81,10 @@ collect() {
 press() { settle 1; mark; xdotool key --delay 80 "$@"; settle 1.5; collect; }
 # typeit TEXT: type literal text.
 typeit() { settle 1; mark; xdotool type --delay 60 -- "$1"; settle 1.5; collect; }
+# wait_said REGEX SECONDS: until it is in the log, without pressing anything.
+wait_said() { local n=0; until grep -qiE -- "$1" "$LOG"; do sleep 1; n=$((n + 1)); [ "$n" -ge "$2" ] && return 1; done; settle 2 20; }
 # Start of a section: name, for the report.
-section() { echo; echo "== $1"; printf '\n## %s\n\n' "$1" >> "$RESULTS/report.md"; }
+section() { OURS=0; echo; echo "== $1"; printf '\n## %s\n\n' "$1" >> "$RESULTS/report.md"; }
 note() { printf -- '- %s\n' "$*" >> "$RESULTS/report.md"; }
 record() { # label: put what was spoken in the report
   printf -- '- **%s**: spoken `%s`\n' "$1" "$(cut -c1-300 <<<"$SAID_FLAT")" >> "$RESULTS/report.md"
@@ -105,26 +109,67 @@ _result() { # name ok issue detail; an issue written ~#N is observed only: flaky
 _bug() { local a; for a in "$@"; do case $a in BUG=*) echo "${a#BUG=}"; return;; esac; done; }
 spoken() { # spoken NAME REGEX [BUG=]
   local bug; bug=$(_bug "$@")
-  grep -qiE -- "$2" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "expected /$2/ in: $(cut -c1-200 <<<"$SAID_FLAT")"
+  grep -qiE -- "$2" <<<"$SAID_FLAT" && OURS=1; grep -qiE -- "$2" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "expected /$2/ in: $(cut -c1-200 <<<"$SAID_FLAT")"
 }
-not_spoken() { # not_spoken NAME REGEX [BUG=]
+# Whether more was spoken than the keys themselves: a terminal that only echoes them makes Orca say "j", "return"
+# or "escape", and that proves nothing about a program.
+heard() {
+  awk '{ for (i = 1; i <= NF; i++) if (length($i) > 1 && $i !~ /^(\^\[.*|\033.*|return|escape|left|right|shift|control|tab|space|backspace|page|up|down|home|end|blank)$/) found = 1 } END { exit !found }' <<<"$SAID_FLAT"
+}
+not_spoken() { # not_spoken NAME REGEX [BUG=]: fails when nothing was spoken at all, since silence proves nothing
   local bug; bug=$(_bug "$@")
-  ! grep -qiE -- "$2" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "unexpected /$2/ in: $(cut -c1-200 <<<"$SAID_FLAT")"
+  heard && ! grep -qiE -- "$2" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "nothing spoken, or unexpected /$2/ in: $(cut -c1-200 <<<"$SAID_FLAT")"
+}
+said_once() { # said_once NAME REGEX [BUG=]: exactly one match in what was spoken
+  local bug n; bug=$(_bug "$@")
+  n=$(grep -oiE -- "$2" <<<"$SAID_FLAT" | wc -l)
+  [ "$n" = 1 ]; _result "$1" $? "$bug" "expected /$2/ once, found $n times in: $(cut -c1-200 <<<"$SAID_FLAT")"
+}
+silent() { # silent NAME: nothing at all was spoken, after a sentence of ours was spoken in this section (silence from a mute program proves nothing)
+  local bug; bug=$(_bug "$@")
+  [ "${OURS:-0}" = 1 ] && [ -z "$SAID_FLAT" ]; _result "$1" $? "$bug" "no sentence of ours before, or spoken without a key: $(cut -c1-200 <<<"$SAID_FLAT")"
 }
 something_spoken() { # no silent state change
   local bug; bug=$(_bug "$@")
-  [ -n "$SAID_FLAT" ]; _result "$1" $? "$bug" "nothing was spoken"
+  heard; _result "$1" $? "$bug" "nothing was spoken"
 }
-# Box drawing, block elements, braille, private use, controls, and the words a reader says for them.
-GARBAGE='[─-╿▀-▟⠀-⣿]|[-]|\bescape\b|\bbox(es)?\b|characters? ?$|[0-9]+ [^ ]{1,2} characters'
-no_garbage() {
+# Box drawing, block elements, braille, private use, and the words a reader says for them.
+# For grep -P, all by number: private use characters are invisible written out, and were once lost that way.
+GARBAGE='[\x{2500}-\x{25FF}\x{2800}-\x{28FF}\x{E000}-\x{F8FF}\x{1CC00}-\x{1CEBF}\x{1FB00}-\x{1FBFF}]|\bescape\b|\bbox(es)?\b|characters? ?$|[0-9]+ [^ ]{1,2} characters'
+no_garbage() { # fails when nothing was spoken at all
   local bug; bug=$(_bug "$@")
-  ! grep -qE -- "$GARBAGE" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "garbage in: $(grep -oE -- ".{0,20}($GARBAGE).{0,20}" <<<"$SAID_FLAT" | head -3 | tr '\n' '|')"
+  heard && ! grep -qP -- "$GARBAGE" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "nothing spoken, or garbage in: $(grep -oP -- ".{0,20}($GARBAGE).{0,20}" <<<"$SAID_FLAT" | head -3 | tr '\n' '|')"
 }
 cursor_on() { # cursor_on NAME TEXT [BUG=]: the terminal caret is on the line holding TEXT
   local bug line; bug=$(_bug "$@")
   line=$(caret_line_text)
-  grep -qF -- "$2" <<<"$line"; _result "$1" $? "$bug" "caret line is: $(cut -c1-120 <<<"$line") (line $(caret_line_no))"
+  grep -qE -- "$2" <<<"$line"; _result "$1" $? "$bug" "caret line is: $(cut -c1-120 <<<"$line") (line $(caret_line_no))"
+}
+# A row, as a list of words, is the line the cursor is on. The words of two letters or more, without quotes.
+row_words() { caret_line_text | tr -cs 'A-Za-z0-9' ' ' | cut -c1-40 | sed 's/^ *//; s/ *$//'; }
+# speaks_sheet_line NAME TITLE: what was spoken holds the first three words of the line under the title of the sheet,
+# which is where the cursor stands, so a key speaks one line of the sheet and not just "something".
+speaks_sheet_line() {
+  local bug words line; bug=$(_bug "$@")
+  line=$(screen_text | awk -v t="$2" 'seen {print; exit} index($0, t) {seen = 1}')
+  words=$(tr -cs 'A-Za-z0-9' ' ' <<<"$line" | awk '{print $1, $2, $3}' | sed 's/ *$//')
+  [ -n "$words" ] && grep -qiE -- "${words// /.*}" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "line under the title: $line; spoken: $(cut -c1-200 <<<"$SAID_FLAT")"
+}
+# rows_speak PAGE: down and up with the arrows and with j and k, each time the row under the cursor is what is
+# spoken; at an end of the list that is said instead. MOVES is how many of the seven keys must have moved, that is, brought the cursor to another row.
+rows_speak() { # rows_speak PAGE MOVES
+  local key words last moves=0
+  press Home; last=$(row_words)
+  for key in Down j Down j k Up k; do
+    press "$key"; record "$key on the page: $1"
+    words=$(row_words | awk '{print $1, $2}' | sed 's/ *$//')
+    if grep -qiE 'End of list|Start of list' <<<"$SAID_FLAT"; then _result "$key at an end of the page $1 says so" 0
+    else
+      [ "$(row_words)" = "$last" ] || moves=$((moves + 1)); last=$(row_words)
+      [ -n "$words" ] && grep -qiE -- "${words/ /.*}" <<<"$SAID_FLAT"; _result "$key speaks the row under the cursor ($1: $words)" $? "" "spoken: $(cut -c1-200 <<<"$SAID_FLAT")"
+    fi
+  done
+  [ "$moves" -ge "$2" ]; _result "the caret moved through the page (claims no speech): $1" $? "" "only $moves of 7 keys moved"
 }
 finish() {
   printf '\n%s\n' "passed=$PASS failed=$FAIL known-bugs=$XFAIL fixed-known-bugs=$XPASS" | tee -a "$RESULTS/report.md"

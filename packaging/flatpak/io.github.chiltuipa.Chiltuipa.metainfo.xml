@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="console-application">
-  <id>io.github.aclater.Chiltuipa</id>
+  <id>io.github.chiltuipa.Chiltuipa</id>
   <name>Chiltuipa</name>
   <summary>Terminal interface for the Chilpa music player</summary>
   <metadata_license>CC0-1.0</metadata_license>
@@ -9,8 +9,14 @@
     <p>Chilpa in a terminal: library, search, queue and playback. An independent project, not part of Chilpa.</p>
   </description>
   <url type="homepage">https://github.com/chiltuipa/chiltuipa</url>
-  <launchable type="desktop-id">io.github.aclater.Chiltuipa.desktop</launchable>
-  <provides><binary>chiltuipa</binary></provides>
+  <launchable type="desktop-id">io.github.chiltuipa.Chiltuipa.desktop</launchable>
+  <provides>
+    <binary>chiltuipa</binary>
+    <id>io.github.aclater.Chiltuipa</id>
+  </provides>
+  <replaces>
+    <id>io.github.aclater.Chiltuipa</id>
+  </replaces>
   <releases>
     <release version="0.1.0" date="2026-12-24"/>
   </releases>

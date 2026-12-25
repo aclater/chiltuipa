@@ -2,14 +2,14 @@
 
 What chiltuipa today cannot do or has not been tried on. Each line links the open issue where there is one, so you can see where it stands or add what you saw.
 
-<!-- RELEASE 0.2.0: worked through on the release candidate; the heading and the first sentence say "0.2.0" then. Hedged lines to settle at rc1: the mouse line (#1) and the compilation line (#117), both "unless the guide says...". A line leaves this page only when the feature is in the candidate and proven; a feature that did not make it stays here with its issue. -->
+<!-- RELEASE 0.2.0: worked through on the release candidate; the heading and the first sentence say "0.2.0" then. Hedged line to settle at rc1: the compilation line (#117), "unless the guide says...". A line leaves this page only when the feature is in the candidate and proven; a feature that did not make it stays here with its issue. -->
 
 ## Not there yet
 
-- Playlists, ratings views, a home page, a settings page and choosing the sound output from inside the program: what is in the program today is in the [guide](guide.md); the rest is in the [roadmap](roadmap.md) with its issues ([#12](https://github.com/chiltuipa/chiltuipa/issues/12), [#15](https://github.com/chiltuipa/chiltuipa/issues/15), [#40](https://github.com/chiltuipa/chiltuipa/issues/40), [#11](https://github.com/chiltuipa/chiltuipa/issues/11), [#17](https://github.com/chiltuipa/chiltuipa/issues/17)).
-- The mouse ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)), unless the guide says it works.
+- Renaming and reordering playlists, taking a track out of one, their import and export, and the playlists of music servers and plugins; sorting and filtering by ratings; and installing or updating plugins: what is in the program today is in the [guide](guide.md); the rest is in the [roadmap](roadmap.md) with its issues ([#12](https://github.com/chiltuipa/chiltuipa/issues/12), [#15](https://github.com/chiltuipa/chiltuipa/issues/15), [#20](https://github.com/chiltuipa/chiltuipa/issues/20)).
+- With the mouse: right click, the cover grid, clicks on the lyrics and the buttons of the player ([#1](https://github.com/chiltuipa/chiltuipa/issues/1)).
 - Running in the background and coming back to it ([#38](https://github.com/chiltuipa/chiltuipa/issues/38)).
-- Genres, years and saved filters, folders, other languages, colour themes, lyrics ([#14](https://github.com/chiltuipa/chiltuipa/issues/14), [#27](https://github.com/chiltuipa/chiltuipa/issues/27), [#25](https://github.com/chiltuipa/chiltuipa/issues/25), [#21](https://github.com/chiltuipa/chiltuipa/issues/21)).
+- Genres, years and saved filters, folders, other languages ([#14](https://github.com/chiltuipa/chiltuipa/issues/14), [#27](https://github.com/chiltuipa/chiltuipa/issues/27)); the new pages show English in every language until their texts are translated.
 - Playing on Sonos or Roon, in sync on several machines, or as a speaker in the Spotify app ([#47](https://github.com/chiltuipa/chiltuipa/issues/47), [#48](https://github.com/chiltuipa/chiltuipa/issues/48), [#43](https://github.com/chiltuipa/chiltuipa/issues/43), [#122](https://github.com/chiltuipa/chiltuipa/issues/122)).
 
 ## Sound
@@ -20,7 +20,13 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 
 ## Screen readers
 
-- Only Orca has been tried, in a machine test; braille displays and other screen readers were not. Open problems are in [#26](https://github.com/chiltuipa/chiltuipa/issues/26) and the issues linked there ([#100](https://github.com/chiltuipa/chiltuipa/issues/100) to [#103](https://github.com/chiltuipa/chiltuipa/issues/103)); the README says which are fixed.
+- Only Orca 51 in a VTE terminal (GNOME Terminal and Xfce's terminal are of this kind) has been tried, in a machine test; no blind user has tried it yet. Braille displays, other screen readers and other terminals were not tried.
+- Orca older than 49 may not be reported by the desktop: use `--screen-reader on`. The Flatpak was not tried with a screen reader, and its sandbox may hide the reader from chiltuipa: use the option there too.
+- "End of list" can be spoken twice after the arrow keys ([#210](https://github.com/chiltuipa/chiltuipa/issues/210)). A page opened with a command and Enter is read in full, and sometimes its last lines twice, when the terminal hands it over in two pieces.
+- Pages that show only a message (Loading, Failed, Nothing here, No playlists yet) leave the cursor on the tab row ([#211](https://github.com/chiltuipa/chiltuipa/issues/211)).
+- Not tested: the playlist notices "The playlist could not be deleted", "Asked to add ...", "{} cannot take these tracks" and "That playlist cannot take these tracks" (they need a server that refuses or answers later), and "Nothing was added to {}: it has tracks like these" ([#213](https://github.com/chiltuipa/chiltuipa/issues/213)).
+- While you type a command, the suggestions of the command line are not shown; Tab still completes.
+- When you move into another section of a list, the name of the section is not said; it is read when the page opens.
 
 ## Terminal
 
@@ -37,4 +43,5 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 ## Systems
 
 - Linux on x86_64 only: Fedora 44 and 45, Debian 13, Ubuntu 24.04, Flatpak and the plain archive. Other distributions, ARM and macOS are not supported yet ([#29](https://github.com/chiltuipa/chiltuipa/issues/29)).
+- The zip library Chilpa unpacks plugin packages with has published security advisories; it waits for a newer Chilpa, and chiltuipa itself does not call it. If automatic plugin updates are on in Chilpa's settings, they also run in chiltuipa once the plugins page has been opened.
 - Packages are not signed yet; check them against `SHA256SUMS`.

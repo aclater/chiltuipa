@@ -21,6 +21,7 @@ on:
       - "Cargo.lock"
       - ".github/drop-in-known.txt"
       - ".github/scripts/drop-in.sh"
+      - ".github/scripts/drop-in-lock.sh"
       - ".github/workflows/drop-in.yml"
   push:
     branches: [main]
@@ -66,6 +67,9 @@ jobs:
           # A set, not a count: swapping one fault for another is also an addition.
           added=$(comm -13 "$RUNNER_TEMP/known-base.txt" "$RUNNER_TEMP/known-now.txt")
           test -z "$added" || { echo "known faults added by this pull request:"; echo "$added"; exit 1; }
+      # The lock part of the patches is generated: a new dependency makes it stale.
+      - name: patches/0002-lock.patch is current
+        run: .github/scripts/drop-in-lock.sh --check
       # crates/* and the old root names (chiltuipa, chilpa-*), so this works before and after the move.
       - id: list
         run: |

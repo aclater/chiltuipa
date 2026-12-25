@@ -44,6 +44,10 @@ pub fn turn_with(more: fn(&Path)) -> MutexGuard<'static, PathBuf> {
             std::thread::sleep(Duration::from_millis(10));
         }
         api.use_output("file:capture", false);
+        // The albums open first in these tests; the home page has its own (tests/home.rs).
+        let config = chiltuipa::config::Config::path().expect("a config folder");
+        std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+        std::fs::write(config, "start = albums\n").unwrap();
         drop(api);
         for folder in FOLDERS {
             copy(&root.join(folder), &root.join("scanned").join(folder));
@@ -81,6 +85,16 @@ pub fn library(root: &Path) {
             let number = (n + 1).to_string();
             wav(&folder.join(format!("{number} {title}.wav")), 30, &[("TIT2", title), ("TPE1", artist), ("TPE2", artist), ("TALB", album), ("TYER", year), ("TRCK", &number)]);
         }
+    }
+}
+
+/// `count` albums of one short track each, "Record 01" and on.
+pub fn many(root: &Path, count: u32) {
+    for n in 1..=count {
+        let album = format!("Record {n:02}");
+        let folder = root.join("Zed").join(&album);
+        std::fs::create_dir_all(&folder).unwrap();
+        wav(&folder.join("1 Tone.wav"), 1, &[("TIT2", &format!("Tone {n:02}")), ("TPE1", "Zed"), ("TPE2", "Zed"), ("TALB", &album), ("TYER", "2001"), ("TRCK", "1")]);
     }
 }
 

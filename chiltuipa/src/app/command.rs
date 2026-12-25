@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "mouse off", "mouse on", "q", "qa", "quit", "tabclose"];
+const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mouse off", "mouse on", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "start albums", "start home", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -99,6 +99,9 @@ impl App {
     }
 
     pub fn paste(&mut self, text: &str) {
+        if self.picker.is_some() {
+            return self.picker_paste(text);
+        }
         if let Some(line) = &mut self.command {
             let text: String = text.chars().filter(|c| !c.is_control()).collect();
             line.text.insert_str(line.at, &text);
@@ -138,11 +141,21 @@ impl App {
             lines.extend([
                 (":q :quit :q! :qa :qa! :wq :x, ZZ".to_string(), "Quit".to_string()),
                 (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
+                (":outputs".to_string(), chilpa_i18n::t("Choose the audio output")),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
+                (":lyrics [reject|source]".to_string(), "Show the words of the song; ask for other lyrics".to_string()),
+                (":plugins".to_string(), chilpa_i18n::t("Manage the plugins")),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
+                (":playlists".to_string(), "Open the list of playlists".to_string()),
+                (":playlist new name".to_string(), "Make an empty playlist (c on the list of playlists)".to_string()),
+                (":playlist add".to_string(), "Choose a playlist for the track or record under the cursor (P)".to_string()),
+                (":playlist play".to_string(), "Play the open playlist, or the one under the cursor".to_string()),
+                (":playlist delete".to_string(), "Delete the open playlist, or the one under the cursor, after one question (D)".to_string()),
                 (":mouse on | off".to_string(), "Read the mouse, or leave it to the terminal (to select text)".to_string()),
+                (":theme terminal | dark | light | high-contrast | none".to_string(), self.api.t("Choose the colors of the window")),
+                (":start home | albums".to_string(), self.api.t("Choose the page the program opens on")),
             ]);
-            self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0 });
+            self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0, mark: None });
             return;
         }
         // An empty argument is no argument, as the desktop's bar has it for
@@ -167,7 +180,23 @@ impl App {
                 self.run("nav.closeTab", &Value::Null);
                 Some(Ok(()))
             }
+            "outputs" if rest.is_empty() => {
+                self.open_outputs();
+                Some(Ok(()))
+            }
+            "lyrics" => Some(match rest {
+                "" => { self.open_lyrics(); Ok(()) }
+                "reject" => self.lyrics_other(true),
+                "source" => self.lyrics_other(false),
+                _ => Err(self.api.t("Use :lyrics, :lyrics reject or :lyrics source")),
+            }),
+            "plugins" if rest.is_empty() => {
+                self.open_plugins();
+                Some(Ok(()))
+            }
             "add" => Some(self.add_folder(rest)),
+            "theme" => Some(self.set_theme(rest)),
+            "playlist" | "playlists" => self.playlist_command(typed),
             "keyline" => match rest {
                 "on" | "off" => {
                     self.config.keyline = rest == "on";
@@ -176,6 +205,18 @@ impl App {
                 _ => Some(Err("keyline on or keyline off".into())),
             },
             "mouse" => Some(self.mouse_command(rest)),
+            "start" => match chilpa_home::Start::parse(rest) {
+                Some(start) => {
+                    self.config.start = start;
+                    self.notice = match (self.config.save(), start) {
+                        (Err(_), _) => self.api.t("The choice of the first page could not be saved"),
+                        (Ok(()), chilpa_home::Start::Home) => self.api.t("The program opens on the home page next time"),
+                        (Ok(()), chilpa_home::Start::Albums) => self.api.t("The program opens on the albums page next time"),
+                    };
+                    Some(Ok(()))
+                }
+                None => Some(Err(self.api.t("start home or start albums"))),
+            },
             _ => None,
         }
     }
@@ -189,7 +230,7 @@ impl App {
             (Some(rest), Some(home)) => std::path::PathBuf::from(home).join(rest),
             _ => std::path::PathBuf::from(typed),
         };
-        let path = path.canonicalize().map_err(|why| format!("{typed}: {why}"))?;
+        let path = path.canonicalize().map_err(|why| folder_sentence(typed, &why))?;
         if !path.is_dir() {
             return Err(format!("{} is not a folder", path.display()));
         }
@@ -199,5 +240,31 @@ impl App {
         self.notice = format!("Reading {}", path.display());
         self.reading = Some(path);
         Ok(())
+    }
+}
+
+/// Why a folder could not be opened, as a sentence and not the system's code: "No such file or directory
+/// (os error 2)" is read aloud letter by letter (#103).
+fn folder_sentence(typed: &str, why: &std::io::Error) -> String {
+    match why.kind() {
+        std::io::ErrorKind::NotFound => format!("{typed} does not exist"),
+        std::io::ErrorKind::PermissionDenied => format!("{typed} cannot be opened: permission denied"),
+        _ => format!("{typed} cannot be opened"),
+    }
+}
+
+#[cfg(test)]
+mod said {
+    use super::folder_sentence;
+    use std::io::{Error, ErrorKind};
+
+    #[test]
+    fn a_folder_that_cannot_be_opened_is_told_in_words() {
+        assert_eq!(folder_sentence("/nonexistent", &Error::from(ErrorKind::NotFound)), "/nonexistent does not exist");
+        assert_eq!(folder_sentence("/root", &Error::from(ErrorKind::PermissionDenied)), "/root cannot be opened: permission denied");
+        assert_eq!(folder_sentence("/x", &Error::from_raw_os_error(5)), "/x cannot be opened");
+        for kind in [ErrorKind::NotFound, ErrorKind::PermissionDenied, ErrorKind::Other] {
+            assert!(!folder_sentence("/x", &Error::from(kind)).contains("os error"));
+        }
     }
 }

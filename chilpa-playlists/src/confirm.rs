@@ -1,0 +1,49 @@
+//! The one question before a playlist is deleted.
+//!
+//! Invariants: only the key `y` (or `Y`) says yes; Enter, Space and any other key
+//! leave the question open (a held-down key must not delete), and `n` (or `N`) or Escape
+//! (the caller's) says no.
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Confirm {
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer {
+    Yes,
+    No,
+    /// Not an answer: the question stays.
+    Open,
+}
+
+impl Confirm {
+    pub fn new(id: i64, name: &str) -> Confirm {
+        Confirm { id, name: name.to_string() }
+    }
+
+    pub fn answer(&self, key: char) -> Answer {
+        match key {
+            'y' | 'Y' => Answer::Yes,
+            'n' | 'N' => Answer::No,
+            _ => Answer::Open,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_y_deletes() {
+        let ask = Confirm::new(3, "Late");
+        assert_eq!(ask.answer('y'), Answer::Yes);
+        assert_eq!(ask.answer('n'), Answer::No);
+        assert_eq!(ask.answer('Y'), Answer::Yes);
+        assert_eq!(ask.answer('N'), Answer::No);
+        assert_eq!(ask.answer('\n'), Answer::Open);
+        assert_eq!(ask.answer(' '), Answer::Open);
+    }
+}

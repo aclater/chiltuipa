@@ -18,7 +18,6 @@ use chilpa_ratings::Stars;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// What this file remembers between keys.
-#[derive(Default)]
 pub(super) struct RatingState {
     /// Whether Chilpa shows ratings at all, read when the marks are.
     shown: bool,
@@ -26,9 +25,63 @@ pub(super) struct RatingState {
     playing: Option<(String, Option<i64>)>,
     /// The star key was pressed and a number is awaited.
     pub(super) waiting: bool,
+    /// When the marks were last read again to follow the desktop.
+    followed: Option<std::time::Instant>,
+    /// How often they are.
+    every: std::time::Duration,
 }
 
+/// How often the marks are read again, so a rating or heart set by the desktop Chilpa shows while this window is open.
+const FOLLOW: std::time::Duration = std::time::Duration::from_secs(3);
+/// How many rows either side of the cursor are compared to tell that a redraw is due (more than a screen holds).
+const WATCHED: usize = 60;
+
 impl App {
+    /// Reads the marks again every few seconds, because Chilpa tells no one that another program changed
+    /// them, and says whether a mark of the rows drawn or of the playing track differs, so an idle
+    /// window is drawn again only when something shown changed. A read that fails keeps the old marks.
+    pub(super) fn follow_marks(&mut self) -> bool {
+        if self.rating.followed.is_some_and(|at| at.elapsed() < self.rating.every) {
+            return false;
+        }
+        self.rating.followed = Some(std::time::Instant::now());
+        // Nothing is shown from marks that were never read, and reading them here, before the window
+        // asked, could keep a state of a library that is still opening.
+        if self.marks.is_none() {
+            return false;
+        }
+        let ids = self.drawn_tracks();
+        let before = self.signature(&ids);
+        let Some(fresh) = self.api.marks() else { return false };
+        self.rating.shown = self.api.ratings_shown();
+        self.marks = Some(fresh);
+        before != self.signature(&ids)
+    }
+
+    /// Sets how often the marks are followed (the tests shorten it).
+    pub fn follow_marks_every(&mut self, every: std::time::Duration) {
+        self.rating.every = every;
+    }
+
+    /// The track rows near the cursor, which is as far as a screen reaches, and the playing track.
+    fn drawn_tracks(&mut self) -> Vec<i64> {
+        let page = self.page();
+        let (len, cursor) = (page.rows.len(), page.cursor);
+        let (from, to) = (cursor.saturating_sub(WATCHED), (cursor + WATCHED).min(len));
+        let mut ids: Vec<i64> = (from..to).filter_map(|at| match self.item(at) { Some(Item::Track { row, .. }) => Some(row.id), _ => None }).collect();
+        ids.extend(self.playing_track().map(|(id, _)| id));
+        ids
+    }
+
+    /// The switch and each track's stars and heart, as the marks held now say.
+    fn signature(&mut self, ids: &[i64]) -> Vec<(i64, i32, bool)> {
+        let mut seen = vec![(-1, i32::from(self.rating.shown), false)];
+        for id in ids {
+            seen.push((*id, self.stars(*id).count().into(), self.favorite(*id)));
+        }
+        seen
+    }
+
     /// Reads the marks and the switch again after a change.
     pub(super) fn marks_now(&mut self) {
         if self.marks.is_none() {
@@ -50,6 +103,12 @@ impl App {
     fn said(&self, stars: Stars) -> String {
         let n = i64::from(stars.count());
         if stars.is_none() { self.api.t("Unrated") } else { self.api.tf("{} star", "{} stars", n, &[&n.to_string()]) }
+    }
+
+    /// The stars of a track in words, nothing when unrated: what the screen reader mode writes in a list.
+    pub fn stars_said(&mut self, id: i64) -> String {
+        let stars = self.stars(id);
+        if stars.is_none() { String::new() } else { self.said(stars) }
     }
 
     /// The playing track's id and title, when the library has it.
@@ -113,7 +172,7 @@ impl App {
     /// A number key. False when the key is not one for ratings here, so the caller can leave it alone.
     pub(super) fn rate_key(&mut self, key: char) -> bool {
         let Some(pressed) = Stars::from_key(key) else { return false };
-        if self.menu.is_some() || self.sheet.is_some() {
+        if self.menu.is_some() || self.sheet.is_some() || self.page_over() {
             return false;
         }
         self.marks_now();
@@ -137,7 +196,7 @@ impl App {
 
     /// Says a track was marked or unmarked as a favorite.
     pub(super) fn say_favorite(&mut self, title: &str, on: bool) {
-        self.notice = format!("{}: {title}", self.api.t(if on { "Favorite" } else { "Not a favorite" }));
+        self.notice = format!("{}: {title}", if on { self.api.t("Favorite") } else { self.api.t("Not a favorite") });
     }
 
     /// The favorite key for what plays, with the answer said.
@@ -174,5 +233,11 @@ impl App {
             lines.push((String::new(), self.api.t("Ratings")));
             lines.push(("* 0-5".into(), self.api.t("Set the rating; the same number again clears it")));
         }
+    }
+}
+
+impl Default for RatingState {
+    fn default() -> Self {
+        RatingState { shown: false, playing: None, waiting: false, followed: None, every: FOLLOW }
     }
 }

@@ -1,0 +1,2 @@
+type: Fixed
+Two findings of the screen reader bench (#103): a folder that cannot be added says why in words ("/nonexistent does not exist") and not "No such file or directory (os error 2)", and the keys sheet writes the arrows, Enter and Backspace as words ("Ctrl + Right") and not as symbols. The rest of #103 (words arriving in pieces, the status repeated after each key) needs the bench and stays open.

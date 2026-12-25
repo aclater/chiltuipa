@@ -22,6 +22,7 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 14. [Problems](#problems)
 15. [Back up](#back-up)
 16. [Remove everything](#remove-everything)
+17. [With a screen reader](#with-a-screen-reader)
 
 ## Do I need Chilpa installed?
 
@@ -56,14 +57,14 @@ rpm, deb and the plain archive (the folders of the XDG standard; if you set `XDG
 | chiltuipa's own setting (key line) | `~/.config/chiltuipa/config` |
 | Log | `$XDG_STATE_HOME/chiltuipa/chiltuipa.log`, by default `~/.local/state/chiltuipa/chiltuipa.log` (`$XDG_RUNTIME_DIR` when there is no home) |
 
-Flatpak (`~` is your home folder, the profile is inside `~/.var/app/io.github.aclater.Chiltuipa`):
+Flatpak (`~` is your home folder, the profile is inside `~/.var/app/io.github.chiltuipa.Chiltuipa`):
 
 | What | Where |
 | --- | --- |
-| Settings | `~/.var/app/io.github.aclater.Chiltuipa/config/chilpa/settings.conf` |
-| Library, plugins, servers | `~/.var/app/io.github.aclater.Chiltuipa/data/chilpa/` |
-| Cache | `~/.var/app/io.github.aclater.Chiltuipa/cache/chilpa/` |
-| Log | `~/.var/app/io.github.aclater.Chiltuipa/.local/state/chiltuipa/chiltuipa.log` (`$XDG_STATE_HOME` of the Flatpak) |
+| Settings | `~/.var/app/io.github.chiltuipa.Chiltuipa/config/chilpa/settings.conf` |
+| Library, plugins, servers | `~/.var/app/io.github.chiltuipa.Chiltuipa/data/chilpa/` |
+| Cache | `~/.var/app/io.github.chiltuipa.Chiltuipa/cache/chilpa/` |
+| Log | `~/.var/app/io.github.chiltuipa.Chiltuipa/.local/state/chiltuipa/chiltuipa.log` (`$XDG_STATE_HOME` of the Flatpak) |
 
 Passwords are not in these folders; see [music servers](#music-servers).
 
@@ -77,7 +78,7 @@ or inside the program, type `:` and then:
 
     :add ~/Music
 
-The folder is remembered and read. Albums appear as they are found. Flatpak: `flatpak run io.github.aclater.Chiltuipa --add ~/Music`; the Flatpak may read only your Music folder, other folders need `flatpak override --user --filesystem=/path/to/folder:ro io.github.aclater.Chiltuipa` (from the packaging notes, **not tried**).
+The folder is remembered and read. Albums appear as they are found. Flatpak: `flatpak run io.github.chiltuipa.Chiltuipa --add ~/Music`; the Flatpak may read only your Music folder, other folders need `flatpak override --user --filesystem=/path/to/folder:ro io.github.chiltuipa.Chiltuipa` (from the packaging notes, **not tried**).
 
 **Several folders:** add them one at a time. Two `--add` in one start do not work: only the first is added, the second is refused with "a scan is already running" ([#44](https://github.com/chiltuipa/chiltuipa/issues/44)). Inside the program, wait until "Reading ..." is gone, then `:add` the next one. Adding one folder in one start and the next folder in the next start works.
 
@@ -99,13 +100,13 @@ Inside the program:
 
 The key is completed with Tab. A value that is not allowed is refused with "Invalid preference value". Only `true` and `false` count for on/off settings.
 
-**See the present value:** chiltuipa cannot show it yet ([#11](https://github.com/chiltuipa/chiltuipa/issues/11)). `~/.config/chilpa/settings.conf` has one `key = value` per line, and a setting you never changed is not in it; then Chilpa's default applies. In my run the file had the line `playback.gapless = false` after the command above.
+**See the present value:** `:go settings` opens a page with every setting, its value and an explanation. Up and Down move, `/` searches, Enter or Right changes the setting (a toggle switches; Left goes back one choice or down 5 on a slider and does nothing on a toggle; Space and Backspace do nothing), Esc closes. A setting that touches playback, needs a restart, or is wide (ratings, offline mode, the proxy, library protection) asks first: press `y` to go on, any other key leaves it as it was. A button (Disconnect, Clear, Repair, Rescan) always asks and names what it does. Rows marked "fixed" are shown and cannot be changed here; a key or token is shown only as "set". The line under the list says "Changed" only when the setting reads back as asked, otherwise "Not saved". Ctrl+C and the quit key still leave the program. `~/.config/chilpa/settings.conf` has one `key = value` per line, and a setting you never changed is not in it; then Chilpa's default applies. In my run the file had the line `playback.gapless = false` after the command above.
 
 **Edit the file by hand:** it is plain text and can be edited while chiltuipa (and desktop Chilpa) is closed. I changed `ui.keys.own` this way and the change was there, and kept, at the next start. Edit with the program closed, because the running program writes the file back.
 
 Settings that only chiltuipa knows (the key line) are in `~/.config/chiltuipa/config`: `:keyline off` and `:keyline on`. The mouse is `:mouse off` and `:mouse on` (or `--no-mouse` for one run; `mouse = off` in the file); `double_click = 400` is the time for a double click in milliseconds. If the program is killed without a chance to clean up (`kill -9`, a power cut of the terminal), the terminal may go on sending mouse reports as odd characters: type `reset` and Enter, or `printf "\033[?1000l\033[?1006l"`, to switch it off.
 
-Theme and colours cannot be changed from chiltuipa ([#25](https://github.com/chiltuipa/chiltuipa/issues/25)); `:set appearance.theme dark` is refused.
+The colours are `:theme terminal`, `dark`, `light`, `high-contrast` or `none`; the choice is kept as `theme = NAME` in the same file. It is separate from the theme of desktop Chilpa: `:set appearance.theme dark` is refused. The page the program opens on is `:start home` or `:start albums` (`start = albums` in the file).
 
 ## Useful settings
 
@@ -127,7 +128,9 @@ In the program, Tab after `:set ` is meant to list every key Chilpa knows (**not
 
 ## Choose the sound output
 
-List the outputs and leave:
+In the program: `:outputs` lists the sound stacks and their outputs; Up and Down move, Enter uses the one under the cursor, Esc closes.
+
+From the shell, list the outputs and leave:
 
     chiltuipa --outputs
 
@@ -143,7 +146,7 @@ Choose one, from now on:
 
     chiltuipa --output alsa:hw:1,0
 
-The choice is saved in `settings.conf` (`output = ...`) and is the same in desktop Chilpa. Flatpak: `flatpak run io.github.aclater.Chiltuipa --outputs`.
+The choice is saved in `settings.conf` (`output = ...`) and is the same in desktop Chilpa. Flatpak: `flatpak run io.github.chiltuipa.Chiltuipa --outputs`.
 
 **A DAC and exclusive use:** an external converter shows up as its own `alsa:hw:` line, marked `bit-perfect`. Play to that line, and `:set audio.exclusive true` if your sound server shares the card. How a real USB DAC behaves with 24/192 and DSD is not tested yet; reports are welcome in [#18](https://github.com/chiltuipa/chiltuipa/issues/18). A friendlier output page is [#17](https://github.com/chiltuipa/chiltuipa/issues/17).
 
@@ -158,7 +161,7 @@ While a track plays, the lines above the keys look like this (a FLAC file played
 
 - Third line: what Chilpa reports about the samples. `Unchanged samples` (bit-perfect) means the engine sends exactly what is in the file. With the volume under 100% it says `Processing active: Volume`, because the volume changes the samples (tried).
 - `Path unverified` is Chilpa's wording for: Chilpa changes nothing, but it cannot prove what happens after it hands the samples over, for example through a sound server. **Not tried** (no sound server in my container).
-- Fourth line: volume, position in the queue, then the output name, the sound stack and `direct` or `shared`. `direct` means the output is not shared with other programs, `shared` means other programs can use it too. A direct ALSA card shows `volume fixed`: the volume is the card's, Chilpa does not scale the samples.
+- Fourth line: volume, position in the queue, then the output name, the sound stack and `direct` or `shared`. `direct` means the output is not shared with other programs, `shared` means other programs can use it too. A direct ALSA card shows `volume fixed`: the volume is the card's, Chilpa does not scale the samples. The volume is remembered between starts (the same setting as Chilpa's own); a stored value that is no number from 0 to 100 becomes 30 %.
 
 ## Plugins
 
@@ -166,16 +169,16 @@ A plugin adds a source (radio, podcasts, a streaming service) or a feature (an e
 
 **Where they come from:** the official catalog (<https://github.com/vicrodh/chilpa-plugins>) is built into desktop Chilpa; plugins by other authors are listed in Chilpa's [third-party list](https://github.com/vicrodh/chilpa/blob/main/docs/third-party-plugins.md). A plugin is a ZIP package.
 
-**What chiltuipa can do with plugins today:** use the ones that are installed and approved. An approved plugin's results show in a search, under "Sources". Nothing else: no list of plugins, no pages, no settings ([#20](https://github.com/chiltuipa/chiltuipa/issues/20)).
+**What chiltuipa can do with plugins today:** use the ones that are installed and approved. An approved plugin's results show in a search, under "Sources". `:plugins` lists the installed ones, turns one on (after showing what it asks to be allowed to do) or off, and removes one. Not there yet: installing, updating, a plugin's own pages and settings ([#20](https://github.com/chiltuipa/chiltuipa/issues/20)).
 
 | Step | From chiltuipa | How |
 | --- | --- | --- |
 | Install | no | Desktop Chilpa: Settings, Plugins, Install; or Install from ZIP. See below for unpacking by hand |
-| Approve | no | Desktop Chilpa: switch the plugin on and approve the permissions it lists |
+| Turn on, approve | yes | `:plugins`, `Enter`: it shows what the plugin asks to be allowed, `y` allows |
 | Sign in | no | Desktop Chilpa, in the plugin's own page |
 | Configure | no | Desktop Chilpa |
 | Update | no | Desktop Chilpa (Settings, Plugins) |
-| Remove | no | Desktop Chilpa |
+| Turn off, remove | yes | `:plugins`: `Enter` turns it off, `u` removes it after a second question |
 | Use | yes | Search with `/`; results are under "Sources" |
 
 The steps in desktop Chilpa are from Chilpa's documentation and **not tried**; I had no desktop Chilpa in the container.
@@ -237,7 +240,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | --- | --- |
 | `:play`, `:pause`, `:next`, `:prev` | playback |
 | `:seek +10`, `:seek 1:30` | jump |
-| `:vol 50`, `:vol +5` | volume |
+| `:vol 50`, `:vol +5` | volume; a new profile starts at 100 %, which leaves the samples unchanged, and the volume you set is kept |
 | `:mute` | mute or unmute |
 | `:sleep 30`, `:sleep off` | sleep timer in minutes |
 | `:search night` | search; `/` does the same |
@@ -247,9 +250,16 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:like` | like the track |
 | `:loop a`, `:loop b`, `:loop off` | repeat part of a track |
 | `:add FOLDER` | add a folder and read it |
+| `:playlists` | open the list of playlists (Enter opens one, Enter on a track plays the list from there) |
+| `:playlist new NAME` | make an empty playlist (`c` on the list of playlists) |
+| `:playlist add` | choose a playlist for the track or record under the cursor (`P`, or "Add to playlist" in the track menu); type to narrow the list, or type a new name to make one |
+| `:playlist play`, `:playlist delete` | play the open or selected playlist; delete it after one question (`D`, then `y`; on the page of an open playlist `D` deletes that playlist, never the track under the cursor) |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
 | `:mouse off` | leave the mouse to the terminal, to select text |
+| `:outputs`, `:plugins`, `:lyrics` | open the page for the sound output, the plugins, the words of the song |
+| `:theme high-contrast` | the colours of the window |
+| `:start albums` | open the program on the albums, or `home` |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
 
 ## Covers in your terminal, tmux and ssh
@@ -272,11 +282,11 @@ chiltuipa asks your terminal what it can show and picks the best way. `chiltuipa
 
 ### The shell shows a generic icon or no name
 
-GNOME finds the name and the icon of the media widget and the lock screen through the desktop file `io.github.aclater.Chiltuipa.desktop`, so it must be installed. The rpm, deb and Flatpak packages install it; the plain archive and a build from source do not. After installing one by hand, copy the desktop file to `~/.local/share/applications` and the icon to `~/.local/share/icons/hicolor/scalable/apps` (both from `packaging/desktop`), then start chiltuipa again.
+GNOME finds the name and the icon of the media widget and the lock screen through the desktop file `io.github.chiltuipa.Chiltuipa.desktop`, so it must be installed. The rpm, deb and Flatpak packages install it; the plain archive and a build from source do not. After installing one by hand, copy the desktop file to `~/.local/share/applications` and the icon to `~/.local/share/icons/hicolor/scalable/apps` (both from `packaging/desktop`), then start chiltuipa again.
 
 ### Running next to desktop Chilpa
 
-chiltuipa and desktop Chilpa can run at the same time, open or in the tray. chiltuipa does not ask Chilpa to quit and never shows its window. Both work on Chilpa's own data folder, used in place: the library, plugins, sign-ins, servers, covers, and the queue and resume places are the same files, so what one does the other sees. Only the settings are chiltuipa's own copy under `~/.local/share/chiltuipa/profile/config` (Flatpak: inside `~/.var/app/io.github.aclater.Chiltuipa`): Chilpa's, except the tabs and keys, the scan settings (a scan that Chilpa scheduled is not started from here), and what chiltuipa saves itself (output, language, album order, last folder).
+chiltuipa and desktop Chilpa can run at the same time, open or in the tray. chiltuipa does not ask Chilpa to quit and never shows its window. Both work on Chilpa's own data folder, used in place: the library, plugins, sign-ins, servers, covers, and the queue and resume places are the same files, so what one does the other sees. Only the settings are chiltuipa's own copy under `~/.local/share/chiltuipa/profile/config` (Flatpak: inside `~/.var/app/io.github.chiltuipa.Chiltuipa`): Chilpa's, except the tabs and keys, the scan settings (a scan that Chilpa scheduled is not started from here), and what chiltuipa saves itself (output, language, album order, last folder).
 
 Limits: the media keys and the media widget (the MPRIS name) go to the program started last, and the other one loses them (the name is requested with zbus's default flags, which allow replacement; seen with Chilpa 0.1.5 on a private bus in both start orders, nothing crashed); if both save the queue or the resume places, the last to save wins; if both programs renew the same sign-in in the same second, a service may ask you to sign in again. A second chiltuipa on the same profile says "Chiltuipa is already running in another terminal. Close it there with :q." and ends (an older build, which still asks the session bus, says "Chilpa is already open" instead: update every chiltuipa).
 
@@ -321,6 +331,18 @@ Open an issue at <https://github.com/chiltuipa/chiltuipa/issues> with:
 - the keys you pressed, and what you expected;
 - the log, copied before you restarted. Look through it first; it can contain the names of your folders and servers.
 
+### I have the old Flatpak (before 0.2.0)
+
+The Flatpak has a new application ID, `io.github.chiltuipa.Chiltuipa` (it was `io.github.aclater.Chiltuipa`), because the project moves into its own GitHub organisation; an ID cannot be changed later without making it another application. To switch, install the new bundle and remove the old one:
+
+    flatpak uninstall --user io.github.aclater.Chiltuipa
+
+Without `--delete-data` this leaves the old profile, `~/.var/app/io.github.aclater.Chiltuipa`, in place, with your settings, library and queue. The new Flatpak starts with a fresh profile; nothing is moved for you. To take the old one over, close both and copy it once:
+
+    cp -a ~/.var/app/io.github.aclater.Chiltuipa/. ~/.var/app/io.github.chiltuipa.Chiltuipa/
+
+(**not tried** with real data; the profile folder is named by Flatpak after the ID.) The rpm and deb keep the same package name, so an update replaces the old one and the settings in `~/.config` and `~/.local/share` do not move. The command is still `chiltuipa`.
+
 ## Back up
 
 Close chiltuipa and desktop Chilpa, then:
@@ -329,7 +351,7 @@ Close chiltuipa and desktop Chilpa, then:
 
 If you use only the Flatpak:
 
-    tar czf chilpa-backup.tar.gz -C ~ .var/app/io.github.aclater.Chiltuipa
+    tar czf chilpa-backup.tar.gz -C ~ .var/app/io.github.chiltuipa.Chiltuipa
 
 Stored passwords are not in the archive (they are in the system's key store). The library can be made again by adding your folders; what you cannot make again is the listening history, ratings, queue and approvals, which are in the archive.
 
@@ -341,7 +363,7 @@ Remove the program:
 
     sudo dnf remove chiltuipa
     sudo apt remove chiltuipa
-    flatpak uninstall --user io.github.aclater.Chiltuipa
+    flatpak uninstall --user io.github.chiltuipa.Chiltuipa
 
 (each for its own system). Removing the package leaves your setup in place; I checked this with the rpm. To remove the setup too, close everything and run:
 
@@ -351,6 +373,27 @@ Remove the program:
 
 Flatpak, program and profile together:
 
-    flatpak uninstall --user --delete-data io.github.aclater.Chiltuipa
+    flatpak uninstall --user --delete-data io.github.chiltuipa.Chiltuipa
 
 (**not tried**; without `--delete-data` the profile folder stays).
+
+## With a screen reader
+
+Chiltuipa has a screen reader mode. On a desktop it turns itself on when a screen reader is running (Orca, or any reader the desktop reports), also when the reader is started later; it then says "Screen reader mode is on".
+
+Over ssh and on a text console no desktop can report a reader. Turn the mode on yourself, in one of three ways:
+
+- for one run: `chiltuipa --screen-reader on`
+- for a shell: `export CHILTUIPA_SCREEN_READER=on`
+- for good: the line `screen_reader = on` in `~/.config/chiltuipa/config`
+
+`off` keeps it off, `auto` is the default. The option counts before the variable, and the variable before the file.
+
+In this mode:
+
+- Lines, bars, boxes, signs and covers are not drawn. "Playing", "Paused", "Favorite" and "3 stars" are words.
+- After each key the last lines of the window hold one sentence: the row you are on, "End of list" or "Start of list", the message or the error, what plays, the new volume. It is spoken once.
+- The cursor of the terminal is on the row you are on, or on that sentence.
+- A long list turns page by page and does not scroll line by line. The playing time is the one at your last key, so nothing is spoken while you press nothing.
+
+First steps: Down and Up, or `j` and `k`, move; Enter opens or plays; Esc goes back; Space pauses; `a` adds to the queue and `q` opens it; `/` searches; `*` and then `0` to `5` rates a song; `g t` goes to the next tab; `?` lists all keys; Ctrl+Q quits. The pages are opened with `:go settings`, `:outputs`, `:plugins` and `:lyrics`.

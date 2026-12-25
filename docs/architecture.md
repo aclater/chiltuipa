@@ -13,6 +13,24 @@ terminal's keys into the ones the facade reads.
 - `chilpa-ratings` (core crate, no terminal code, no dependency): the scale of a rating (whole stars,
   0 is unrated) and what a number key does to it ([README](../chilpa-ratings/README.md)). The terminal
   part is `chiltuipa/src/app/rating.rs`; the rating is read and written through `chilpa-api` only.
+- `chilpa-settings` (core crate, no terminal code): the settings page as data, generated from Chilpa's own
+  schema (`settings_schema`, `settings_rows`): rows, values, search through the facade, and the questions asked
+  before a change that touches playback, needs a restart, is wide in effect or runs a button
+  ([README](../chilpa-settings/README.md)). It writes nothing; a change is returned as a request.
+- `chilpa-tui-settings` (terminal crate): draws that page and reads its keys. The connecting part is
+  `chiltuipa/src/app/settings.rs`; every write goes through `App::set` or the facade's `maintain`.
+- `chilpa-outputs` (core crate, no terminal code): the outputs page as data: Chilpa's audio stacks, their outputs,
+  the chosen one, and the engine's own words for each ([README](../chilpa-outputs/README.md)). A choice is returned
+  as a request.
+- `chilpa-tui-outputs` (terminal crate): draws that page and reads its keys
+  ([README](../chilpa-tui-outputs/README.md)). The connecting part is `chiltuipa/src/app/outputs.rs`.
+- `chilpa-plugins` (core crate, no terminal code): the plugins page as data, read from the plugin centre's
+  document: what is installed, what each plugin asks to be allowed, and the steps to turn one on, off or remove it
+  ([README](../chilpa-plugins/README.md)). A step is returned as a request.
+- `chilpa-tui-plugins` (terminal crate): draws that page and reads its keys
+  ([README](../chilpa-tui-plugins/README.md)). The connecting part is `chiltuipa/src/app/plugins.rs`.
+- `chilpa-lyricview` (core crate, no terminal code): Chilpa's lyrics answer as rows for a sheet, with the sung line
+  marked; it reads the answer and fetches nothing. The connecting part is `chiltuipa/src/app/lyricpage.rs`.
 - `chilpa-media` (core crate, Linux): a media control server (MPRIS) under a name, identity and desktop entry
   the caller gives, so that the lock screen and the media widget do not say "Chilpa"
   ([README](../chilpa-media/README.md)).
@@ -45,7 +63,9 @@ All in `chiltuipa/src`; the library is `lib.rs`, the program is `main.rs`.
 | Crate | What it does |
 | --- | --- |
 | `chilpa-copies` | The copies of an album (formats, resolutions, rips, an SACD image with its files) as one entry, and the best copy by a written rule. Plain data, no terminal code, no dependency (only `proptest` for its tests, see [dependencies](dependencies.md)); [README](../chilpa-copies/README.md). The terminal part that shows it comes after the split of `app.rs`. It carries no user-visible text, so no `.po` msgid comes with it. |
+| `chilpa-playlists` | What a playlist screen decides apart from drawing: what a playlist may be called, the `:playlist` command words, the picker that chooses where tracks go, and the one question before a delete. Plain data, no terminal code, no dependency (only `proptest` for its tests); [README](../chilpa-playlists/README.md). Playlists are read and written through `chilpa-api` in Chilpa's own storage; no format is added. Its errors are enums whose `Display` is the English msgid; the terminal part passes them through `t()`. |
 | `chilpa-mouse` | What a mouse does in the window, from where things were drawn: the hit map (tabs, rows, progress line), double clicks and the wheel. Plain data, no terminal code, no dependency (only `proptest` for its tests); [README](../chilpa-mouse/README.md). The terminal part is `chiltuipa/src/app/mouse.rs`. It carries no user-visible text. |
+| `chilpa-home` | The data of the home page: the sections, their order and size as Chilpa keeps them (`ui.home.sections`, read only), what to ask `chilpa-api` for each, and the first page. No terminal code; depends on `serde_json` only; [README](../chilpa-home/README.md). It carries no user-visible text (titles are msgids Chilpa already holds), so no `.po` msgid comes with it. The page itself is `app/screens/home.rs`. |
 
 A core crate is copied into Chilpa by `setup.sh` and added to the workspace and to `tools/lint/arquitectura` by the patch in `patches/`.
 
@@ -73,4 +93,4 @@ How each is checked, and what is not yet checked, is in [test-plan.md](test-plan
 
 ## Media controls
 
-The facade starts Chilpa's own media controls (MPRIS, the panel icon and the sleep inhibitor) inside `start_services`, under the name Chilpa. So `main` calls `start_plugins`, `start_scrobbling` and `start_servers` itself, after the library gate, and starts `chilpa-media` as `chiltuipa` with the desktop entry `io.github.aclater.Chiltuipa`. Chilpa's code is not changed. What this loses against Chilpa's own: no inhibit of idle suspend while playing, no tray icon, no portal. The facade offers no call that starts everything except the media controls, so the one run that upgrades an old library (`--upgrade-library`) must use `start_services`, because the upgrade starts only there and the facade starts its own media controls at the end of it; that run upgrades and leaves, and the next start is a normal one. The smallest Chilpa-side change would be a flag on `Chilpa` that `start_services` and the end of an upgrade honour. A `.desktop` file and an icon with that name are not in the rpm, deb or flatpak yet, so the shell shows the name with a generic icon.
+The facade starts Chilpa's own media controls (MPRIS, the panel icon and the sleep inhibitor) inside `start_services`, under the name Chilpa. So `main` calls `start_plugins`, `start_scrobbling` and `start_servers` itself, after the library gate, and starts `chilpa-media` as `chiltuipa` with the desktop entry `io.github.chiltuipa.Chiltuipa`. Chilpa's code is not changed. What this loses against Chilpa's own: no inhibit of idle suspend while playing, no tray icon, no portal. The facade offers no call that starts everything except the media controls, so the one run that upgrades an old library (`--upgrade-library`) must use `start_services`, because the upgrade starts only there and the facade starts its own media controls at the end of it; that run upgrades and leaves, and the next start is a normal one. The smallest Chilpa-side change would be a flag on `Chilpa` that `start_services` and the end of an upgrade honour. A `.desktop` file and an icon with that name are not in the rpm, deb or flatpak yet, so the shell shows the name with a generic icon.

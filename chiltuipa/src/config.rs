@@ -1,6 +1,8 @@
 //! The program's own settings, in `chiltuipa/config` in the config folder.
 //! One `key = value` a line. Nothing here is written into Chilpa's settings.
 
+use crate::ui::theme::Theme;
+use chilpa_home::Start;
 use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -11,6 +13,12 @@ pub struct Config {
     pub mouse: bool,
     /// How soon a second click on one row is a double click, in milliseconds.
     pub double_click: u64,
+    /// The colors: terminal (the default), dark, light, high-contrast or none.
+    pub theme: Theme,
+    /// The page that opens first: the home page, or the albums.
+    pub start: Start,
+    /// The screen reader mode: auto (the desktop says whether one runs), on or off.
+    pub screen_reader: crate::reader::Wanted,
 }
 
 /// What a double click may be set to, in milliseconds.
@@ -18,7 +26,7 @@ pub const DOUBLE_CLICK: std::ops::RangeInclusive<u64> = 100..=1500;
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS }
+        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default() }
     }
 }
 
@@ -44,6 +52,9 @@ impl Config {
             match key.trim() {
                 "keyline" => config.keyline = !is_off(value),
                 "mouse" => config.mouse = !is_off(value),
+                "theme" => config.theme = Theme::parse(value).unwrap_or_default(),
+                "start" => config.start = Start::parse(value).unwrap_or_default(),
+                "screen_reader" => config.screen_reader = crate::reader::Wanted::named(value).unwrap_or_default(),
                 // A number out of range or not a number leaves the default.
                 "double_click" => config.double_click = value.trim().parse().ok().filter(|ms| DOUBLE_CLICK.contains(ms)).unwrap_or(config.double_click),
                 _ => {}
@@ -54,7 +65,7 @@ impl Config {
 
     pub fn write(&self) -> String {
         let on = |on: bool| if on { "on" } else { "off" };
-        format!("keyline = {}\nmouse = {}\ndouble_click = {}\n", on(self.keyline), on(self.mouse), self.double_click)
+        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name())
     }
 
     /// Written to a file beside the config and renamed over it, so a failed write never leaves half a file.
@@ -77,13 +88,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_bad_theme_name_is_the_terminals_own() {
+        assert_eq!(Config::parse("theme = dark\n").theme, Theme::Dark);
+        assert_eq!(Config::parse("theme = pink\n").theme, Theme::Terminal);
+        assert_eq!(Config::parse("").theme, Theme::Terminal);
+    }
+
+    #[test]
     fn the_line_is_on_unless_it_was_switched_off() {
         assert!(Config::parse("").keyline);
         assert!(Config::parse("keyline = on\n").keyline);
         assert!(!Config::parse("keyline = off\n").keyline);
         assert!(!Config::parse("# a comment\nkeyline=no").keyline);
-        let off = Config { keyline: false, ..Config::default() };
+        let off = Config { keyline: false, theme: Theme::HighContrast, start: Start::Albums, ..Config::default() };
         assert_eq!(Config::parse(&off.write()), off);
+    }
+
+    #[test]
+    fn the_first_page_is_home_unless_albums_was_chosen() {
+        assert_eq!(Config::parse("").start, Start::Home);
+        assert_eq!(Config::parse("start = albums\n").start, Start::Albums);
+        for other in ["start = left", "start = nonsense", "start =", "start = Home"] {
+            assert_eq!(Config::parse(other).start, Start::Home, "{other}");
+        }
     }
 
     #[test]

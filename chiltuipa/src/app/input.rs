@@ -2,7 +2,8 @@
 //! answers to whatever the keymap, then the window's own double presses.
 //!
 //! Invariants: while a command line is open every key goes to it and
-//! nothing else; Escape never reaches the facade's table when nothing is
+//! nothing else, and then an open page (settings, outputs, plugins) takes
+//! every key but the global ones of `page_passes`; Escape never reaches the facade's table when nothing is
 //! open (it goes back a page instead); the keys added here are never
 //! written into Chilpa's keymap.
 
@@ -15,9 +16,24 @@ use std::time::{Duration, Instant};
 
 impl App {
     pub fn key(&mut self, event: KeyEvent) {
+        if self.reader.on {
+            let typing = self.command.is_some() || self.picker.is_some() || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search);
+            self.reader.key(&event, typing);
+            // What was said for the key before is over; a question that waits for a key stays.
+            if !self.rating_waits() {
+                self.notice.clear();
+            }
+        }
         self.pointer.still = false;
         if self.command.is_some() {
             return self.type_command(event);
+        }
+        // An open page takes every key: what it has no use for does nothing, and never reaches the list under it.
+        if self.page_over() && !self.page_passes(&event) {
+            return self.page_press(event);
+        }
+        if self.playlist_asks() && !self.quits(&event) {
+            return if self.picker.is_some() { self.picker_key(event) } else { self.confirm_key(event) };
         }
         let pending_z = std::mem::take(&mut self.pending_z);
         if self.rating_chord(&event) {
@@ -54,6 +70,7 @@ impl App {
                     self.notice = format!("Press Ctrl+C again to quit, or {} or :q", self.api.shortcut_shown("nav.quit"));
                 }
             }
+            Pressed::Pass if self.queue_edit_key(&event) => {}
             Pressed::Pass => self.extra_key(&event, pending_z),
         }
     }
@@ -62,6 +79,7 @@ impl App {
     /// has no use of its own for them. Never written into Chilpa's keymap.
     fn extra_key(&mut self, event: &KeyEvent, pending_z: bool) {
         let plain = event.modifiers.is_empty();
+        let letter = !event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
         let list = |app: &mut App, step: &str| {
             app.notice.clear();
             app.run(&format!("list.{step}"), &Value::Null);
@@ -76,8 +94,11 @@ impl App {
             KeyCode::Enter if plain => list(self, "play"),
             KeyCode::Right if plain => list(self, "play"),
             KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
-            KeyCode::Tab if plain => self.group(1),
-            KeyCode::BackTab => self.group(-1),
+            KeyCode::Tab if plain && self.sheet.is_none() => self.group(1),
+            KeyCode::BackTab if self.sheet.is_none() => self.group(-1),
+            KeyCode::Char('P') if letter && self.sheet.is_none() => self.pick_playlist(),
+            KeyCode::Char('c') if plain && self.sheet.is_none() => self.new_playlist_key(),
+            KeyCode::Char('D') if letter && self.sheet.is_none() => self.delete_key(),
             KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
                 self.rate_key(digit);
             }
@@ -101,7 +122,7 @@ impl App {
         }
     }
 
-    fn pressed
+    pub(super) fn pressed
 (&mut self, scope: Scope, event: &KeyEvent) -> Pressed {
         match keys::to_qt(event) {
             Some(key) => self.api.key_pressed_in(scope, key.key, key.modifiers, &key.text, false),

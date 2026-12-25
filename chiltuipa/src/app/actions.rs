@@ -97,13 +97,15 @@ impl App {
                     self.go(route(Screen::Album, id, ""));
                 }
                 "artist" => self.go(route(Screen::Artist, 0, &self.now.artist.clone())),
-                "settings" => self.go(Route::of(Screen::Settings)),
+                "settings" => self.open_settings(),
                 _ => self.go(Route::of(Screen::Albums)),
             },
             "nav.back" | "nav.forward" => {
+                self.leave_page();
                 self.queue = None;
                 if action == "nav.back" { self.tabs.back() } else { self.tabs.forward() }
                 self.load();
+                self.announce_tab();
             }
             "nav.search" => match argument {
                 Some(text) => {
@@ -112,20 +114,26 @@ impl App {
                 }
                 None => self.open_command("search "),
             },
-            "nav.settings" => self.go(Route::of(Screen::Settings)),
+            "nav.settings" => self.open_settings(),
             "nav.newTab" => {
+                self.leave_page();
                 self.tabs.open(Route::of(Screen::Albums));
                 self.load();
+                self.announce_tab();
             }
             "nav.closeTab" => {
+                self.leave_page();
                 let at = self.tabs.active();
                 self.tabs.close(at);
                 self.load();
+                self.announce_tab();
             }
             "nav.nextTab" | "nav.previousTab" => {
+                self.leave_page();
                 self.queue = None;
                 self.tabs.step(if action == "nav.nextTab" { 1 } else { -1 });
                 self.load();
+                self.announce_tab();
             }
             "queue.next" | "queue.previous" => {
                 self.api.listen_command(if action == "queue.next" { "next" } else { "previous" }, "", "");
@@ -149,7 +157,10 @@ impl App {
                 self.read_queue();
             }
             "ui.lyrics" => self.lyrics = !self.lyrics,
-            "ui.focusMode" => self.immersive = !self.immersive,
+            "ui.focusMode" => {
+                self.leave_page();
+                self.immersive = !self.immersive;
+            }
             "ui.showShortcuts" => self.show_keys(),
             "ui.escape" => {
                 if self.menu.take().is_none() && self.sheet.take().is_none() {
@@ -183,7 +194,7 @@ impl App {
     /// `:set`, which the facade checks and leaves to the frontend. Most keys
     /// go to `adjust`; the engine's own have a method each, and which is
     /// which is only written in the desktop's `settings_page.rs`.
-    fn set(&mut self, key: &str, value: &str) {
+    pub(super) fn set(&mut self, key: &str, value: &str) {
         let (api, on) = (&mut self.api, value == "true");
         match key {
             "audio.backend" => {

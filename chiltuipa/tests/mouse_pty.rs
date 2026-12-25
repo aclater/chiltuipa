@@ -124,7 +124,7 @@ impl Drop for Pane {
 
 #[test]
 fn clicks_the_wheel_tabs_and_the_progress_line_work_in_a_terminal_and_it_is_put_back() {
-    let pane = Pane::start("use", "", None);
+    let pane = Pane::start("use", "", Some("start = albums\n"));
     pane.wait("Morning Field");
     assert_eq!(pane.modes(), "11001", "reporting is on in the window: clicks and the wheel, in the SGR form");
     // A click on the name of a tab opens it.
@@ -190,7 +190,7 @@ fn clicks_the_wheel_tabs_and_the_progress_line_work_in_a_terminal_and_it_is_put_
 #[test]
 fn the_mouse_off_by_flag_by_setting_and_by_command_leaves_the_terminal_its_own() {
     // The flag.
-    let pane = Pane::start("flag", "--no-mouse", None);
+    let pane = Pane::start("flag", "--no-mouse", Some("start = albums\n"));
     pane.wait("Morning Field");
     assert_eq!(pane.modes(), "00000");
     pane.send(&pane.click(12, 1));
@@ -198,12 +198,12 @@ fn the_mouse_off_by_flag_by_setting_and_by_command_leaves_the_terminal_its_own()
     assert_eq!(pane.cursor_row(), 1);
     drop(pane);
     // The setting in the config file.
-    let pane = Pane::start("setting", "", Some("mouse = off\n"));
+    let pane = Pane::start("setting", "", Some("start = albums\nmouse = off\n"));
     pane.wait("Morning Field");
     assert_eq!(pane.modes(), "00000");
     drop(pane);
     // The command, both ways, and the setting is kept.
-    let pane = Pane::start("command", "", None);
+    let pane = Pane::start("command", "", Some("start = albums\n"));
     pane.wait("Morning Field");
     assert_eq!(pane.modes(), "11001");
     pane.keys(&[":", "m", "o", "u", "s", "e", " ", "o", "f", "f", "Enter"]);
@@ -220,7 +220,7 @@ fn the_mouse_off_by_flag_by_setting_and_by_command_leaves_the_terminal_its_own()
 fn the_terminal_is_put_back_on_a_closed_terminal_a_stop_and_the_signals() {
     // SIGTERM and SIGHUP end the window in order.
     for signal in ["TERM", "HUP"] {
-        let pane = Pane::start(&format!("sig{signal}"), "", None);
+        let pane = Pane::start(&format!("sig{signal}"), "", Some("start = albums\n"));
         pane.wait("Morning Field");
         assert_eq!(pane.modes(), "11001");
         pane.signal(signal);
@@ -228,7 +228,7 @@ fn the_terminal_is_put_back_on_a_closed_terminal_a_stop_and_the_signals() {
         assert_eq!(pane.modes(), "00000", "SIG{signal} left the mouse on");
     }
     // A stop gives the terminal back before the process stops, and takes it again on continue.
-    let pane = Pane::start("stop", "", None);
+    let pane = Pane::start("stop", "", Some("start = albums\n"));
     pane.wait("Morning Field");
     assert_eq!(pane.modes(), "11001");
     pane.signal("TSTP");

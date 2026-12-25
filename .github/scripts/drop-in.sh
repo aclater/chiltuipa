@@ -80,16 +80,29 @@ $c"; fi
     # The other crates' lock entries are gone with them; cargo prunes and, for a crate
     # whose patch hunks name dependencies the lock lacks, adds them. Nothing is upgraded.
     (cd "$chilpa" && cargo metadata --format-version 1 >/dev/null)
+    # The patch carries the texts of all our crates. Those of the crates taken out leave the catalogs the way
+    # Chilpa removes them, with its own tool; a text of the crates kept that the patch lacks is still a fault.
+    texts=$(cd "$chilpa" && tools/i18n/extract 2>&1) || { echo "$texts" >&2; exit 1; }
+    echo "${texts%%$'\n'*}"
+    if echo "$texts" | grep -qE "[^0-9](0*[1-9][0-9]*) new"; then
+        echo "drop-in: the catalogs in patches/ lack texts of $only:" >&2
+        echo "$texts" >&2
+        exit 1
+    fi
+    if git -C "$chilpa" diff -U0 -- crates/chilpa-i18n/translations | grep -E "^-msgid" >&2; then
+        echo "drop-in: the catalogs lost texts of Chilpa's own" >&2
+        exit 1
+    fi
     echo "drop-in: only $(echo $keep | tr '\n' ' ')"
 fi
 
 cd "$chilpa"
 
-# 1. The rule of the layers: no terminal code in a chilpa-* core crate (ADR-001).
+# 1. The rule of the layers: no terminal code in a chilpa-* core crate (ADR-001; chilpa-tui-* are the terminal ones).
 echo "== no terminal code in the core crates"
 bad=0
 for c in $keep; do
-    [ "$c" = chiltuipa ] && continue
+    case "$c" in chiltuipa|chilpa-tui-*) continue ;; esac   # the terminal crates
     if grep -rnE '\b(ratatui|crossterm|ratatui_image|ratatui-image)\b' "crates/$c/Cargo.toml" "crates/$c/src" "crates/$c/tests" 2>/dev/null; then
         echo "drop-in: $c is a core crate and uses terminal code" >&2
         bad=1

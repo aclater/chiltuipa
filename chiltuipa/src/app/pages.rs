@@ -46,6 +46,7 @@ impl App {
                     }
                 });
             }
+            Screen::Home => self.read_home(visit),
             Screen::Artists => self.ask(visit, |reader| Rows::Artists(reader.artists("album"))),
             Screen::Tracks => self.ask(visit, move |reader| Rows::Tracks(reader.snapshot(&filter, chilpa_api::TrackOrder::Title).ids)),
             Screen::Artist => {
@@ -97,6 +98,14 @@ impl App {
                 } else {
                     self.fill(visit, Rows::Mixed(Vec::new()));
                 }
+            }
+            Screen::PlaylistManager => {
+                let items = self.playlist_list_items();
+                self.fill(visit, Rows::Mixed(items));
+            }
+            Screen::Playlist => {
+                let rows = self.playlist_track_items(at.id);
+                self.fill(visit, rows);
             }
             other => self.fill(visit, Rows::Failed(format!("The {} page is not in the console version", other.name()))),
         }
@@ -187,6 +196,7 @@ impl App {
     }
 
     pub(super) fn go(&mut self, to: Route) {
+        self.leave_page();
         self.queue = None;
         self.tabs.go(to);
         self.load();
@@ -223,6 +233,9 @@ impl App {
         let items: Vec<Item> = rows.into_iter().zip(keys).map(|(entry, key)| item(entry, key)).collect();
         let playing = self.api.listen_playing_key();
         let first = self.queue.is_none();
+        if first {
+            self.leave_page();
+        }
         let page = self.queue.get_or_insert_with(Page::default);
         if first {
             page.cursor = items.iter().position(|i| matches!(i, Item::Track { key, .. } if *key == playing)).unwrap_or(0);

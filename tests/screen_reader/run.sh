@@ -4,6 +4,8 @@
 # Needs podman (rootless is enough). The container has no network.
 # Environment: CHILTUIPA_BIN  path of a chiltuipa binary built for Fedora 45 (default: cargo build in the builder image)
 #              BENCH_ART      art mode the program starts with (default off; "auto" shows the cover mosaic)
+#              BENCH_READER  auto (default), on or off: "off" shows that the checks fail without the mode
+#              BENCH_CMD     another program in the terminal, such as "sleep 9999": every check of a spoken word must fail
 #              BENCH_KEEP=1   leave the container running for debugging
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -22,15 +24,23 @@ if [ -z "$bin" ]; then
 else
   lib=${CHILTUIPA_LIBRARY_BIN:-$(dirname "$bin")/examples/library}
 fi
-rm -rf "$out/music"; "$lib" "$out/music"
+rm -rf "$out/music" "$out/many"; "$lib" "$out/music"; "$lib" "$out/many" 40
 name=srbench-$$
 cleanup() { [ -n "${BENCH_KEEP:-}" ] || podman rm -f "$name" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-podman run -d --name "$name" --cpus=2 --memory=4g --network=none -e BENCH_ART="${BENCH_ART:-off}" \
-  -v "$here:/bench:ro,z" -v "$bin:/opt/chiltuipa:ro,z" -v "$out/music:/music:ro,z" \
+podman run -d --name "$name" --cpus=2 --memory=4g --network=none -e BENCH_ART="${BENCH_ART:-off}" -e CHILTUIPA_SCREEN_READER="${BENCH_READER:-}" ${BENCH_CMD:+-e BENCH_CMD="$BENCH_CMD"} \
+  -v "$here:/bench:ro,z" -v "$bin:/opt/chiltuipa:ro,z" -v "$out/music:/music:ro,z" -v "$out/many:/many:ro,z" \
   "$image" dbus-run-session -- /bench/session.sh >/dev/null
-for _ in $(seq 120); do podman exec "$name" test -f /run/bench/ready 2>/dev/null && break; sleep 1; done
+stop() { echo "bench stack broken: $1" >&2; echo "report: none ($1)"; exit 2; }
+ready=
+for _ in $(seq 120); do podman exec "$name" test -f /run/bench/ready 2>/dev/null && { ready=1; break; }; sleep 1; done
+[ -n "$ready" ] || stop "the session did not become ready in 120 seconds"
 sleep 8
+# Before the first check: a dead stack (no Orca, no speech dispatcher, no log) must fail by name, not by the texts of checks.
+podman exec "$name" bash -c 'pgrep -f "[o]rca --replace" >/dev/null' || stop "Orca is not running"
+podman exec "$name" bash -c 'pgrep -f "[s]peech-dispatch" >/dev/null' || stop "speech-dispatcher is not running"
+podman exec "$name" bash -c 'pid=$(cat /run/bench/module.pid 2>/dev/null); [ -n "$pid" ] && kill -0 "$pid"' || stop "the module that writes the speech log is not running"
+podman exec "$name" test -e /run/bench/speech.log || stop "the speech log does not exist"
 rc=0
 podman exec "$name" bash /bench/scenarios.sh || rc=$?
 podman cp "$name:/run/bench/results/report.md" "$out/report.md" 2>/dev/null || true

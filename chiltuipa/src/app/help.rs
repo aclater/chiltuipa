@@ -18,22 +18,70 @@ impl App {
     /// way to leave is on every one.
     pub fn hints(&mut self) -> String {
         let quit = format!("quit {} or :q", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
+        if self.outputs.is_some() && self.sheet.is_none() {
+            let quit = format!("quit {}", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
+            return format!("↑↓ move · Enter use · Esc close · {quit}");
+        }
+        if self.settings.is_some() && self.sheet.is_none() {
+            let quit = self.api.shortcut_shown("nav.quit").replace(" + ", "+");
+            return format!("{} · {} {quit}", self.api.t("↑↓ move · Enter change · / search · Esc close"), self.api.t("quit"));
+        }
+        if self.plugins.is_some() && self.sheet.is_none() {
+            let quit = format!("quit {}", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
+            if self.plugins.as_ref().is_some_and(|p| p.allowing()) {
+                return format!("↓ scroll · y yes · n or Esc no · {quit}");
+            }
+            if self.plugins.as_ref().is_some_and(|p| p.asking()) {
+                return format!("y yes · n or Esc no · {quit}");
+            }
+            return format!("↑↓ move · Enter turn on or off · u remove · Esc close · {quit}");
+        }
         if self.sheet.is_some() {
             return format!("↑↓ scroll · Esc close · {quit}");
         }
         if self.menu.is_some() {
             return format!("↑↓ choose · Enter do it · Esc close · {quit}");
         }
+        if self.picker.is_some() {
+            return "type to narrow · ↑↓ choose · Enter add · Esc cancel".into();
+        }
+        if self.confirm.is_some() {
+            return "y delete · n keep · Esc keep".into();
+        }
         if self.queue.is_some() {
-            return format!("↑↓ move · Enter play · Esc back to the list · ? keys · {quit}");
+            return format!("{} · Esc back · ? keys · {quit}", self.api.t("Alt+↑↓ move · d remove · t next · u undo"));
         }
         let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
         match self.tabs.current().screen {
+            Screen::PlaylistManager => format!("↑↓ move · Enter open · c new · D delete · Esc back · ? keys · {quit}"),
+            Screen::Playlist => format!("↑↓ move · Enter play · P add to a playlist · D delete · Esc back · ? keys · {quit}"),
             Screen::Album => format!("↑↓ move · Enter play · Esc back · {search} search · {}? keys · {quit}", self.rating_hint()),
             Screen::Search => format!("↑↓ move · Enter open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
-            Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
+            Screen::Home | Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
             _ => format!("Esc back · ? keys · {quit}"),
         }
+    }
+
+    /// The rows the keys sheet adds for the keys of the queue page and the plugins page, which are this program's.
+    fn page_help(&self, lines: &mut Vec<(String, String)>) {
+        let alt = |key: &str, said: String| (key.to_string(), if self.every_key || keys::plain_terminal_sends(key) { said } else { format!("{said}  (this terminal cannot send the key)") });
+        lines.extend([
+            (String::new(), self.api.t("Queue")),
+            alt("Alt+Up", self.api.t("Move up")),
+            alt("Alt+Down", self.api.t("Move down")),
+            ("d, Delete".into(), self.api.t("Remove from queue")),
+            ("t".into(), self.api.t("Play next")),
+            ("u".into(), self.api.t("Undo the last change of the queue")),
+            (String::new(), self.api.t("Playlists")),
+            ("P".into(), self.api.t("Add to playlist")),
+            ("c".into(), self.api.t("Make a playlist")),
+            ("D".into(), self.api.t("Delete the playlist, after a question")),
+            (String::new(), self.api.t("Plugins")),
+            ("Enter, e".into(), self.api.t("Turn the plugin on or off")),
+            ("u, Delete".into(), self.api.t("Remove the plugin")),
+            ("y".into(), self.api.t("Answer a question with yes")),
+            ("n, Esc".into(), self.api.t("Answer a question with no")),
+        ]);
     }
 
     /// The keys as the facade has them now, the listener's own included.
@@ -56,10 +104,11 @@ impl App {
             if !self.every_key && !keys::plain_terminal_sends(&row.shown) {
                 said.push_str("  (this terminal cannot send the key)");
             }
-            lines.push((keys::typed(&row.shown), said));
+            lines.push((keys::spoken(&row.shown), said));
         }
+        self.page_help(&mut lines);
         self.rating_help(&mut lines);
-        self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0 });
+        self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0, mark: None });
     }
 }
 

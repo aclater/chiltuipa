@@ -16,12 +16,22 @@ mod focus;
 mod help;
 mod input;
 mod lists;
+mod lyricpage;
 mod mouse;
+mod outputs;
+mod pagemouse;
 mod pages;
+mod plugins;
+mod queue_edit;
+mod playlists;
 mod rating;
 mod screens;
+mod settings;
 mod state;
+mod tabsay;
+mod theme;
 mod tick;
+mod volume_start;
 
 pub use focus::Focus;
 pub use help::{key_rows, KeyRow, NOT_HERE};
@@ -48,12 +58,30 @@ pub struct App {
     pub tabs: Tabs,
     pub pages: HashMap<u64, Page>,
     pub queue: Option<Page>,
+    /// The edits of the queue page that can be taken back, newest last.
+    pub(super) queue_edits: Vec<queue_edit::Edit>,
     pub lyrics: bool,
     /// The cover and nothing else: the immersive view.
     pub immersive: bool,
     pub command: Option<CommandLine>,
     pub sheet: Option<Sheet>,
     pub menu: Option<Menu>,
+    /// The outputs page while it is open; it takes every key.
+    pub outputs: Option<chilpa_outputs::Model>,
+    /// Why Chilpa could not list the outputs, when it could not; drawn in the bar.
+    pub outputs_trouble: String,
+    /// Whether the facade was told to keep the outputs current: true exactly while the page is open.
+    pub outputs_watched: bool,
+    /// The settings page while it is open; it takes every key.
+    pub settings: Option<chilpa_settings::Model>,
+    /// The lyrics page, while it is open.
+    pub(super) lyricpage: Option<lyricpage::LyricPage>,
+    /// Where tracks go (and which tracks): open while the listener chooses a playlist.
+    pub picker: Option<(chilpa_playlists::Picker, Vec<i64>)>,
+    /// The question before a playlist is deleted.
+    pub confirm: Option<chilpa_playlists::Confirm>,
+    /// Whether the open question was drawn since the last key: only then a key may say yes to it (`may_answer`).
+    pub question_seen: bool,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -64,11 +92,15 @@ pub struct App {
     pub lyric_at: i32,
     pub scan: String,
     pub notice: String,
+    /// The screen reader mode: off in an app that was not told otherwise.
+    pub reader: crate::reader::Reader,
     /// The question to a track's server that a play or add waits for.
     pub reach: crate::reach::Reach,
     pub filter_text: String,
     pub quit: bool,
     pub config: Config,
+    /// The sections of the home page and what arrived for them.
+    home: screens::Home,
     ctrl_c: Option<Instant>,
     pending_z: bool,
     /// The terminal tells every key apart (the kitty keyboard protocol).
@@ -99,6 +131,14 @@ pub struct App {
     lyrics_seen: u64,
     volume_seen: u64,
     outputs_seen: u64,
+    /// The choice made on the outputs page and the error showing then, until the engine answers: (id, name, stale error).
+    outputs_asked: Option<(String, String, String)>,
+    /// The plugins page while it is open; it takes every key.
+    pub plugins: Option<chilpa_plugins::Model>,
+    /// The revision of the plugin centre's document the page last read.
+    plugins_seen: Option<u64>,
+    /// The same of its document about updates.
+    plugins_updates: Option<u64>,
     scan_seen: u64,
     /// The folder `:add` is reading, until the scan ends and the bar says so.
     reading: Option<std::path::PathBuf>,
@@ -117,10 +157,14 @@ impl App {
             api.keys_command("keymap", "vi");
             api.remember_preference(KEYMAP, "");
         }
-        let mut tabs = Tabs::at(Route::of(Screen::Albums));
-        tabs.open(Route::of(Screen::Artists));
-        tabs.open(Route::of(Screen::Tracks));
-        tabs.activate(0);
+        let volume_notice = volume_start::check(&mut api);
+        let config = Config::load();
+        // Home first, unless the albums were chosen; the same tabs follow either way.
+        let mut tabs = Tabs::at(Route::of(Screen::Home));
+        for screen in [Screen::Albums, Screen::Artists, Screen::Tracks] {
+            tabs.open(Route::of(screen));
+        }
+        tabs.activate(usize::from(config.start == chilpa_home::Start::Albums));
         let (tell, told) = channel();
         let gallery = Gallery::new(terminal.art.clone());
         let mut app = App {
@@ -133,11 +177,20 @@ impl App {
             tabs,
             pages: HashMap::new(),
             queue: None,
+            queue_edits: Vec::new(),
             lyrics: false,
             immersive: false,
             command: None,
             sheet: None,
             menu: None,
+            outputs: None,
+            outputs_trouble: String::new(),
+            outputs_watched: false,
+            settings: None,
+            lyricpage: None,
+            picker: None,
+            confirm: None,
+            question_seen: false,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),
@@ -146,10 +199,12 @@ impl App {
             lyric_at: -1,
             scan: String::new(),
             notice: String::new(),
+            reader: Default::default(),
             reach: Default::default(),
             filter_text: String::new(),
             quit: false,
-            config: Config::load(),
+            config,
+            home: screens::Home::default(),
             ctrl_c: None,
             pending_z: false,
             every_key,
@@ -169,9 +224,15 @@ impl App {
             lyrics_seen: 0,
             volume_seen: u64::MAX,
             outputs_seen: u64::MAX,
+            outputs_asked: None,
+            plugins: None,
+            plugins_seen: None, plugins_updates: None,
             scan_seen: u64::MAX,
             reading: None,
         };
+        if let Some(said) = volume_notice {
+            app.notice = said;
+        }
         app.load();
         app.tick();
         app
