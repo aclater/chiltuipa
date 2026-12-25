@@ -108,6 +108,7 @@ impl App {
         changed |= self.lyrics_tick();
         changed |= self.plugins_refresh();
         changed |= self.open_tick();
+        changed |= self.info_tick();
         changed |= self.gallery.collect();
         changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone(), self.outputs_trouble.clone(), self.outputs.as_ref().map(|p| p.notice.clone()))
     }

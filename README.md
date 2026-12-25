@@ -89,6 +89,7 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `:q`, `:quit`, `:q!`, `:qa`, `:wq`, `:x`, `ZZ`, `Ctrl+Q`, `Ctrl+C` twice | quit |
 | `:tabclose` or `Ctrl+W` | close the tab |
 | `:add ~/Music` | add a folder of music and read it |
+| `:info` | page about the track and its album (may ask MusicBrainz over the network) |
 | `:keyline off` | hide the line with the keys at the bottom |
 | `:mouse off` | leave the mouse to the terminal (`:mouse on` reads it again) |
 | `:go settings`, `:outputs`, `:plugins`, `:lyrics` | the pages for the settings, the sound output, the plugins and the words of the song; `Esc` closes them |

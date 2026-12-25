@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "skipsilent off", "skipsilent on", "start albums", "start home", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
+const OWN_COMMANDS: &[&str] = &["add ", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "skipsilent off", "skipsilent on", "start albums", "start home", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -146,6 +146,7 @@ impl App {
                 (":lyrics [reject|source]".to_string(), "Show the words of the song; ask for other lyrics".to_string()),
                 (":plugins".to_string(), chilpa_i18n::t("Manage the plugins")),
                 (":open file, folder or link".to_string(), "Play files or a folder without adding them to the library, or open a music link".to_string()),
+                (":info".to_string(), self.api.t("Show everything about the track and its album; may ask MusicBrainz over the network")),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
                 (":playlists".to_string(), "Open the list of playlists".to_string()),
                 (":playlist new name".to_string(), "Make an empty playlist (c on the list of playlists)".to_string()),
@@ -194,6 +195,10 @@ impl App {
             }),
             "plugins" if rest.is_empty() => {
                 self.open_plugins();
+                Some(Ok(()))
+            }
+            "info" if rest.is_empty() => {
+                self.open_info(None);
                 Some(Ok(()))
             }
             "add" => Some(self.add_folder(rest)),

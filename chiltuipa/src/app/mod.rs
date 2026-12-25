@@ -14,6 +14,7 @@ mod command;
 mod compilations;
 mod focus;
 mod help;
+mod info;
 mod input;
 mod lists;
 mod lyricpage;
@@ -85,6 +86,8 @@ pub struct App {
     pub confirm: Option<chilpa_playlists::Confirm>,
     /// Whether the open question was drawn since the last key: only then a key may say yes to it (`may_answer`).
     pub question_seen: bool,
+    /// The track the information page is about, while it is open.
+    pub(super) info: Option<info::Info>,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -196,6 +199,7 @@ impl App {
             picker: None,
             confirm: None,
             question_seen: false,
+            info: None,
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),

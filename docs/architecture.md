@@ -31,6 +31,9 @@ terminal's keys into the ones the facade reads.
   ([README](../chilpa-tui-plugins/README.md)). The connecting part is `chiltuipa/src/app/plugins.rs`.
 - `chilpa-lyricview` (core crate, no terminal code): Chilpa's lyrics answer as rows for a sheet, with the sung line
   marked; it reads the answer and fetches nothing. The connecting part is `chiltuipa/src/app/lyricpage.rs`.
+- `chilpa-info` (core crate, no terminal code): Chilpa's answers about a track and its album (tags, credits,
+  quality, signal path, the fetched text) as rows for a sheet; it reads the answers and fetches nothing. The
+  connecting part is `chiltuipa/src/app/info.rs`.
 - `chilpa-open` (core crate, no terminal code; depends on `url` only): what a launch or `:open` asks to open,
   files and folders or an https music link, checked before anything is read, and `plain`, which cleans a text
   from outside for a notice ([README](../chilpa-open/README.md)). The terminal part is

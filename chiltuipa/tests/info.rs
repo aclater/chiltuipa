@@ -1,0 +1,134 @@
+//! The information page over a real facade and library: `:info` and the track menu, the rows
+//! real tags give, a file that is gone, and closing the page while it is still filling in.
+
+mod common;
+
+use chiltuipa::app::App;
+use common::{app, settle, turn, wait};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::time::{Duration, Instant};
+
+const TITLE: &str = "Track and album information";
+const LOADING: &str = "Fetching more about it from the internet…";
+
+fn press(app: &mut App, keys: &str) {
+    for c in keys.chars() {
+        let code = match c { '\n' => KeyCode::Enter, '\u{1b}' => KeyCode::Esc, c => KeyCode::Char(c) };
+        app.key(KeyEvent::new(code, KeyModifiers::NONE));
+    }
+}
+
+/// The Tracks list with the cursor on row `n` (0 is Dew, 1 Gate, 2 Lantern, 3 Lark, 4 Moss, 5 Rain).
+fn to_track(app: &mut App, n: usize) {
+    press(app, "gtgt");
+    settle(app, 80, 24);
+    press(app, &"j".repeat(n));
+    settle(app, 80, 24);
+    assert_eq!(app.page().cursor, n);
+}
+
+fn lines(app: &App) -> Vec<(String, String)> {
+    app.sheet.as_ref().map(|s| s.lines.clone()).unwrap_or_default()
+}
+
+fn has(app: &App, key: &str, value: &str) -> bool {
+    lines(app).iter().any(|(k, v)| k.trim() == key && v == value)
+}
+
+/// The menu of the track under the cursor, and its last entry (Information).
+fn menu_information(app: &mut App) {
+    press(app, "o");
+    let menu = app.menu.as_ref().expect("the track menu");
+    assert_eq!(menu.entries.last().map(|(act, text)| (act.as_str(), text.as_str())), Some(("info", "Information")));
+    press(app, &"j".repeat(menu.entries.len()));
+    press(app, "\n");
+    assert!(app.menu.is_none());
+}
+
+#[test]
+fn info_with_nothing_chosen_gives_the_notice_and_no_sheet() {
+    let _turn = turn();
+    let mut app = app(false, false);
+    assert!(app.now.path.is_empty());
+    press(&mut app, ":info\n");
+    let screen = settle(&mut app, 100, 30);
+    assert!(app.sheet.is_none(), "{screen}");
+    assert_eq!(app.notice, "Nothing to show information about");
+    assert!(screen.contains("Nothing to show information about"), "{screen}");
+}
+
+#[test]
+fn info_shows_real_tags_as_rows_and_closes_with_escape() {
+    let _turn = turn();
+    let mut app = app(false, false);
+    settle(&mut app, 80, 24);
+    press(&mut app, "gtgt");
+    settle(&mut app, 80, 24);
+    press(&mut app, ":info\n");
+    assert_eq!(app.sheet.as_ref().map(|s| s.title.as_str()), Some(TITLE));
+    wait(&mut app, "the tags of Dew", |app| has(app, "Title", "Dew"));
+    for (key, value) in [("Title", "Dew"), ("Artist", "Anna Bell"), ("Album", "Morning Field"), ("Release date", "2020"), ("Format", "WAV"), ("Sample rate", "44.1 kHz")] {
+        assert!(has(&app, key, value), "{key}: {value} is not in {:?}", lines(&app));
+    }
+    assert!(lines(&app).iter().any(|(k, v)| k.is_empty() && v == "Track"));
+    assert!(!lines(&app).iter().any(|(_, v)| v == LOADING), "{:?}", lines(&app));
+    let screen = settle(&mut app, 100, 30);
+    assert!(screen.contains(TITLE) && screen.lines().any(|l| l.contains("Title") && l.contains("Dew")), "{screen}");
+    press(&mut app, "\u{1b}");
+    let screen = settle(&mut app, 100, 30);
+    assert!(app.sheet.is_none() && !screen.contains(TITLE), "{screen}");
+}
+
+#[test]
+fn the_track_menu_opens_the_page_for_the_track_under_the_cursor() {
+    let _turn = turn();
+    let mut app = app(false, false);
+    to_track(&mut app, 1);
+    menu_information(&mut app);
+    assert_eq!(app.sheet.as_ref().map(|s| s.title.as_str()), Some(TITLE));
+    wait(&mut app, "the tags of Gate", |app| has(app, "Title", "Gate"));
+    assert!(has(&app, "Artist", "Anna Bell"), "{:?}", lines(&app));
+}
+
+/// Puts a music file back when the test ends, also when it fails.
+struct Moved(std::path::PathBuf, std::path::PathBuf);
+impl Drop for Moved {
+    fn drop(&mut self) {
+        let _ = std::fs::rename(&self.1, &self.0);
+    }
+}
+
+#[test]
+fn a_file_that_is_gone_is_said_and_the_page_still_opens() {
+    let turn = turn();
+    let file = turn.join("music/Anna Bell/Morning Field/3 Lark.wav");
+    let mut app = app(false, false);
+    to_track(&mut app, 3);
+    let _back = Moved(file.clone(), file.with_extension("moved"));
+    std::fs::rename(&file, file.with_extension("moved")).unwrap();
+    menu_information(&mut app);
+    wait(&mut app, "the page about Lark", |app| has(app, "Title", "Lark"));
+    let file_row = lines(&app).into_iter().find(|(k, _)| k.trim() == "File").expect("a File row");
+    // The note comes first, so a long path cannot cut it off.
+    assert!(file_row.1.starts_with("Not found on disk: /"), "{file_row:?}");
+}
+
+#[test]
+fn closing_while_it_is_loading_asks_and_draws_nothing_more() {
+    let _turn = turn();
+    let mut app = app(false, false);
+    // A track no other test of this program opens, so that nothing is known of it yet.
+    to_track(&mut app, 4);
+    press(&mut app, ":info\n");
+    // The first answer is the loading one: its row says so and nothing else is known yet.
+    assert!(lines(&app).iter().any(|(k, v)| k == " " && v == LOADING), "{:?}", lines(&app));
+    assert!(!has(&app, "Title", "Moss"));
+    press(&mut app, "\u{1b}");
+    assert!(app.sheet.is_none());
+    let until = Instant::now() + Duration::from_millis(3000);
+    while Instant::now() < until {
+        assert!(!app.tick(), "a tick redrew after the page was closed");
+        assert!(app.sheet.is_none(), "the page came back");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}

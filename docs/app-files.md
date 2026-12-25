@@ -24,6 +24,7 @@
 | `queue_edit.rs` | the edits of the queue page (move, remove, play next, undo) and their keys | lane 2 |
 | `theme.rs` | the `:theme` command; the colors are in `ui/theme.rs` | lane 2 |
 | `open.rs` | files, folders and links opened from outside: the background read, the page of the opened media, the link answer | lane 2 (interface) |
+| `info.rs` | the information page of a track and its album as a sheet: asked again while an answer is still being filled in | lane D |
 | `actions.rs` | what each action does, the calls into `chilpa-api` | lane 3 (outputs) for audio and output actions; lane 1 for playback |
 | `playlists.rs` | playlists: the list, one open, play, add to, make, delete (reads and writes through `chilpa-api`; the decisions are in `chilpa-playlists`) | lane 2 (interface), calls into the facade by lane 3 |
 | `volume_start.rs` | looks at the stored volume once at the start: a value that is no number from 0 to 100 becomes 30 % and is said (#208) | lane 3 (outputs) |

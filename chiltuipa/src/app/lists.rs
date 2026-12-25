@@ -217,6 +217,8 @@ impl App {
             .filter_map(|e| Some((e["act"].as_str()?.to_string(), e["text"].as_str()?.to_string())))
             .filter(|(act, _)| can.contains(&act.as_str()) || act.starts_with("listen:"))
             .collect();
+        let mut entries = entries;
+        entries.push(("info".to_string(), self.api.t("Information")));
         if !entries.is_empty() {
             let path = if key.is_empty() { row.path } else { key };
             self.menu = Some(Menu { entries, cursor: 0, path, album_id: row.album_id, artist: row.artist });
@@ -243,6 +245,7 @@ impl App {
                     "queue" => self.api.enqueue_here(&paths),
                     "next" => self.api.play_next_here(&paths),
                     "later" => { self.api.play_later_here(&paths, ""); }
+                    "info" => self.open_info(Some(menu.path.clone())),
                     "album" => self.go(route(Screen::Album, menu.album_id, "")),
                     "artist" => self.go(route(Screen::Artist, 0, &menu.artist)),
                     "pick" => self.pick_playlist(),
