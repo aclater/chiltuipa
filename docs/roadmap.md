@@ -20,11 +20,14 @@ Chilpa, then another machine. Its steps are marked "Protocol step".
 
 Planned for 0.4.1. What Chilpa already has or is building we use through its own calls; ours is only the layer on top. The 0.3.1 that was planned before is part of 0.4.0 (see Done).
 
-- [ ] Music in the background also from streaming services and radio, started from a window of the player ([#292](https://github.com/chiltuipa/chiltuipa/issues/292))
+- [ ] One question when you quit while music plays ([#298](https://github.com/chiltuipa/chiltuipa/issues/298))
+- [ ] Radio in the background, started from a window of the player (part of [#292](https://github.com/chiltuipa/chiltuipa/issues/292))
+- [ ] An icon in the panel ([#297](https://github.com/chiltuipa/chiltuipa/issues/297))
+- [ ] Waiting for a server that is away ([#294](https://github.com/chiltuipa/chiltuipa/issues/294))
+- [ ] Rows of the home page ([#295](https://github.com/chiltuipa/chiltuipa/issues/295))
 - [ ] Test builds for macOS and Windows, and for Linux on ARM ([#221](https://github.com/chiltuipa/chiltuipa/issues/221), [#224](https://github.com/chiltuipa/chiltuipa/issues/224), [#29](https://github.com/chiltuipa/chiltuipa/issues/29))
 - [ ] Import playlist files (.m3u8) ([#287](https://github.com/chiltuipa/chiltuipa/issues/287))
 - [ ] Keys that you can change ([#46](https://github.com/chiltuipa/chiltuipa/issues/46))
-- [ ] One key that plays the selected album or playlist at once, and `:enter` for albums ([#291](https://github.com/chiltuipa/chiltuipa/issues/291))
 - [ ] No gaps in the first seconds of a song over a slow connection ([#284](https://github.com/chiltuipa/chiltuipa/issues/284))
 - [ ] A package source for Debian and Ubuntu ([#29](https://github.com/chiltuipa/chiltuipa/issues/29))
 - [ ] Test data as real libraries are: missing covers, several editions, bad tags ([#286](https://github.com/chiltuipa/chiltuipa/issues/286))
@@ -125,3 +128,7 @@ Finished lines, each with the version it came in.
 - [x] Search puts the best result first in groups, takes words before the text (`artist`, `song`, `album`, `genre`, `year`, a source) and finds playlists by name (part of [#266](https://github.com/chiltuipa/chiltuipa/issues/266)) (since 0.4.0)
 - [x] Protocol step 1: a background player that keeps playing when the window is closed; the window comes back to it (part of [#38](https://github.com/chiltuipa/chiltuipa/issues/38)) (since 0.4.0)
 - [x] Song Swarm: songs that fit, similar artists first, from a copy of a record too (part of [#143](https://github.com/chiltuipa/chiltuipa/issues/143)) (since 0.4.0)
+- [x] Music in the background from services started from a window of the player: songs, records and playlists; radio stays open (part of [#292](https://github.com/chiltuipa/chiltuipa/issues/292)) (since 0.4.0)
+- [x] `:enter` chooses what Enter does on an album or a playlist, such as `:enter play` (part of [#291](https://github.com/chiltuipa/chiltuipa/issues/291)) (since 0.4.0)
+- [x] A red theme, `:theme red` (part of [#290](https://github.com/chiltuipa/chiltuipa/issues/290)) (since 0.4.0)
+- [x] The menu on `o` for albums, artists, playlists and results of services, not only songs (since 0.4.0)
