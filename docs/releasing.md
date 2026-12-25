@@ -144,7 +144,7 @@ The workflow [`audioproof.yml`](https://github.com/chiltuipa/chiltuipa/actions/w
 
 ## After the release
 
-- Update the install links in the README to the new tag.
+- Update the version in the install notes (`docs/install.md`) to the new tag; the README links only to the install page and needs no change.
 - Open an issue for anything the proofs showed that is not fixed yet.
 - A fix is a new version; a published tag is never changed.
 

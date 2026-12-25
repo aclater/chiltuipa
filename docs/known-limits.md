@@ -34,7 +34,7 @@ What chiltuipa 0.4.0 cannot do or has not been tried on. Each line links the ope
 ## Terminal
 
 - After Ctrl+Z and `fg` the terminal may need a redraw ([#106](https://github.com/chiltuipa/chiltuipa/issues/106)); `TERM=xterm-mono` is drawn in 256 colours ([#107](https://github.com/chiltuipa/chiltuipa/issues/107)).
-- Covers: only kitty, xterm (sixel) and VTE (blocks) were seen working; other terminals are not tried (see the table in the README).
+- Covers: only kitty, xterm (sixel) and VTE (blocks) were seen working; other terminals are not tried (see the [table of terminals](guide.md#covers-in-your-terminal-tmux-and-ssh)).
 
 ## Libraries and servers
 
