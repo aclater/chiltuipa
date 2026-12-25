@@ -77,11 +77,22 @@ impl App {
     /// Sends the commands of one user action, or says why not.
     pub(super) fn tell(&mut self, cmds: Vec<Cmd>) {
         let super::Playback::Remote(r) = &self.playback else { return };
+        let kept = cmds.clone();
         if let Err(why) = r.player.send_all(cmds) {
             self.notice = self.api.t(why.msgid());
             if why == Refused::Lost {
+                self.wish_while_starting(&kept);
                 self.restart_player();
             }
+        }
+    }
+
+    /// A key for the music that is pressed while the player is being started again (it takes a few seconds, and the
+    /// window still shows the old song meanwhile) is not lost: it says whether the music plays when the player is up.
+    fn wish_while_starting(&mut self, cmds: &[Cmd]) {
+        let super::Playback::Remote(r) = &mut self.playback else { return };
+        if r.restart.is_some() {
+            r.resume = resume_after(r.resume, cmds);
         }
     }
 
@@ -437,5 +448,31 @@ impl App {
             Err(std::sync::mpsc::TryRecvError::Empty) => {}
             Err(_) => r.restart = None,
         }
+    }
+}
+
+/// Whether the music plays when the new player is up, after these keys came while it was being started.
+fn resume_after(resume: bool, cmds: &[Cmd]) -> bool {
+    cmds.iter().fold(resume, |on, cmd| match cmd {
+        Cmd::Play => true,
+        Cmd::Pause | Cmd::Stop => false,
+        Cmd::Toggle => !on,
+        _ => on,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_pressed_while_the_player_starts_again_say_whether_it_plays() {
+        assert!(resume_after(false, &[Cmd::Toggle]), "Space asks for the music");
+        assert!(!resume_after(true, &[Cmd::Toggle]), "Space again takes it back");
+        assert!(resume_after(false, &[Cmd::Play]));
+        assert!(!resume_after(true, &[Cmd::Pause]));
+        assert!(resume_after(true, &[Cmd::Next { from: 1 }]), "other keys change nothing");
+        assert!(!resume_after(false, &[Cmd::Stop]));
+        assert!(!resume_after(false, &[Cmd::Toggle, Cmd::Toggle]));
     }
 }
