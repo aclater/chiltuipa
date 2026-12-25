@@ -397,3 +397,14 @@ In this mode:
 - A long list turns page by page and does not scroll line by line. The playing time is the one at your last key, so nothing is spoken while you press nothing.
 
 First steps: Down and Up, or `j` and `k`, move; Enter opens or plays; Esc goes back; Space pauses; `a` adds to the queue and `q` opens it; `/` searches; `*` and then `0` to `5` rates a song; `g t` goes to the next tab; `?` lists all keys; Ctrl+Q quits. The pages are opened with `:go settings`, `:outputs`, `:plugins` and `:lyrics`.
+
+### Which terminals work with Orca
+
+Only terminals that hand their text to the desktop's accessibility service (AT-SPI) can be read by Orca. What is known, and how:
+
+- **VTE terminals** (GNOME Terminal, Xfce Terminal, Ptyxis): tried. Our machine test runs Orca 51 with Xfce Terminal and checks what is spoken ([screen reader bench](screen-reader-bench.md)). Nothing else has been tried by us.
+- **Ghostty**: the Linux (GTK) version gives its text to Orca in the change "gtk: implement GtkAccessibleText for the terminal surface" ([pull request 13779](https://github.com/ghostty-org/ghostty/pull/13779)), merged on 30 November 2026. The release v1.4.0, made on 27 October 2026, is older than that change. Not tried by us.
+- **Alacritty**: its maintainers wrote in 2022 that it does not support screen readers ([issue 5933](https://github.com/alacritty/alacritty/issues/5933), about Windows). We did not find a later change. Not tried by us.
+- **kitty, foot, xterm**: not tried by us, and we found no statement of their projects that they give their text to AT-SPI. Treat them as not working until you or their documentation say otherwise.
+
+If you use one of these with a screen reader, please say what happened [in the accessibility issue](https://github.com/chiltuipa/chiltuipa/issues/26).
