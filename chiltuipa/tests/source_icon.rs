@@ -135,7 +135,7 @@ fn letters_stand_straight_in_front_of_every_row_at_60_80_and_129_columns() {
             }
         }
         let library = found.iter().find(|r| r.2.contains("Morning Field")).unwrap().0.clone();
-        assert_eq!(library, "⌂", "the library's own sign at {width}");
+        assert_eq!(library, "L", "the library's own sign at {width}");
         let mut seen: Vec<&String> = found.iter().map(|r| &r.0).collect();
         seen.sort();
         seen.dedup();
@@ -252,7 +252,7 @@ fn each_icon_is_sent_once_whatever_the_rows_scrolled() {
         icons.begin(Rect::new(0, 0, 30, 40), 0);
         let mut buffer = Buffer::empty(Rect::new(0, 0, 30, 40));
         for row in 0..40u16 {
-            assert!(icons.draw(&kind, &urls[((row + step) % 3) as usize], [200, 200, 200], Rect::new(2, row, 2, 1), &mut buffer), "row {row} has no picture");
+            assert!(icons.draw(&kind, &urls[((row + step) % 3) as usize], [200, 200, 200], [0, 0, 0], Rect::new(2, row, 2, 1), &mut buffer), "row {row} has no picture");
         }
         icons.finish(&mut buffer);
         sent += uploads(&buffer);
@@ -267,7 +267,7 @@ fn a_broken_huge_or_missing_icon_gives_no_picture_and_the_program_goes_on() {
     std::fs::create_dir_all(&dir).unwrap();
     let kind = kitty();
     let mut buffer = Buffer::empty(Rect::new(0, 0, 10, 2));
-    let mut drew = |path: &std::path::Path| Icons::default().draw(&kind, &address(path, ""), [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer);
+    let mut drew = |path: &std::path::Path| Icons::default().draw(&kind, &address(path, ""), [1, 2, 3], [0, 0, 0], Rect::new(0, 0, 2, 1), &mut buffer);
     // The controls: the same kinds of file, whole, do draw. So each refusal below is the file's, not a missing reader.
     let (good_png, good_svg) = (dir.join("good.png"), dir.join("good.svg"));
     png(&good_png, [200, 20, 20, 255]);
@@ -300,11 +300,11 @@ fn a_broken_huge_or_missing_icon_gives_no_picture_and_the_program_goes_on() {
     std::fs::write(&claims, [0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0x20, 0, 0, 0, 0x20, 0, 8, 6, 0, 0, 0, 0, 0, 0, 0]).unwrap();
     assert!(!drew(&claims));
     let mut icons = Icons::default();
-    assert!(!icons.draw(&kind, "https://example.com/i.png", [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer), "a network address");
-    assert!(!icons.draw(&kind, "", [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer));
+    assert!(!icons.draw(&kind, "https://example.com/i.png", [1, 2, 3], [0, 0, 0], Rect::new(0, 0, 2, 1), &mut buffer), "a network address");
+    assert!(!icons.draw(&kind, "", [1, 2, 3], [0, 0, 0], Rect::new(0, 0, 2, 1), &mut buffer));
     assert_eq!(icons.uploads, 0);
     // A terminal that draws no pictures gets none.
-    assert!(!Icons::default().draw(&chiltuipa::art::Kind::Off, chiltuipa::source_icon::LIBRARY, [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer));
+    assert!(!Icons::default().draw(&chiltuipa::art::Kind::Off, chiltuipa::source_icon::LIBRARY, [1, 2, 3], [0, 0, 0], Rect::new(0, 0, 2, 1), &mut buffer));
 }
 
 /// A panic inside the picture code is caught: letters, and the program goes on.
@@ -321,7 +321,7 @@ fn payload(address: &str) -> String {
     let mut icons = Icons::default();
     let mut buffer = Buffer::empty(Rect::new(0, 0, 10, 2));
     icons.begin(Rect::new(0, 0, 10, 2), 0);
-    assert!(icons.draw(&kitty(), address, [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer), "{address} gave no picture");
+    assert!(icons.draw(&kitty(), address, [1, 2, 3], [0, 0, 0], Rect::new(0, 0, 2, 1), &mut buffer), "{address} gave no picture");
     icons.finish(&mut buffer);
     let text = buffer[(0, 0)].symbol().split(PLACEHOLDER).next().unwrap_or_default().to_string();
     let mut out = String::new();
@@ -409,7 +409,8 @@ fn well_formed(stream: &str) {
     }
 }
 
-fn sent(stream: &str) -> usize { stream.matches("a=T").count() }
+/// Icons sent (two cells by one); a cover is a picture too and comes when it is ready.
+fn sent(stream: &str) -> usize { stream.matches("a=T").count() - stream.split("a=T").skip(1).filter(|s| !s.split(';').next().unwrap_or_default().contains("c=2,r=1")).count() }
 
 /// Draws until the library's results (and so their house icon) are on the page; returns what was written.
 fn until_icons(app: &mut chiltuipa::app::App, term: &mut Screen, wire: &Wire) -> String {
@@ -496,7 +497,7 @@ fn an_icon_whose_cell_is_covered_waits_and_is_sent_with_the_frame_that_shows_it(
     let covered = |icons: &mut Icons, cover: bool| {
         icons.begin(area, 0);
         let mut buffer = Buffer::empty(area);
-        assert!(icons.draw(&kind, chiltuipa::source_icon::LIBRARY, [200, 200, 200], Rect::new(2, 1, 2, 1), &mut buffer));
+        assert!(icons.draw(&kind, chiltuipa::source_icon::LIBRARY, [200, 200, 200], [0, 0, 0], Rect::new(2, 1, 2, 1), &mut buffer));
         if cover { for x in 0..10 { buffer[(x, 1)].set_symbol("x"); } }
         icons.finish(&mut buffer);
         uploads(&buffer)
@@ -559,12 +560,12 @@ fn the_real_page_puts_each_picture_in_front_of_its_title_at_80_and_129_columns()
 
 /// The bytes of the real page: each picture sent once, a step of `j` sends no picture, and costs what the word page costs.
 #[test]
-fn the_real_page_sends_three_pictures_once_and_a_step_costs_little() {
+fn the_real_page_sends_four_pictures_once_and_a_step_costs_little() {
     let _turn = turn();
     fixtures();
     plugin_icons();
     let wire = Wire::default();
-    let mut term = screen(&wire, 129, 30);
+    let mut term = screen(&wire, 129, 50);
     let mut app = kitty_app();
     app.api.load_plugins();
     for id in [ID, PNG, SVG, WIDE[0].0, WIDE[1].0] { app.api.approve_plugin(id); }
@@ -575,14 +576,14 @@ fn the_real_page_sends_three_pictures_once_and_a_step_costs_little() {
     type_text(&mut app, "/morning\n");
     let end = Instant::now() + Duration::from_secs(20);
     let mut all = String::new();
-    while sent(&all) < 3 {
+    while sent(&all) < 4 {
         all += &frame(&mut app, &mut term, &wire);
-        assert!(Instant::now() < end, "the three pictures were not sent: {}", sent(&all));
+        assert!(Instant::now() < end, "the four pictures were not sent: {}", sent(&all));
         std::thread::sleep(Duration::from_millis(30));
     }
     for _ in 0..3 { all += &frame(&mut app, &mut term, &wire); }
-    assert_eq!(sent(&all), 3, "the house, the png and the svg are sent once each, the broken icon not at all: {}", sent(&all));
-    let mut step = |app: &mut chiltuipa::app::App, term: &mut Screen| -> (usize, usize) {
+    assert_eq!(sent(&all), 4, "the house, the radio, the png and the svg are sent once each, the broken icon not at all: {}", sent(&all));
+    let step = |app: &mut chiltuipa::app::App, term: &mut Screen| -> (usize, usize) {
         let mut total = (0, 0);
         for _ in 0..6 {
             type_text(app, "j");
@@ -607,4 +608,103 @@ fn the_real_page_sends_three_pictures_once_and_a_step_costs_little() {
 fn the_guard_sees_the_stream_the_owner_recorded_from_the_first_version() {
     // What a real kitty got from ba3998f: the escapes before _G and before the closing backslash were gone.
     well_formed(&format!("\x1b[3;1H  \x1b[38;2;6;217;50;49m_Gq=2,i=1,a=T,U=1,f=32,m=1;{}\\_Gq=2,m=0;AAAA\\", "A".repeat(4096)));
+}
+
+/// Everything a sign may be made of: the picture's placeholder and its marks, an emoji, a wide letter.
+fn sign_marks(text: &str) -> Vec<char> {
+    text.chars().filter(|c| matches!(*c as u32, 0x10EEEE | 0x300..=0x36F | 0x483..=0x487 | 0x1F300..=0x1FAFF | 0xFF01..=0xFF5E)).collect()
+}
+
+/// The page of a source's record with one of its songs in the player.
+fn record_page(app: &mut chiltuipa::app::App, width: u16) -> Option<Buffer> {
+    searched(app, width)?;
+    let end = Instant::now() + Duration::from_secs(20);
+    // Down to the first row of the service with the svg icon that is an album, and into it.
+    for _ in 0..60 {
+        let cursor = app.page().cursor;
+        if matches!(app.item(cursor), Some(chiltuipa::app::Item::Source { ref id, ref detail, .. }) if id == SVG && detail.starts_with("Album")) { break; }
+        type_text(app, "j");
+    }
+    type_text(app, "\n");
+    loop {
+        let screen = redraw(app, width);
+        let text = text_of(&screen);
+        if text.contains("[Fixture Record]") || text.contains("Fixture Record selected") { break; }
+        assert!(Instant::now() < end, "the record did not open\n{text}");
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    // What plays, put in place after the tick that reads it from the player.
+    app.now.path = "song.wav".into();
+    app.now.title = "Streamed Song".into();
+    app.now.artist = "Fixture Band".into();
+    let mut screen = ratatui::Terminal::new(TestBackend::new(width, 30)).unwrap();
+    screen.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
+    Some(screen.backend().buffer().clone())
+}
+
+/// Screen reader mode: no cell of the page holds a sign of any kind, whatever `:source` says and whatever the
+/// terminal can draw, and the source's word is there once. The same pages without the reader do hold signs.
+#[test]
+fn a_screen_reader_never_meets_a_sign_and_gets_the_word_once() {
+    let _turn = turn();
+    named(PNG, "Png Service", "http://127.0.0.1:9/none");
+    named(SVG, "Svg Service", "http://127.0.0.1:9/none");
+    named(ID, "Internet Radio", "http://127.0.0.1:9/none");
+    plugin_icons();
+    for reader in [true, false] {
+        for show in SourceShow::ALL {
+            let mut app = kitty_app();
+            app.terminal.colors = Some(chiltuipa::cells::Depth::True);
+            app.config.source = show;
+            if reader { app.reader = chiltuipa::reader::Reader::new(chiltuipa::reader::Wanted::On); }
+            let Some(screen) = searched(&mut app, 129) else { return };
+            // The covers beside the list are pictures too; the list is what is read.
+            let list = |screen: &Buffer| (0..screen.area.height).map(|y| cells(screen, y)[..60].concat() + "\n").collect::<String>();
+            assert_eq!(!sign_marks(&list(&screen)).is_empty(), !reader && show == SourceShow::Icon, "reader {reader}, {show:?}:\n{}", list(&screen));
+            if reader {
+                for y in 0..screen.area.height {
+                    let line = cells(&screen, y).concat();
+                    if !line.contains("Streamed Song") { continue; }
+                    let words: usize = ["Png Service", "Svg Service", "Internet Radio"].iter().map(|w| line.matches(w).count()).sum();
+                    assert_eq!(words, 1, "{show:?}: {line:?}");
+                }
+            }
+            let mut app = kitty_app();
+            app.config.source = show;
+            if reader { app.reader = chiltuipa::reader::Reader::new(chiltuipa::reader::Wanted::On); }
+            let Some(screen) = record_page(&mut app, 129) else { return };
+            let find = |what: &str| (0..screen.area.height).map(|y| cells(&screen, y).concat()).filter(|l| l.contains(what) && l.contains("Fixture Band")).collect::<Vec<_>>();
+            let under = (0..screen.area.height).map(|y| cells(&screen, y)[65..].concat()).rfind(|l| l.contains("Fixture Band") && !l.contains("Streamed")).expect("the artist under the cover");
+            let playing = find("Streamed Song").pop().expect("the line of what plays");
+            for line in [&under, &playing] {
+                assert_eq!(!sign_marks(line).is_empty(), !reader && show == SourceShow::Icon, "reader {reader}, {show:?}: {line:?}");
+            }
+            assert_eq!(under.matches("Svg Service").count(), usize::from(reader), "reader {reader}, {show:?}: {under:?}");
+        }
+    }
+}
+
+/// The picture of a one-colour icon is in the service's colour, and Tidal's is black on a light background.
+#[test]
+fn a_one_colour_icon_is_drawn_in_the_colour_it_is_given() {
+    let dir = std::env::temp_dir().join(format!("chiltuipa-icons-one-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (shape, grey, own) = (dir.join("shape.svg"), dir.join("grey.png"), dir.join("own.png"));
+    std::fs::write(&shape, r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#000"/></svg>"##).unwrap();
+    png(&grey, [90, 90, 90, 255]);
+    png(&own, [200, 30, 30, 255]);
+    let drawn = |address: &str, colour| {
+        let mut icons = Icons::default();
+        let mut buffer = Buffer::empty(Rect::new(0, 0, 4, 1));
+        icons.begin(buffer.area, 0);
+        assert!(icons.draw(&kitty(), address, colour, [0, 0, 0], Rect::new(0, 0, 2, 1), &mut buffer));
+        icons.finish(&mut buffer);
+        let symbol = buffer[(0, 0)].symbol().to_string();
+        symbol.split_once(';').unwrap().1.split('\x1b').next().unwrap().to_string()
+    };
+    let (green, blue) = ([30, 215, 96], [46, 134, 255]);
+    for address in [address(&shape, "?monochrome=1"), address(&shape, ""), address(&grey, "?monochrome=0")] {
+        assert_ne!(drawn(&address, green), drawn(&address, blue), "{address} did not take the colour");
+    }
+    assert_eq!(drawn(&address(&own, ""), green), drawn(&address(&own, ""), blue), "an icon with a colour of its own was painted over");
 }

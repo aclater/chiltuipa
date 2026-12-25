@@ -100,7 +100,7 @@ pub fn base(theme: Theme, depth: Option<Depth>) -> Option<Style> {
     Some(Style::new().bg(color(p.back, depth?)).fg(color(p.text, depth?)))
 }
 
-fn color([r, g, b]: Rgb, depth: Depth) -> Color {
+pub(super) fn color([r, g, b]: Rgb, depth: Depth) -> Color {
     match depth {
         Depth::True => Color::Rgb(r, g, b),
         Depth::Indexed => Color::Indexed(16 + 36 * cube(r) + 6 * cube(g) + cube(b)),

@@ -2,6 +2,7 @@
 
 use super::App;
 use crate::config::SourceShow;
+use crate::source_sign::Origin;
 use chilpa_api::navigation::Screen;
 
 impl App {
@@ -27,7 +28,54 @@ impl App {
     /// One line of the keys sheet on a search page: what the signs before the titles mean.
     pub(super) fn source_help(&mut self, lines: &mut Vec<(String, String)>) {
         if self.tabs.current().screen == Screen::Search && self.source_show() == SourceShow::Icon {
-            lines.push((self.api.t("Sign before a title"), self.api.t("The icon or letters say where the result comes from; the line of the row under the cursor names it; :source word shows the words")));
+            lines.push((self.api.t("Sign before a title"), self.api.t("The sign says where the result comes from; the line of the row under the cursor names it; :source word shows the words")));
         }
+    }
+}
+
+/// How long what was read about a record's source stands: a server's name can come later or change.
+const FRESH: std::time::Duration = std::time::Duration::from_secs(10);
+
+impl App {
+    /// The installed sources get their signs before any result does, always in the same order.
+    pub(super) fn know_sources(&mut self) {
+        let sources = self.api.source_panels().into_iter().filter(|p| !p.name.is_empty()).map(|p| (p.name, p.id)).collect();
+        let can = crate::ui::signs_can(self);
+        self.signs.know(sources, can);
+    }
+
+    /// Where a record comes from: the listener's files if any copy is one, otherwise the server or service.
+    pub(crate) fn album_from(&mut self, id: i64) -> Origin {
+        if id == 0 { return Origin::Library; }
+        if let Some((from, read)) = self.album_froms.get(&id) {
+            if read.elapsed() < FRESH { return from.clone(); }
+        }
+        let sources = self.api.album_sources(id);
+        let from = match sources.first() {
+            Some(first) if !sources.iter().any(|s| s.local) && !first.label.is_empty() => Origin::Named { name: first.label.clone(), id: first.key.clone(), icon: first.icon.clone() },
+            _ => Origin::Library,
+        };
+        if self.album_froms.len() > 2000 { self.album_froms.clear(); }
+        self.album_froms.insert(id, (from.clone(), std::time::Instant::now()));
+        from
+    }
+
+    /// Where what plays comes from; asked once for each song.
+    pub(crate) fn playing_from(&mut self) -> Origin {
+        if let Some((path, from)) = &self.playing_from {
+            if *path == self.now.path { return from.clone(); }
+        }
+        let name = self.api.playing_source_name();
+        let from = if name.is_empty() { Origin::Library } else {
+            let panel = self.api.source_panels().into_iter().find(|p| p.name == name || p.id == name).map(|p| (p.id, p.icon_image));
+            let server = |app: &mut App| app.api.servers().into_iter().find(|s| s.name == name).map(|s| (s.provider, String::new()));
+            let Some((id, icon)) = panel.or_else(|| server(self)) else {
+                // The plugins are not read yet: asked again with the next frame.
+                return Origin::Named { id: name.clone(), name, icon: String::new() };
+            };
+            Origin::Named { name, id, icon }
+        };
+        self.playing_from = Some((self.now.path.clone(), from.clone()));
+        from
     }
 }

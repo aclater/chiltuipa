@@ -70,6 +70,10 @@ pub struct App {
     pub gallery: Gallery,
     /// The pictures in front of search rows that say where each comes from; made once, sent once.
     pub icons: crate::source_icon::Icons,
+    /// The sign each source was given, the same on every page.
+    pub signs: crate::source_sign::Signs,
+    album_froms: HashMap<i64, (crate::source_sign::Origin, Instant)>,
+    playing_from: Option<(String, crate::source_sign::Origin)>,
     pub tabs: Tabs,
     pub pages: HashMap<u64, Page>,
     pub queue: Option<Page>,
@@ -231,6 +235,9 @@ impl App {
             terminal,
             gallery,
             icons: Default::default(),
+            signs: Default::default(),
+            album_froms: HashMap::new(),
+            playing_from: None,
             tabs,
             pages: HashMap::new(),
             queue: None,
