@@ -161,7 +161,7 @@ impl Page {
     /// Off a heading: on in that direction, or back when there is nothing.
     pub(super) fn settle(&mut self, direction: isize) {
         let Rows::Mixed(items) = &self.rows else { return };
-        let stands = |at: usize| items.get(at).is_some_and(|item| !matches!(item, Item::Heading(_)));
+        let stands = |at: usize| items.get(at).is_some_and(|item| !matches!(item, Item::Heading(_) | Item::Waiting(_)));
         for direction in [direction, -direction] {
             let mut at = self.cursor as isize;
             while at >= 0 && (at as usize) < items.len() {

@@ -339,3 +339,52 @@ fn a_discover_that_arrives_late_moves_nothing_under_a_listener_who_has_not_moved
     assert_eq!(app.page().cursor, before, "a click right after the rows changed does nothing");
     assert!(waited, "the place of Discover was kept from the first frame");
 }
+
+#[test]
+fn a_screen_reader_never_hears_the_waiting_place_and_starts_on_the_first_real_tile() {
+    let _turn = turn_with(more);
+    config("");
+    let _ = std::fs::remove_file(cache());
+    let api = chilpa_api::Chilpa::new();
+    let mut app = App::new(api, common::terminal(true, false), true);
+    app.reader = Reader::new(Wanted::On);
+    let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).unwrap();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    let mut first = None;
+    loop {
+        step(&mut app, &mut screen);
+        let text = common::text(screen.backend());
+        assert!(!text.contains("Putting the list together"), "the waiting place is spoken:\n{text}");
+        let at = app.page().cursor;
+        let under = under_cursor(&mut app);
+        if first.is_none() {
+            // The first frame that has rows: the cursor is on a record already, and it is not Discover's.
+            if matches!(&app.page().rows, Rows::Mixed(items) if items.iter().any(|i| matches!(i, Item::Album(_)))) {
+                assert!(under.is_some(), "the cursor stands on no record at row {at}");
+                first = under;
+            }
+        } else {
+            assert_eq!(under, first, "the record under the cursor changed when Discover came");
+        }
+        if first.is_some() && !shelf(&mut app).is_empty() { break; }
+        assert!(std::time::Instant::now() < until, "no result");
+    }
+}
+
+#[test]
+fn the_cursor_is_never_on_the_waiting_place_of_discover() {
+    let _turn = turn_with(more);
+    config("");
+    let _ = std::fs::remove_file(cache());
+    let api = chilpa_api::Chilpa::new();
+    let mut app = App::new(api, common::terminal(true, true), true);
+    let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 40)).unwrap();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        step(&mut app, &mut screen);
+        let at = app.page().cursor;
+        assert!(!matches!(app.item(at), Some(Item::Waiting(_))), "the cursor stands on the waiting place");
+        if !shelf(&mut app).is_empty() { break; }
+        assert!(std::time::Instant::now() < until, "no result");
+    }
+}

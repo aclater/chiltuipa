@@ -36,6 +36,8 @@ pub struct Home {
     seen: i32,
     /// Answers arrived that the page does not show yet.
     pub(in crate::app) dirty: bool,
+    /// Whether the rows were made for the screen reader mode (the place of a shelf is kept only in the other).
+    built_for_reader: bool,
     /// When the sections were asked for.
     asked: std::time::Instant,
     tell: Sender<(u64, usize, HomeRows)>,
@@ -45,7 +47,7 @@ pub struct Home {
 impl Default for Home {
     fn default() -> Home {
         let (tell, told) = channel();
-        Home { sections: Vec::new(), shelves: Vec::new(), round: 0, revision: 0, seen: 0, dirty: false, asked: std::time::Instant::now(), tell, told }
+        Home { sections: Vec::new(), shelves: Vec::new(), round: 0, revision: 0, seen: 0, dirty: false, built_for_reader: false, asked: std::time::Instant::now(), tell, told }
     }
 }
 
@@ -138,6 +140,10 @@ impl App {
             self.read_home(self.tabs.visit());
             return true;
         }
+        // The screen reader mode came on after the rows were made: the page is made again without the waiting place.
+        if on_home && self.home.built_for_reader != self.reader.on {
+            self.home.dirty = true;
+        }
         // Answers that came while another page was in view wait for the visit.
         if on_home && self.home.dirty {
             self.home.dirty = false;
@@ -206,6 +212,7 @@ impl App {
         if !self.home.shelves.is_empty() && self.home.shelves.iter().all(Option::is_none) {
             return;
         }
+        self.home.built_for_reader = self.reader.on;
         // Ours, and first (owner, 25 Dec): Discover is not one of the sections Chilpa's choice names.
         let mut rows: Vec<Item> = self.discover_items();
         let shown: Vec<(Section, Option<HomeRows>)> = self.home.sections.iter().cloned().zip(self.home.shelves.iter().cloned()).collect();
