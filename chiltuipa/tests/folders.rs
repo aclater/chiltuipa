@@ -199,7 +199,7 @@ fn taking_out_a_folder_keeps_the_music_of_one_inside_it_that_is_in_the_library_t
     wait(&mut app, "the inner folder is read again", |a| a.notice.starts_with("The library was read again"));
     settle(&mut app, 100, 30);
     let left: Vec<String> = names(&app).into_iter().filter(|line| line.starts_with("outer") || line.starts_with("Record")).collect();
-    assert_eq!(left, ["Record 02 · 1 track"]);
+    assert_eq!(left, [format!("Record 02 · 1 track · {}", outer.join("Zed").join("Record 02").display())]);
 }
 
 /// What a listener has put into the library about a song and its record, and cannot get back from the files.

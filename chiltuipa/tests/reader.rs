@@ -398,6 +398,5 @@ fn a_notice_about_a_failure_is_said_whole() {
     let _turn = turn();
     let mut app = reading();
     app.notice = "Reading the library stopped: the disk is full".into();
-    let said = sentence(&mut app);
-    assert!(said.starts_with("Reading the library stopped: the disk is full. "), "{said}");
+    assert_eq!(sentence(&mut app), "Reading the library stopped: the disk is full");
 }
