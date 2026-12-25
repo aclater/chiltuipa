@@ -21,6 +21,31 @@ pub struct Config {
     pub screen_reader: crate::reader::Wanted,
     /// Leave runs of silent filler tracks out of playback; off, as the disc is meant.
     pub skip_silent: bool,
+    /// How a search row shows where it comes from: a small icon (the default), a word at the right, or nothing.
+    pub source: SourceShow,
+}
+
+/// How a search row shows its source (#244): `:source icon | word | off`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum SourceShow {
+    /// Two cells before the title: the service's picture, or one or two letters.
+    #[default]
+    Icon,
+    /// A column of words at the right.
+    Word,
+    Off,
+}
+
+impl SourceShow {
+    pub const ALL: [SourceShow; 3] = [SourceShow::Icon, SourceShow::Word, SourceShow::Off];
+
+    pub fn name(self) -> &'static str {
+        match self { SourceShow::Icon => "icon", SourceShow::Word => "word", SourceShow::Off => "off" }
+    }
+
+    pub fn parse(word: &str) -> Option<SourceShow> {
+        Self::ALL.into_iter().find(|s| s.name() == word.trim())
+    }
 }
 
 /// What a double click may be set to, in milliseconds.
@@ -28,7 +53,7 @@ pub const DOUBLE_CLICK: std::ops::RangeInclusive<u64> = 100..=1500;
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false }
+        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false, source: SourceShow::Icon }
     }
 }
 
@@ -57,6 +82,7 @@ impl Config {
                 "skip_silent" => config.skip_silent = matches!(value.trim().to_ascii_lowercase().as_str(), "on" | "true" | "yes" | "1"),
                 "theme" => config.theme = Theme::parse(value).unwrap_or_default(),
                 "start" => config.start = Start::parse(value).unwrap_or_default(),
+                "source" => config.source = SourceShow::parse(value).unwrap_or_default(),
                 "screen_reader" => config.screen_reader = crate::reader::Wanted::named(value).unwrap_or_default(),
                 // A number out of range or not a number leaves the default.
                 "double_click" => config.double_click = value.trim().parse().ok().filter(|ms| DOUBLE_CLICK.contains(ms)).unwrap_or(config.double_click),
@@ -68,7 +94,7 @@ impl Config {
 
     pub fn write(&self) -> String {
         let on = |on: bool| if on { "on" } else { "off" };
-        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\nskip_silent = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name(), on(self.skip_silent))
+        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\nskip_silent = {}\nsource = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name(), on(self.skip_silent), self.source.name())
     }
 
     /// Written to a file beside the config and renamed over it, so a failed write never leaves half a file.

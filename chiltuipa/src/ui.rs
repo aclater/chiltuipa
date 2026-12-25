@@ -231,9 +231,10 @@ fn page(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
     let square = (u32::from(rows) * u32::from(cell_h) / u32::from(cell_w.max(1))) as u16;
     let columns = square.min(body.width / 2 - 2);
     let art = !matches!(app.gallery.kind(), crate::art::Kind::Off);
-    // A search names where each row comes from in a column of its own; under 100 cells that column, the title
-    // and the artist need the whole width, so the cover is left out there.
-    let crowded = !app.lyrics && body.width < 100 && app.tabs.current().screen == Screen::Search;
+    // `:source word` names where each row comes from in a column of its own; under 100 cells that column, the
+    // title and the artist need the whole width, so the cover is left out there. An icon takes three cells
+    // and gives the cover back at every width.
+    let crowded = !app.lyrics && body.width < 100 && app.tabs.current().screen == Screen::Search && app.source_show() == crate::config::SourceShow::Word;
     if body.width >= BESIDE_FROM && rows >= 6 && (art || app.lyrics) && !crowded {
         list.width = body.width - columns - 2;
         let side = Rect::new(list.right() + 1, body.y, columns, body.height);
@@ -318,11 +319,20 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     app.pointer.map.list = Some(chilpa_mouse::List { area: crate::app::area_of(area), first: top, count });
     // A search says where each row comes from, in a column of its own: the library or the source's name (#244).
     let library_word = app.api.t("Library").to_lowercase();
+    let show = app.source_show();
     let names: Vec<String> = match (&app.page().rows, screen) {
-        (Rows::Mixed(items), Screen::Search) => items.iter().filter_map(|item| source_of(item, &library_word)).collect(),
+        (Rows::Mixed(items), Screen::Search) if show != crate::config::SourceShow::Off => items.iter().filter_map(|item| source_of(item, &library_word)).collect(),
         _ => Vec::new(),
     };
-    let (shown, label_width) = self::source_label::column(&names, width);
+    let (shown, label_width) = if show == crate::config::SourceShow::Word { self::source_label::column(&names, width) } else { (Vec::new(), 0) };
+    // `:source icon`: two cells and a space before the title of every row of a search that has a source.
+    let signs = show == crate::config::SourceShow::Icon && screen == Screen::Search;
+    let sign_width = if signs { 3 } else { 0 };
+    let letters: Vec<(String, String)> = if signs {
+        let others: Vec<String> = names.iter().filter(|n| **n != library_word).cloned().collect();
+        others.iter().cloned().zip(crate::source_icon::letters(&others)).collect()
+    } else { Vec::new() };
+    let ink = icon_ink(app.config.theme);
     let mut labels = shown.into_iter();
     let by_name: Vec<(String, String)> = names.iter().cloned().zip(labels.by_ref()).collect();
     for line in 0..height.min(count - top) {
@@ -334,6 +344,8 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         let (mut mark, mut under, mut right) = (" ", String::new(), String::new());
         let mut explained = false;
         let mut sourced = false;
+        let (mut sign, mut icon) = (String::new(), String::new());
+        let source = if show == crate::config::SourceShow::Word || screen != Screen::Search { None } else { source_of(&item, &library_word) };
         let mut style = Style::new();
         match item {
             Item::Heading(name) => {
@@ -382,18 +394,32 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 left = label;
                 right = detail;
             }
-            Item::Source { title, detail, playable, .. } => {
+            Item::Source { title, detail, playable, icon: url, .. } => {
                 sourced = true;
+                icon = url;
                 (left, under) = (title, detail);
                 if !playable { style = look.dim; }
             }
-            Item::Hit { title, detail, playable, .. } => {
+            Item::Hit { title, detail, playable, icon: url, .. } => {
                 sourced = true;
+                icon = url;
                 (left, under) = (title, detail);
                 if !playable { style = look.dim; }
             }
         }
-        let room = width.saturating_sub(3 + right.width() + 1 + label_width);
+        if let (true, Some(name)) = (signs, &source) {
+            if *name == library_word {
+                (sign, icon) = ("⌂".into(), crate::source_icon::LIBRARY.into());
+            } else {
+                sign = letters.iter().find(|(n, _)| n == name).map(|(_, l)| l.clone()).unwrap_or_default();
+            }
+        } else if let (false, Some(name)) = (signs, &source) {
+            // No sign and no word: the row under the cursor names its source in its own detail.
+            if at == cursor && !name.is_empty() { under = if under.is_empty() { name.clone() } else { format!("{under} · {name}") }; }
+        }
+        if signs && at == cursor { if let Some(name) = &source { under = if under.is_empty() { name.clone() } else { format!("{under} · {name}") }; } }
+        let sign_width = if signs && source.is_some() { sign_width } else { 0 };
+        let room = width.saturating_sub(3 + right.width() + 1 + label_width + sign_width);
         // On such a page the artist keeps a third of the room (at least 10 cells) while the title is longer.
         let kept = if explained && room >= 24 { (under.width() + 2).min(room / 2) } else if (several || sourced) && !under.is_empty() && room >= 24 { (under.width() + 2).min((room / 3).max(10)) } else { 0 };
         let name = left.width().min(room - kept);
@@ -401,13 +427,19 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         let under = if rest > 6 && !under.is_empty() { format!("  {}", fit(&under, rest - 2)) } else { " ".repeat(rest) };
         let (style, dim) = if at == cursor { (look.chosen, look.chosen) } else { (style, look.dim) };
         if at == cursor { focus(frame, row); }
+        let pad = if sign_width > 0 { format!("{sign}{} ", " ".repeat(2usize.saturating_sub(sign.width()))) } else { String::new() };
         frame.render_widget(Line::from(vec![
             Span::styled(format!("{mark} "), if at == cursor { style } else { look.accent }),
+            Span::styled(pad, style),
             Span::styled(fit(&left, name), style),
             Span::styled(under, dim),
             Span::styled(format!(" {right} "), dim),
             Span::styled(if label_width > 0 { fit(&label.unwrap_or_default(), label_width) } else { String::new() }, dim),
         ]), row);
+        if sign_width > 0 && !icon.is_empty() {
+            let kind = app.gallery.kind().clone();
+            app.icons.draw(&kind, &icon, ink, Rect::new(row.x + 2, row.y, 2, 1), frame.buffer_mut());
+        }
     }
 }
 
@@ -644,6 +676,17 @@ fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
         let at = Rect { y: over.bottom() - height, height, width: 36.min(over.width), x: over.x };
         frame.render_widget(Clear, at);
         frame.render_widget(Paragraph::new(choices), at);
+    }
+}
+
+/// What a one-colour icon is drawn in: the text colour of the theme (the terminal's own is not known, so
+/// a grey that reads on a light and on a dark background).
+fn icon_ink(theme: crate::ui::theme::Theme) -> [u8; 3] {
+    use crate::ui::theme::Theme;
+    match theme {
+        Theme::Light => [40, 40, 40],
+        Theme::Dark | Theme::HighContrast => [225, 225, 225],
+        Theme::Terminal | Theme::None => [140, 140, 140],
     }
 }
 

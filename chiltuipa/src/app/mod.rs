@@ -38,6 +38,7 @@ pub mod start;
 mod server_playlists;
 mod state;
 mod tabsay;
+mod source_show;
 mod theme;
 mod tick;
 mod timers;
@@ -67,6 +68,8 @@ pub struct App {
     pub api: Chilpa,
     pub terminal: Terminal,
     pub gallery: Gallery,
+    /// The pictures in front of search rows that say where each comes from; made once, sent once.
+    pub icons: crate::source_icon::Icons,
     pub tabs: Tabs,
     pub pages: HashMap<u64, Page>,
     pub queue: Option<Page>,
@@ -227,6 +230,7 @@ impl App {
             api,
             terminal,
             gallery,
+            icons: Default::default(),
             tabs,
             pages: HashMap::new(),
             queue: None,

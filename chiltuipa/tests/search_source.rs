@@ -62,6 +62,7 @@ fn every_row_of_a_search_names_its_source_at_the_right_also_in_a_narrow_window()
     plugin("http://127.0.0.1:9/none");
     for width in [80, 120] {
         let mut app = app(false, false);
+        app.config.source = chiltuipa::config::SourceShow::Word;
         let screen = search(&mut app, "morning", width);
         if screen.is_empty() { return; }
         for title in ["Streamed Song", "Fixture Record", "Fixture List"] {
@@ -82,6 +83,7 @@ fn with_the_cover_on_the_word_is_whole_and_title_and_artist_keep_a_part() {
     plugin("http://127.0.0.1:9/none");
     for width in [80, 120] {
         let mut app = app(false, true);
+        app.config.source = chiltuipa::config::SourceShow::Word;
         let screen = search(&mut app, "morning", width);
         if screen.is_empty() { return; }
         for title in ["Streamed Song", "Fixture Record", "Fixture List", "A Very Long"] {
@@ -109,6 +111,7 @@ fn wide_and_emoji_source_names_stand_in_one_column() {
     }
     for width in [80u16, 120] {
         let mut app = app(false, true);
+        app.config.source = chiltuipa::config::SourceShow::Word;
         app.api.load_plugins();
         for id in [ID, WIDE[0].0, WIDE[1].0] {
             app.api.approve_plugin(id);

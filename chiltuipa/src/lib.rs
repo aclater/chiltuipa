@@ -19,6 +19,7 @@ pub mod overlay;
 pub mod reach;
 pub mod reader;
 pub mod scale;
+pub mod source_icon;
 pub mod term;
 pub mod torn;
 pub mod typed;
