@@ -31,6 +31,20 @@ impl App {
     }
 
     pub(super) fn read_page(&mut self, visit: u64, at: Route) {
+        self.read_page_as(visit, at, false);
+    }
+
+    /// `again`: the library changed under a page that is open; a search keeps its place and what the sources said.
+    pub(super) fn read_page_as(&mut self, visit: u64, at: Route, again: bool) {
+        if again && at.screen == Screen::Search {
+            if let Some(view) = self.searched.get(&visit).filter(|view| view.library.is_some()) {
+                // Only the library's part is read again; the sources are not asked, the page is made from its old rows
+                // until the new answer arrives (`take_library`).
+                let (parsed, mended) = (view.parsed.clone(), view.mended.clone());
+                self.ask(visit, move |reader| super::found::library_rows(reader, &parsed, &mended));
+                return;
+            }
+        }
         let filter = self.filter.clone();
         match at.screen {
             Screen::Albums | Screen::Library => {
@@ -144,7 +158,7 @@ impl App {
         self.pages.retain(|visit, _| *visit == active);
         super::found::forget_closed(&mut self.searched, |visit| visit == active);
         self.pages.entry(active).or_default();
-        self.read_page(active, self.tabs.current());
+        self.read_page_as(active, self.tabs.current(), true);
     }
 
     /// The row at `at`, read from the library when it is not at hand.
