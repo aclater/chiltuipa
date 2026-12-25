@@ -97,3 +97,41 @@ fn a_search_keeps_its_place_when_the_library_changes_and_the_sources_are_not_ask
     assert!(app.page().rows.len() == rows, "the rows are not the same");
     assert_eq!(std::fs::read_to_string(&counter).unwrap_or_default().lines().count(), asked, "the sources were asked again");
 }
+
+/// The same for the lists of the library: rows that arrive above the cursor move the list, not the cursor's row.
+#[test]
+fn a_list_read_again_keeps_the_row_under_the_cursor_when_songs_arrive_above_it() {
+    let _turn = turn_with(songs);
+    let mut app = app(false, false);
+    for _ in 0..6 {
+        if app.tabs.current().screen == chilpa_api::navigation::Screen::Tracks { break; }
+        app.run("nav.nextTab", &serde_json::Value::Null);
+    }
+    settle(&mut app, 100, 24);
+    for _ in 0..12 {
+        key(&mut app, KeyCode::Down);
+    }
+    settle(&mut app, 100, 24);
+    let at = app.page().cursor;
+    assert_eq!(at, 12);
+    let row = format!("{:?}", app.item(at));
+    // A song that sorts first comes into the library.
+    let folder = std::env::temp_dir().join(format!("chiltuipa-above-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    common::tiny_wav(&folder.join("a.wav"), &[("TIT2", "A first song"), ("TPE1", "A Band"), ("TALB", "A Record"), ("TRCK", "1")]);
+    assert!(app.api.start_scan(&folder));
+    while app.api.scan_status().running {
+        app.tick();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let end = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < end {
+        app.tick();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    settle(&mut app, 100, 24);
+    let now = app.page().cursor;
+    assert_eq!(format!("{:?}", app.item(now)), row, "another row under the cursor");
+    assert_eq!(now, 13, "the cursor moved down with its row");
+    let _ = std::fs::remove_dir_all(&folder);
+}

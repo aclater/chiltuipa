@@ -51,7 +51,7 @@ pub(super) fn forget_closed(searched: &mut std::collections::HashMap<u64, View>,
 }
 
 /// What a row is called while the page changes around it.
-fn identity(item: &Item) -> String {
+pub(super) fn identity(item: &Item) -> String {
     match item {
         Item::Heading(name) => format!("h:{name}"),
         Item::Artist(a) => format!("artist:{}", a.name),

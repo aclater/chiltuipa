@@ -138,11 +138,16 @@ impl App {
     pub(super) fn fill(&mut self, visit: u64, rows: Rows) {
         let (rows, various, raw) = self.join_rows(rows);
         let Some(page) = self.pages.get_mut(&visit) else { return };
+        // A list read again keeps its row under the cursor, on the same line of the screen, when rows came above it.
+        let kept = row_key(&page.rows, page.cursor).and_then(|key| row_at(&rows, page.cursor, &key)).map(|at| (at, at.saturating_sub(page.cursor.saturating_sub(page.top))));
         page.rows = rows;
         page.various = various;
         page.raw = raw;
         page.albums.clear();
         page.tracks.clear();
+        if let Some((cursor, top)) = kept {
+            (page.cursor, page.top) = (cursor, top);
+        }
         page.cursor = page.cursor.min(page.rows.len().saturating_sub(1));
         page.settle(1);
     }
@@ -266,6 +271,30 @@ pub(super) fn keep_cover(kept: &mut Option<(String, String, String)>, fresh: (St
     let art = if art.is_empty() { kept.as_ref().map(|k| k.0.clone()).unwrap_or_default() } else { art };
     *kept = (!art.is_empty()).then(|| (art.clone(), title.clone(), artist.clone()));
     (art, title, artist)
+}
+
+/// What the row at `at` is called while the list is read again.
+fn row_key(rows: &Rows, at: usize) -> Option<String> {
+    match rows {
+        Rows::Albums(ids) => ids.get(at).map(|id| format!("album:{id}")),
+        Rows::Tracks(ids) => ids.get(at).map(|id| format!("track:{id}")),
+        Rows::Artists(artists) => artists.get(at).map(|a| format!("artist:{}", a.name)),
+        Rows::Mixed(items) => items.get(at).map(super::found::identity),
+        Rows::Loading | Rows::Failed(_) => None,
+    }
+}
+
+/// Where the row called `key` stands in `rows`: the place it had, if it is still there, else where it moved to.
+fn row_at(rows: &Rows, was: usize, key: &str) -> Option<usize> {
+    let wanted = key.split_once(':').and_then(|(_, id)| id.parse::<i64>().ok());
+    let same = |id: &i64, _: &str| Some(*id) == wanted;
+    match rows {
+        Rows::Albums(ids) => ids.get(was).filter(|id| same(id, "album")).map(|_| was).or_else(|| ids.iter().position(|id| same(id, "album"))),
+        Rows::Tracks(ids) => ids.get(was).filter(|id| same(id, "track")).map(|_| was).or_else(|| ids.iter().position(|id| same(id, "track"))),
+        Rows::Artists(artists) => artists.iter().position(|a| format!("artist:{}", a.name) == key),
+        Rows::Mixed(items) => items.get(was).filter(|i| super::found::identity(i) == key).map(|_| was).or_else(|| items.iter().position(|i| super::found::identity(i) == key)),
+        Rows::Loading | Rows::Failed(_) => None,
+    }
 }
 
 #[cfg(test)]
