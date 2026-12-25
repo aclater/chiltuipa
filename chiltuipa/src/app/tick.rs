@@ -69,7 +69,7 @@ impl App {
         }
         let path: Value = serde_json::from_str(&self.api.audio_signal_path()).unwrap_or_default();
         let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
-        self.verdict = Verdict { status: text(&path["status"]), summary: text(&path["summary"]), processing: self.processing_words(&path) 
+        self.verdict = Verdict { status: text(&path["status"]), summary: text(&path["summary"]), processing: self.processing_words(&path) };
 
         if self.api.outputs_changed() || self.api.outputs_revision() != self.outputs_seen {
             self.outputs_seen = self.api.outputs_revision();
