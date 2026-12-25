@@ -7,23 +7,24 @@ How it was checked: every command below was run in a fresh Fedora 45 container w
 ## Contents
 
 1. [Do I need Chilpa installed?](#do-i-need-chilpa-installed)
-2. [Where is everything stored?](#where-is-everything-stored)
-3. [Add music](#add-music)
-4. [Scan again, remove a folder, network shares](#scan-again-remove-a-folder-network-shares)
-5. [Change a setting](#change-a-setting)
-6. [Useful settings](#useful-settings)
-7. [Choose the sound output](#choose-the-sound-output)
-8. [What the line at the bottom means](#what-the-line-at-the-bottom-means)
-9. [Plugins](#plugins)
-10. [Music servers](#music-servers)
-11. [Keys](#keys)
-12. [The command line](#the-command-line)
-13. [Song Swarm](#song-swarm)
-14. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
-15. [Problems](#problems)
-16. [Back up](#back-up)
-17. [Remove everything](#remove-everything)
-18. [With a screen reader](#with-a-screen-reader)
+2. [Update](#update)
+3. [Where is everything stored?](#where-is-everything-stored)
+4. [Add music](#add-music)
+5. [Scan again, remove a folder, network shares](#scan-again-remove-a-folder-network-shares)
+6. [Change a setting](#change-a-setting)
+7. [Useful settings](#useful-settings)
+8. [Choose the sound output](#choose-the-sound-output)
+9. [What the line at the bottom means](#what-the-line-at-the-bottom-means)
+10. [Plugins](#plugins)
+11. [Music servers](#music-servers)
+12. [Keys](#keys)
+13. [The command line](#the-command-line)
+14. [Song Swarm](#song-swarm)
+15. [Covers in your terminal, tmux and ssh](#covers-in-your-terminal-tmux-and-ssh)
+16. [Problems](#problems)
+17. [Back up](#back-up)
+18. [Remove everything](#remove-everything)
+19. [With a screen reader](#with-a-screen-reader)
 
 ## Do I need Chilpa installed?
 
@@ -43,6 +44,21 @@ If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or a
 The Flatpak is different: it has its own profile and shares nothing with desktop Chilpa.
 
 Some things cannot be done from chiltuipa yet and need desktop Chilpa once, such as removing a library folder. They are marked below. Desktop Chilpa is at <https://github.com/vicrodh/chilpa> and its install page is <https://github.com/vicrodh/chilpa/blob/main/INSTALL.md>.
+
+## Update
+
+**Update desktop Chilpa and chiltuipa together.** chiltuipa 0.3.0 is built on Chilpa 0.1.6, and Chilpa 0.1.6 keeps its library in a new format (library version 72). The two programs share one library, so they have to speak the same version: with desktop Chilpa 0.1.5 or older, 0.3.0 asks first (below); once the library is version 72, Chilpa 0.1.5 and chiltuipa 0.2.0 no longer open it, and say to update. Both programs in one step: `sudo dnf update` (Fedora) or the install command of your system for each of them.
+
+**What the library question means.** If your library is still from an older Chilpa (chiltuipa 0.2.0 and Chilpa 0.1.5 make version 60), chiltuipa 0.3.0 does not start and changes nothing: it says so and offers two ways on.
+
+1. Start the desktop Chilpa 0.1.6 or newer once. It raises the library itself.
+2. Close desktop Chilpa and run `chiltuipa --upgrade-library`. It says which version your library has, where the copy will lie, and asks: "Type yes to go on:". Anything but `yes` leaves everything as it was. With `yes` the library is raised once, which can take a moment on a big one, and the program ends with "Start chiltuipa again."
+
+Your ratings, hearts, plays and playlists are in the library and come over with it. The library is raised once; it is never raised a second time, and a library of a newer Chilpa than this chiltuipa knows is never written to (the message says to update chiltuipa).
+
+**Where the copy lies.** Before the library is raised, a copy of it is kept beside it, named `library.db.before-upgrade`: `~/.local/share/chilpa/library.db.before-upgrade` for the rpm, the deb and the archive, `~/.var/app/io.github.chiltuipa.Chiltuipa/data/chilpa/library.db.before-upgrade` for the Flatpak. It is a whole copy and takes as much room as the library. To go back to Chilpa 0.1.5 and chiltuipa 0.2.0, close every program, put the copy in place of `library.db` and install the older versions; whatever you did after the update (plays, ratings, new music) is not in the copy. If the disk is full the upgrade says so and stops; nothing is lost, free room and run it again.
+
+**The Flatpak** has its own application ID since 0.2.0 and its own library; see [I have the old Flatpak](#i-have-the-old-flatpak-before-020).
 
 ## Where is everything stored?
 

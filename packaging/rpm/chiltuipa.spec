@@ -122,6 +122,10 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.chiltuipa.C
 %license %{_licensedir}/%{name}/THIRD-PARTY-LICENSES.txt
 
 %changelog
+* Fri Dec 25 2026 aclater <105859+aclater@users.noreply.github.com> - 0.3.0-1
+- Chilpa 0.1.6 (library version 72; an older library is raised once, after a question, with a copy kept). Song Swarm, servers, folders and information pages, playlists of servers, :open, sleep timer and loop, manual page and completions. See CHANGELOG.md.
+* Fri Dec 25 2026 aclater <105859+aclater@users.noreply.github.com> - 0.2.0-1
+- The first full release: home, playlists, ratings, settings, outputs and plugins pages, themes, mouse, screen reader mode.
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - %{version}-%{release}
 - Every build is 0.1.N, N the number of commits (packaging/version.sh); the commit is in "chiltuipa --version".
 * Thu Dec 24 2026 aclater <105859+aclater@users.noreply.github.com> - 0.1.0-2

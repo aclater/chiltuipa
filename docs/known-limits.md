@@ -1,8 +1,6 @@
 # Known limits
 
-What chiltuipa today cannot do or has not been tried on. Each line links the open issue where there is one, so you can see where it stands or add what you saw.
-
-<!-- RELEASE 0.2.0: worked through on the release candidate; the heading and the first sentence say "0.2.0" then. Hedged line to settle at rc1: the compilation line (#117), "unless the guide says...". A line leaves this page only when the feature is in the candidate and proven; a feature that did not make it stays here with its issue. -->
+What chiltuipa 0.3.0 cannot do or has not been tried on. Each line links the open issue where there is one, so you can see where it stands or add what you saw.
 
 ## Not there yet
 
@@ -39,11 +37,12 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 
 ## Libraries and servers
 
-- Chilpa 0.1.6 changes the library format (version 72). Chiltuipa 0.2.0 understands up to version 60: once Chilpa 0.1.6 has opened your library, chiltuipa says so at the start and changes nothing. Until chiltuipa moves to Chilpa 0.1.6, use Chilpa 0.1.5, the version this chiltuipa is built on, beside it ([#228](https://github.com/chiltuipa/chiltuipa/issues/228)).
+- Chilpa 0.1.6 changed the library format (version 72), and chiltuipa 0.3.0 needs exactly that. A library of an older Chilpa is raised once, after a question, with a copy kept beside it (`chiltuipa --upgrade-library`, see "Update" in the [guide](guide.md#update)); afterwards Chilpa 0.1.5 and chiltuipa 0.2.0 no longer open it. The step back is the copy ([#228](https://github.com/chiltuipa/chiltuipa/issues/228)).
 - Large libraries are tested with 100,000 synthetic files, measured once on the 0.2.0 release candidate program: the first scan took 139 s, the home page 2.9 s, the albums page 1.5 s and a search 0.06 s. Real libraries of that size were not tried, and scrolling and the queue were not measured ([#28](https://github.com/chiltuipa/chiltuipa/issues/28)).
-- A compilation from a music server can fall apart into several albums for servers that tear it into one album per artist ([#117](https://github.com/chiltuipa/chiltuipa/issues/117)), unless the guide says it is fixed.
+- Compilations that a music server tore into one album for each artist are joined without a limit on the size of the library, when they share title, year and folder (see the guide). Tried with a Navidrome; other servers were not ([#117](https://github.com/chiltuipa/chiltuipa/issues/117)).
 - Beside desktop Chilpa on one library: the media keys go to the program that started last, and if both save the queue the one that saves last wins.
 - When a music server goes away, chiltuipa says so and comes back when it does; what is still known to be wrong with an existing Chilpa setup is in [#10](https://github.com/chiltuipa/chiltuipa/issues/10).
+- There is no ban of our own: what Chilpa's blacklist hides is left out everywhere chiltuipa starts or queues music, but the list is changed only in the desktop Chilpa for now ([#215](https://github.com/chiltuipa/chiltuipa/issues/215)). Songs already in the queue stay in it.
 - Song Swarm does not leave out songs you heard a short while ago: Chilpa's interface does not pass on when a song was played. It knows only what the tags, your favorites and your ratings say, and only songs of your library. ([#143](https://github.com/chiltuipa/chiltuipa/issues/143)).
 
 ## Systems
