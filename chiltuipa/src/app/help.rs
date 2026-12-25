@@ -47,6 +47,10 @@ impl App {
             }
             return format!("{} · {quit}", self.api.t("↑↓ move · Enter open or play · ← up · a add · r read again · d take out · Esc close"));
         }
+        if let Some(page) = self.blocklist.as_ref().filter(|_| self.sheet.is_none()) {
+            let quit = format!("{} {}", self.api.t("quit"), self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
+            return if page.asking() { format!("{} · {quit}", self.api.t("y yes · n or Esc no")) } else if page.typing { format!("{} · {quit}", self.api.t("type to search · Enter done · Esc clear")) } else { format!("{} · {quit}", self.api.t("↑↓ move · ←→ artists, albums, genres · u take off · C take all off · s on or off · / search · Esc close")) };
+        }
         if self.sheet.is_some() {
             return format!("↑↓ scroll · Esc close · {quit}");
         }

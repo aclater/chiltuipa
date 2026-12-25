@@ -39,6 +39,8 @@ pub enum Kind {
     Choice,
     Slider,
     Button,
+    /// Opens a page of this program (the blacklist's "Manage"); nothing is asked first.
+    Link,
     /// Shown with its value; it is changed in another place.
     Fixed,
 }
@@ -98,6 +100,7 @@ impl Entry {
             Kind::Toggle => if self.value == "true" { chilpa_i18n::t("On") } else { chilpa_i18n::t("Off") },
             Kind::Slider => format!("{}%", self.value),
             Kind::Button => String::new(),
+            Kind::Link => String::new(),
             Kind::Fixed if secret(&self.key, self.kind) => if self.value.is_empty() { chilpa_i18n::t("not set") } else { chilpa_i18n::t("set") },
             Kind::Fixed if matches!(self.value.as_str(), "true" | "false") => if self.value == "true" { chilpa_i18n::t("On") } else { chilpa_i18n::t("Off") },
             _ => self.values.iter().position(|v| *v == self.value).and_then(|at| self.options.get(at).cloned()).unwrap_or_else(|| self.value.clone()),
@@ -122,6 +125,7 @@ impl Entry {
             // The only slider at the pin is a percentage (wallpaper blur), 0 to 100.
             Kind::Slider => chilpa_i18n::t("Left and Right change it by 5."),
             Kind::Button => chilpa_i18n::t("Enter asks first, then runs it."),
+            Kind::Link => chilpa_i18n::t("Enter opens the page."),
             Kind::Fixed => chilpa_i18n::t("This one is shown here and cannot be changed on this page."),
         }
     }
@@ -155,6 +159,7 @@ pub fn read_section(api: &mut Chilpa, id: &str) -> Vec<Entry> {
                     "select" | "segmented" | "device" if !row.values.is_empty() => Kind::Choice,
                     "slider" => Kind::Slider,
                     "button" => Kind::Button,
+                    "link" if row.key == "blacklist.manage" => Kind::Link,
                     _ => Kind::Fixed,
                 };
                 let value = if secret(&row.key, kind) && !row.value.is_empty() { "set".into() } else { row.value.clone() };
@@ -352,6 +357,7 @@ impl Model {
                 self.notice = entry.how();
                 return Request::Nothing;
             }
+            Kind::Link => return if step < 0 { Request::Nothing } else { Request::Maintain { key } },
             Kind::Button if step < 0 => return Request::Nothing,
             Kind::Toggle if step < 0 => return Request::Nothing,
             Kind::Button => {
@@ -410,6 +416,7 @@ impl Model {
                 (Caution::Playback, _) => chilpa_i18n::t("playback"),
                 (Caution::Restart, _) => chilpa_i18n::t("restart"),
                 (_, Kind::Button) => chilpa_i18n::t("button"),
+                (_, Kind::Link) => chilpa_i18n::t("page"),
                 _ => String::new(),
             };
             all.push(Line::Row { selected: at == self.cursor, title: e.title.clone(), value: e.shown(), marks });

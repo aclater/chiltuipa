@@ -58,9 +58,12 @@ impl App {
             bit_perfect: now.bit_perfect,
             index: now.index,
             count: now.queue_len,
-            error: now.error,
+            error: if !self.chilpa_said.is_empty() && now.error == self.chilpa_said { String::new() } else { now.error },
         };
         self.lyric_at = now.lyrics_line;
+        if self.chilpa_said != self.api.now_playing().error {
+            self.chilpa_said.clear();
+        }
         let mut changed = false;
         if now.lyrics_revision != lyrics_seen {
             self.lyrics_seen = now.lyrics_revision;
