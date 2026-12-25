@@ -308,6 +308,8 @@ When the player that runs is of another build than the window (after an update, 
 
 The player lives in the runtime folder of your login. When you log out without lingering enabled, the system removes that folder and the player with it; use `loginctl enable-linger` if the music is to outlive the login. Leaving the music in the background works on Linux only; elsewhere `:detach` says so and `--keep-playing` is the way.
 
+What a window of the player cannot do yet: it does not show the words of a song (the lyrics page says so), it plays only songs of your own library from the search page (hits of music servers and other sources say "Not yet while the music plays in the background"), it does not set the A-B loop, and the other entries of the menu of a queue row than play, remove and move say the same sentence. A key that has nothing to act on, such as next when nothing plays, does nothing. A queue edit is sent and shown when the player has answered; while it waits, another edit says so. Settings of the sound path (`audio.*`, gapless, normalize) go to the player; the player takes no other setting from a window. `:detach` in a window that already is a window of a player only closes the window, and `:q` there leaves the player playing and prints one line when something plays; `:qa` ends the player too.
+
 ## Covers in your terminal, tmux and ssh
 
 chiltuipa asks your terminal what it can show and picks the best way. `chiltuipa --probe` prints what it found. `--art kitty`, `--art iterm`, `--art sixel`, `--art cells` or `--art off` forces one way.

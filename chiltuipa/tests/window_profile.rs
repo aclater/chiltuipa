@@ -28,10 +28,11 @@ fn a_window_opened_browsed_searched_and_closed_leaves_the_players_files_byte_ide
     let kept = std::fs::read_to_string(&settings).unwrap_or_default();
     std::fs::write(&settings, format!("{kept}playback.keepQueue = true\nlanguage = en\n")).unwrap();
     let before = read(&data);
+    let player_settings = std::fs::read_to_string(&settings).unwrap();
 
     chiltuipa::overlay::enter_window().unwrap();
     let window = Path::new(&std::env::var_os("XDG_CONFIG_HOME").unwrap()).join("chilpa/settings.conf");
-    assert!(window.starts_with(data.parent().unwrap().parent().unwrap()) || window.to_string_lossy().contains("profile/window/config"), "{window:?}");
+    assert!(window.to_string_lossy().contains("profile/window/config"), "the window's settings are not in its own profile: {window:?}");
     let text = std::fs::read_to_string(&window).unwrap();
     assert_eq!(text.lines().filter(|l| l.starts_with("playback.keepQueue")).collect::<Vec<_>>(), ["playback.keepQueue = false"], "{text}");
     assert!(text.contains("language = en"), "the player's settings come along");
@@ -47,6 +48,9 @@ fn a_window_opened_browsed_searched_and_closed_leaves_the_players_files_byte_ide
         let _ = api.album_tracks(album.id);
     }
     let _ = api.search("a", 20);
+    // A window that changes settings writes its own profile.
+    api.set_normalize(true);
+    api.set_gapless(false);
     for _ in 0..5 {
         api.poll();
         std::thread::sleep(std::time::Duration::from_millis(20));
@@ -55,5 +59,5 @@ fn a_window_opened_browsed_searched_and_closed_leaves_the_players_files_byte_ide
     drop(api);
     assert_eq!(read(&data), before, "after it is closed");
     // The player's own folders were not written either.
-    assert!(std::fs::read_to_string(&settings).unwrap().contains("playback.keepQueue = true"));
+    assert_eq!(std::fs::read_to_string(&settings).unwrap(), player_settings);
 }

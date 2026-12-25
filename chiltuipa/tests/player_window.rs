@@ -154,8 +154,8 @@ fn a_window_in_remote_mode_never_plays_or_queues_by_its_own_facade() {
             app.run("ui.queue", &Value::Null);
         }
     }
-    // The player did play, which proves the commands arrived and the checks above mean something.
-    wait_for("the player plays", || watcher.model().transport.mode == Mode::Playing || !watcher.model().queue.is_empty());
+    // The player did take commands: the album is its queue and an entry of it is the current one.
+    wait_for("the player holds the album", || watcher.model().queue.len() >= 2 && watcher.model().current.is_some());
     silent(&app, "the end");
 }
 
@@ -191,8 +191,6 @@ fn enter_on_a_song_plays_the_album_in_the_player() {
     assert_eq!(acts, ["listen:play", "listen:remove", "listen:up", "listen:down", "info"]);
     app.run("list.down", &Value::Null);
     app.run("list.play", &Value::Null);
-    std::thread::sleep(Duration::from_secs(1));
-    app.tick();
     wait_for("removed", || watcher.model().queue.len() == before - 1);
     assert!(watcher.model().queue.iter().all(|q| q.id.0 != first));
     silent(&app, "the queue page");
@@ -558,4 +556,31 @@ fn the_outputs_page_of_a_window_follows_the_output_of_the_player() {
         common::settle(&mut app, 100, 30).contains("Desk DAC")
     });
     assert_eq!(app.device.0, "Desk DAC");
+}
+
+#[test]
+fn the_queue_page_is_not_built_again_for_a_pause_a_seek_or_a_volume() {
+    let _turn = common::turn();
+    let (_script, mut app, wire) = slow_player(Duration::from_millis(1), Arc::default());
+    app.run("ui.queue", &Value::Null);
+    common::settle(&mut app, 80, 24);
+    app.tick();
+    let built = app.queue_rebuilds();
+    assert!(built >= 1);
+    for ms in [20_000, 21_000, 22_000] {
+        wire.change(Change::Transport(Transport { playing: true, paused: false, position_ms: ms, rate_milli: 1000 }));
+        wire.change(Change::Volume { volume: (ms / 100) as u16 });
+    }
+    wait_for("the last transport arrives", || {
+        app.tick();
+        app.now.seconds >= 22.0
+    });
+    assert_eq!(app.queue_rebuilds(), built, "the page was rebuilt for a change of the transport");
+    // A change of the queue builds it again.
+    wire.change(Change::QueueRemove { ids: vec![5] });
+    wait_for("the queue changes", || {
+        app.tick();
+        titles(&app).len() == 4
+    });
+    assert!(app.queue_rebuilds() > built);
 }

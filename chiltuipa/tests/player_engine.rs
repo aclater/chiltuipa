@@ -346,3 +346,18 @@ fn the_player_takes_only_the_setting_keys_a_window_sends() {
     }
     assert_ne!(e.api().preference("integrations.offline").as_deref(), Some("true"), "a refused key was kept");
 }
+
+/// The numbers the engine gives to paths do not pile up: what is not in the queue is let go (S2, rest.md 8).
+#[test]
+fn paths_that_never_reach_the_queue_are_let_go() {
+    let _turn = common::turn();
+    let mut e = engine();
+    for n in 0..2000 {
+        assert!(e.intern(&format!("/nowhere/{n}.flac")).is_some());
+    }
+    assert!(e.interned_len() >= 2000);
+    for _ in 0..4 {
+        e.queue(QueueCmd::Clear).unwrap();
+    }
+    assert!(e.interned_len() < 10, "{} paths are still held", e.interned_len());
+}

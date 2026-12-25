@@ -29,7 +29,9 @@ pub struct Remote {
     /// Library rows of queue entries by track id, read in one go when the queue changed.
     rows: HashMap<u64, TrackRow>,
     seen: u64,
-    queue_seen: u64,
+    /// What the queue page was built from: the queue itself (it is a new one for every change of it), the entry that
+    /// plays, whether anything plays and the library revision. A pause, a seek or a volume changes none of them.
+    queue_seen: Option<(std::sync::Arc<Vec<chilpa_remote::state::QueueItem>>, Option<chilpa_remote::state::ItemId>, bool, u64)>,
     said_lost: bool,
     /// A start that is on its way (see `restart_player`).
     restart: Option<std::sync::mpsc::Receiver<Result<RemotePlayer, String>>>,
@@ -38,6 +40,8 @@ pub struct Remote {
     /// How many commands the player has refused since the window opened: a queue edit that waits for its answer
     /// compares it with the number at the time it was sent.
     pub(super) failed: usize,
+    /// How many times the queue page was built from the model.
+    rebuilds: u64,
 }
 
 impl Remote {
@@ -47,7 +51,7 @@ impl Remote {
     }
 
     pub fn new(player: RemotePlayer) -> Remote {
-        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: u64::MAX, said_lost: false, restart: None, resume: false, failed: 0 }
+        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: None, said_lost: false, restart: None, resume: false, failed: 0, rebuilds: 0 }
     }
 }
 
@@ -302,16 +306,30 @@ impl App {
         Some(sound)
     }
 
+    /// How many times the queue page was built from the player's model (0 for a window of its own).
+    pub fn queue_rebuilds(&self) -> u64 {
+        match &self.playback {
+            super::Playback::Remote(r) => r.rebuilds,
+            _ => 0,
+        }
+    }
+
     /// Whether the player's queue changed since the page was read.
     pub(super) fn remote_queue_changed(&mut self) -> bool {
         let super::Playback::Remote(r) = &mut self.playback else { return false };
-        let seq = r.player.model().seq;
-        std::mem::replace(&mut r.queue_seen, seq) != seq
+        let model = r.player.model();
+        let key = (model.current, model.transport.mode == Mode::Stopped, model.library_rev);
+        if r.queue_seen.as_ref().is_some_and(|(queue, current, stopped, rev)| std::sync::Arc::ptr_eq(queue, &model.queue) && (*current, *stopped, *rev) == key) {
+            return false;
+        }
+        r.queue_seen = Some((std::sync::Arc::clone(&model.queue), key.0, key.1, key.2));
+        true
     }
 
     /// The queue page from the model.
     pub(super) fn remote_read_queue(&mut self) {
         let super::Playback::Remote(r) = &mut self.playback else { return };
+        r.rebuilds += 1;
         let model = r.player.model();
         let ids: Vec<i64> = model.queue.iter().map(|q| q.track).filter(|t| *t < INTERNED_FROM).map(|t| t as i64).collect();
         if r.seen != model.library_rev || ids.iter().any(|id| !r.rows.contains_key(&(*id as u64))) {
@@ -436,7 +454,7 @@ impl App {
                 r.said_lost = false;
                 r.current = None;
                 r.seen = u64::MAX;
-                r.queue_seen = u64::MAX;
+                r.queue_seen = None;
                 self.notice.clear();
                 if resume {
                     self.tell(vec![Cmd::Play]);
