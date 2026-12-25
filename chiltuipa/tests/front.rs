@@ -12,6 +12,8 @@ fn main() {
 }
 
 #[cfg(target_os = "linux")]
+// The children are waited for with `waitpid` on their raw PID (to see stops, which `Child::wait` does not).
+#[allow(clippy::zombie_processes, clippy::type_complexity)]
 mod linux {
     use chiltuipa::overlay::lock_at;
     use chiltuipa::player::front::split;
