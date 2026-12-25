@@ -19,7 +19,6 @@ pub mod overlay;
 pub mod reach;
 pub mod reader;
 pub mod scale;
-pub mod silent;
 pub mod term;
 pub mod torn;
 pub mod typed;

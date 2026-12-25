@@ -222,7 +222,7 @@ chiltuipa uses vi keys unless you chose another keymap; the table is in the READ
     :set keymap letters
     :set keymap default
 
-This is Chilpa's own setting, so it changes desktop Chilpa too.
+This is chiltuipa's own setting; desktop Chilpa keeps the one it has.
 
 **Stars:** press `*`, then a number from `0` to `5`, to rate the track under the cursor (or the one that plays, when the cursor is not on a track). The line at the bottom asks "0 to 5 stars, Esc cancels" while it waits. `0`, or the number the track already has, clears the rating. Esc cancels; any other key cancels and then does what it always does. This works in all three keymaps. In the letters keymap a lone digit rates too, as a shortcut; in the vi keymap digits are counts ("5j"), so use `*`. The rating is Chilpa's own and is never written into a music file; with ratings turned off in the settings the keys say so and change nothing.
 

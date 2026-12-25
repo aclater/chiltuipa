@@ -1252,6 +1252,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-silent"
+version = "0.1.0"
+
+[[package]]
 name = "chilpa-smart-lists"
 version = "0.1.6"
 source = "git+https://github.com/vicrodh/chilpa?rev=67dfb086#67dfb0863f6a5c3af457e0c9b2f45c4a3879e1b4"
@@ -1406,6 +1410,7 @@ dependencies = [
  "chilpa-ratings",
  "chilpa-serverlist",
  "chilpa-settings",
+ "chilpa-silent",
  "chilpa-timers",
  "chilpa-tui-outputs",
  "chilpa-tui-plugins",

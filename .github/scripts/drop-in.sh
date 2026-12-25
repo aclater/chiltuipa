@@ -156,7 +156,7 @@ fi
 
 # 5. Nothing of Chilpa changed beyond what the patches carry.
 echo "== only the allowed files changed"
-allowed_tracked='^(Cargo\.toml|Cargo\.lock|tools/lint/arquitectura|crates/chilpa-i18n/translations/[A-Za-z_]+/LC_MESSAGES/chilpa\.po)$'
+allowed_tracked='^(Cargo\.toml|Cargo\.lock|tools/lint/arquitectura|tools/lint/permitidas-idioma\.txt|crates/chilpa-i18n/translations/[A-Za-z_]+/LC_MESSAGES/chilpa\.po)$'
 unexpected=$(git status --porcelain --untracked-files=all | sed 's/^...//' | while read -r f; do
     case "$f" in
         crates/*)
@@ -170,8 +170,8 @@ if [ -n "$unexpected" ]; then
     echo "$unexpected" >&2
     exit 1
 fi
-# Cargo.toml and the architecture list may only gain lines, never lose or change one.
-for f in Cargo.toml tools/lint/arquitectura; do
+# Cargo.toml, the architecture list and the list of words may only gain lines, never lose or change one.
+for f in Cargo.toml tools/lint/arquitectura tools/lint/permitidas-idioma.txt; do
     if git diff -U0 -- "$f" | grep -E '^-[^-]' >/dev/null; then
         echo "drop-in: $f lost or changed a line of Chilpa's" >&2
         git diff -U0 -- "$f" | grep -E '^-[^-]' >&2
