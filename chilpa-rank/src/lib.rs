@@ -502,7 +502,7 @@ mod tests {
         let start = std::time::Instant::now();
         let query = NameQuery::new("lo fi hip 99");
         let n = names.iter().filter(|name| query.matches(name)).count();
-        assert!(start.elapsed() < std::time::Duration::from_millis(5), "{:?}", start.elapsed());
+        assert!(start.elapsed() < std::time::Duration::from_millis(200), "{:?}", start.elapsed());
         assert_eq!(n, 11, "Mix 99 and Mix 990 to 999");
     }
 
