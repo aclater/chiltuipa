@@ -102,7 +102,7 @@ fn the_right_arrow_opens_such_a_record_the_same_way() {
 
 fn late_songs_with(key: KeyCode) {
     let _turn = turn();
-    plugin("2", SONGS);
+    plugin("5", SONGS);
     let mut app = app(true, false);
     if !found(&mut app, "Fixture Record") {
         return;
