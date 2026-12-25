@@ -139,7 +139,9 @@ impl App {
         let (rows, various, raw) = self.join_rows(rows);
         let Some(page) = self.pages.get_mut(&visit) else { return };
         // A list read again keeps its row under the cursor, on the same line of the screen, when rows came above it.
-        let kept = row_key(&page.rows, page.cursor).and_then(|key| row_at(&rows, page.cursor, &key)).map(|at| (at, at.saturating_sub(page.cursor.saturating_sub(page.top))));
+        let again = page.keep_row > 0;
+        page.keep_row = page.keep_row.saturating_sub(1);
+        let kept = again.then(|| row_key(&page.rows, page.cursor).and_then(|key| row_at(&rows, page.cursor, &key)).map(|at| (at, at.saturating_sub(page.cursor.saturating_sub(page.top))))).flatten();
         page.rows = rows;
         page.various = various;
         page.raw = raw;
@@ -154,6 +156,12 @@ impl App {
 
     /// The library changed underneath: every page is read again, in place.
     pub(super) fn reload(&mut self) {
+        self.reload_as(false);
+    }
+
+    /// `keep`: the library changed by itself (a sync, a scan), not by something the listener did to the list: the
+    /// row under the cursor stays under it. A narrowed, sorted or banned list is drawn as it was always.
+    pub(super) fn reload_as(&mut self, keep: bool) {
         self.every_album = None;
         self.torn_old = true;
         self.hunt = None;
@@ -162,8 +170,12 @@ impl App {
         let active = self.tabs.visit();
         self.pages.retain(|visit, _| *visit == active);
         super::found::forget_closed(&mut self.searched, |visit| visit == active);
-        self.pages.entry(active).or_default();
-        self.read_page_as(active, self.tabs.current(), true);
+        // Only the pages whose read always ends in `fill` keep their row, or the count would wait for an answer that never comes.
+        let at = self.tabs.current();
+        let fills = keep && matches!(at.screen, Screen::Albums | Screen::Library | Screen::Artists | Screen::Tracks | Screen::Artist | Screen::OpenMedia | Screen::PlaylistManager | Screen::Playlist) || (at.screen == Screen::Album && !(at.id < 0 && at.key.is_empty()));
+        let page = self.pages.entry(active).or_default();
+        page.keep_row = if fills { page.keep_row + 1 } else { 0 };
+        self.read_page_as(active, self.tabs.current(), keep);
     }
 
     /// The row at `at`, read from the library when it is not at hand.
@@ -209,6 +221,9 @@ impl App {
 
     pub(super) fn go(&mut self, to: Route) {
         self.leave_page();
+        if let Some(page) = self.pages.get_mut(&self.tabs.visit()) {
+            page.keep_row = 0;
+        }
         // The words that narrow the list of playlists travel in the key of its route (`:playlists WORDS`).
         self.playlist_find = if to.screen == Screen::PlaylistManager { to.key.clone() } else { String::new() };
         self.finding = false;

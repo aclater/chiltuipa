@@ -92,6 +92,9 @@ pub struct Page {
     pub(super) cover: Option<(String, String, String)>,
     /// Where the home page last put the cursor: the cursor is somewhere else once the listener has moved it.
     pub(super) home_at: Option<usize>,
+    /// Counts the reads made because the library changed underneath: the rows of each keep the row under the cursor. Never for a list the
+    /// listener opened, sorted or narrowed.
+    pub(super) keep_row: u8,
 }
 
 /// The line at the bottom while a command is typed.
