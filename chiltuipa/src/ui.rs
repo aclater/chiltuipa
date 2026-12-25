@@ -15,6 +15,7 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
+mod blacklist;
 mod folders;
 pub mod source_label;
 mod playlists;
@@ -188,6 +189,8 @@ fn page_over(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
         list
     } else if app.folders.is_some() {
         folders::draw(frame, app, look, body)
+    } else if app.blocklist.is_some() {
+        blacklist::draw(frame, app, look, body)
     } else {
         return;
     };
@@ -353,8 +356,10 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 continue;
             }
             Item::Album(album) => {
+                let word = app.block_word(&album.artist, Some(&album.title));
                 (left, under) = (album.title, album.artist);
                 right = album.year.map(|y| y.to_string()).unwrap_or_default();
+                if !word.is_empty() { right = format!("{word}  {right}"); }
             }
             Item::Found { album, why } => {
                 // Told as one sentence in the screen reader mode: "Discover. Title, Artist. Why."
@@ -369,6 +374,8 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
             Item::Artist(artist) => {
                 left = artist.name;
                 right = app.api.tf("{} album", "{} albums", artist.album_count as i64, &[&artist.album_count.to_string()]);
+                let word = app.block_word(&left, None);
+                if !word.is_empty() { right = format!("{word}  {right}"); }
             }
             Item::Track { .. } | Item::Pick { .. } => {
                 let (track, why) = match item {

@@ -58,9 +58,12 @@ impl App {
             bit_perfect: now.bit_perfect,
             index: now.index,
             count: now.queue_len,
-            error: now.error,
+            error: if !self.chilpa_said.is_empty() && now.error == self.chilpa_said { String::new() } else { now.error },
         };
         self.lyric_at = now.lyrics_line;
+        if self.chilpa_said != self.api.now_playing().error {
+            self.chilpa_said.clear();
+        }
         let mut changed = false;
         if now.lyrics_revision != lyrics_seen {
             self.lyrics_seen = now.lyrics_revision;
@@ -102,10 +105,12 @@ impl App {
                 };
             }
         }
-        if self.api.library_changed() {
+        let library_changed = self.api.library_changed();
+        if library_changed {
             self.reload();
             changed = true;
         }
+        changed |= self.blacklist_follow(library_changed);
         if self.api.artwork_rev() != self.art_revision {
             self.art_revision = self.api.artwork_rev();
             self.gallery.renew(self.terminal.art.clone());

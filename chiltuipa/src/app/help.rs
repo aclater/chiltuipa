@@ -47,6 +47,10 @@ impl App {
             }
             return format!("{} · {quit}", self.api.t("↑↓ move · Enter open or play · ← up · a add · r read again · d take out · Esc close"));
         }
+        if let Some(page) = self.blocklist.as_ref().filter(|_| self.sheet.is_none()) {
+            let quit = format!("{} {}", self.api.t("quit"), self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
+            return if page.asking() { format!("{} · {quit}", self.api.t("y yes · n or Esc no")) } else if page.typing { format!("{} · {quit}", self.api.t("type to search · Enter done · Esc clear")) } else { format!("{} · {quit}", self.api.t("↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close")) };
+        }
         if self.sheet.is_some() {
             return format!("↑↓ scroll · Esc close · {quit}");
         }
@@ -74,7 +78,8 @@ impl App {
             Screen::Search => format!("↑↓ move · Enter open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
             // Covers side by side: Left and Right move too.
             Screen::Home if self.shelf.tile.is_some() => format!("←→↑↓ hjkl move · Enter open · v lines · {search} search · ? keys · {quit}"),
-            Screen::Home | Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
+            Screen::Home => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
+            Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · B block · ? keys · {quit}"),
             _ => format!("Esc back · ? keys · {quit}"),
         }
     }
@@ -103,6 +108,11 @@ impl App {
             ("a".into(), self.api.t("Add a folder")),
             ("r".into(), self.api.t("Read every folder again")),
             ("d, Delete".into(), self.api.t("Take the folder out of the library, after a question")),
+            (String::new(), self.api.t("Blacklist")),
+            ("B".into(), self.api.t("Block the artist or record under the cursor, or unblock it")),
+            ("b".into(), self.api.t("Block the artist or record whose page is open, or unblock it")),
+            (":blacklist".into(), self.api.t("Open the blacklist page")),
+            (":block genre NAME".into(), self.api.t("Block a genre; :unblock genre NAME shows it again")),
             (String::new(), self.api.t("Music servers")),
             ("a".into(), self.api.t("Add a music server")),
             ("s".into(), self.api.t("Sync the server")),

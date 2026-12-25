@@ -307,6 +307,9 @@ fn page_notice(app: &mut App) -> Option<&mut String> {
     if let Some(page) = &mut app.folders {
         return Some(&mut page.notice);
     }
+    if let Some(page) = &mut app.blocklist {
+        return Some(&mut page.notice);
+    }
     app.servers_page.as_mut().map(|page| &mut page.notice)
 }
 

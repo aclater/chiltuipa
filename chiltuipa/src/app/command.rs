@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "folders", "infinite", "infinite off", "infinite on", "discover again", "discover off", "discover on", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mix", "mix 100", "mix 50", "mix again", "mix save", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "servers", "skipsilent off", "skipsilent on", "start albums", "start home", "swarm", "swarm 100", "swarm 50", "swarm again", "swarm off", "swarm on", "swarm save", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
+const OWN_COMMANDS: &[&str] = &["add ", "block genre ", "blacklist", "discover again", "discover off", "discover on", "folders", "infinite", "infinite off", "infinite on", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mix", "mix 100", "mix 50", "mix again", "mix save", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "servers", "unblock genre ", "skipsilent off", "skipsilent on", "start albums", "start home", "swarm", "swarm 100", "swarm 50", "swarm again", "swarm off", "swarm on", "swarm save", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -147,6 +147,8 @@ impl App {
                 (":servers".to_string(), chilpa_i18n::t("Add, sync and remove music servers")),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
                 (":lyrics [reject|source]".to_string(), "Show the words of the song; ask for other lyrics".to_string()),
+                (":blacklist".to_string(), chilpa_i18n::t("Open the blacklist: what Chilpa never shows or plays (B blocks an artist or a record, b the open one)")),
+                (":block genre NAME".to_string(), chilpa_i18n::t("Block a genre, or :unblock genre NAME to show it again")),
                 (":plugins".to_string(), chilpa_i18n::t("Manage the plugins")),
                 (":open file, folder or link".to_string(), "Play files or a folder without adding them to the library, or open a music link".to_string()),
                 (":folders".to_string(), self.api.t("Open the folders of the library: look through them, add, read again, take out (T)")),
@@ -208,6 +210,14 @@ impl App {
                 "reject" => self.lyrics_other(true),
                 "source" => self.lyrics_other(false),
                 _ => Err(self.api.t("Use :lyrics, :lyrics reject or :lyrics source")),
+            }),
+            "blacklist" if rest.is_empty() => {
+                self.open_blacklist();
+                Some(Ok(()))
+            }
+            "block" | "unblock" => Some(match rest.strip_prefix("genre ").map(str::trim).filter(|g| !g.is_empty()) {
+                Some(genre) => self.block_genre(genre, word == "block"),
+                None => Err(self.api.t("Use :block genre NAME or :unblock genre NAME; B blocks an artist or a record")),
             }),
             "plugins" if rest.is_empty() => {
                 self.open_plugins();
