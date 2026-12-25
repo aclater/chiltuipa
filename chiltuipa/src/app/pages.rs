@@ -220,6 +220,13 @@ impl App {
         let at = self.tabs.current();
         if at.screen == Screen::Album {
             if let Some(album) = self.api.album(at.id) {
+                if at.id < 0 {
+                    // A streaming record: the card's own path is stale, the catalog asks for the cover and
+                    // has it later. What was shown stays; the cursor's song never stands in for it.
+                    let art = self.api.source_album_artwork(at.id, true);
+                    let page = self.page();
+                    return keep_cover(&mut page.cover, (art, album.title, album.artist));
+                }
                 return (album.artwork_path, album.title, album.artist);
             }
         }
@@ -262,3 +269,45 @@ pub(super) fn item(entry: TrackEntry, key: String) -> Item {
     }
 }
 
+
+/// The cover of a streaming record's page: a fresh one is kept; none yet (or one the source took away
+/// for a moment) leaves the last one that was shown. The title and artist always follow the card.
+pub(super) fn keep_cover(kept: &mut Option<(String, String, String)>, fresh: (String, String, String)) -> (String, String, String) {
+    let (art, title, artist) = fresh;
+    let art = if art.is_empty() { kept.as_ref().map(|k| k.0.clone()).unwrap_or_default() } else { art };
+    *kept = (!art.is_empty()).then(|| (art.clone(), title.clone(), artist.clone()));
+    (art, title, artist)
+}
+
+#[cfg(test)]
+mod cover_tests {
+    use super::keep_cover;
+
+    fn card(art: &str) -> (String, String, String) {
+        (art.into(), "Record".into(), "Band".into())
+    }
+
+    #[test]
+    fn a_cover_that_was_shown_stays_when_the_card_has_none_again() {
+        let mut kept = None;
+        assert_eq!(keep_cover(&mut kept, card("/c/a.jpg")).0, "/c/a.jpg");
+        assert_eq!(keep_cover(&mut kept, card("")).0, "/c/a.jpg", "the cover went away");
+        assert_eq!(keep_cover(&mut kept, card("")).0, "/c/a.jpg", "the cover went away at the next look");
+    }
+
+    #[test]
+    fn a_late_cover_appears_and_a_new_one_replaces_the_old() {
+        let mut kept = None;
+        assert_eq!(keep_cover(&mut kept, card("")).0, "");
+        assert_eq!(keep_cover(&mut kept, card("/c/a.jpg")).0, "/c/a.jpg");
+        assert_eq!(keep_cover(&mut kept, card("/c/b.jpg")).0, "/c/b.jpg");
+    }
+
+    #[test]
+    fn another_page_never_shows_it() {
+        let mut one = None;
+        let mut two = None;
+        keep_cover(&mut one, card("/c/a.jpg"));
+        assert_eq!(keep_cover(&mut two, card("")).0, "");
+    }
+}

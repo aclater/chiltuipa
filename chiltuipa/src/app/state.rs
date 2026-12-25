@@ -78,6 +78,8 @@ pub struct Page {
     /// The albums of a list as the library gave them, before compilations were joined in; a compilation
     /// found later is joined into the list again from these.
     pub(super) raw: Option<RawList>,
+    /// The last cover (path, title, artist) a streaming record's page had; it stays while the source has none.
+    pub(super) cover: Option<(String, String, String)>,
 }
 
 /// The line at the bottom while a command is typed.
