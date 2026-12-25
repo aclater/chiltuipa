@@ -84,7 +84,7 @@ typeit() { settle 1; mark; xdotool type --delay 60 -- "$1"; settle 1.5; collect;
 # wait_said REGEX SECONDS: until it is in the log, without pressing anything.
 wait_said() { local n=0; until grep -qiE -- "$1" "$LOG"; do sleep 1; n=$((n + 1)); [ "$n" -ge "$2" ] && return 1; done; settle 2 20; }
 # Start of a section: name, for the report.
-section() { echo; echo "== $1"; printf '\n## %s\n\n' "$1" >> "$RESULTS/report.md"; }
+section() { OURS=0; echo; echo "== $1"; printf '\n## %s\n\n' "$1" >> "$RESULTS/report.md"; }
 note() { printf -- '- %s\n' "$*" >> "$RESULTS/report.md"; }
 record() { # label: put what was spoken in the report
   printf -- '- **%s**: spoken `%s`\n' "$1" "$(cut -c1-300 <<<"$SAID_FLAT")" >> "$RESULTS/report.md"
@@ -109,7 +109,7 @@ _result() { # name ok issue detail; an issue written ~#N is observed only: flaky
 _bug() { local a; for a in "$@"; do case $a in BUG=*) echo "${a#BUG=}"; return;; esac; done; }
 spoken() { # spoken NAME REGEX [BUG=]
   local bug; bug=$(_bug "$@")
-  grep -qiE -- "$2" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "expected /$2/ in: $(cut -c1-200 <<<"$SAID_FLAT")"
+  grep -qiE -- "$2" <<<"$SAID_FLAT" && OURS=1; grep -qiE -- "$2" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "expected /$2/ in: $(cut -c1-200 <<<"$SAID_FLAT")"
 }
 not_spoken() { # not_spoken NAME REGEX [BUG=]: fails when nothing was spoken at all, since silence proves nothing
   local bug; bug=$(_bug "$@")
@@ -120,9 +120,9 @@ said_once() { # said_once NAME REGEX [BUG=]: exactly one match in what was spoke
   n=$(grep -oiE -- "$2" <<<"$SAID_FLAT" | wc -l)
   [ "$n" = 1 ]; _result "$1" $? "$bug" "expected /$2/ once, found $n times in: $(cut -c1-200 <<<"$SAID_FLAT")"
 }
-silent() { # silent NAME: nothing at all was spoken
+silent() { # silent NAME: nothing at all was spoken, after a sentence of ours was spoken in this section (silence from a mute program proves nothing)
   local bug; bug=$(_bug "$@")
-  [ -z "$SAID_FLAT" ]; _result "$1" $? "$bug" "spoken without a key: $(cut -c1-200 <<<"$SAID_FLAT")"
+  [ "${OURS:-0}" = 1 ] && [ -z "$SAID_FLAT" ]; _result "$1" $? "$bug" "no sentence of ours before, or spoken without a key: $(cut -c1-200 <<<"$SAID_FLAT")"
 }
 something_spoken() { # no silent state change
   local bug; bug=$(_bug "$@")
@@ -164,7 +164,7 @@ rows_speak() { # rows_speak PAGE MOVES
       [ -n "$words" ] && grep -qiE -- "${words/ /.*}" <<<"$SAID_FLAT"; _result "$key speaks the row under the cursor ($1: $words)" $? "" "spoken: $(cut -c1-200 <<<"$SAID_FLAT")"
     fi
   done
-  [ "$moves" -ge "$2" ]; _result "the keys moved through the page: $1" $? "" "only $moves of 7 keys moved"
+  [ "$moves" -ge "$2" ]; _result "the caret moved through the page (claims no speech): $1" $? "" "only $moves of 7 keys moved"
 }
 finish() {
   printf '\n%s\n' "passed=$PASS failed=$FAIL known-bugs=$XFAIL fixed-known-bugs=$XPASS" | tee -a "$RESULTS/report.md"

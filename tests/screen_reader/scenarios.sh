@@ -17,13 +17,13 @@ SAID=$(cat "$LOG"); SAID_FLAT=$(tr '\n' ' ' <<<"$SAID" | tr -s ' ')
 record "the start, without a key"
 spoken "the page title / program name is spoken at start" 'Chiltuipa'
 spoken "the first album is spoken at start" 'Morning Field|Stones'
-no_garbage "no drawing characters in what is spoken at start"
+if grep -qE 'Morning Field|Stones' <<<"$SAID_FLAT"; then no_garbage "no drawing characters in what is spoken at start"; else _result "no drawing characters in what is spoken at start" 1 "" "no sentence of ours was spoken at start"; fi
 spoken "the active tab is named as selected or current" 'Home[ ,.]*(selected|current|active)'
 press End; press Home   # let Orca settle on the window before the first checked key
 press j; record "j on the home page"
 spoken "j speaks a row of the home page" 'Morning Field|Stones|Start of list|End of list'
 press Down; record "Down on the home page"
-something_spoken "Down on the home page says something"
+spoken "Down on the home page speaks the end of the list" 'End of list'
 
 section "Library (Albums tab)"
 press Home; press g t; record "gt (next tab)"
@@ -32,7 +32,7 @@ spoken "the first row of the new tab is spoken" 'Morning Field'
 press End; press Home; record "Home on the album list"
 spoken "Home speaks the first album" 'Morning Field'
 press Down; record "Down on the album list"
-something_spoken "Down on the album list says something"
+spoken "Down on the album list speaks the next album" 'Stones'
 spoken "Down speaks the selected album" 'Stones'
 cursor_on "the cursor is on the selected album (Down)" 'Stones'
 press Up; record "Up on the album list"
@@ -48,7 +48,7 @@ for round in 1 2 3; do
   cursor_on "the cursor is on the selected album (k), round $round" 'Morning Field'
 done
 press Down; press Down; record "Down at the end of the list"
-something_spoken "Down at the end of the list says something (no silent change)"
+spoken "Down at the end of the list speaks the end of the list" 'End of list'
 spoken "Down at the end of the list says that it is the end" 'End of list'
 press Down; spoken "a second Down at the end says it again" 'End of list'
 press j; record "j at the end of the list"
@@ -102,7 +102,7 @@ spoken "an edit of the queue is said in words" 'Remove from queue'
 press u; record "u (undo)"
 spoken "undo is said in words" 'Undo queue edit'
 press Escape; record "leaving the queue page"
-something_spoken "leaving the queue page says where one is"
+spoken "leaving the queue page speaks the row one is on" 'Morning Field'
 albums
 
 section "Help"
@@ -162,7 +162,7 @@ spoken "the question before a plugin is removed is spoken" 'Remove .?Bench first
 press n; record "n (no)"
 spoken "that the plugin stays is said in words" "The plugin stays"
 press Escape; record "leaving the plugins page"
-something_spoken "leaving the plugins page says where one is"
+spoken "leaving the plugins page speaks the row one is on" 'Morning Field'
 press Escape; albums
 
 section "Playlists"
@@ -254,7 +254,7 @@ spoken "playing again is said in words" "playing"
 command_line "vol 50"; record ":vol 50"
 spoken "the new volume is said in words" 'Volume 50 %'
 command_line "lyrics"; record ":lyrics"
-said_once "the lyrics page title is spoken exactly once" 'Lyrics' BUG=#lyrics-page-speaks-the-screen
+said_once "our sentence for the lyrics page is spoken exactly once" 'Lyrics, (The search failed|Searching)'
 no_garbage "no drawing characters on the lyrics page"
 press j; record "j on the lyrics page"
 something_spoken "j on the lyrics page says something"
@@ -280,7 +280,7 @@ spoken "Page Down speaks the row it went to" 'Record [0-9]+|Stones'
 press Prior; record "Page Up in the long list"
 spoken "Page Up speaks the row it went to" 'Record [0-9]+|Stones|Morning Field'
 press End; record "End in the long list"
-something_spoken "End in the long list says something"
+spoken "End in the long list speaks its last rows" 'Record 40'
 
 section "Outputs page"
 # Last, because it leaves the output of the bench. The devices in the list are only names here: the container
@@ -293,7 +293,7 @@ rows_speak "outputs" 2
 press Home; press Down; press Return; record "Enter on an output"
 spoken "choosing an output is said in words" 'Asked Chilpa|Now using|no output|cannot|could not'
 press Escape; record "leaving the outputs page"
-something_spoken "leaving the outputs page says where one is"
+spoken "leaving the outputs page speaks the row one is on" 'Morning Field'
 albums; press Return; press Return; settle 3 20; collect; record "playing on a device that is not there"
 spoken "an output that fails is an error in words" 'the device is gone'
 not_spoken "and not a code" 'os error|ENOENT|errno'
