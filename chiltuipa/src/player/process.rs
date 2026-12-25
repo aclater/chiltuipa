@@ -106,6 +106,20 @@ fn quiet() -> Duration {
     }
 }
 
+/// How often logind is asked whether the user is still there (a development run may shorten it for a test).
+fn login_look() -> Duration {
+    dev_ms("CHILTUIPA_LOGIN_LOOK_MS").map_or(Duration::from_secs(10), Duration::from_millis)
+}
+
+/// The player ends with its user's login (nothing there to hear it) unless the user lingers; with no logind, no system
+/// bus or any error nothing happens (see `chilpa_media::when_login_ends`).
+fn watch_login(config: &mut Config) {
+    let Some(uid) = chilpa_media::my_uid() else { return };
+    let flag = std::sync::Arc::new(AtomicBool::new(false));
+    config.login_ended = Some(flag.clone());
+    chilpa_media::when_login_ends(uid, login_look(), || true, move || flag.store(true, Ordering::Relaxed));
+}
+
 /// Runs the player; never returns.
 pub fn main() -> ! {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
@@ -135,6 +149,7 @@ pub fn main() -> ! {
     config.protocol = super::identity().1;
     config.quiet = quiet();
     config.library = super::library_version();
+    watch_login(&mut config);
     let (ready_tx, ready) = channel::<()>();
     let host = Host::start(listener, move || {
         // On the loop thread for good: Chilpa's facade is not made to move.
@@ -217,6 +232,9 @@ fn to_the_end(host: Host, lock: overlay::ProfileLock) -> ! {
     }
     // The facade is gone (its Drop wrote the queue) and so is the listener: only now the lock is freed.
     let end = wait_then_release(host, lock);
+    if end.reason == EndReason::LoginEnded {
+        eprintln!("{}", chilpa_i18n::t("chiltuipa player: the login is over, the queue is saved, ending"));
+    }
     if end.save_failed || matches!(end.reason, EndReason::LoopFailed | EndReason::EngineFailed) {
         eprintln!("{}", chilpa_i18n::t_args("chiltuipa player: ended with a fault: {}", &[&format!("{end:?}")]));
         std::process::exit(1);
@@ -257,6 +275,7 @@ pub fn go_on(ready: Ready, api: Chilpa, media: Option<Media>, front: super::fron
     config.protocol = super::identity().1;
     config.quiet = quiet();
     config.library = super::library_version();
+    watch_login(&mut config);
     let host = Host::start(ready.listener, move || ProcessEngine::with(FacadeEngine::new(api), media), config);
     // "The music plays on" is said only once the host runs. If it did not start, the terminal is still the
     // user's: the facade went with the closure (its Drop wrote the queue), and the words say so.
