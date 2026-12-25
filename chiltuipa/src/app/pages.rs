@@ -63,8 +63,13 @@ impl App {
             Screen::Artists => self.ask(visit, |reader| Rows::Artists(reader.artists("album"))),
             Screen::Tracks => self.ask(visit, move |reader| Rows::Tracks(reader.snapshot(&filter, chilpa_api::TrackOrder::Title).ids)),
             Screen::Artist => {
-                let albums = self.api.artist_albums(&at.key);
-                self.fill(visit, Rows::Albums(albums.iter().map(|a| a.id).collect()));
+                // Their own records, then the ones they appear on (compilations, guests): the search counts both (#308).
+                let mut ids: Vec<i64> = self.api.artist_albums(&at.key).iter().map(|a| a.id).collect();
+                if !self.api.blacklist_artist_blocked(&at.key) {
+                    let own: std::collections::HashSet<i64> = ids.iter().copied().collect();
+                    ids.extend(self.api.artist_appearances(&at.key).iter().map(|a| a.id).filter(|id| !own.contains(id)));
+                }
+                self.fill(visit, Rows::Albums(ids));
             }
             Screen::Album if at.id < 0 && at.key.is_empty() => self.read_source_album(visit, at.id),
             Screen::Album => {

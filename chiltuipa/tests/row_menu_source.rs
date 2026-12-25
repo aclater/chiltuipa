@@ -22,9 +22,10 @@ fn named(id: &str, name: &str, url: &str) {
 while IFS= read -r line; do
  id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
  method=$(printf '%s' "$line" | sed -E 's/.*"method":"([^"]*)".*/\1/')
+ q=$(printf '%s' "$line" | sed -nE 's/.*"text":"([^"]*)".*/\1/p')
  case "$method" in
  initialize) result='{{"protocol":1,"capabilities":{{"search":true,"pages":true,"audio":true}},"name":"{name}"}}' ;;
- search) result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Song","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}},{{"kind":"track","ref":"track:long","title":"A Very Long Streamed Song Title That Goes On And On Past Any Sensible Width","artist":"Fixture Band With A Long Name Too","album":"Fixture Record","duration_ms":30000}}],"albums":[{{"kind":"album","ref":"album:one","title":"Fixture Record","artist":"Fixture Band"}}],"playlists":[{{"kind":"playlist","ref":"playlist:one","title":"Fixture List"}}]}}' ;;
+ search) result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Song '"$q"'","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}},{{"kind":"track","ref":"track:long","title":"A Very Long Streamed Song Title That Goes On And On Past Any Sensible Width '"$q"'","artist":"Fixture Band With A Long Name Too","album":"Fixture Record","duration_ms":30000}}],"albums":[{{"kind":"album","ref":"album:one","title":"Fixture Record '"$q"'","artist":"Fixture Band"}}],"playlists":[{{"kind":"playlist","ref":"playlist:one","title":"Fixture List '"$q"'"}}]}}' ;;
  track.resolve) result='{{"url":"{url}","format":{{"codec":"flac"}}}}' ;;
  *) result='{{}}' ;;
  esac
@@ -74,9 +75,9 @@ fn a_result_of_a_service_offers_what_chilpa_offers_for_it() {
         app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
         names
     };
-    let song = acts(&mut app, &|i| matches!(i, Item::Source { title, .. } if title == "Streamed Song"));
+    let song = acts(&mut app, &|i| matches!(i, Item::Source { title, .. } if title.starts_with("Streamed Song")));
     assert_eq!(song, ["Play now", "Add to queue", "Play next", "Play later"]);
-    let record = acts(&mut app, &|i| matches!(i, Item::Source { title, .. } if title == "Fixture Record"));
+    let record = acts(&mut app, &|i| matches!(i, Item::Source { title, .. } if title.starts_with("Fixture Record")));
     assert!(record.contains(&"Play now".to_string()) && record.contains(&"Open album".to_string()), "{record:?}");
     assert!(!record.iter().any(|e| e.contains("playlist") || e.contains("Block")), "{record:?}");
 }

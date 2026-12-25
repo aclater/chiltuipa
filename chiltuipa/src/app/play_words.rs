@@ -90,6 +90,8 @@ pub struct Theme {
     first: Option<Vec<String>>,
     /// A Song Swarm that goes on without end, from one song.
     swarm: Option<Swarm>,
+    /// The artist and title of the songs read, by path.
+    credits: HashMap<String, (String, String)>,
 }
 
 /// A Song Swarm that plays without end: lists of 25 from one song, each another variation, none of the last songs again.
@@ -118,6 +120,7 @@ impl Theme {
             large: false,
             first: None,
             swarm: Some(Swarm { seed, variation: 0, fresh: true, recent: VecDeque::new(), empty: 0 }),
+            credits: HashMap::new(),
         }
     }
 
@@ -215,6 +218,8 @@ struct Pool {
     all: usize,
     /// The id and the title of each song read.
     known: HashMap<String, (i64, String)>,
+    /// The artist and title of each, by path, for the ban.
+    credits: HashMap<String, (String, String)>,
 }
 
 /// The songs of the sources now that can play (each once, in the order of the sources), how long they are
@@ -223,6 +228,7 @@ struct Pool {
 fn pool(api: &mut Chilpa, reader: &Reader, sources: &[Source]) -> Pool {
     let (mut songs, mut ms, mut unread) = (Vec::new(), 0u64, 0usize);
     let mut known = HashMap::new();
+    let mut credits = HashMap::new();
     let mut seen: HashSet<String> = HashSet::new();
     for source in sources {
         let (rows, matched) = match source {
@@ -241,13 +247,14 @@ fn pool(api: &mut Chilpa, reader: &Reader, sources: &[Source]) -> Pool {
         for row in rows.into_iter().filter(|row| row.available) {
             if seen.insert(row.path.clone()) {
                 ms += row.duration_ms;
+                credits.insert(row.path.clone(), (row.artist.clone(), row.title.clone()));
                 known.insert(row.path.clone(), (row.id, row.title));
                 songs.push(row.path);
             }
         }
     }
     let all = songs.len() + unread;
-    Pool { songs, ms, all, known }
+    Pool { songs, ms, all, known, credits }
 }
 
 fn seed_for(typed: &str) -> u64 {
@@ -314,7 +321,7 @@ fn theme_from(api: &mut Chilpa, reader: &Reader, made: Made) -> Outcome {
             shown = if lists.is_empty() { label.to_string() } else { api.tf("{} + {} playlist", "{} + {} playlists", n, &[label, &n.to_string()]) };
         }
     }
-    let Pool { songs, ms, all, known } = pool(api, reader, &sources);
+    let Pool { songs, ms, all, known, credits } = pool(api, reader, &sources);
     if songs.is_empty() {
         return Outcome::Nothing(api.tf("Nothing fits {}: no song can play", "Nothing fits {}: no song can play", 1, &[&plain(&shown, 60)]));
     }
@@ -355,6 +362,7 @@ fn theme_from(api: &mut Chilpa, reader: &Reader, made: Made) -> Outcome {
         large: all > songs_read,
         first,
         swarm: seed.map(|(id, _)| Swarm { seed: id, variation: 0, fresh: false, recent: VecDeque::new(), empty: 0 }),
+        credits,
     }))
 }
 
@@ -580,9 +588,15 @@ impl App {
                 if theme.swarm.is_some() {
                     let _ = self.mix_prepare();
                 }
+                self.ban_note(std::mem::take(&mut theme.credits));
+                // The last gate: the list as it is now, before anything is sent.
+                let (asked, first_sent) = (first.len(), self.sieve_paths(first.clone()));
+                if asked > 0 && first_sent.is_empty() {
+                    return;
+                }
                 match theme.origin {
-                    Some(id) if !self.is_remote() => self.api.use_smart_list(id, "play", &first),
-                    _ => self.start_paths(&first),
+                    Some(id) if !self.is_remote() => self.api.use_smart_list(id, "play", &first_sent),
+                    _ => self.start_paths(&first_sent),
                 }
                 if let Some(swarm) = theme.swarm.as_mut() {
                     swarm.recent.extend(first.iter().cloned());
@@ -641,7 +655,9 @@ impl App {
         if theme.stale && !self.api.scan_status().running {
             theme.stale = false;
             if let Some(reader) = self.api.reader() {
-                let songs = pool(&mut self.api, &reader, &theme.sources).songs;
+                let pooled = pool(&mut self.api, &reader, &theme.sources);
+                self.ban.credits.extend(pooled.credits);
+                let songs = pooled.songs;
                 if !songs.is_empty() {
                     theme.deck.refresh(songs);
                 }
@@ -656,6 +672,7 @@ impl App {
             let more = theme.deck.take(REFILL);
             theme.given.extend(more.iter().cloned());
             let origin = theme.origin;
+            let more = self.sieve_paths(more);
             match origin {
                 Some(id) if !self.is_remote() => self.api.use_smart_list(id, "queue", &more),
                 _ => self.queue_paths(&more),
@@ -714,6 +731,10 @@ impl App {
         }
         self.play.sent += new.len();
         theme.given.extend(new.iter().cloned());
+        let new = self.sieve_paths(new);
+        if new.is_empty() {
+            return;
+        }
         if fresh {
             self.start_paths(&new);
         } else {

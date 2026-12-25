@@ -39,6 +39,8 @@ fn music(root: &Path) {
         song("Gate A", "Gates", title, "Folk");
     }
     song("Gate B", "Gates", "Shut One", "Folk");
+    // A guest of the blocked artist: Chilpa's own list never hides it, the ban of this program must.
+    song("Gate A", "Gates", "Guest Cut (feat. Gate B)", "Soul");
     for n in 1..=22 {
         song("Long Player", "Long Play", &format!("Long {n:02}"), "Jazz");
     }
@@ -91,6 +93,7 @@ fn lists(app: &mut App) {
         ("Cosy Hip Hop Christmas Tape", &["Jingle Beat", "Cocoa One", "Snowfall", "Sleigh Bell Study"][..]),
         ("Cosy Hip Hop Christmas Tape Two", &["Granite"]),
         ("Gate Tape", &["Open One", "Open Two", "Shut One"]),
+        ("Guest Tape", &["Open One", "Guest Cut (feat. Gate B)"]),
         ("Porch Tape", &["Granite", "Slate"]),
         ("Long Tape", &LONG),
     ] {
@@ -189,4 +192,20 @@ fn a_song_added_to_the_playlist_later_joins_at_the_next_round() {
     app.api.add_to_playlist(id, std::slice::from_ref(&pebble));
     let heard = hear(&mut app, 60);
     assert!(heard.contains(&pebble), "the new song never came: {} songs heard", heard.len());
+}
+
+/// The race: the artist is blocked, and `:play` follows before any tick has told the app and before the library's own
+/// reader could know. What is sent to the player is looked at with the list as it is now: a guest of the blocked
+/// artist (which Chilpa's list never hides) is not in the queue that was just sent.
+#[test]
+fn a_song_of_an_artist_blocked_a_moment_ago_is_never_sent_to_the_player() {
+    let _turn = turn_with(music);
+    let mut app = app(true, false);
+    lists(&mut app);
+    assert_eq!(app.api.blacklist_toggle_artist("Gate B", ""), Some(true), "{}", app.api.now_playing().error);
+    press(&mut app, ":play guest tape\n");
+    let queued = app.api.queue_paths().to_vec();
+    app.api.blacklist_toggle_artist("Gate B", "");
+    assert!(!queued.iter().any(|p| p.contains("Guest Cut")), "a song of a blocked artist was sent: {queued:?}");
+    assert!(queued.iter().any(|p| p.contains("Open One")), "{queued:?}");
 }

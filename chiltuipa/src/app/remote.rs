@@ -601,7 +601,7 @@ impl App {
         // A banned artist is never heard: the songs the window knows are asked before they go; records and playlists are
         // not sent here at all while there are bans (`act_on_found` takes them over their page).
         let before = cards.len();
-        let cards: Vec<_> = if self.listed_any() {
+        let cards: Vec<_> = if self.listed_now() {
             cards.into_iter().filter(|c| !c.collection && self.card_allowed(c)).collect()
         } else {
             cards

@@ -104,7 +104,7 @@ pub fn service_of(name: &str, id: &str, icon: &str) -> Option<(&'static str, Rgb
 
 /// A server as the sign needs it.
 #[derive(Clone, Debug)]
-pub struct Srv { pub id: i64, pub provider: String, pub name: String, pub icon: String, pub product: String }
+pub struct Srv { pub enabled: bool, pub id: i64, pub provider: String, pub name: String, pub icon: String, pub product: String }
 
 /// One server, one origin, whichever way it came in: a search row and an album page know it by its source key
 /// ("subsonic:3") and a label, the player bar by the name it was given, a playlist by its provider alone.
@@ -315,7 +315,7 @@ mod tests {
     /// Navidrome seen four ways is one server and has one sign.
     #[test]
     fn one_server_has_one_sign_on_every_page_and_two_servers_have_two() {
-        let srv = |id, name: &str, product: &str| Srv { id, provider: "subsonic".into(), name: name.into(), icon: "server".into(), product: product.into() };
+        let srv = |id, name: &str, product: &str| Srv { enabled: true, id, provider: "subsonic".into(), name: name.into(), icon: "server".into(), product: product.into() };
         let servers = [srv(3, "Home", "Navidrome 0.66.0"), srv(4, "Holiday", "Navidrome 0.66.0"), srv(5, "Shelf", "")];
         let from = |name: &str, id: &str, icon: &str| Origin::Named { name: name.into(), id: id.into(), icon: icon.into() };
         let mut signs = Signs::default();

@@ -230,6 +230,12 @@ impl App {
         if paths.is_empty() {
             return Err(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[name]));
         }
+        let rows = self.smart_songs(id);
+        self.ban_note(rows.iter().map(|row| (row.path.clone(), (row.artist.clone(), row.title.clone()))));
+        let paths = self.sieve_paths(paths);
+        if paths.is_empty() {
+            return Ok(());
+        }
         self.api.use_smart_list(id, "play", &paths);
         self.notice = self.api.tf("Playing {}", "Playing {}", 1, &[name]);
         Ok(())
@@ -246,6 +252,12 @@ impl App {
         let paths: Vec<String> = self.smart_songs(id).into_iter().map(|row| row.path).collect();
         if paths.is_empty() {
             return Err(self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&name]));
+        }
+        let rows = self.smart_songs(id);
+        self.ban_note(rows.iter().map(|row| (row.path.clone(), (row.artist.clone(), row.title.clone()))));
+        let paths = self.sieve_paths(paths);
+        if paths.is_empty() {
+            return Ok(());
         }
         self.api.use_smart_list(id, "queue", &paths);
         self.notice = self.api.tf("Added {} track to the queue from {}", "Added {} tracks to the queue from {}", paths.len() as i64, &strs(&counted(paths.len(), &[&name])));

@@ -46,6 +46,8 @@ pub struct Ban {
     /// How many songs are looked at before a list starts, and in each piece after; 0 is the usual.
     window: usize,
     piece: usize,
+    /// The artist and title of songs that were read as rows, by path: what a list of bare paths is asked by before it is sent.
+    pub(super) credits: HashMap<String, (String, String)>,
 }
 
 /// Songs of a queue not looked at yet: their ids, the place of the first in the queue, how far it got, how many went.
@@ -72,8 +74,21 @@ impl App {
     }
 
     /// Whether a banned artist is never played: the switch is on, the list is on, somebody is on it.
-    pub(super) fn bans_any(&self) -> bool {
-        self.config.ban_strict && self.listed_any()
+    pub(super) fn bans_any(&mut self) -> bool {
+        self.config.ban_strict && self.listed_now()
+    }
+
+    /// The list as it is now, not as the last tick read it: the last gate before songs are sent asks this. Chilpa's own
+    /// library reads (and the DB it hides songs by) follow a change later; its list in memory is changed at once.
+    pub(super) fn ban_fresh(&mut self) {
+        let doc: Value = serde_json::from_str(&self.api.blacklist_json(0, "")).unwrap_or_default();
+        self.ban_read(&doc);
+    }
+
+    /// `listed_any` with the list read now.
+    pub(super) fn listed_now(&mut self) -> bool {
+        self.ban_fresh();
+        self.listed_any()
     }
 
     /// Whether anybody is on a list that is on; what Chilpa does not ask itself (a plugin's result) is asked then too.
@@ -97,6 +112,33 @@ impl App {
             *known.entry(row.artist.as_str()).or_insert_with(|| names.bans(&row.artist, "", |credit| self.api.credit_names(credit)))
         })
         .collect()
+    }
+
+    /// Remembers the artist and title of rows whose paths may go to the player later as bare paths.
+    pub(super) fn ban_note(&mut self, credits: impl IntoIterator<Item = (String, (String, String))>) {
+        if self.ban.credits.len() > 200_000 {
+            self.ban.credits.clear();
+        }
+        self.ban.credits.extend(credits);
+    }
+
+    /// The last gate for paths made of rows: what a banned artist names is left out, by the list as it is now, before
+    /// anything is sent. A path no row was read for goes on (the tick looks at it).
+    pub(super) fn sieve_paths(&mut self, paths: Vec<String>) -> Vec<String> {
+        if !self.bans_any() {
+            return paths;
+        }
+        let credits = std::mem::take(&mut self.ban.credits);
+        let before = paths.len();
+        let kept: Vec<String> = paths.into_iter().filter(|path| match credits.get(path) {
+            Some((artist, title)) => !self.banned_by(artist, title),
+            None => true,
+        }).collect();
+        self.ban.credits = credits;
+        if kept.len() < before {
+            self.notice = self.left_out(before - kept.len());
+        }
+        kept
     }
 
     /// The sentence for songs that were left out.
@@ -199,7 +241,7 @@ impl App {
 
     /// The result of a plugin or a server: false (and said) when it names a banned artist. Chilpa does not ask there.
     pub(super) fn may_play_hit(&mut self, artist: &str, title: &str) -> bool {
-        if !self.listed_any() || !self.banned_by(artist, title) {
+        if !self.listed_now() || !self.banned_by(artist, title) {
             return true;
         }
         self.notice = self.left_out(1);
@@ -208,13 +250,13 @@ impl App {
 
     /// Whether a song of a service may go to the player; no sentence (the caller says how many were left out).
     pub(super) fn song_allowed(&mut self, artist: &str, title: &str) -> bool {
-        !self.listed_any() || !self.banned_by(artist, title)
+        !self.listed_now() || !self.banned_by(artist, title)
     }
 
     /// Whether the song of a card may go to the player: its artist is the one the service names in the hit itself, else every
     /// part of the line under the title (`artist · album`) is asked.
     pub(super) fn card_allowed(&mut self, card: &chilpa_remote::FoundCard) -> bool {
-        if !self.listed_any() {
+        if !self.listed_now() {
             return true;
         }
         let mut credits: Vec<String> = card.detail.split(" · ").map(str::to_string).collect();
@@ -292,7 +334,7 @@ impl App {
             self.ban.summary = Some(summary);
             self.ban.looked = Some(Instant::now());
         }
-        if !self.bans_any() {
+        if !(self.config.ban_strict && self.listed_any()) {
             return false;
         }
         if self.ban.sweep.is_some() {

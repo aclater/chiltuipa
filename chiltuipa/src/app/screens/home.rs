@@ -572,7 +572,7 @@ mod start_tests {
                 for n in (1..order.len()).rev() { order.swap(n, next(state) as usize % (n + 1)); }
                 let mut rows = Vec::new();
                 for s in order.into_iter().take(next(state) as usize % (names.len() + 1)) {
-                    let ids: Vec<i64> = (0..(next(state) % 24) as i64).filter(|_| next(state) % 4 != 0).map(|n| s as i64 * 100 + n).collect();
+                    let ids: Vec<i64> = (0..(next(state) % 24) as i64).filter(|_| !next(state).is_multiple_of(4)).map(|n| s as i64 * 100 + n).collect();
                     rows.extend(shelf(names[s], &ids));
                 }
                 rows
@@ -580,9 +580,9 @@ mod start_tests {
             let mut page = start(make(&mut state));
             let mut scroll = Scroll::default();
             for step in 0..40 {
-                if next(&mut state) % 3 == 0 {
+                if next(&mut state).is_multiple_of(3) {
                     let to = next(&mut state) as usize % 40;
-                    page.move_to(to, if next(&mut state) % 2 == 0 { 1 } else { -1 });
+                    page.move_to(to, if next(&mut state).is_multiple_of(2) { 1 } else { -1 });
                 }
                 let rows = make(&mut state);
                 keep_cursor(&mut page, rows);
