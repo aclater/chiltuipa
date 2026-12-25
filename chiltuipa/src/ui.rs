@@ -446,6 +446,7 @@ fn transport(app: &App) -> String {
     let mut parts = vec![volume];
     parts.extend(app.timers_text());
     if app.shuffle { parts.push("shuffle".into()); }
+    if app.api.infinite() { parts.push("infinite".into()); }
     match app.repeat {
         Repeat::Off => {}
         Repeat::All => parts.push("repeat all".into()),
