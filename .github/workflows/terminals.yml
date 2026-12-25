@@ -32,6 +32,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -45,8 +49,13 @@ jobs:
   build:
     name: build the program and the analyser
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 45
+    container:
+      image: registry.fedoraproject.org/fedora:45
     steps:
+      - name: Install the build tools (the program is built on Fedora, the system the terminals run on)
+        run: |
+          dnf -y install --setopt=install_weak_deps=False rust cargo gcc gcc-c++ clang clang-devel cmake nasm pkgconf-pkg-config alsa-lib-devel jack-audio-connection-kit-devel pulseaudio-libs-devel pipewire-devel dbus-devel openssl-devel sqlite-devel make perl-core git-core tar gzip
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
@@ -56,8 +65,7 @@ jobs:
           ref: ${{ inputs.old_ref }}
           path: old
           persist-credentials: false
-      - run: .github/scripts/install-deps.sh
-      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - run: rustc --version && cargo --version
       - run: cargo build --locked -p chiltuipa --bin chiltuipa --example terminal_library
         env:
           CARGO_PROFILE_DEV_DEBUG: "0"

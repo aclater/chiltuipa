@@ -60,6 +60,7 @@ impl Screen {
         (x >= 0 && y >= 0 && x < self.cols && y < self.rows).then(|| &mut self.grid[(y * self.cols + x) as usize])
     }
     fn sent_one(&mut self, kind: &'static str) {
+        if std::env::var_os("TERMCHECK_TRACE").is_some() && self.offset >= self.from { eprintln!("picture {kind} at byte {} cursor {},{}", self.offset, self.x, self.y); }
         *self.sent.entry(kind).or_default() += 1;
         if self.offset >= self.from {
             self.sent_in += 1;

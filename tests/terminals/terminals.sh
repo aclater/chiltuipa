@@ -36,11 +36,11 @@ send() {
   for k in "$@"; do
     case $k in
       w:*) sleep "${k#w:}"; continue;;
-      t:*) if [ "$DISPLAY_KIND" = x11 ]; then xdotool type --delay 60 "${k#t:}"; else wtype -d 60 "${k#t:}"; fi;;
-      ctrl+*) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key --clearmodifiers "$k"; else wtype -M ctrl -k "${k#ctrl+}" -m ctrl; fi;;
-      colon) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key colon; else wtype ':'; fi;;
-      slash) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key slash; else wtype '/'; fi;;
-      *) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key --clearmodifiers "$k"; else wtype -k "$k"; fi;;
+      t:*) if [ "$DISPLAY_KIND" = x11 ]; then xdotool type --delay 60 "${k#t:}"; else wtype -s 300 -d 60 "${k#t:}"; fi;;
+      ctrl+*) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key --clearmodifiers "$k"; else wtype -s 150 -M ctrl -k "${k#ctrl+}" -m ctrl; fi;;
+      colon) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key colon; else wtype -s 150 -M shift -k semicolon -m shift; fi;;
+      slash) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key slash; else wtype -s 150 -k slash; fi;;
+      *) if [ "$DISPLAY_KIND" = x11 ]; then xdotool key --clearmodifiers "$k"; else wtype -s 150 -k "$k"; fi;;
     esac
     sleep 0.4
   done
