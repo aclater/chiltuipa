@@ -246,7 +246,8 @@ fn the_queue_and_the_playlist_picker_say_their_first_row() {
     let mut app = reading();
     keys(&mut app, "\n");
     keys(&mut app, "a");
-    assert_eq!(sentence(&mut app), "Added to the queue: 1. 1, Dew, Playing, WAV 16-44.1, 0:30");
+    // The player's own "Playing: Dew." may come first or not at all, by timing (#216); the row is what is checked.
+    assert_eq!(sentence(&mut app).replace("Playing: Dew. ", ""), "Added to the queue: 1. 1, Dew, Playing, WAV 16-44.1, 0:30");
     keys(&mut app, "q");
     assert!(sentence(&mut app).ends_with("Dew, Anna Bell, Playing, WAV 16-44.1, 0:30"), "the queue");
     let (screen, _, _) = look(&mut app);
