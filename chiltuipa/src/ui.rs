@@ -172,6 +172,11 @@ fn page_over(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
     } else if let Some(plugins) = &mut app.plugins {
         let looks = chilpa_tui_plugins::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
         chilpa_tui_plugins::draw(frame, body, plugins, &looks, fit)
+    } else if let Some(servers) = &app.servers_page {
+        let looks = chilpa_tui_serverlist::Looks { accent: look.accent, dim: look.dim, chosen: look.chosen };
+        let (list, lines) = chilpa_tui_serverlist::draw(frame, body, servers, &looks, fit);
+        app.servers_lines = lines;
+        list
     } else {
         return;
     };

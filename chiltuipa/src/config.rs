@@ -113,13 +113,13 @@ mod tests {
         assert!(Config::parse("skip_silent = on").skip_silent);
         assert!(!Config::parse("skip_silent = off\nkeyline = on").skip_silent);
         for on in ["on", "ON", "true", "Yes", "1"] {
-            assert_eq!(Config::parse(&format!("skip_silent = {on}")).skip_silent, true, "{on}");
+            assert!(Config::parse(&format!("skip_silent = {on}")).skip_silent, "{on}");
         }
         // Anything else fails closed: a half-written or mistyped line does not skip.
         for off in ["", "Off", "OFF", "of", "onn", "garbage", "0", "false"] {
-            assert_eq!(Config::parse(&format!("skip_silent = {off}")).skip_silent, false, "{off:?}");
+            assert!(!Config::parse(&format!("skip_silent = {off}")).skip_silent, "{off:?}");
         }
-        assert_eq!(Config::parse("skip_silent =").skip_silent, false);
+        assert!(!Config::parse("skip_silent =").skip_silent);
     }
 
     #[test]

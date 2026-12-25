@@ -111,6 +111,14 @@ impl App {
         }
     }
 
+    /// `:skipsilent`, saved, with the answer said.
+    pub(super) fn skip_command(&mut self, rest: &str) -> Result<(), String> {
+        set_skip(&mut self.config, rest)?;
+        self.config.save()?;
+        self.notice = if self.config.skip_silent { self.api.t("Runs of silent tracks are left out of playback") } else { self.api.t("Silent tracks are played like all others") };
+        Ok(())
+    }
+
     /// The text of the fold: "84 silent tracks".
     pub fn silent_label(&self, rows: &[TrackRow]) -> String {
         let n = rows.len();

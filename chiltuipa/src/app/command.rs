@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "skipsilent off", "skipsilent on", "start albums", "start home", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
+const OWN_COMMANDS: &[&str] = &["add ", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "servers", "skipsilent off", "skipsilent on", "start albums", "start home", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -142,6 +142,7 @@ impl App {
                 (":q :quit :q! :qa :qa! :wq :x, ZZ".to_string(), "Quit".to_string()),
                 (":tabclose :tabc".to_string(), "Close the tab (Ctrl+W)".to_string()),
                 (":outputs".to_string(), chilpa_i18n::t("Choose the audio output")),
+                (":servers".to_string(), chilpa_i18n::t("Add, sync and remove music servers")),
                 (":add folder".to_string(), "Add a folder of music to the library and read it".to_string()),
                 (":lyrics [reject|source]".to_string(), "Show the words of the song; ask for other lyrics".to_string()),
                 (":plugins".to_string(), chilpa_i18n::t("Manage the plugins")),
@@ -201,6 +202,10 @@ impl App {
                 self.open_info(None);
                 Some(Ok(()))
             }
+            "servers" if rest.is_empty() => {
+                self.open_servers();
+                Some(Ok(()))
+            }
             "add" => Some(self.add_folder(rest)),
             "theme" => Some(self.set_theme(rest)),
             "playlist" | "playlists" => self.playlist_command(typed),
@@ -225,7 +230,7 @@ impl App {
                 }
                 None => Some(Err(self.api.t("start home or start albums"))),
             },
-            "skipsilent" => Some(super::silent::set_skip(&mut self.config, rest).and_then(|()| self.config.save())),
+            "skipsilent" => Some(self.skip_command(rest)),
             _ => None,
         }
     }

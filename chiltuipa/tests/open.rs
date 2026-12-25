@@ -192,7 +192,7 @@ fn a_second_request_while_one_is_being_read_is_refused() {
     common::library(&root);
     let folder = root.join("Anna Bell").join("Morning Field");
     let mut app = common::app(false, false);
-    app.open_paths(&[folder.clone()]);
+    app.open_paths(std::slice::from_ref(&folder));
     app.open_paths(&[folder]);
     assert_eq!(app.notice, "Still reading the last one");
     common::wait(&mut app, "the first request opens", |app| app.notice == "Opened Morning Field, 3 tracks");

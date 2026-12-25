@@ -1,5 +1,5 @@
 [workspace]
-members = ["chiltuipa", "chilpa-resume", "chilpa-copies", "chilpa-media", "chilpa-playlists", "chilpa-ratings", "chilpa-remote", "chilpa-mouse", "chilpa-outputs", "chilpa-tui-outputs", "chilpa-settings", "chilpa-tui-settings", "chilpa-lyricview", "chilpa-plugins", "chilpa-tui-plugins", "chilpa-home", "chilpa-open", "chilpa-info"]
+members = ["chiltuipa", "chilpa-resume", "chilpa-copies", "chilpa-media", "chilpa-playlists", "chilpa-ratings", "chilpa-remote", "chilpa-mouse", "chilpa-outputs", "chilpa-tui-outputs", "chilpa-settings", "chilpa-tui-settings", "chilpa-lyricview", "chilpa-plugins", "chilpa-tui-plugins", "chilpa-home", "chilpa-open", "chilpa-info", "chilpa-serverlist", "chilpa-tui-serverlist"]
 resolver = "2"
 
 [workspace.package]

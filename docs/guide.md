@@ -41,7 +41,7 @@ If you do have desktop Chilpa and you installed chiltuipa from the rpm, deb or a
 
 The Flatpak is different: it has its own profile and shares nothing with desktop Chilpa.
 
-Some things cannot be done from chiltuipa yet and need desktop Chilpa once: approving a plugin, adding a music server, removing a library folder. They are marked below. Desktop Chilpa is at <https://github.com/vicrodh/chilpa> and its install page is <https://github.com/vicrodh/chilpa/blob/main/INSTALL.md>.
+Some things cannot be done from chiltuipa yet and need desktop Chilpa once, such as removing a library folder. They are marked below. Desktop Chilpa is at <https://github.com/vicrodh/chilpa> and its install page is <https://github.com/vicrodh/chilpa/blob/main/INSTALL.md>.
 
 ## Where is everything stored?
 
@@ -203,11 +203,11 @@ Plugins that run as separate programs need `bubblewrap` and user namespaces, as 
 
 Navidrome, Jellyfin, Plex and Subsonic servers (and DLNA) are Chilpa sources. Their albums show in chiltuipa's library next to your files and play like them (reported by a user, with desktop and chiltuipa on one rpm setup).
 
-**Add one:** not from chiltuipa yet ([#19](https://github.com/chiltuipa/chiltuipa/issues/19)). In desktop Chilpa: Settings, Servers (**not tried**). Close desktop Chilpa afterwards and start chiltuipa; the server is in the shared setup.
+**Add one:** `:servers`, then `a`, then `1` for Navidrome or another OpenSubsonic server, `2` for Jellyfin, `3` for Plex; type the address, then user and password, and choose the libraries. On the list `s` syncs a server, `d` turns it off or on, and `x` removes it after a question that says what leaves the library with it (`y` removes, any other key keeps it). Tried with a Navidrome; Jellyfin and Plex are **not tried**. DLNA servers and offline copies of albums cannot be set up here yet ([#19](https://github.com/chiltuipa/chiltuipa/issues/19)); use desktop Chilpa: Settings, Servers.
 
 **Where the password goes:** into the system's key store (libsecret on Linux), not into a file. Where no key store is running (as in my container, where the log said so), Chilpa derives the key from the machine instead, so stored passwords cannot be copied to another computer. After you restore a backup on another machine, you sign in to each server again.
 
-**Sync:** Chilpa copies a server's catalogue into the library. A sync that was cut short removes nothing (from Chilpa's code, **not tried**). Whether chiltuipa starts a sync by itself: **not tried**; start it in desktop Chilpa.
+**Sync:** Chilpa copies a server's catalogue into the library. A sync that was cut short removes nothing (from Chilpa's code, **not tried**). Whether chiltuipa starts a sync by itself: **not tried**; start it with `s` on `:servers`.
 
 **Server away:** **not tried** with chiltuipa; this is part of [#10](https://github.com/chiltuipa/chiltuipa/issues/10).
 
@@ -252,6 +252,8 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:like` | like the track |
 | `:loop a`, `:loop b`, `:loop off` | repeat part of a track |
 | `:add FOLDER` | add a folder and read it |
+| `:open PATH` or `:open LINK` | play files or a folder without adding them to the library, or open an https music link; the same words can be given on the command line (`chiltuipa ~/Music/Album`). What is opened this way takes no stars and goes into no playlist |
+| `:servers` | add, sync, turn off and remove [music servers](#music-servers) |
 | `:playlists` | open the list of playlists, the library's own and those of your servers and plugins (marked with the server's name as you gave it; "read only" when you may not change it). Enter opens one, Enter on a track plays the list from there |
 | `:playlist new NAME` | make an empty playlist (`c` on the list of playlists) |
 | `:playlist add` | choose a playlist for the track or record under the cursor (`P`, or "Add to playlist" in the track menu); type to narrow the list, or type a new name to make one |

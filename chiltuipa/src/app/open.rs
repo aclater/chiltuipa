@@ -99,8 +99,11 @@ impl App {
         self.notice = "Looking for that link".into();
     }
 
-    /// Takes what came back. True when something drawn changed.
+    /// Takes what came back, unless the listener is typing or answering something: it waits until that is done. True when something drawn changed.
     pub(super) fn open_tick(&mut self) -> bool {
+        if self.busy_typing() {
+            return false;
+        }
         let mut changed = false;
         while let Ok(read) = self.opening.told.try_recv() {
             self.opening.reading = false;

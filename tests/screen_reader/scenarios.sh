@@ -166,6 +166,49 @@ press Escape; record "leaving the plugins page"
 spoken "leaving the plugins page speaks the row one is on" 'Morning Field'
 press Escape; albums
 
+section "Music servers page"
+command_line "servers"; record ":servers"
+said_once "the servers page title is spoken exactly once" 'Music servers'
+spoken "a page without servers says how to add one" 'No servers yet\. Press a to add one'
+press a; record "a (add a server)"
+spoken "the kinds of server are spoken" '1 Navidrome'
+press 1; record "1 (Navidrome)"
+spoken "the field that waits for text is named" 'Address of the server'
+typeit "http://127.0.0.1:9"; press Return; settle 3; collect; record "Enter on an address nothing answers at"
+spoken "the error is spoken and the field is named again" 'Address of the server'
+no_garbage "no drawing characters on the servers page"
+press Escape; record "leaving the setup"
+spoken "leaving the setup says where one is" 'No servers yet'
+press Escape; record "leaving the servers page"
+spoken "leaving the servers page speaks the row one is on" 'Morning Field'
+albums
+
+section "Information page"
+press Return; command_line "info"; record ":info"
+said_once "the information page title is spoken exactly once" 'Track and album information'
+spoken "the page speaks what it knows of the track" 'Anna Bell'
+no_garbage "no drawing characters on the information page"
+press Escape; record "leaving the information page"
+cursor_on "after the information page the cursor is on the track" 'Dew'
+albums
+
+section "Files opened from outside"
+command_line "open /nonexistent"; record ":open of a file that is not there"
+said_once "a missing file is spoken as an error exactly once" 'That file or folder is not there'
+press Escape
+command_line "open /music/Anna Bell/Morning Field"; settle 2; collect; record ":open of a folder"
+spoken "what was opened is said in words" 'Opened Morning Field, 3 tracks'
+rows_speak "opened files" 2
+press P; record "P on an opened file"
+spoken "why it goes into no playlist is said" 'Only tracks in the library can be added to a playlist'
+press Escape; albums
+
+section "Silent tracks"
+command_line "skipsilent on"; record ":skipsilent on"
+spoken "leaving silent tracks out is said in words" 'silent tracks are left out'
+command_line "skipsilent off"; record ":skipsilent off"
+spoken "playing them is said in words" 'Silent tracks are played'
+
 section "Playlists"
 command_line "playlists"; record ":playlists"
 said_once "the playlists page title is spoken exactly once" 'Playlists'

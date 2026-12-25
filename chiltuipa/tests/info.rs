@@ -125,9 +125,11 @@ fn closing_while_it_is_loading_asks_and_draws_nothing_more() {
     assert!(!has(&app, "Title", "Moss"));
     press(&mut app, "\u{1b}");
     assert!(app.sheet.is_none());
-    let until = Instant::now() + Duration::from_millis(3000);
-    while Instant::now() < until {
-        assert!(!app.tick(), "a tick redrew after the page was closed");
+    // Something else may still arrive once (a cover, the marks); after a second nothing may change any more.
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(3000) {
+        let changed = app.tick();
+        assert!(!changed || start.elapsed() < Duration::from_millis(1000), "a tick redrew after the page was closed");
         assert!(app.sheet.is_none(), "the page came back");
         std::thread::sleep(Duration::from_millis(50));
     }

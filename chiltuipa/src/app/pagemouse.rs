@@ -1,4 +1,4 @@
-//! The pages that lie over the tab (settings, outputs, plugins) as one kind of thing: which one is
+//! The pages that lie over the tab (settings, outputs, plugins, music servers) as one kind of thing: which one is
 //! open, that there is never a second one under it, and what the keys and the mouse do to it.
 //!
 //! Invariants: at most one of these pages is open; it takes every key but the global ones
@@ -31,11 +31,14 @@ impl App {
     /// Closes the open page, and the sheet above it, because what lies under it is about to change and must be seen.
     pub(super) fn leave_page(&mut self) {
         self.question_seen = false;
-        if self.settings.is_none() && self.outputs.is_none() && self.plugins.is_none() {
+        if self.settings.is_none() && self.outputs.is_none() && self.plugins.is_none() && self.servers_page.is_none() {
             return;
         }
         if self.outputs.is_some() {
             self.close_outputs();
+        }
+        if self.servers_page.is_some() {
+            self.close_servers();
         }
         self.settings = None;
         self.plugins = None;
@@ -43,8 +46,8 @@ impl App {
     }
 
     /// Whether a key leaves the open page alone. These are the global keys: the quit chords, so the program can
-    /// always be left, and the keys of the command line and of the keys sheet, unless the settings page has a
-    /// text or an answer to read.
+    /// always be left, and the keys of the command line and of the keys sheet, unless the settings or the servers page
+    /// has a text or an answer to read.
     pub fn page_passes(&mut self, event: &KeyEvent) -> bool {
         if event.code == KeyCode::Char('c') && event.modifiers == KeyModifiers::CONTROL {
             return true;
@@ -52,7 +55,8 @@ impl App {
         let chord = event.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
         // A letter or a digit is never asked of the keymap here: it could be the first half of a sequence.
         let sign = matches!(event.code, KeyCode::F(_)) || matches!(event.code, KeyCode::Char(c) if !c.is_alphanumeric());
-        let reads = self.settings.as_ref().is_some_and(|p| p.mode() != chilpa_settings::Mode::List);
+        let reads = self.settings.as_ref().is_some_and(|p| p.mode() != chilpa_settings::Mode::List)
+            || self.servers_page.as_ref().is_some_and(|p| *p.mode() != chilpa_serverlist::Mode::List);
         if !chord && (!sign || reads) {
             return false;
         }
@@ -64,12 +68,23 @@ impl App {
 
     /// Whether one of these pages is what the listener sees; a sheet (the help, the lyrics) opened from it lies above it.
     pub fn page_over(&self) -> bool {
-        self.sheet.is_none() && (self.settings.is_some() || self.outputs.is_some() || self.plugins.is_some())
+        self.sheet.is_none() && (self.settings.is_some() || self.outputs.is_some() || self.plugins.is_some() || self.servers_page.is_some())
     }
 
     /// Whether the open page waits for an answer to a question.
     pub(super) fn page_asks(&self) -> bool {
         self.settings.as_ref().is_some_and(|p| p.mode() == chilpa_settings::Mode::Ask) || self.plugins.as_ref().is_some_and(|p| p.asking())
+            || self.servers_page.as_ref().is_some_and(|p| p.asking())
+    }
+
+    /// Whether the listener is in the middle of something that takes the keys: a line being typed, a choice, a question,
+    /// a sign-in. What arrives by itself then waits, or the next letters would be keys of another page.
+    pub(super) fn busy_typing(&self) -> bool {
+        self.command.is_some()
+            || self.picker.is_some()
+            || self.asks()
+            || self.settings.as_ref().is_some_and(|p| p.mode() != chilpa_settings::Mode::List)
+            || self.servers_page.as_ref().is_some_and(|p| *p.mode() != chilpa_serverlist::Mode::List)
     }
 
     /// Whether any yes/no question is open: a setting, a plugin, or the delete of a playlist.
@@ -108,8 +123,10 @@ impl App {
             self.settings_key(event);
         } else if self.outputs.is_some() {
             self.outputs_key(event);
-        } else {
+        } else if self.plugins.is_some() {
             self.plugins_key(event);
+        } else {
+            self.servers_key(event);
         }
     }
 
@@ -133,6 +150,18 @@ impl App {
     /// A click on a line of the open page: the cursor goes there; `open` is a second click, which is Enter
     /// when the cursor was already there. A heading or a note is no row and does nothing.
     pub(super) fn page_click(&mut self, line: usize, open: bool) {
+        if let Some(page) = &self.servers_page {
+            // A server takes several lines; the second click on a library ticks it, because Enter there adds the server.
+            let (Some(at), Some(row)) = (page.selected(), self.servers_lines.get(line).copied().flatten()) else { return };
+            let second = if page.ticks() { KeyCode::Char(' ') } else { KeyCode::Enter };
+            for _ in 0..row.abs_diff(at) {
+                self.page_key(if row > at { KeyCode::Down } else { KeyCode::Up });
+            }
+            if open && row == at {
+                self.page_key(second);
+            }
+            return;
+        }
         // A search that is being typed is finished first, as Enter does, or the page would not take the arrows.
         if self.settings.as_ref().is_some_and(|p| p.mode() == chilpa_settings::Mode::Search) {
             self.page_key(KeyCode::Enter);
@@ -156,7 +185,7 @@ impl App {
     /// The wheel over the open page. A question of the settings page is left alone (any key but `y` cancels
     /// it); the plugins page is scrolled by it, because what a plugin asks must be read to the end.
     pub(super) fn page_wheel(&mut self, rows: i32) {
-        if self.settings.as_ref().is_some_and(|p| p.mode() != chilpa_settings::Mode::List) {
+        if self.settings.as_ref().is_some_and(|p| p.mode() != chilpa_settings::Mode::List) || self.servers_page.as_ref().is_some_and(|p| p.selected().is_none()) {
             return;
         }
         for _ in 0..rows.unsigned_abs() {

@@ -112,8 +112,7 @@ The rpm and deb version uses Chilpa's own data folder in place, so it shows the 
 
 ## What is missing
 
-<!-- RELEASE 0.2.0: server playlists #140, track info #175 and genres #157 were not in when this was written. -->
-Folders, genres, the playlists of music servers and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track. Playlists can be made, filled, played and deleted (`:playlists`). The program opens on a home page and has pages for the settings (`:go settings`), the sound output (`:outputs`), the plugins (`:plugins`) and the lyrics (`:lyrics`).
+Folders, genres and translations are not there yet; see the [known limits](docs/known-limits.md) for the whole list and the [roadmap](docs/roadmap.md) for what comes next. It plays, searches, queues and shows covers on your own library and on music servers, beside desktop Chilpa on the same library. Stars can be set, cleared and seen on a track. Playlists can be made, filled, played and deleted (`:playlists`), and those of your servers are listed and played beside them. The program opens on a home page and has pages for the settings (`:go settings`), the sound output (`:outputs`), the plugins (`:plugins`), the music servers (`:servers`), the lyrics (`:lyrics`) and everything about a track (`:info`). `:open` plays a file, a folder or a link without adding it.
 
 ## Made for everybody
 

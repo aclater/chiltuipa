@@ -29,6 +29,11 @@ terminal's keys into the ones the facade reads.
   ([README](../chilpa-plugins/README.md)). A step is returned as a request.
 - `chilpa-tui-plugins` (terminal crate): draws that page and reads its keys
   ([README](../chilpa-tui-plugins/README.md)). The connecting part is `chiltuipa/src/app/plugins.rs`.
+- `chilpa-serverlist` (core crate, no terminal code): the music servers page as data: the servers, the steps of adding
+  one, the question before one is removed, and a typed password that is wiped ([README](../chilpa-serverlist/README.md)).
+  A step is returned as a request.
+- `chilpa-tui-serverlist` (terminal crate): draws that page and reads its keys
+  ([README](../chilpa-tui-serverlist/README.md)). The connecting part is `chiltuipa/src/app/servers.rs`.
 - `chilpa-lyricview` (core crate, no terminal code): Chilpa's lyrics answer as rows for a sheet, with the sung line
   marked; it reads the answer and fetches nothing. The connecting part is `chiltuipa/src/app/lyricpage.rs`.
 - `chilpa-info` (core crate, no terminal code): Chilpa's answers about a track and its album (tags, credits,

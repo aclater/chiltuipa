@@ -27,6 +27,7 @@ mod plugins;
 mod queue_edit;
 mod playlists;
 mod rating;
+mod servers;
 mod screens;
 mod settings;
 mod silent;
@@ -38,6 +39,7 @@ mod tick;
 mod volume_start;
 
 pub use focus::Focus;
+pub use servers::asked_to_sync;
 pub use help::{key_rows, KeyRow, NOT_HERE};
 pub use mouse::{area_of, Capture, Release};
 pub use state::{CommandLine, Item, Menu, Page, Playing, Rows, Sheet, Verdict};
@@ -88,6 +90,10 @@ pub struct App {
     pub question_seen: bool,
     /// The track the information page is about, while it is open.
     pub(super) info: Option<info::Info>,
+    /// The music servers page while it is open; it takes every key.
+    pub servers_page: Option<chilpa_serverlist::Model>,
+    /// Which server or choice each line of that page belongs to, as it was drawn last; for the mouse.
+    pub(crate) servers_lines: Vec<Option<usize>>,
     pub now: Playing,
     pub verdict: Verdict,
     pub device: (String, String),
@@ -200,6 +206,8 @@ impl App {
             confirm: None,
             question_seen: false,
             info: None,
+            servers_page: None,
+            servers_lines: Vec::new(),
             now: Playing::default(),
             verdict: Verdict::default(),
             device: Default::default(),

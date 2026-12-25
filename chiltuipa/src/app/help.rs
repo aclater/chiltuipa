@@ -36,6 +36,10 @@ impl App {
             }
             return format!("↑↓ move · Enter turn on or off · u remove · Esc close · {quit}");
         }
+        if self.servers_page.is_some() && self.sheet.is_none() {
+            // The page has a line of its own with the keys of each step.
+            return format!("quit {}", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
+        }
         if self.sheet.is_some() {
             return format!("↑↓ scroll · Esc close · {quit}");
         }
@@ -62,7 +66,7 @@ impl App {
         }
     }
 
-    /// The rows the keys sheet adds for the keys of the queue page and the plugins page, which are this program's.
+    /// The rows the keys sheet adds for the keys of the queue page and the pages that lie over the tab, which are this program's.
     fn page_help(&self, lines: &mut Vec<(String, String)>) {
         let alt = |key: &str, said: String| (key.to_string(), if self.every_key || keys::plain_terminal_sends(key) { said } else { format!("{said}  (this terminal cannot send the key)") });
         lines.extend([
@@ -81,6 +85,11 @@ impl App {
             ("u, Delete".into(), self.api.t("Remove the plugin")),
             ("y".into(), self.api.t("Answer a question with yes")),
             ("n, Esc".into(), self.api.t("Answer a question with no")),
+            (String::new(), self.api.t("Music servers")),
+            ("a".into(), self.api.t("Add a music server")),
+            ("s".into(), self.api.t("Sync the server")),
+            ("d".into(), self.api.t("Turn the server on or off")),
+            ("x".into(), self.api.t("Remove the server, after a question")),
         ]);
     }
 
