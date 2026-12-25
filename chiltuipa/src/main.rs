@@ -3,6 +3,7 @@
 use chilpa_api::Chilpa;
 use chiltuipa::app::App;
 use chiltuipa::player::front::Front;
+use chiltuipa::player::process::settle_settings;
 use chiltuipa::reader::{Reader, Wanted};
 use chiltuipa::{term, ui};
 use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags};
@@ -375,13 +376,6 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
     });
     drop(app);
     Ok(())
-}
-
-/// Chilpa keeps a setting in memory at once and writes the file from a thread of its own; a process that ends
-/// first loses the last change (a volume set and `:q` at once). Every way out of the window waits for that
-/// thread, as Chilpa's own window does, but for no longer than two seconds.
-fn settle_settings() {
-    chilpa_api::settle_preferences(Duration::from_secs(2));
 }
 
 /// Waits for the terminal to say something. False when it is gone.

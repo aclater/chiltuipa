@@ -132,7 +132,7 @@ const KEEP_QUEUE: &str = "playback.keepQueue";
 pub fn leave_window(api: chilpa_api::Chilpa, code: i32) -> ! {
     std::mem::forget(api);
     // The window's own settings are written from a thread of Chilpa's: the end waits for it.
-    chilpa_api::settle_preferences(std::time::Duration::from_secs(2));
+    crate::player::process::settle_settings();
     std::process::exit(code)
 }
 
