@@ -26,7 +26,7 @@ Chilpa, then another machine. Its steps are marked "Protocol step".
 ## Next
 
 - [ ] Choose the output on real devices, such as USB DACs, with exclusive use and native DSD, and show proof of what reaches it; the outputs page (`:outputs`) has been there since 0.2.0, real devices have not been tried ([#17](https://github.com/chiltuipa/chiltuipa/issues/17), [#18](https://github.com/chiltuipa/chiltuipa/issues/18))
-- [ ] A home page with shelves of covers, a Discover section, the view you choose and a side bar ([#40](https://github.com/chiltuipa/chiltuipa/issues/40))
+- [ ] A home page with shelves of covers (recently played and added albums and most played tracks exist since 0.2.0), a Discover section, the view you choose and a side bar ([#40](https://github.com/chiltuipa/chiltuipa/issues/40))
 - [ ] Protocol step 2: control from the shell and a line for status bars, such as `chiltuipa toggle` and `chiltuipa status --json` ([#232](https://github.com/chiltuipa/chiltuipa/issues/232))
 - [ ] Linux on ARM (a Raspberry Pi); Fedora 44 and 45 already have a package repository (COPR) ([#29](https://github.com/chiltuipa/chiltuipa/issues/29))
 - [ ] macOS ([#221](https://github.com/chiltuipa/chiltuipa/issues/221))
@@ -45,12 +45,12 @@ Chilpa, then another machine. Its steps are marked "Protocol step".
 - [ ] Sort and filter by rating ([#15](https://github.com/chiltuipa/chiltuipa/issues/15))
 - [ ] Save the queue as a playlist and keep several queues side by side ([#16](https://github.com/chiltuipa/chiltuipa/issues/16))
 - [ ] Browse by folder, genre, year and composer, and keep filters under a name ([#13](https://github.com/chiltuipa/chiltuipa/issues/13), [#14](https://github.com/chiltuipa/chiltuipa/issues/14))
-- [ ] Settings, music servers and plugins from inside the program, including installing plugins ([#11](https://github.com/chiltuipa/chiltuipa/issues/11), [#19](https://github.com/chiltuipa/chiltuipa/issues/19), [#20](https://github.com/chiltuipa/chiltuipa/issues/20))
+- [ ] Settings, music servers and plugins from inside the program: the settings and plugins pages exist since 0.2.0; missing are the settings they do not show yet, servers, and installing plugins ([#11](https://github.com/chiltuipa/chiltuipa/issues/11), [#19](https://github.com/chiltuipa/chiltuipa/issues/19), [#20](https://github.com/chiltuipa/chiltuipa/issues/20))
 - [ ] Lyrics in a full view, and a page about a track and an album ([#21](https://github.com/chiltuipa/chiltuipa/issues/21), [#22](https://github.com/chiltuipa/chiltuipa/issues/22))
 - [ ] The rest of the mouse: right click, the cover grid, the lyrics and the buttons of the player ([#1](https://github.com/chiltuipa/chiltuipa/issues/1))
 - [ ] Your own themes and a few icons ([#25](https://github.com/chiltuipa/chiltuipa/issues/25))
 - [ ] Tests for Backspace, Ctrl+H and the Esc delay, and a key line and help that come from one key table ([#2](https://github.com/chiltuipa/chiltuipa/issues/2), [#3](https://github.com/chiltuipa/chiltuipa/issues/3), [#4](https://github.com/chiltuipa/chiltuipa/issues/4))
-- [ ] Say who paused the music, and start it again by itself when the sound moves to a Bluetooth headset ([#35](https://github.com/chiltuipa/chiltuipa/issues/35))
+- [ ] Say who paused the music, and start it again by itself when the sound moves to a Bluetooth headset; the rules for it (`chilpa-resume`) exist, the call and the status line do not ([#35](https://github.com/chiltuipa/chiltuipa/issues/35))
 - [ ] A compilation from every kind of music server as one album ([#117](https://github.com/chiltuipa/chiltuipa/issues/117))
 - [ ] Choose an own setup or one in sync with Chilpa's ([#8](https://github.com/chiltuipa/chiltuipa/issues/8))
 - [ ] Other languages ([#27](https://github.com/chiltuipa/chiltuipa/issues/27))
