@@ -26,7 +26,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::{Frame, Terminal};
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 
 /// How the listener wants the mode: found out from the desktop, on, or off.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -210,11 +210,11 @@ fn laid(text: &str, width: usize, height: usize, shift: usize) -> Vec<String> {
     let mut cells = vec![" ".to_string(); width * height];
     for (line, text) in wrap(text, width - 4, height).iter().enumerate() {
         let mut at = line * width + shift;
-        for c in text.chars().filter(|c| !c.is_control() && !crate::ui::is_format(*c)) {
-            match c.width().unwrap_or(0) {
-                0 => if at > 0 { cells[at - 1].push(c) },
+        for (piece, wide) in crate::ui::pieces(text) {
+            match wide {
+                0 => if at > 0 { cells[at - 1].push_str(&piece) },
                 wide => {
-                    cells[at] = c.to_string();
+                    cells[at] = piece;
                     at += wide;
                 }
             }
@@ -513,7 +513,7 @@ fn wrap(text: &str, width: usize, most: usize) -> Vec<String> {
             *line = crate::ui::fit(line, width);
         }
     }
-    debug_assert!(lines.iter().all(|l| l.chars().map(|c| c.width().unwrap_or(0)).sum::<usize>() <= width.max(1)));
+    debug_assert!(lines.iter().all(|l| l.width() <= width.max(1)));
     lines
 }
 

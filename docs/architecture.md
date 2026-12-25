@@ -81,11 +81,10 @@ A core crate is copied into Chilpa by `setup.sh` and added to the workspace and 
 
 1. **Tag text does not steer the terminal.** Titles, artists, album names and file names are cut
    to the column width and lose their control characters before drawing (`ui::fit`); text
-   pasted into the command line is filtered the same way. Other text drawn (the source line,
-   notices and errors, the verdict summary, the search filter) does not go through `ui::fit`;
-   ratatui's buffer drops control characters from everything it draws. Bidirectional overrides
-   (such as U+202E) are not removed, so a tag can reorder the text shown; that is display
-   spoofing only.
+   pasted into the command line is filtered the same way. Everything else drawn (the source line,
+   notices and errors, the verdict summary, the search filter) passes `ui::draw`, which takes control characters and
+   the invisible ones that turn or hide text (such as U+202E) out of every cell but those of the pictures; the two
+   joiners stay, because Persian and emoji are written with them.
 2. **No write to a music file.** Chiltuipa reads the library through the facade and writes no
    music file. Its own files are `chiltuipa/config` in the config folder and its log file;
    covers are kept in memory only. Everything else it changes (the queue, what is added with
