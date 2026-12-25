@@ -88,9 +88,9 @@ pub struct CommandLine {
 pub struct Menu {
     pub entries: Vec<(String, String)>,
     pub cursor: usize,
-    pub(super) path: String,
-    pub(super) album_id: i64,
-    pub(super) artist: String,
+    /// The row's key in a queue; empty on every other list.
+    pub(super) key: String,
+    pub(super) row: TrackRow,
 }
 
 /// A text over the page: the keys, or the help of the command line.
