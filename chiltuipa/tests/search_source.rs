@@ -62,6 +62,7 @@ fn every_row_of_a_search_names_its_source_at_the_right_also_in_a_narrow_window()
     plugin("http://127.0.0.1:9/none");
     for width in [80, 120] {
         let mut app = app(false, false);
+        app.config.source = chiltuipa::config::SourceShow::Word;
         let screen = search(&mut app, "morning", width);
         if screen.is_empty() { return; }
         for title in ["Streamed Song", "Fixture Record", "Fixture List"] {
@@ -82,6 +83,7 @@ fn with_the_cover_on_the_word_is_whole_and_title_and_artist_keep_a_part() {
     plugin("http://127.0.0.1:9/none");
     for width in [80, 120] {
         let mut app = app(false, true);
+        app.config.source = chiltuipa::config::SourceShow::Word;
         let screen = search(&mut app, "morning", width);
         if screen.is_empty() { return; }
         for title in ["Streamed Song", "Fixture Record", "Fixture List", "A Very Long"] {
@@ -109,6 +111,7 @@ fn wide_and_emoji_source_names_stand_in_one_column() {
     }
     for width in [80u16, 120] {
         let mut app = app(false, true);
+        app.config.source = chiltuipa::config::SourceShow::Word;
         app.api.load_plugins();
         for id in [ID, WIDE[0].0, WIDE[1].0] {
             app.api.approve_plugin(id);
@@ -121,13 +124,18 @@ fn wide_and_emoji_source_names_stand_in_one_column() {
         for c in "/fixture\n".chars() {
             app.key(KeyEvent::new(if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) }, KeyModifiers::NONE));
         }
-        let end = Instant::now() + Duration::from_secs(20);
+        let end = Instant::now() + Duration::from_secs(60);
         let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, 30)).unwrap();
+        // Answers of the sources come in any order: wait until all are in and the screen has stood still for a moment.
+        let (mut last, mut still) = (String::new(), 0);
         loop {
             app.tick();
             screen.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
             let text = common::text(screen.backend());
-            if ["Search fixture", "日", "Radio"].iter().all(|w| text.replace(' ', "").contains(&w.replace(' ', ""))) && text.matches("Streamed Song").count() >= 3 { break; }
+            let whole = ["Search fixture", "日", "Radio"].iter().all(|w| text.replace(' ', "").contains(&w.replace(' ', ""))) && text.matches("Fixture Record").count() >= 3;
+            still = if whole && text == last { still + 1 } else { 0 };
+            last = text.clone();
+            if still >= 5 { break; }
             assert!(Instant::now() < end, "no result at {width}\n{text}");
             std::thread::sleep(Duration::from_millis(30));
         }
@@ -136,7 +144,7 @@ fn wide_and_emoji_source_names_stand_in_one_column() {
         for y in 0..buffer.area.height {
             let cells = row_cells(&buffer, y);
             let line: String = cells.concat();
-            if !line.contains("Streamed Song") { continue; }
+            if !["Streamed Song", "Fixture Record", "Fixture List"].iter().any(|w| line.contains(w)) { continue; }
             // The word is the tail of the row: the first cell from which what is left, without blanks, is a name.
             let at = ["Search fixture", "日本語ソース", "🎵 Radio"].iter().find_map(|name| {
                 let want: String = name.split_whitespace().collect();

@@ -35,11 +35,14 @@ pub const SHELLS: &[&str] = &["bash", "zsh", "fish"];
 
 pub const OPTIONS: &[Opt] = &[
     Opt { long: "add", short: None, takes: Takes::Folder("FOLDER"), help: "add a folder to the library and read it" },
+    Opt { long: "play", short: None, takes: Takes::Word("WORDS"), help: "play this kind of music without end: a genre, artist, album or song, for example \"hip hop christmas\"" },
+    Opt { long: "swarm", short: None, takes: Takes::Word("WORDS"), help: "start a Song Swarm without end from the song, album or artist the words name, else from the best matching song, for example \"ball and biscuit\"" },
     Opt { long: "output", short: None, takes: Takes::Word("ID"), help: "play to this output from now on" },
     Opt { long: "outputs", short: None, takes: Takes::Nothing, help: "list the outputs and leave" },
     Opt { long: "art", short: None, takes: Takes::Choice("HOW", ART), help: "auto, kitty, iterm, sixel, cells or off" },
     Opt { long: "screen-reader", short: None, takes: Takes::Choice("HOW", READER), help: "auto, on or off; say on over ssh and on a text console, where no desktop reports one" },
     Opt { long: "upgrade-library", short: None, takes: Takes::Nothing, help: "upgrade an older Chilpa library (asks first), then end: start chiltuipa again" },
+    Opt { long: "keep-playing", short: None, takes: Takes::Nothing, help: "the music goes on when the window closes, also when its terminal is closed" },
     Opt { long: "no-mouse", short: None, takes: Takes::Nothing, help: "leave the mouse to the terminal in this run (also :mouse off)" },
     Opt { long: "probe", short: None, takes: Takes::Nothing, help: "say what the terminal can show and leave" },
     Opt { long: "log", short: None, takes: Takes::File("FILE"), help: "where Chilpa's messages go" },
@@ -51,7 +54,7 @@ pub const OPTIONS: &[Opt] = &[
 
 /// What follows the options.
 const WORDS: &str = "FILE-OR-FOLDER...";
-const WORDS_HELP: &str = "play files or folders without adding them (or one https music link)";
+const WORDS_HELP: &str = "play files or folders without adding them (or one https music link); -- before them keeps a name that looks like an option a file";
 const SCREEN_READER: &str = "With a screen reader: chiltuipa turns its screen reader mode on by itself when the desktop reports one.\n\
     Over ssh or on a text console start it with --screen-reader on (or set CHILTUIPA_SCREEN_READER=on).";
 
@@ -73,7 +76,7 @@ pub fn help() -> String {
     for o in OPTIONS {
         text.push_str(&format!("  {:width$}{}\n", left(o), o.help));
     }
-    text.push_str("\nIn the window, ? shows the keys and : opens the command line.\nManual: man chiltuipa");
+    text.push_str("\n  player          play without a window\n  player --stop   end the music that plays in the background\n\nWhile music plays in the background, chiltuipa opens a window on it; :detach leaves it playing.\nIn the window, ? shows the keys and : opens the command line.\nManual: man chiltuipa");
     text
 }
 
@@ -97,6 +100,12 @@ pub fn man(version: &str) -> String {
          .PP\nIn the window, \\fB?\\fR shows the keys as they are now and \\fB:\\fR opens the command line. \
          Every page names the way to leave on its bottom line. The cursor stays on the selected row, so a screen reader reads the row that is selected.\n\
          .PP\nThe screen reader mode turns itself on when the desktop reports a screen reader. Over ssh or on a text console start it with \\fB\\-\\-screen\\-reader on\\fR or set CHILTUIPA_SCREEN_READER=on.\n\
+         .SH PLAYING WORDS\nWith \\fB\\-\\-play\\fR the words are matched against the library: a genre first (Hip\\-Hop, hip hop and HipHop are one), then an artist, an album and a song. \
+         Several words together narrow it down: \"hip hop christmas\" is the genre hip hop with christmas in the genre, the album or the title. \
+         One line says what was understood and how much there is, and the words are kept as one of Chilpa's smart playlists (the same words use the same one). \
+         It plays without end and stays on the theme: every song once in a mixed order, then a new order; music added later joins. Chilpa's blacklist counts. \
+         Exactly one song, album or artist starts a Song Swarm from it; several meanings are asked; when nothing fits, the nearest genres are named and nothing starts. \\fB\\-\\-swarm\\fR WORDS always starts a Song Swarm without end, from the one song, album or artist the words name, else from the best matching song (title and artist typed together, in any order, count); nothing fits: nothing starts. \\fB\\-\\-play\\fR and \\fB\\-\\-swarm\\fR together are refused. \
+         A playlist whose name is the words plays alone; playlists whose names hold all the words join the theme, each song once. Fewer than fifteen songs of the words are played once and a Song Swarm from one of them goes on without end, and the line says so. When a genre and words fit separately and no song has both, the words alone play, never the whole genre, and the line says so. Inside the window the same is \\fB:play\\fR WORDS.\n\
          .SH OPTIONS\n",
         roff(version)
     );
@@ -116,6 +125,7 @@ pub fn man(version: &str) -> String {
          .TP\n1\nChilpa's library could not be used safely, the log could not be written, or the window failed. \
          The message says what was left unchanged.\n\
          .TP\n2\nAn unknown option or a missing value, or no terminal to run in.\n\
+         .TP\n3\nNothing in the library fits the words of \\fB\\-\\-play\\fR or \\fB\\-\\-swarm\\fR: nothing was started.\n\
          .SH FILES\n.TP\n.I $XDG_STATE_HOME/chiltuipa/chiltuipa.log\nWhere Chilpa's messages go (\\fB\\-\\-log\\fR names another file). \
          The folder is private to the user. Without XDG_STATE_HOME it is under \\fI~/.local/state\\fR.\n\
          .SH SEE ALSO\nThe user guide in the package documentation, and https://github.com/chiltuipa/chiltuipa\n",

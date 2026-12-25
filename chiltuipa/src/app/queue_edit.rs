@@ -50,6 +50,24 @@ impl Edit {
     }
 }
 
+/// How long the window waits for the answer to a queue edit before it says so and goes on.
+const HOLD: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// A queue edit that went to a player and has no answer yet.
+pub(crate) struct Held {
+    key: String,
+    fallback: usize,
+    /// The notice when it is done.
+    said: String,
+    /// What to remember for the undo; none for an undo.
+    edit: Option<Edit>,
+    /// An undo of a removal: the keys before, and the key the row had.
+    put_back: Option<(Vec<String>, String)>,
+    /// The player's refusals counted when it was sent.
+    failed: usize,
+    since: std::time::Instant,
+}
+
 /// What the keys of the queue page ask for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Ask {
@@ -94,6 +112,10 @@ impl App {
             return false;
         }
         let Some(ask) = asked(event) else { return false };
+        if self.queue_held.is_some() {
+            self.notice = self.api.t("The player is still changing the queue");
+            return true;
+        }
         self.notice.clear();
         self.read_queue();
         match ask {
@@ -106,7 +128,80 @@ impl App {
         true
     }
 
-    fn queue_items(&self) -> &[Item] {
+    /// The keys of the track rows on the page, in order.
+    fn queue_keys(&self) -> Vec<String> {
+        self.queue_items().iter().filter_map(|i| match i { Item::Track { key, .. } => Some(key.clone()), _ => None }).collect()
+    }
+
+    /// A queue edit that went to a player waits for its answer: the window goes on, and `queue_held_tick`
+    /// finishes the edit when the answer is in (said, remembered, the page read again). False when the window
+    /// plays itself and the edit is already done.
+    fn hold_edit(&mut self, key: &str, fallback: usize, said: &str, edit: Option<Edit>, put_back: Option<(Vec<String>, String)>) -> bool {
+        let super::Playback::Remote(r) = &self.playback else { return false };
+        self.queue_held = Some(Held { key: key.to_string(), fallback, said: said.to_string(), edit, put_back, failed: r.failed, since: std::time::Instant::now() });
+        true
+    }
+
+    /// Finishes a queue edit whose answer has come, at a tick. True when the page or the notice changed.
+    pub(super) fn queue_held_tick(&mut self) -> bool {
+        let Some(held) = &self.queue_held else { return false };
+        let super::Playback::Remote(r) = &self.playback else {
+            self.queue_held = None;
+            return false;
+        };
+        let lost = matches!(r.player.state(), crate::player::client::State::Lost(_));
+        // Read before the sentences: an answer that is in by now has its sentence in too.
+        let waiting = r.player.waiting() > 0;
+        if waiting && !lost && held.since.elapsed() < HOLD {
+            return false;
+        }
+        let since = held.failed;
+        self.player_said();
+        let super::Playback::Remote(r) = &self.playback else { return false };
+        let failed = r.failed > since;
+        let Some(held) = self.queue_held.take() else { return false };
+        if lost {
+            // The window says that the player has stopped.
+            return true;
+        }
+        self.read_queue();
+        if waiting {
+            // No answer yet is no failure: the queue changes when it comes, and the page follows it.
+            self.queue_reread(&held.key, held.fallback);
+            self.notice = self.api.t("The player has not answered yet");
+            return true;
+        }
+        if failed {
+            self.queue_reread(&held.key, held.fallback);
+            if self.notice.is_empty() {
+                self.notice = self.api.t("The queue could not be changed");
+            }
+            return true;
+        }
+        let mut key = held.key.clone();
+        if let Some((before, gone)) = &held.put_back {
+            let added = self.queue_items().iter().find_map(|i| match i { Item::Track { key, .. } if !before.contains(key) => Some(key.clone()), _ => None });
+            let Some(added) = added else {
+                self.queue_edits.clear();
+                self.notice = self.api.t("The queue could not be changed");
+                return true;
+            };
+            // The row has a new key now; older edits know it by the old one.
+            for older in &mut self.queue_edits {
+                older.rename(gone, &added);
+            }
+            key = added;
+        }
+        self.notice = held.said;
+        self.queue_reread(&key, held.fallback);
+        if let Some(edit) = held.edit {
+            self.remember(edit);
+        }
+        true
+    }
+
+    fn queue_items(&self)
+ -> &[Item] {
         match self.queue.as_ref().map(|page| &page.rows) {
             Some(Rows::Mixed(items)) => items,
             _ => &[],
@@ -188,9 +283,14 @@ impl App {
         };
         let (prev, next) = around(self.queue_items(), at);
         if self.queue_act(&key, "move", &target) {
-            self.notice = if up { self.api.t("Move up") } else { self.api.t("Move down") };
+            let said = if up { self.api.t("Move up") } else { self.api.t("Move down") };
+            let edit = Edit { key: key.clone(), gone: String::new(), song, prev, next, after: Vec::new() };
+            if self.hold_edit(&key, at, &said, Some(edit.clone()), None) {
+                return;
+            }
+            self.notice = said;
             self.queue_reread(&key, at);
-            self.remember(Edit { key, gone: String::new(), song, prev, next, after: Vec::new() });
+            self.remember(edit);
         } else {
             self.queue_reread(&key, at);
             self.notice = self.api.t("The queue could not be changed");
@@ -201,9 +301,14 @@ impl App {
         let Some((at, key, song)) = self.queue_row() else { return };
         let (prev, next) = around(self.queue_items(), at);
         if self.queue_act(&key, "remove", "") {
-            self.notice = self.api.t("Remove from queue");
+            let said = self.api.t("Remove from queue");
+            let edit = Edit { key: String::new(), gone: key, song, prev, next, after: Vec::new() };
+            if self.hold_edit("", at, &said, Some(edit.clone()), None) {
+                return;
+            }
+            self.notice = said;
             self.queue_reread("", at);
-            self.remember(Edit { key: String::new(), gone: key, song, prev, next, after: Vec::new() });
+            self.remember(edit);
         } else {
             self.queue_reread("", at);
             self.notice = self.api.t("The queue could not be changed");
@@ -222,9 +327,14 @@ impl App {
         let Some(Item::Track { key: target, .. }) = items.get(first).cloned() else { return };
         let (prev, next) = around(items, at);
         if self.queue_act(&key, "move", &target) {
-            self.notice = self.api.t("Play next");
+            let said = self.api.t("Play next");
+            let edit = Edit { key: key.clone(), gone: String::new(), song, prev, next, after: Vec::new() };
+            if self.hold_edit(&key, first, &said, Some(edit.clone()), None) {
+                return;
+            }
+            self.notice = said;
             self.queue_reread(&key, first);
-            self.remember(Edit { key, gone: String::new(), song, prev, next, after: Vec::new() });
+            self.remember(edit);
         } else {
             self.queue_reread(&key, first);
             self.notice = self.api.t("The queue could not be changed");
@@ -246,15 +356,30 @@ impl App {
             return;
         }
         let key = self.undo_one(&edit);
+        if self.queue_held.is_some() {
+            return;
+        }
         self.notice = self.api.t("Undo queue edit");
         self.queue_reread(&key, 0);
     }
 
     /// Puts the row back between the keys it stood between; gives its key.
     fn undo_one(&mut self, edit: &Edit) -> String {
+        if edit.key.is_empty() && self.is_remote() {
+            // The player puts it back right after its old neighbour, in one command: no second step to wait for.
+            let before = self.queue_keys();
+            let said = self.api.t("Undo queue edit");
+            if self.queue_put_back(&edit.song, edit.prev.as_deref()) {
+                self.hold_edit("", 0, &said, None, Some((before, edit.gone.clone())));
+            } else {
+                self.queue_edits.clear();
+                self.notice = self.api.t("The queue could not be changed");
+            }
+            return String::new();
+        }
         let key = if edit.key.is_empty() {
             let before: Vec<String> = self.queue_items().iter().filter_map(|i| match i { Item::Track { key, .. } => Some(key.clone()), _ => None }).collect();
-            self.queue_put_back(&edit.song);
+            self.queue_put_back(&edit.song, None);
             self.read_queue();
             let added = self.queue_items().iter().find_map(|i| match i { Item::Track { key, .. } if !before.contains(key) => Some(key.clone()), _ => None });
             let Some(added) = added else {
@@ -278,7 +403,10 @@ impl App {
             _ => edit.next.clone(),
         };
         if let Some(target) = target.filter(|t| *t != key) {
-            self.queue_act(&key, "move", &target);
+            if self.queue_act(&key, "move", &target) {
+                let said = self.api.t("Undo queue edit");
+                self.hold_edit(&key, 0, &said, None, None);
+            }
         }
         key
     }
@@ -290,6 +418,9 @@ impl App {
     /// facade words it ("12 songs 1 hr 3 min"); empty until it has read the
     /// rows once.
     pub fn queue_total(&self) -> String {
+        if let Some(total) = self.remote_total() {
+            return total;
+        }
         let footer: serde_json::Value = serde_json::from_str(&self.api.listen_footer()).unwrap_or_default();
         footer["summary"].as_str().unwrap_or_default().to_string()
     }

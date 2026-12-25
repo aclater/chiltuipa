@@ -53,7 +53,11 @@ pub fn draw(frame: &mut Frame, app: &App, look: &Look, area: Rect) {
     }
     if let Some(ask) = &app.confirm {
         // The name is cut, never the answer: "y deletes, n keeps it" is always on the line.
-        let wide = |name: &str| app.api.tf("Delete the playlist {}? y deletes, n keeps it", "Delete the playlist {}? y deletes, n keeps it", 1, &[name]);
+        let wide = |name: &str| if ask.smart {
+            app.api.tf("Delete the smart playlist {}? y deletes, n keeps it", "Delete the smart playlist {}? y deletes, n keeps it", 1, &[name])
+        } else {
+            app.api.tf("Delete the playlist {}? y deletes, n keeps it", "Delete the playlist {}? y deletes, n keeps it", 1, &[name])
+        };
         let short = |name: &str| app.api.tf("Delete {}? y/n", "Delete {}? y/n", 1, &[name]);
         // Where the whole question does not fit beside a name, the short one does.
         let ask_with = |name: &str| if usize::from(area.width) >= wide("").width() + 8 { wide(name) } else { short(name) };

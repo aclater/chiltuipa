@@ -22,6 +22,7 @@ impl App {
         self.command.is_some()
             || self.blocklist.as_ref().is_some_and(|page| page.typing)
             || self.picker.is_some()
+            || self.finding
             || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search)
             || self.servers_page.as_ref().is_some_and(|page| page.typing())
     }
@@ -38,7 +39,11 @@ impl App {
     }
 
     pub fn key(&mut self, event: KeyEvent) {
+        self.last_input = Some(std::time::Instant::now());
         let event = self.without_altgr(event);
+        if self.hang_key(&event) {
+            return;
+        }
         if self.reader.on {
             let typing = self.types_text();
             self.reader.key(&event, typing);
@@ -52,10 +57,16 @@ impl App {
         if self.command.is_some() {
             return self.type_command(event);
         }
+        if self.play.asking_words() {
+            return self.play_answer(event);
+        }
         let event = if chord || self.rating_waits() || self.playlist_asks() { event } else { self.vi_letter_as_arrow(event) };
         // An open page takes every key: what it has no use for does nothing, and never reaches the list under it.
         if self.page_over() && !self.page_passes(&event) {
             return self.page_press(event);
+        }
+        if self.finding && !self.quits(&event) {
+            return self.finding_key(event);
         }
         if self.playlist_asks() && !self.quits(&event) {
             return if self.picker.is_some() { self.picker_key(event) } else { self.confirm_key(event) };
@@ -73,6 +84,9 @@ impl App {
         if event.code == KeyCode::Esc && plain {
             return self.back_or_close();
         }
+        if !chord && (self.shelf_key(&event) || self.home_view_key(&event)) {
+            return;
+        }
         let scope = if self.immersive { Scope::Immersive } else { Scope::Window };
         let mut pressed = self.pressed(scope, &event);
         if pressed == Pressed::Pass && !self.every_key {
@@ -82,6 +96,7 @@ impl App {
         }
         self.chord = pressed == Pressed::Taken;
         match pressed {
+            Pressed::Run(action) if !chord && self.shelf_action(action) => {}
             Pressed::Run(action) => {
                 self.notice.clear();
                 for _ in 0..self.api.key_repeat() {
@@ -126,7 +141,7 @@ impl App {
             KeyCode::Right if event.modifiers == KeyModifiers::ALT => self.run("nav.forward", &Value::Null),
             KeyCode::Left if event.modifiers == KeyModifiers::ALT => self.run("nav.back", &Value::Null),
             KeyCode::Char('i') if event.modifiers == KeyModifiers::CONTROL => self.run("nav.forward", &Value::Null),
-            KeyCode::Right if plain => list(self, "play"),
+            KeyCode::Right if plain => list(self, "open"),
             KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
             KeyCode::Tab if plain && self.sheet.is_none() => self.group(1),
             KeyCode::BackTab if self.sheet.is_none() => self.group(-1),
@@ -134,11 +149,15 @@ impl App {
             KeyCode::Char('B') if letter && self.sheet.is_none() => self.block_key(false),
             KeyCode::Char('b') if plain && self.sheet.is_none() => self.block_key(true),
             KeyCode::Char('c') if plain && self.sheet.is_none() => self.new_playlist_key(),
+            KeyCode::Char('F') if letter && self.sheet.is_none() => self.find_playlist_key(),
             KeyCode::Char('D') if letter && self.sheet.is_none() => self.delete_key(),
             KeyCode::Char('R') if letter && self.sheet.is_none() => self.mix_key(),
             KeyCode::Char('X') if letter && self.sheet.is_none() && self.is_mix_page() => self.mix_again_key(),
             KeyCode::Char('E') if letter && self.sheet.is_none() && self.is_mix_page() => self.infinite_key(),
             KeyCode::Char('W') if letter && self.sheet.is_none() && self.is_mix_page() => self.mix_save_key(),
+            KeyCode::Char('W') if letter && self.sheet.is_none() && self.smart_here() => self.smart_key(App::freeze_smart),
+            KeyCode::Char('A') if letter && self.sheet.is_none() && self.smart_here() => self.smart_key(App::queue_smart),
+            KeyCode::Char('O') if letter && self.sheet.is_none() && self.order_here() => self.order_key(),
             KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
                 self.rate_key(digit);
             }
@@ -178,6 +197,9 @@ impl App {
 
     /// Closes what is open over the page; with nothing open, goes back one page.
     fn back_or_close(&mut self) {
+        if self.find_cleared() {
+            return;
+        }
         if self.menu.is_some() || self.sheet.is_some() || self.queue.is_some() || self.immersive {
             self.run("ui.escape", &Value::Null);
         } else {

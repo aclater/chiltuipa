@@ -4,7 +4,8 @@
 mod common;
 
 use chiltuipa::app::App;
-use chiltuipa::ui::theme::{palette, Theme, ALL};
+use chiltuipa::cells::Depth;
+use chiltuipa::ui::theme::{palette, palette_for, Theme, ALL};
 use common::{app, settle, turn};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::{backend::TestBackend, style::{Color, Modifier}};
@@ -45,9 +46,9 @@ fn the_words_are_the_same_in_every_theme_and_the_cells_follow_the_theme() {
         }
         // The chosen row: reversed in the two themes without a palette, accent background under the
         // background color in the others. It is on some rows and not on all of them.
-        let chosen = |c: &ratatui::buffer::Cell| match palette(theme) {
+        let chosen = |c: &ratatui::buffer::Cell| match palette_for(theme, Some(Depth::True)) {
             None => c.modifier.contains(Modifier::REVERSED),
-            Some(p) => c.bg == rgb(p.accent) && c.fg == rgb(p.back),
+            Some(p) => c.bg == rgb(p.row) && c.fg == rgb(p.ink),
         };
         let rows_with = |want: bool| (0..24usize).filter(|y| cells[y * 80..y * 80 + 80].iter().any(|c| chosen(c) == want && !c.symbol().trim().is_empty())).count();
         assert!(rows_with(true) >= 1, "{theme:?}: no chosen row is marked");
@@ -113,4 +114,16 @@ fn a_notice_is_plain_and_an_error_of_the_player_is_not() {
     app.outputs_trouble.clear();
     app.now.error = "The song could not be played".into();
     assert_eq!(colour(&mut app, "The song could not be played"), bad);
+}
+
+/// The red theme (the look of 0.1.0): the chosen row is white on Chilpa's red, a failure is not red.
+#[test]
+fn the_red_theme_has_a_red_row_and_a_failure_of_another_tone() {
+    let p = palette_for(Theme::Red, Some(Depth::True)).unwrap();
+    assert_eq!((p.back, p.row, p.ink), ([0, 0, 0], [216, 50, 58], [255, 255, 255]));
+    assert_ne!(p.bad, p.accent);
+    assert_ne!(p.bad, p.changed);
+    let cube = palette_for(Theme::Red, Some(Depth::Indexed)).unwrap();
+    assert_ne!(cube.row, p.row, "256 colors use the nearest color of the cube that reaches the ratio");
+    assert_eq!(Theme::parse("red"), Some(Theme::Red));
 }

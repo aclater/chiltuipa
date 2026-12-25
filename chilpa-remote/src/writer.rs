@@ -56,8 +56,9 @@ pub enum Queued {
     Resync,
 }
 
+// The message is boxed: the largest one grew past the size clippy accepts next to `Snapshot`.
 enum Item {
-    Msg(Message),
+    Msg(Box<Message>),
     Snapshot,
 }
 
@@ -117,7 +118,7 @@ impl ClientWriter {
     /// Queues one message. Never waits for the socket. When the queue is full it is dropped
     /// (this message with it) and a snapshot is queued instead.
     pub fn send(&self, msg: Message) -> Result<Queued, Closed> {
-        self.push(Item::Msg(msg))
+        self.push(Item::Msg(Box::new(msg)))
     }
 
     /// Queues a snapshot after what is queued now (the answer to `Subscribe`, after `Welcome`).
@@ -262,6 +263,7 @@ fn run(sh: &Shared, stream: UnixStream, snapshot: &SnapshotFn) {
             };
             match item {
                 Item::Msg(m) => {
+                    let m = *m;
                     // A change the last snapshot already holds is not written again.
                     if matches!(&m, Message::Change { seq, .. } if *seq <= floor) {
                         continue;

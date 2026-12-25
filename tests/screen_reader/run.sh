@@ -6,13 +6,17 @@
 #              BENCH_ART      art mode the program starts with (default off; "auto" shows the cover mosaic)
 #              BENCH_READER  auto (default), on or off: "off" shows that the checks fail without the mode
 #              BENCH_CMD     another program in the terminal, such as "sleep 9999": every check of a spoken word must fail
+#              BENCH_SOURCES=1  also the scenario "Sources in a search" (sources.sh), "only": that alone; the container then may make namespaces
+#              BENCH_SCENARIOS  the file of scenarios to run (default scenarios.sh); music in the background: BENCH_CMD="bash --norc" BENCH_SCENARIOS=scenarios_background.sh
+#              BENCH_PIPEWIRE=1  PipeWire with a null sink "bench" inside the container (scenario B4 of scenarios_background.sh)
 #              BENCH_KEEP=1   leave the container running for debugging
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 out=${BENCH_OUT:-$root/target/screen-reader}
 mkdir -p "$out"
-image=chiltuipa-srbench
+# The tag follows the Containerfile, so a host with an older image builds (or is sent) the new one.
+image=chiltuipa-srbench:$(sha256sum "$here/Containerfile" | cut -c1-10)
 podman image exists "$image" || podman build -q -t "$image" -f "$here/Containerfile" "$here"
 bin=${CHILTUIPA_BIN:-}
 if [ -z "$bin" ]; then
@@ -28,7 +32,13 @@ rm -rf "$out/music" "$out/many" "$out/styles"; "$lib" "$out/music"; "$lib" "$out
 name=srbench-$$
 cleanup() { [ -n "${BENCH_KEEP:-}" ] || podman rm -f "$name" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-podman run -d --name "$name" --cpus=2 --memory=4g --network=none -e BENCH_ART="${BENCH_ART:-off}" -e CHILTUIPA_SCREEN_READER="${BENCH_READER:-}" ${BENCH_CMD:+-e BENCH_CMD="$BENCH_CMD"} \
+# The scenario "Sources in a search" needs source plugins, and those run in Chilpa's sandbox, which makes namespaces of
+# its own: only then does the container get these rights. It runs as a
+# plain user there, because Chilpa starts no plugin as root. It has no network either way.
+sandbox=()
+[ -z "${BENCH_SOURCES:-}" ] || sandbox=(--security-opt label=disable --security-opt seccomp=unconfined --security-opt unmask=ALL -e BENCH_SOURCES=1
+  --user 1000:1000 --tmpfs /run/bench:rw,exec,mode=1777)
+podman run -d --name "$name" "${sandbox[@]}" --cpus=2 --memory=4g --network=none -e BENCH_ART="${BENCH_ART:-off}" ${BENCH_PIPEWIRE:+-e BENCH_PIPEWIRE=1} ${BENCH_OUTPUT:+-e BENCH_OUTPUT="$BENCH_OUTPUT"} ${BENCH_SINK_OFF:+-e BENCH_SINK_OFF="$BENCH_SINK_OFF"} -e CHILTUIPA_SCREEN_READER="${BENCH_READER:-}" ${BENCH_CMD:+-e BENCH_CMD="$BENCH_CMD"} \
   -v "$here:/bench:ro,z" -v "$bin:/opt/chiltuipa:ro,z" -v "$out/music:/music:ro,z" -v "$out/many:/many:ro,z" -v "$out/styles:/styles:ro,z" \
   "$image" dbus-run-session -- /bench/session.sh >/dev/null
 stop() { echo "bench stack broken: $1" >&2; echo "report: none ($1)"; exit 2; }
@@ -42,7 +52,12 @@ podman exec "$name" bash -c 'pgrep -f "[s]peech-dispatch" >/dev/null' || stop "s
 podman exec "$name" bash -c 'pid=$(cat /run/bench/module.pid 2>/dev/null); [ -n "$pid" ] && kill -0 "$pid"' || stop "the module that writes the speech log is not running"
 podman exec "$name" test -e /run/bench/speech.log || stop "the speech log does not exist"
 rc=0
-podman exec "$name" bash /bench/scenarios.sh || rc=$?
+[ "${BENCH_SOURCES:-}" = only ] || podman exec "$name" bash "/bench/${BENCH_SCENARIOS:-scenarios.sh}" || rc=$?
+if [ -n "${BENCH_SOURCES:-}" ]; then
+  podman exec "$name" bash /bench/sources.sh || rc=$?
+else
+  echo "not run: the scenario \"Sources in a search\" (BENCH_SOURCES=1)"
+fi
 podman cp "$name:/run/bench/results/report.md" "$out/report.md" 2>/dev/null || true
 podman cp "$name:/run/bench/speech.log" "$out/speech.log" 2>/dev/null || true
 echo "report: $out/report.md"

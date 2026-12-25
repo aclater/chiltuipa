@@ -24,6 +24,10 @@ fn begin(seq: u64, queue_len: u64) -> Message {
         outputs: vec![],
         library_rev: 1,
         queue_len,
+        current: None,
+        shuffle: false,
+        repeat: RepeatMode::Off,
+        sound: Default::default(),
     }
 }
 
@@ -56,7 +60,7 @@ fn a_snapshot_goes_out_in_chunks_after_what_was_queued_before_it() {
     let (a, mut b) = UnixStream::pair().unwrap();
     let threads = Arc::new(Mutex::new(Vec::new()));
     let w = ClientWriter::spawn(a, source(2500, Arc::new(AtomicU64::new(7)), threads.clone())).unwrap();
-    w.send(Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1 }).unwrap();
+    w.send(Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1, library: None }).unwrap();
     w.request_snapshot().unwrap();
     w.send(change(8)).unwrap();
     let reader = std::thread::spawn(move || read_all(&mut b, Duration::from_secs(5)));

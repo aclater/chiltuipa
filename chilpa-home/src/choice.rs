@@ -17,6 +17,8 @@ pub enum Kind {
     Albums,
     Tracks,
     Playlists,
+    /// Chilpa's four lists of the week (`Reader::weekly_lists`).
+    Weekly,
 }
 
 /// What Chilpa's Home can show of its own, with the names it asks `chilpa-api` by.
@@ -33,13 +35,14 @@ pub struct Spec {
 }
 
 /// In the order a new profile shows them.
-pub const AVAILABLE: [Spec; 6] = [
+pub const AVAILABLE: [Spec; 7] = [
     Spec { id: "library.recentlyPlayed", kind: Kind::Albums, source: "recentlyPlayed", all_sources: false },
     Spec { id: "everywhere.recentlyPlayed", kind: Kind::Albums, source: "recentlyPlayedEverywhere", all_sources: false },
     Spec { id: "library.recentPlaylists", kind: Kind::Playlists, source: "", all_sources: false },
     Spec { id: "everywhere.recentPlaylists", kind: Kind::Playlists, source: "", all_sources: true },
     Spec { id: "library.recentlyAdded", kind: Kind::Albums, source: "recentlyAdded", all_sources: false },
     Spec { id: "library.mostPlayed", kind: Kind::Tracks, source: "mostPlayed", all_sources: false },
+    Spec { id: "library.weekly", kind: Kind::Weekly, source: "", all_sources: false },
 ];
 
 /// One entry of the kept choice.
@@ -68,6 +71,8 @@ pub enum Request {
     Tracks { limit: usize },
     /// `Chilpa::recently_listened_playlists(all_sources, limit)`.
     Playlists { all_sources: bool, limit: usize },
+    /// `Reader::weekly_lists()`: four lists, the same until Monday.
+    Weekly,
 }
 
 impl Section {
@@ -82,6 +87,7 @@ impl Section {
             Kind::Albums => Request::Albums { kind: self.spec.source, limit },
             Kind::Tracks => Request::Tracks { limit },
             Kind::Playlists => Request::Playlists { all_sources: self.spec.all_sources, limit },
+            Kind::Weekly => Request::Weekly,
         }
     }
 }
@@ -140,7 +146,7 @@ mod tests {
     }
 
     #[test]
-    fn a_new_profile_has_all_six_in_default_order_shown() {
+    fn a_new_profile_has_all_seven_in_default_order_shown() {
         let sections = order(&[]);
         assert_eq!(ids(&sections), AVAILABLE.map(|s| s.id));
         assert!(sections.iter().all(|s| s.enabled && s.size == 0));
@@ -150,8 +156,8 @@ mod tests {
     fn order_table() {
         let all = AVAILABLE.map(|s| s.id);
         let table: Vec<(Vec<Choice>, Vec<&str>)> = vec![
-            (vec![choice("library.mostPlayed", true, 0)], vec!["library.mostPlayed", all[0], all[1], all[2], all[3], all[4]]),
-            (vec![choice("library.recentlyAdded", false, 0), choice("library.recentlyAdded", true, 5)], vec!["library.recentlyAdded", all[0], all[1], all[2], all[3], all[5]]),
+            (vec![choice("library.mostPlayed", true, 0)], vec!["library.mostPlayed", all[0], all[1], all[2], all[3], all[4], all[6]]),
+            (vec![choice("library.recentlyAdded", false, 0), choice("library.recentlyAdded", true, 5)], vec!["library.recentlyAdded", all[0], all[1], all[2], all[3], all[5], all[6]]),
             (vec![choice("source:x:shelf", true, 0), choice("nonsense", true, 0)], all.to_vec()),
         ];
         for (kept, want) in table {

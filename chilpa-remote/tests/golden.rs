@@ -1,7 +1,6 @@
 //! The files under `tests/fixtures/v1` are protocol 1.0 as written today. Each must decode to
-//! its message and encode back to the same JSON. They are the current shape, not a promise that
-//! the envelope never changes (see the crate docs): a change to it changes the files in the same
-//! pull request. Regenerate with `CHILPA_REMOTE_WRITE_FIXTURES=1 cargo test -p chilpa-remote`.
+//! its message and encode back to the same JSON. They are the shape of 1.0 (nothing has shipped yet, so
+//! they may still change in a pull request; after the first release only additions are allowed, see the crate docs). Regenerate with `CHILPA_REMOTE_WRITE_FIXTURES=1 cargo test -p chilpa-remote`.
 
 mod common;
 

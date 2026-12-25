@@ -32,6 +32,9 @@ env:
   CARGO_TERM_COLOR: always
   RUST_STABLE: 1.100.0
   CARGO_INCREMENTAL: "0"
+  # Chilpa's tree builds with full debug information; with all our test programs in it that
+  # is more than the runner's disk holds (the linker dies with a bus error). The tests are the same.
+  CARGO_PROFILE_DEV_DEBUG: "none"
 
 jobs:
   crates:
@@ -156,3 +159,6 @@ jobs:
         run: |
           mkdir -p "$WORK"
           if [ "$CRATE" = all ]; then .github/scripts/drop-in.sh; else .github/scripts/drop-in.sh "$CRATE"; fi
+      - name: Room left on the disk
+        if: always() && steps.scope.outputs.run == 'true'
+        run: df -h / "$RUNNER_TEMP"
