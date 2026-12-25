@@ -1,13 +1,15 @@
 #!/bin/bash
 # The daily things in the real program, and a music server that goes away and comes back (#156, #10).
 #
-#   tests/daily/daily.sh -b /path/to/chiltuipa [-a /path/to/add_server] [-o OUTDIR] [-p A|B|AB] [-m MUTANT]
+#   tests/daily/daily.sh -b /path/to/chiltuipa [-a /path/to/add_server] [-o OUTDIR] [-p A|B|C|ABC] [-m MUTANT]
 #
 # -b  the program under test: a build, or the one installed by a package (/usr/bin/chiltuipa).
-# -a  `add_server` (cargo build --release -p chiltuipa --example add_server; it is only a helper, the program
-#     cannot add a server itself yet, #19). Default: next to the program as examples/add_server, or in PATH.
+# -a  `add_server` (cargo build --release -p chiltuipa --example add_server; a helper for part B, which wants the
+#     server there from the start; part C adds one on the page). Default: next to the program as examples/add_server, or in PATH.
 # -p  A: the daily things (about 6 minutes). B: the server that goes away and comes back (about 5 minutes,
-#     needs podman and the public Navidrome image). Default AB.
+#     needs podman and the public Navidrome image). C: files from
+#     outside, silent tracks, the information page, a server added on its page (about 3 minutes, needs podman).
+#     Default ABC.
 # -m  a mutant, to see a check go red when the thing is broken (see MUTANTS below); the run then only says
 #     whether the named check turned red.
 # Needs: tmux, ffmpeg, dbus-daemon, busctl, podman and ncat (B). No sound goes to a device (Chilpa's file output),
@@ -15,7 +17,7 @@
 # Exit: 0 when no check is red (known faults, "xfail", do not count); 1 otherwise.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); export HERE
-BIN=; ADD=; OUT=; PARTS=AB; MUTANT=
+BIN=; ADD=; OUT=; PARTS=ABC; MUTANT=
 while getopts b:a:o:p:m: o; do case $o in b) BIN=$OPTARG;; a) ADD=$OPTARG;; o) OUT=$OPTARG;; p) PARTS=$OPTARG;; m) MUTANT=$OPTARG;; *) exit 2;; esac; done
 [ -n "$BIN" ] && [ -x "$BIN" ] || { echo "-b PROGRAM is needed" >&2; exit 2; }
 BIN=$(readlink -f "$BIN")
@@ -191,7 +193,7 @@ part_b() {
     gen_server_music "$OUT/music-b" || { check "B0 server music generated" 1 ""; return; }
     nd_up "$N" "$PORT" "$OUT/music-b" "$OUT/nd-data" 6; check "B0 a real Navidrome ($ND_IMAGE) is up with 6 generated songs" $? "did not come up"
     slow_link "$LINK" "$PORT"; sleep 0.5
-    # The server is added once, as desktop Chilpa would (the program cannot yet: #19). The link has no rate limit
+    # The server is added once, as desktop Chilpa would , before the program starts. The link has no rate limit
     # for the small answers of the sync, and the songs come at about 530 KB/s.
     rm -rf "$B"; mkdir -p "$B"
     env DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null CHILPA_DEV=1 XDG_CONFIG_HOME="$B/config" XDG_DATA_HOME="$B/data" XDG_CACHE_HOME="$B/cache" \
@@ -264,8 +266,74 @@ part_b() {
     slow_link_stop; nd_down "$N"; NDNAME=
 }
 
+# The pages and commands of the second release: a file opened from outside, silent tracks, the information page, and a
+# server added on the servers page itself, with its playlist.
+part_c() {
+    local C=$OUT/c M=$OUT/music-c N=ctp-daily-nc-$$ PORT i id
+    note "== C: files from outside, silent tracks, information, music servers"
+    rm -rf "$M"; mkdir -p "$M"; cp -r "$MUSIC/Anna Bell" "$MUSIC/Stone Garden" "$M/"
+    tone "$M/Hidden/Long Wait/01 - Door.flac" 12 330 "Hidden" "Hidden" "Long Wait" "Door" 1
+    for i in 2 3 4 5; do tone "$M/Hidden/Long Wait/0$i - silence.flac" 4 20 "Hidden" "Hidden" "Long Wait" "[silence]" "$i"; done
+    tone "$M/Hidden/Long Wait/06 - Attic.flac" 12 440 "Hidden" "Hidden" "Long Wait" "Attic" 6
+    find "$M" -type f -exec sha256sum {} + | sort -k2 >"$OUT/c-before.txt"
+    # --- a file on the command line, with an empty library ---
+    # No Secret Service on this bus: Chilpa keeps the password itself. A bus with no service for it waits two minutes.
+    local BUS_KEEP=$BUS; BUS=unix:path=/dev/null
+    COLS=110 start_app "$C" "'$M/Anna Bell/Morning Field/02 - Gate.flac'"
+    seen "C1 a file given on the command line is opened, not added" "Opened Gate, one track" 20
+    key Enter; seen "C1 and plays" "▶ Gate" 15
+    key "*" 3; seen "C1 it takes no stars, and says why" "Only tracks in the library can be rated" 5
+    key P; seen "C1 it goes into no playlist, and says why" "Only tracks in the library can be added to a playlist" 5
+    typeline ":open $M/nowhere"; seen "C2 a missing path is a sentence" "That file or folder is not there" 5
+    key Escape; sleep 0.4
+    typeline ":open $M/Stone Garden/Stones"; seen "C2 a folder opens with its tracks" "Opened Stones, 3 tracks" 10
+    # --- silent tracks ---
+    typeline ":add $M/Hidden"; seen "C3 the folder is read" "Finished reading" 30
+    key "/"; typeline "Long Wait"; sleep 1; key Down Enter
+    seen "C3 four silent tracks are one line" "4 silent tracks" 10
+    typeline ":skipsilent on"; seen "C3 leaving them out is said" "Runs of silent tracks are left out of playback" 5
+    key Home Enter; seen "C3 the first track plays" "▶ Door" 15
+    key C-Right; seen "C3 the next track is the hidden song" "▶ Attic" 10
+    key Space
+    # --- information ---
+    key Home; typeline ":info"; seen "C4 the information page opens" "Track and album information" 5
+    seen "C4 with the tags of the track under the cursor" "Door" 5
+    key Escape; not_seen "C4 Escape closes it" "Track and album information" 5
+    # --- a music server, added on its page ---
+    command -v podman >/dev/null || { check "C5 podman present" 1 "missing"; BUS=$BUS_KEEP; return; }
+    PORT=$((20000 + ($$ + 7) % 20000))
+    nd_up "$N" "$PORT" "$MUSIC" "$OUT/nd-data-c" 9; check "C5 a real Navidrome is up with 9 generated songs" $? "did not come up"
+    local ask="http://127.0.0.1:$PORT/rest" who="u=$ND_USER&p=$ND_PASS&v=1.16.1&c=daily&f=json"
+    id=$(curl -s "$ask/search3.view?$who&query=Lantern" | grep -o '"song":\[{"id":"[^"]*"' | sed 's/.*"id":"//; s/"//')
+    curl -s "$ask/createPlaylist.view?$who&name=Server%20Mix&songId=$id" | grep -q '"status":"ok"'; check "C5 the server has a playlist" $? "song '$id'"
+    typeline ":servers"; seen "C5 the servers page says how to add one" "No servers yet. Press a to add one." 5
+    key a 1; seen "C5 it asks for the address" "Address of the server:" 5
+    T send-keys -t chilpa -l "http://127.0.0.1:$PORT"; key Enter
+    seen "C5 then for the user" "User:" 20
+    T send-keys -t chilpa -l "$ND_USER"; key Tab; T send-keys -t chilpa -l "$ND_PASS"; sleep 0.5
+    screen | grep -qF "$ND_PASS"; [ $? = 1 ]; check "C5 the password is not on the screen" $? "it is"
+    seen "C5 but as dots" "••••" 3
+    key Enter; seen "C5 then for the libraries" "[x] " 30
+    key Enter; seen "C5 the server is added" "Added" 60
+    seen "C5 and its songs are counted when they are synced" "9 " 90
+    grep -rlF "$ND_PASS" "$C" 2>/dev/null | grep -q .; [ $? = 1 ]; check "C5 the password is in no file of the profile" $? "$(grep -rlF "$ND_PASS" "$C" | head -3)"
+    key x; seen "C6 removing asks first" "These leave the library" 5
+    key n; seen "C6 no keeps the server" "Kept" 5
+    key Escape; sleep 0.4
+    typeline ":playlists"; seen "C7 the playlist of the server is listed" "Server Mix" 20
+    key Home Enter; seen "C7 and opens" "Lantern" 10
+    typeline ":playlist play"; seen "C7 and plays from the server" "▶ Lantern" 40
+    key D; seen "C7 it is not deleted from here" "it is not deleted from here" 5
+    key C-q; seen "C8 quit leaves with exit code 0" "left with 0" 10
+    terminal_clean "C8 the terminal is clean after quitting"
+    find "$M" -type f -exec sha256sum {} + | sort -k2 | cmp -s - "$OUT/c-before.txt"; check "C8 no music file was changed" $? "the sums differ"
+    BUS=$BUS_KEEP
+    nd_down "$N"; NDNAME=
+}
+
 case $PARTS in *A*) part_a;; esac
 case $PARTS in *B*) part_b;; esac
+case $PARTS in *C*) part_c;; esac
 note "== result: $PASS ok, $FAIL red, $KNOWN_RED known (xfail), $XPASS unexpectedly green (XPASS)"
 if [ -n "$MUTANT" ]; then
     case $MUTANT in
