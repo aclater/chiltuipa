@@ -89,12 +89,8 @@ $c"; fi
         echo "$texts" >&2
         exit 1
     fi
-    # By the set of texts, not by diff lines: git diff -U0 pairs a text with its neighbour when ours are inserted before
-    # it ("Player" after "Played together") and then shows a text that only moved as removed.
-    lost=$(for f in $(git -C "$chilpa" ls-files crates/chilpa-i18n/translations); do
-        comm -23 <(git -C "$chilpa" show "HEAD:$f" | grep -E "^msgid " | sort -u) <(grep -E "^msgid " "$chilpa/$f" | sort -u)
-    done)
-    if [ -n "$lost" ]; then
+    # The texts of Chilpa's own that the catalogs lost (by the set of texts: lost-texts.sh, with its own test).
+    if lost=$("$repo/.github/scripts/lost-texts.sh" "$chilpa"); then :; else
         echo "$lost" >&2
         echo "drop-in: the catalogs lost texts of Chilpa's own" >&2
         exit 1
