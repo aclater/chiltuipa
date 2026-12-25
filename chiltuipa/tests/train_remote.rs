@@ -11,9 +11,7 @@ use chiltuipa::app::{App, Playback};
 use chiltuipa::player::client::RemotePlayer;
 use chiltuipa::player::FacadeEngine;
 use chilpa_tui_player::{Config, Host};
-use serde_json::{json, Value};
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -99,13 +97,6 @@ fn silent(app: &App, what: &str) {
     assert!(app.api.queue_paths().is_empty(), "the window's own facade queued after {what}: {:?}", app.api.queue_paths());
 }
 
-const ACTIONS: &[&str] = &[
-    "playback.play", "playback.pause", "playback.toggle", "playback.seek", "playback.volume", "playback.volumeUp",
-    "playback.volumeDown", "playback.mute", "playback.sleep", "playback.next", "playback.prev", "playback.shuffle",
-    "playback.repeat", "playback.seekForward", "playback.seekBack", "focus.seekForwardLong", "queue.next", "queue.previous",
-    "ui.queue", "ui.escape", "settings.set",
-];
-const STEPS: &[&str] = &["down", "play", "queue", "up", "menu", "first", "last", "favorite", "halfDown", "pageUp"];
 
 
 fn press(app: &mut App, keys: &str) {
