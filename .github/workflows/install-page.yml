@@ -84,8 +84,8 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     permissions:
-      pages: write
-      id-token: write
+      pages: write  # deploy-pages puts the page online
+      id-token: write  # deploy-pages proves with it which workflow is publishing
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
