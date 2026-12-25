@@ -93,6 +93,8 @@ pub struct Config {
     pub poll_idle: Duration,
     /// How long a connection may be silent before it says `Hello` (tests shorten it).
     pub hello_within: Duration,
+    /// Set by a watcher of logind when the login is over; the loop looks at it with the socket path. `None` (the default and every test): never an end for this reason.
+    pub login_ended: Option<Arc<std::sync::atomic::AtomicBool>>,
 }
 
 impl Config {
@@ -108,6 +110,7 @@ impl Config {
             poll_playing: POLL_PLAYING,
             poll_idle: POLL_IDLE,
             hello_within: crate::clients::HELLO_TIMEOUT,
+            login_ended: None,
         }
     }
 }
@@ -121,6 +124,8 @@ pub enum EndReason {
     Quiet,
     /// The socket path is gone (a logout clears the runtime directory): nobody can reach the player any more.
     SocketGone,
+    /// The user has no session left that is not closing and does not linger (logind said so; see `Config::login_ended`): nobody is there to hear the music, so it saves and ends, as at a stop.
+    LoginEnded,
     /// The loop panicked (a bug): the engine was asked to save, the windows were told, the socket is gone.
     LoopFailed,
     /// The factory could not make the engine (it returned an error or panicked); nothing was played.
@@ -469,6 +474,9 @@ impl<E: Engine> Core<E> {
                 self.socket_seen = Instant::now();
                 if self.socket.as_ref().is_some_and(|p| std::fs::symlink_metadata(p).is_err()) {
                     break (EndReason::SocketGone, true);
+                }
+                if self.cfg.login_ended.as_ref().is_some_and(|f| f.load(std::sync::atomic::Ordering::Relaxed)) {
+                    break (EndReason::LoginEnded, true);
                 }
             }
         };

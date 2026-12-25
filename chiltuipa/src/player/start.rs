@@ -427,14 +427,23 @@ pub fn refused() -> String {
 }
 /// After the window has gone and music plays on.
 pub fn plays_on() -> String {
+    if chilpa_media::ends_with_login() {
+        return chilpa_i18n::t("The music plays on and ends when you log out. chiltuipa opens the window again, chiltuipa player --stop ends it.");
+    }
     chilpa_i18n::t("The music plays on. chiltuipa opens the window again, chiltuipa player --stop ends it.")
 }
 /// After the window has gone and the music is paused.
 pub fn paused_waits() -> String {
+    if chilpa_media::ends_with_login() {
+        return chilpa_i18n::t("Paused. The player waits in the background and ends when you log out; chiltuipa opens the window again, chiltuipa player --stop ends it.");
+    }
     chilpa_i18n::t("Paused. The player waits in the background; chiltuipa opens the window again, chiltuipa player --stop ends it.")
 }
 /// The same when nothing plays at that moment.
 pub fn stays() -> String {
+    if chilpa_media::ends_with_login() {
+        return chilpa_i18n::t("The queue waits in the background and ends when you log out. chiltuipa opens the window again, chiltuipa player --stop ends it.");
+    }
     chilpa_i18n::t("The queue waits in the background. chiltuipa opens the window again, chiltuipa player --stop ends it.")
 }
 /// The question for a player that does not answer, in the window and on the plain terminal.

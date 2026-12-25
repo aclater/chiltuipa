@@ -670,3 +670,28 @@ fn a_greeted_connection_that_sends_half_a_frame_and_stops_is_let_go_and_an_idle_
     assert!(closed && t.elapsed() >= Duration::from_millis(1500), "the half frame held its place");
     assert!(matches!(idle.call(Cmd::Pause), CmdResult::Ok), "an idle greeted window is not cut off");
 }
+
+#[test]
+fn a_player_whose_login_is_over_saves_and_ends_and_one_without_the_flag_does_not() {
+    // The watcher of logind sets the flag when the user has no session left; the host ends like at a stop.
+    let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let f = flag.clone();
+    let rig = Rig::start(FakeEngine::new(3, Mode::Playing), move |c| c.login_ended = Some(f));
+    std::thread::sleep(Duration::from_millis(2500));
+    assert!(!rig.host.as_ref().unwrap().has_ended(), "it ended before the login was over");
+    flag.store(true, std::sync::atomic::Ordering::Relaxed);
+    let t = Instant::now();
+    let engine = rig.engine.clone();
+    let host = rig.host.unwrap();
+    while !host.has_ended() && t.elapsed() < Duration::from_secs(15) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let ended = host.has_ended();
+    if !ended {
+        host.handle().shutdown(true);
+    }
+    let end = host.wait();
+    assert!(ended, "the player did not end within 15 s");
+    assert_eq!(end.reason, EndReason::LoginEnded);
+    assert_eq!(engine.with(|f| f.saved), 1);
+}
