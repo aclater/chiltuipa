@@ -30,7 +30,7 @@ pub fn draw(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) -> Rect {
     page.top = page.top.min(page.cursor).max((page.cursor + 1).saturating_sub(height)).min(page.lines.len().saturating_sub(height));
     let width = usize::from(list.width);
     if page.lines.is_empty() {
-        frame.render_widget(Paragraph::new(Line::styled(fit(&format!("  {}", chilpa_i18n::t("No folders yet. Press a to add one.")), width), look.dim)), list);
+        frame.render_widget(Paragraph::new(Line::styled(fit(&format!("  {}", if page.dir.is_empty() { chilpa_i18n::t("No folders yet. Press a to add one.") } else { chilpa_i18n::t("No music here. Left goes up.") }), width), look.dim)), list);
         focus(frame, Rect { height: 1, ..list });
     }
     let lines: Vec<Line> = page

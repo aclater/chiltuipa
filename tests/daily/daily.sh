@@ -362,7 +362,7 @@ part_d() {
     [ -s "$OUT/music-d/New/One/01 - Fern.flac" ]; check "D6 its file is still there" $? "gone"
     find "$MUSIC" -type f -exec sha256sum {} + | sort -k2 | cmp -s - "$OUT/d-before.txt"; check "D6 no music file was changed" $? "the sums differ"
     key Escape
-    key C-q; seen "D3 the program was still open and quits" "left with 0" 10
+    key C-q; seen "D7 the program was still open and quits" "left with 0" 10
 }
 
 case $PARTS in *A*) part_a;; esac

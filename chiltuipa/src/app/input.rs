@@ -25,6 +25,7 @@ impl App {
             }
         }
         self.pointer.still = false;
+        let chord = std::mem::take(&mut self.chord);
         if self.command.is_some() {
             return self.type_command(event);
         }
@@ -35,7 +36,7 @@ impl App {
         if self.playlist_asks() && !self.quits(&event) {
             return if self.picker.is_some() { self.picker_key(event) } else { self.confirm_key(event) };
         }
-        if self.opens_folders(&event) {
+        if !chord && self.opens_folders(&event) {
             return self.open_folders();
         }
         let pending_z = std::mem::take(&mut self.pending_z);

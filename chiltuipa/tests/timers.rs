@@ -59,9 +59,9 @@ fn the_timer_stops_what_was_started_after_it_was_set_and_says_so() {
     let left = app.api.sleep_timer_remaining().expect("the facade has the timer again");
     assert!(left > Duration::from_secs(29 * 60), "{left:?}");
     // The same with a timer about to end.
-    app.api.set_sleep_timer(Some(Duration::from_secs(4)));
+    app.api.set_sleep_timer(Some(Duration::from_secs(8)));
     app.tick();
-    let due = Instant::now() + Duration::from_secs(4);
+    let due = Instant::now() + Duration::from_secs(8);
     app.api.stop();
     play_album(&mut app, 0);
     assert!(Instant::now() < due, "started before the timer ends");

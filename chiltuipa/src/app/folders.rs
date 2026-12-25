@@ -89,6 +89,9 @@ impl Folders {
 impl App {
     /// Reads the folders of the library and opens the page.
     pub fn open_folders(&mut self) {
+        if self.folders.is_some() && self.sheet.is_none() {
+            return;
+        }
         self.close_pages();
         self.notice.clear();
         self.folders = Some(Folders::default());
@@ -141,6 +144,10 @@ impl App {
         page.cursor = on.and_then(|path| lines.iter().position(|line| line.path() == path)).unwrap_or(at.min(lines.len().saturating_sub(1)));
         if page.leaving.as_ref().is_some_and(|(path, _)| !lines.iter().any(|line| line.path() == path)) {
             page.leaving = None;
+        }
+        // Said as well as drawn: an empty page has no row a screen reader could read.
+        if lines.is_empty() && !dir.is_empty() {
+            page.notice = chilpa_i18n::t("No music here. Left goes up.");
         }
         (page.lines, page.dir) = (lines, dir);
     }
@@ -234,8 +241,15 @@ impl App {
     /// The question was answered with yes: the folder leaves the library.
     fn folders_forget(&mut self) {
         let Some((path, shown)) = self.folders.as_mut().and_then(|page| page.leaving.take()) else { return };
-        let done = self.api.forget_folder(&path);
-        let said = if done { chilpa_i18n::t_args("Out of the library, its files are where they were: {}", &[&shown]) } else { self.scan_failure() };
+        // The facade finds the folder by this text; a name it could not read whole may stand for another one.
+        let done = !path.contains(char::REPLACEMENT_CHARACTER) && self.api.forget_folder(&path);
+        let mut said = if done { chilpa_i18n::t_args("Out of the library, its files are where they were: {}", &[&shown]) } else { self.scan_failure() };
+        // A song belongs to the folder that read it last: a folder of the library inside this one reads its own again.
+        let inside = std::path::Path::new(&path);
+        if done && self.api.library_folders().iter().any(|f| std::path::Path::new(&f.path).starts_with(inside)) {
+            self.rescanning = self.api.rescan();
+            said = format!("{said}. {}", chilpa_i18n::t("The folders inside it that are still in the library are read again"));
+        }
         self.folders_read(String::new());
         if done {
             self.reload();
@@ -255,11 +269,11 @@ impl App {
     /// whole library is over; true when something changed.
     pub(super) fn folders_tick(&mut self) -> bool {
         let mut changed = false;
-        if self.rescanning && !self.api.scan_status().running {
+        if self.rescanning && !self.busy_typing() && !self.api.scan_status().running {
             self.rescanning = false;
             let status = self.api.scan_status();
-            let (error, read, same) = (status.error.clone(), status.summary.read.to_string(), status.summary.unchanged.to_string());
-            self.notice = if error.is_empty() { chilpa_i18n::t_args("The library was read again: {} files read, {} unchanged", &[&read, &same]) } else { error };
+            let (error, read, same) = (status.error.clone(), status.summary.read, status.summary.unchanged.to_string());
+            self.notice = if error.is_empty() { self.api.tf("The library was read again: {} file read, {} unchanged", "The library was read again: {} files read, {} unchanged", read as i64, &[&read.to_string(), &same]) } else { error };
             if let Some(page) = &mut self.folders {
                 page.notice.clear();
             }
@@ -281,6 +295,6 @@ impl App {
     /// left to the facade.
     pub(super) fn opens_folders(&self, event: &KeyEvent) -> bool {
         let letter = matches!(event.code, KeyCode::Char('T')) && (event.modifiers - KeyModifiers::SHIFT).is_empty() || event.code == KeyCode::Char('t') && event.modifiers == KeyModifiers::SHIFT;
-        letter && event.kind == KeyEventKind::Press && !self.chord && self.menu.is_none() && self.sheet.is_none() && !self.pending_z && !self.rating_waits()
+        letter && event.kind == KeyEventKind::Press && self.menu.is_none() && self.sheet.is_none() && !self.pending_z && !self.rating_waits()
     }
 }

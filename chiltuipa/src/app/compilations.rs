@@ -52,6 +52,10 @@ impl App {
         // Two readers of one facade, one after the other.
         let api = std::cell::RefCell::new(&mut self.api);
         let found = hunt.step(&mut |ids| api.borrow_mut().albums_by_ids(ids), &mut |id| api.borrow_mut().album_track_rows(id), self.hunt_slice);
+        if found.is_empty() && !hunt.finished() && !self.unjoined {
+            self.hunt = Some(hunt);
+            return false;
+        }
         let known = self.torn.get_or_insert_with(Vec::new);
         let before = known.clone();
         crate::torn::merge(&mut self.fresh, found.clone());

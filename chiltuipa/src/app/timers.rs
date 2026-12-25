@@ -18,7 +18,9 @@ use chilpa_timers::{clock, left, Act, Left, Marks, Sleep};
 pub struct Timers {
     until: Sleep,
     /// The timer ended while something was typed or asked: said when that is over.
-    ended: bool,
+    /// With whether something played until then.
+    ended: Option<bool>,
+    played: bool,
     sleep: String,
     ab: String,
 }
@@ -37,21 +39,26 @@ impl App {
             Act::Again(left) => self.api.set_sleep_timer(Some(left)),
             // Also when the facade stopped already: something may have been started in the same moment.
             Act::Stop => {
+                self.timers.ended = Some(self.timers.played || self.now.playing);
                 self.api.stop();
-                self.timers.ended = true;
             }
         }
         let remaining = self.api.sleep_timer_remaining().map(|d| d.as_secs());
         let sleep = remaining.map(|s| self.sleep_words(s)).unwrap_or_default();
         let marks = Marks::from_state(self.api.ab_state());
         let ab = self.loop_words(marks);
+        let (typing, loop_gone) = (self.busy_typing(), ab.is_empty() && !self.timers.ab.is_empty());
         let changed = sleep != self.timers.sleep || ab != self.timers.ab;
         self.timers.sleep = sleep;
         self.timers.ab = ab;
-        if self.timers.ended && !self.busy_typing() {
-            self.timers.ended = false;
-            self.notice = self.api.t("Sleep timer ended, playback stopped");
+        self.timers.played = self.now.playing;
+        if let Some(played) = self.timers.ended.take_if(|_| !typing) {
+            self.notice = if played { self.api.t("Sleep timer ended, playback stopped") } else { self.api.t("Sleep timer ended") };
             return true;
+        }
+        // Another track, or a jump out of it, ends a loop by itself.
+        if loop_gone && !typing {
+            self.notice = self.api.t("Loop off");
         }
         changed
     }
@@ -78,7 +85,8 @@ impl App {
     pub(super) fn sleep_action(&mut self, argument: Option<&str>) {
         match argument.map(str::trim) {
             None if !self.timers.until.is_on() => self.notice = self.api.t("Use :sleep 30 to stop playback after 30 minutes, :sleep off to take it back"),
-            Some("off") | None => {
+            None => self.notice = self.timers.sleep.clone(),
+            Some("off") => {
                 self.timers.until.off();
                 self.api.set_sleep_timer(None);
                 self.timers_tick();

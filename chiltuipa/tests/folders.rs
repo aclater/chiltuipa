@@ -176,3 +176,28 @@ fn a_reading_that_was_cut_off_does_not_lock_the_library_for_ever() {
     wait(&mut app, "the reading", |a| a.notice.starts_with("The library was read again"));
     assert!(names(&app).iter().any(|line| line.contains("cut-off") && line.contains("60 tracks")), "{:?}", names(&app));
 }
+
+#[test]
+fn taking_out_a_folder_keeps_the_music_of_one_inside_it_that_is_in_the_library_too() {
+    let turn = turn();
+    let outer = turn.join("outer");
+    common::many(&outer, 3);
+    let mut app = app(false, false);
+    settle(&mut app, 100, 30);
+    // The inner one first, so that its song belongs to the outer one, which reads it last.
+    for folder in [outer.join("Zed").join("Record 02"), outer.clone()] {
+        press(&mut app, &format!(":add {}\n", folder.display()));
+        wait(&mut app, "the scan", |a| a.notice.starts_with("Finished reading"));
+    }
+    press(&mut app, "T");
+    let at = names(&app).iter().position(|line| line.starts_with("outer ")).expect("the outer folder");
+    app.key(KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
+    press(&mut app, &"j".repeat(at));
+    press(&mut app, "d");
+    settle(&mut app, 100, 30);
+    press(&mut app, "y");
+    wait(&mut app, "the inner folder is read again", |a| a.notice.starts_with("The library was read again"));
+    settle(&mut app, 100, 30);
+    assert!(names(&app).iter().any(|line| line.starts_with("Record 02 · 1 track")), "{:?}", names(&app));
+    assert!(!names(&app).iter().any(|line| line.starts_with("outer ")), "{:?}", names(&app));
+}
