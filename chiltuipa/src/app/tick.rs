@@ -141,11 +141,12 @@ impl App {
         changed |= self.folders_tick();
         changed |= self.gallery.collect();
         changed |= self.servers_tick();
+        changed |= self.source_albums_tick();
         changed || before != (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone(), self.outputs_trouble.clone(), self.outputs.as_ref().map(|p| p.notice.clone()))
     }
 
     /// Whether something is on its way that should not wait for a slow tick.
     pub fn busy(&self) -> bool {
-        self.gallery.waiting() || self.mix_busy() || self.hunt.is_some() || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
+        self.gallery.waiting() || self.mix_busy() || self.hunt.is_some() || !self.source_waits.is_empty() || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
     }
 }

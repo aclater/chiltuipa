@@ -1,0 +1,2 @@
+type: Fixed
+An album or playlist that a plugin (a streaming source) found, and that is not in the library, no longer opens as an empty page (#242): the page says "Reading the songs from" and the source's name, the songs appear by themselves with the cursor on the first, and a source that fails or has no songs is named in words. Before, the page was read once, before the songs had come, and showed them only when it was opened again.
