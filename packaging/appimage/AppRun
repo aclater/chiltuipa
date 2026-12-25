@@ -17,7 +17,7 @@ private_dir() {
         [ -n "$dir" ] && [ -O "$dir" ] && rm -rf "$dir"
         exit 126
     fi
-    trap 'rm -rf "$dir"; exit 143' HUP INT TERM
+    trap 'rm -rf "$dir"' EXIT; trap 'exit 143' HUP INT TERM
 }
 here=$(dirname "$(readlink -f "$0")")
 bin=$here/usr/bin/chiltuipa

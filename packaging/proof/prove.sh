@@ -117,7 +117,8 @@ if [ $kind = appimage ]; then
   out=$(env -u XDG_RUNTIME_DIR APPIMAGE_EXTRACT_AND_RUN=1 "$run" --version 2>&1); rc=$?
   [ $rc = 127 ] && ok "planted folder $pl not used (still exit 127)" || bad "planted library was used: status $rc: $out"
   ls -d /tmp/chiltuipa-appimage.* 2>/dev/null && bad "a private folder was left behind" || ok "no private folder left behind"
-  out=$(env -u XDG_RUNTIME_DIR TMPDIR=/proc/nowhere APPIMAGE_EXTRACT_AND_RUN=1 "$run" --version 2>&1); rc=$?
+  (cd /tmp && APPIMAGE_EXTRACT_AND_RUN=1 "$run" --appimage-extract >/dev/null 2>&1)
+  out=$(env -u XDG_RUNTIME_DIR TMPDIR=/proc/nowhere /tmp/squashfs-root/AppRun --version 2>&1); rc=$?; rm -rf /tmp/squashfs-root
   [ $rc = 126 ] && echo "$out" | grep -q "could not make a private folder" && ok "no safe folder: exit 126 and a sentence" || bad "unsafe folder case: status $rc: $out"
   rm -rf $pl; mv "$lib.hidden" "$lib"
   ldd "$run" >/dev/null 2>&1; true
