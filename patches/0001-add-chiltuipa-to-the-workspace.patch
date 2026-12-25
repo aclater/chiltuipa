@@ -47,7 +47,7 @@ index cae5d4e03..6758b9572 100644
 +[profile.release.package.crossterm]
 +overflow-checks = false
 diff --git a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
-index aaa40fd67..0f20ee831 100644
+index aaa40fd67..055711bbf 100644
 --- a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -3372,8 +3372,8 @@ index aaa40fd67..0f20ee831 100644
  msgstr[0] "{} Titel hinzugefügt"
  msgstr[1] "{} Titel hinzugefügt"
  
-+msgid "{} song by a banned artist left out"
-+msgid_plural "{} songs by a banned artist left out"
++msgid "{} song by a banned artist left out (B on the artist or :strictban off ends the ban)"
++msgid_plural "{} songs by a banned artist left out (B on the artist or :strictban off ends the ban)"
 +msgstr[0] ""
 +msgstr[1] ""
 +
@@ -3488,7 +3488,7 @@ index aaa40fd67..0f20ee831 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
-index a4c439c47..f49ae62a2 100644
+index a4c439c47..ba3960f90 100644
 --- a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -6825,8 +6825,8 @@ index a4c439c47..f49ae62a2 100644
  msgstr[0] "{} song added"
  msgstr[1] "{} songs added"
  
-+msgid "{} song by a banned artist left out"
-+msgid_plural "{} songs by a banned artist left out"
++msgid "{} song by a banned artist left out (B on the artist or :strictban off ends the ban)"
++msgid_plural "{} songs by a banned artist left out (B on the artist or :strictban off ends the ban)"
 +msgstr[0] ""
 +msgstr[1] ""
 +
@@ -6941,7 +6941,7 @@ index a4c439c47..f49ae62a2 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
-index c0a0ccc36..c339e3278 100644
+index c0a0ccc36..31bb760ce 100644
 --- a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -10266,8 +10266,8 @@ index c0a0ccc36..c339e3278 100644
  msgstr[0] "{} canción agregada"
  msgstr[1] "{} canciones agregadas"
  
-+msgid "{} song by a banned artist left out"
-+msgid_plural "{} songs by a banned artist left out"
++msgid "{} song by a banned artist left out (B on the artist or :strictban off ends the ban)"
++msgid_plural "{} songs by a banned artist left out (B on the artist or :strictban off ends the ban)"
 +msgstr[0] ""
 +msgstr[1] ""
 +
@@ -10382,7 +10382,7 @@ index c0a0ccc36..c339e3278 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
-index 12d2b4707..938c8416f 100644
+index 12d2b4707..8c23bc92b 100644
 --- a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -13707,8 +13707,8 @@ index 12d2b4707..938c8416f 100644
  msgstr[0] "{} morceau ajouté"
  msgstr[1] "{} morceaux ajoutés"
  
-+msgid "{} song by a banned artist left out"
-+msgid_plural "{} songs by a banned artist left out"
++msgid "{} song by a banned artist left out (B on the artist or :strictban off ends the ban)"
++msgid_plural "{} songs by a banned artist left out (B on the artist or :strictban off ends the ban)"
 +msgstr[0] ""
 +msgstr[1] ""
 +
@@ -13823,7 +13823,7 @@ index 12d2b4707..938c8416f 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
-index f2e1169bf..ae660cb25 100644
+index f2e1169bf..a99a9bb52 100644
 --- a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -17093,8 +17093,8 @@ index f2e1169bf..ae660cb25 100644
  msgid_plural "{} songs added"
  msgstr[0] "{} 曲を追加"
  
-+msgid "{} song by a banned artist left out"
-+msgid_plural "{} songs by a banned artist left out"
++msgid "{} song by a banned artist left out (B on the artist or :strictban off ends the ban)"
++msgid_plural "{} songs by a banned artist left out (B on the artist or :strictban off ends the ban)"
 +msgstr[0] ""
 +
 +msgid "{} song fits; there is little like it in this library"
@@ -17201,7 +17201,7 @@ index f2e1169bf..ae660cb25 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
-index fb298781c..07a22a6be 100644
+index fb298781c..2505e5d4c 100644
 --- a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -20526,8 +20526,8 @@ index fb298781c..07a22a6be 100644
  msgstr[0] "{} nummer toegevoegd"
  msgstr[1] "{} nummers toegevoegd"
  
-+msgid "{} song by a banned artist left out"
-+msgid_plural "{} songs by a banned artist left out"
++msgid "{} song by a banned artist left out (B on the artist or :strictban off ends the ban)"
++msgid_plural "{} songs by a banned artist left out (B on the artist or :strictban off ends the ban)"
 +msgstr[0] ""
 +msgstr[1] ""
 +
@@ -20642,7 +20642,7 @@ index fb298781c..07a22a6be 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
-index 2a72526af..28ba5d1ff 100644
+index 2a72526af..39104fc92 100644
 --- a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -23967,8 +23967,8 @@ index 2a72526af..28ba5d1ff 100644
  msgstr[0] "{} música adicionada"
  msgstr[1] "{} músicas adicionadas"
  
-+msgid "{} song by a banned artist left out"
-+msgid_plural "{} songs by a banned artist left out"
++msgid "{} song by a banned artist left out (B on the artist or :strictban off ends the ban)"
++msgid_plural "{} songs by a banned artist left out (B on the artist or :strictban off ends the ban)"
 +msgstr[0] ""
 +msgstr[1] ""
 +
@@ -24083,7 +24083,7 @@ index 2a72526af..28ba5d1ff 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
-index a100af0dc..35fd287b2 100644
+index a100af0dc..9255561a4 100644
 --- a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -27469,8 +27469,8 @@ index a100af0dc..35fd287b2 100644
  msgstr[1] "{} песни добавлены"
  msgstr[2] "{} песен добавлено"
  
-+msgid "{} song by a banned artist left out"
-+msgid_plural "{} songs by a banned artist left out"
++msgid "{} song by a banned artist left out (B on the artist or :strictban off ends the ban)"
++msgid_plural "{} songs by a banned artist left out (B on the artist or :strictban off ends the ban)"
 +msgstr[0] ""
 +msgstr[1] ""
 +msgstr[2] ""
@@ -27593,7 +27593,7 @@ index a100af0dc..35fd287b2 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
-index b7bf18337..c17ecb8c7 100644
+index b7bf18337..ba82428b0 100644
 --- a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 @@ -15,6 +15,15 @@ msgstr ""
@@ -30863,8 +30863,8 @@ index b7bf18337..c17ecb8c7 100644
  msgid_plural "{} songs added"
  msgstr[0] "已新增 {} 首歌曲"
  
-+msgid "{} song by a banned artist left out"
-+msgid_plural "{} songs by a banned artist left out"
++msgid "{} song by a banned artist left out (B on the artist or :strictban off ends the ban)"
++msgid_plural "{} songs by a banned artist left out (B on the artist or :strictban off ends the ban)"
 +msgstr[0] ""
 +
 +msgid "{} song fits; there is little like it in this library"
