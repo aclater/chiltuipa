@@ -140,7 +140,7 @@ impl App {
             KeyCode::Right if event.modifiers == KeyModifiers::ALT => self.run("nav.forward", &Value::Null),
             KeyCode::Left if event.modifiers == KeyModifiers::ALT => self.run("nav.back", &Value::Null),
             KeyCode::Char('i') if event.modifiers == KeyModifiers::CONTROL => self.run("nav.forward", &Value::Null),
-            KeyCode::Right if plain => list(self, "play"),
+            KeyCode::Right if plain => list(self, "open"),
             KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
             KeyCode::Tab if plain && self.sheet.is_none() => self.group(1),
             KeyCode::BackTab if self.sheet.is_none() => self.group(-1),
