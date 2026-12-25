@@ -91,6 +91,38 @@ pub fn service(name: &str, id: &str) -> Option<(&'static str, Rgb)> {
     })
 }
 
+/// An icon that is a word ("navidrome") and not an address: Chilpa makes the icon of a server from its product.
+fn icon_word(icon: &str) -> Option<&str> {
+    (!icon.is_empty() && icon.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')).then_some(icon)
+}
+
+/// The service of a source: what its icon word says (the product of a server) before what its name or id say,
+/// so a Navidrome server is not just "subsonic".
+pub fn service_of(name: &str, id: &str, icon: &str) -> Option<(&'static str, Rgb)> {
+    icon_word(icon).and_then(|word| service(word, "")).filter(|(called, _)| *called != "Subsonic").or_else(|| service(name, id))
+}
+
+/// A server as the sign needs it.
+#[derive(Clone, Debug)]
+pub struct Srv { pub id: i64, pub provider: String, pub name: String, pub icon: String, pub product: String }
+
+/// One server, one origin, whichever way it came in: a search row and an album page know it by its source key
+/// ("subsonic:3") and a label, the player bar by the name it was given, a playlist by its provider alone.
+/// All become its own name, its key and what its product is, so it has one sign everywhere; two servers
+/// of one product keep two names and so two signs. What is no server is left as it is.
+pub fn canonical(servers: &[Srv], from: Origin) -> Origin {
+    let Origin::Named { name, id, icon } = &from else { return from };
+    let by_provider = |word: &str| { let mut of = servers.iter().filter(|s| s.provider.eq_ignore_ascii_case(word)); of.next().filter(|_| of.next().is_none()) };
+    let found = servers.iter().find(|s| *id == format!("{}:{}", s.provider, s.id))
+        .or_else(|| servers.iter().find(|s| !name.is_empty() && s.name == *name))
+        .or_else(|| by_provider(id))
+        .or_else(|| by_provider(name));
+    let Some(s) = found else { return from };
+    let icon = service(&s.product, "").filter(|(called, _)| *called != "Subsonic").map(|(called, _)| called.to_lowercase())
+        .or_else(|| icon_word(&s.icon).map(String::from)).unwrap_or_else(|| icon.clone());
+    Origin::Named { name: s.name.clone(), id: format!("{}:{}", s.provider, s.id), icon }
+}
+
 /// `colour` made darker or lighter until it stands out from `back` by `need`; a grey is black or white.
 pub fn against(colour: Rgb, back: Rgb, need: f64) -> Rgb {
     let to: Rgb = if luminance(back) > 0.18 { [0, 0, 0] } else { [255, 255, 255] };
@@ -106,6 +138,8 @@ pub struct Signs {
     given: HashMap<String, String>,
     /// The colour of each picture, once it was looked at.
     tones: HashMap<String, Option<Rgb>>,
+    /// The servers, read a moment ago.
+    pub servers: Option<(std::time::Instant, Vec<Srv>)>,
 }
 
 impl Signs {
@@ -119,9 +153,12 @@ impl Signs {
             }
             Origin::Named { name, id, icon } => (name, id, icon),
         };
-        let text = self.text(name, id, can.emoji);
+        let word = icon.as_str();
+        let text = self.text(name, id, word, can.emoji);
+        // A word is no picture.
+        let icon = &if icon_word(icon).is_some() { String::new() } else { icon.clone() };
         // The service's colour, else that of its picture, else one the name decides.
-        let colour = service(name, id).map(|(_, colour)| colour)
+        let colour = service_of(name, id, word).map(|(_, colour)| colour)
             .or_else(|| *self.tones.entry(icon.clone()).or_insert_with(|| crate::source_icon::tone(icon)))
             .unwrap_or_else(|| TONES[name.bytes().fold(7usize, |sum, b| sum.wrapping_mul(31).wrapping_add(b.into())) % TONES.len()]);
         let badge = (text != RADIO && text != PODCASTS).then(|| badge(against(colour, can.back, 1.5), can));
@@ -135,19 +172,20 @@ impl Signs {
     pub fn know(&mut self, mut sources: Vec<(String, String)>, can: Can) {
         // The services everybody knows choose first.
         sources.sort_by_key(|(name, id)| (service(name, id).is_none(), name.clone()));
-        for (name, id) in sources { self.text(&name, &id, can.emoji); }
+        for (name, id) in sources { self.text(&name, &id, "", can.emoji); }
     }
 
-    fn text(&mut self, name: &str, id: &str, emoji: bool) -> String {
+    fn text(&mut self, name: &str, id: &str, icon: &str, emoji: bool) -> String {
         let key = if id.contains('.') { id } else { name };
         if let Some(given) = self.given.get(key) { return given.clone(); }
         let free = |text: &String| text != LIBRARY_PLAIN && !self.given.values().any(|t| t == text);
         let lower = name.to_lowercase();
         let known = [("radio", RADIO), ("podcast", PODCASTS)].into_iter().filter(|(word, _)| emoji && lower.contains(word)).map(|(_, sign)| sign.to_string());
-        let called = service(name, id).map_or(name, |(called, _)| called);
+        // A Subsonic server of no known product is called by the name its listener gave it.
+        let called = service_of(name, id, icon).map_or(name, |(called, _)| if called == "Subsonic" { name } else { called });
         let text = known.chain(monograms(called, emoji)).find(free).unwrap_or_else(|| "??".into());
         // Before the plugins are read a source is only an id: its letter waits for the name.
-        if name != id || service(name, id).is_some() { self.given.insert(key.to_string(), text.clone()); }
+        if name != id || service_of(name, id, icon).is_some() { self.given.insert(key.to_string(), text.clone()); }
         text
     }
 }
@@ -259,5 +297,44 @@ mod tests {
         assert_eq!(signs.of(&one("Wave", "com.example.wave"), CAN).text, "\u{FF37}", "the letter of its name and not of its id");
         // Two servers of one kind are two sources.
         assert_ne!(signs.of(&one("Home", "navidrome"), CAN).text, signs.of(&one("Holiday", "navidrome"), CAN).text);
+    }
+
+    /// Chilpa calls the kind of every such server "subsonic" and the product is in its icon: "Su" was wrong.
+    #[test]
+    fn a_server_is_known_by_its_product_and_else_by_its_name() {
+        let mut signs = Signs::default();
+        let server = |name: &str, icon: &str| Origin::Named { name: name.into(), id: "subsonic".into(), icon: icon.into() };
+        for (name, icon, text, colour) in [("At home", "navidrome", "\u{FF2E}", [0, 160, 200]), ("Movies", "jellyfin", "\u{FF2A}", [170, 92, 195]), ("Shelf", "plex", "\u{FF30}", [229, 160, 13]), ("Gonic one", "gonic", "\u{FF27}", [240, 180, 0]), ("Zeta", "", "\u{FF3A}", [240, 180, 0])] {
+            let sign = signs.of(&server(name, icon), CAN);
+            assert_eq!((sign.text.as_str(), sign.colour), (text, Some(colour)), "{name}");
+            assert!(sign.picture.is_empty(), "the word {icon} is not a picture");
+        }
+        assert_eq!(service_of("x", "subsonic", "/usr/share/navidrome.svg").map(|s| s.0), Some("Subsonic"), "an address is no word");
+    }
+
+    /// Navidrome seen four ways is one server and has one sign.
+    #[test]
+    fn one_server_has_one_sign_on_every_page_and_two_servers_have_two() {
+        let srv = |id, name: &str, product: &str| Srv { id, provider: "subsonic".into(), name: name.into(), icon: "server".into(), product: product.into() };
+        let servers = [srv(3, "Home", "Navidrome 0.66.0"), srv(4, "Holiday", "Navidrome 0.66.0"), srv(5, "Shelf", "")];
+        let from = |name: &str, id: &str, icon: &str| Origin::Named { name: name.into(), id: id.into(), icon: icon.into() };
+        let mut signs = Signs::default();
+        let mut sign = |o: Origin| { let o = canonical(&servers, o); signs.of(&o, CAN).text };
+        let ways = [
+            from("nas.example", "subsonic:3", "navidrome"), // a search row: the label, the source key
+            from("nas.example", "subsonic:3", ""),          // an album page
+            from("Home", "subsonic", ""),                   // the player bar: the name, the provider
+            from("subsonic", "subsonic", ""),               // a playlist: the provider alone (here two others share it)
+        ];
+        let signs_of: Vec<String> = ways.iter().cloned().map(&mut sign).collect();
+        assert_eq!(signs_of[0], signs_of[1]);
+        assert_eq!(signs_of[0], "\u{FF2E}", "Navidrome has its N");
+        assert_eq!(signs_of[2], "\u{FF2E}", "by the name it was given");
+        assert_eq!(sign(from("Holiday", "subsonic", "")).chars().count(), 2, "a second Navidrome keeps a sign of its own");
+        assert_ne!(sign(from("Holiday", "subsonic", "")), signs_of[0]);
+        assert_ne!(sign(from("Shelf", "subsonic:5", "")), signs_of[0]);
+        // Alone with its provider, a playlist finds its server.
+        let alone = [srv(3, "Home", "Navidrome 0.66.0")];
+        assert_eq!(canonical(&alone, from("subsonic", "subsonic", "")), canonical(&alone, from("nas.example", "subsonic:3", "")));
     }
 }

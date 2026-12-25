@@ -759,8 +759,8 @@ fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
 /// Where a row of a search comes from; None for a heading and for what stands under another row.
 fn origin_of(app: &mut App, item: &Item) -> Option<Origin> {
     match item {
-        Item::Source { source, id, icon, .. } | Item::Hit { source, id, icon, .. } => (!source.is_empty()).then(|| Origin::Named { name: source.clone(), id: id.clone(), icon: icon.clone() }),
-        Item::Playlist { from: Some((name, id)), .. } => Some(Origin::Named { name: name.clone(), id: id.clone(), icon: String::new() }),
+        Item::Source { source, id, icon, .. } | Item::Hit { source, id, icon, .. } => (!source.is_empty()).then(|| app.server_origin(Origin::Named { name: source.clone(), id: id.clone(), icon: icon.clone() })),
+        Item::Playlist { from: Some((name, id)), .. } => Some(app.server_origin(Origin::Named { name: name.clone(), id: id.clone(), icon: String::new() })),
         Item::Heading(_) | Item::More { .. } | Item::Silent(_) | Item::Edition { .. } => None,
         Item::Album(album) => Some(app.album_from(album.id)),
         Item::Track { row, .. } => Some(app.album_from(row.album_id)),
