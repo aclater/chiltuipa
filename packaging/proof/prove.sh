@@ -28,7 +28,7 @@ case $fam in
   apt) apt-get update -qq >/dev/null 2>&1; export DEBIAN_FRONTEND=noninteractive; apt-get -y -qq install tmux diffutils ca-certificates bubblewrap >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
   dnf) extra=; [ "$kind" = flatpak ] && extra=flatpak; dnf -y -q install tmux diffutils bubblewrap $extra >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
   zypper) zypper -q --non-interactive install tmux diffutils tar gzip bubblewrap >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
-  pacman) pacman -Sy --noconfirm --needed tmux diffutils bubblewrap >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
+  pacman) pacman -Syu --noconfirm --needed tmux diffutils bubblewrap >/dev/null 2>&1 && ok "tmux installed" || bad "tmux" ;;
 esac
 # The sound and D-Bus libraries a tar or an AppImage finds on the system (the packages bring them by themselves).
 # OpenSSL and SQLite are installed too for the tar; the AppImage carries a fallback of both, so not for it.
@@ -39,7 +39,7 @@ libs() { # with-ssl-and-sqlite or audio-only
          # Fedora 45 keeps OpenSSL 3 in openssl3-libs (its own is 4); everywhere else openssl-libs is OpenSSL 3.
          [ "$a" = all ] && { dnf -y -q install openssl3-libs >/dev/null 2>&1 || dnf -y -q install openssl-libs >/dev/null 2>&1; } ;;
     zypper) set -- libasound2 libpipewire-0_3-0 libpulse0 libdbus-1-3 $([ "$1" = all ] && echo libsqlite3-0 libopenssl3); zypper -q --non-interactive install "$@" >/dev/null 2>&1 ;;
-    pacman) set -- alsa-lib libpipewire libpulse dbus $([ "$1" = all ] && echo sqlite openssl-3); pacman -Sy --noconfirm --needed "$@" >/dev/null 2>&1 ;;
+    pacman) set -- alsa-lib libpipewire libpulse dbus $([ "$1" = all ] && echo sqlite openssl-3); pacman -Syu --noconfirm --needed "$@" >/dev/null 2>&1 ;;
   esac
 }
 rm -rf "$root"; mkdir -p "$root"
