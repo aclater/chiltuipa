@@ -7,7 +7,7 @@
 
 use super::{App, Item, Page, Rows};
 use chilpa_api::navigation::Screen;
-use chilpa_rank::{arrange, Candidate, Kind};
+use chilpa_rank::{arrange, recording, Candidate, Kind};
 use std::collections::HashSet;
 
 /// Rows of a group before "All songs (43)".
@@ -74,7 +74,18 @@ pub(super) fn compose(text: &str, rows: Vec<(Item, bool)>, opened: &HashSet<usiz
         items.push(kept[best].1.clone());
     }
     for (at, label) in ["Artists", "Songs", "Albums", "Playlists"].into_iter().enumerate() {
-        let group = &order.groups[at];
+        let mut group = order.groups[at].clone();
+        if at == 1 {
+            // One recording is one row: the same song on eight records stands once, the repeats behind "All songs".
+            let mut seen: Vec<String> = order.best.map(|b| recording(&found[b])).into_iter().collect();
+            let (mut first, mut repeats) = (Vec::new(), Vec::new());
+            for &i in &group {
+                let key = recording(&found[i]);
+                if seen.contains(&key) { repeats.push(i) } else { seen.push(key); first.push(i) }
+            }
+            first.append(&mut repeats);
+            group = first;
+        }
         if group.is_empty() {
             continue;
         }
@@ -231,5 +242,25 @@ mod tests {
         let long = "a".repeat(100_000);
         let found = candidate(&artist(&long), false).unwrap();
         assert_eq!(found.title.chars().count(), 512);
+    }
+}
+
+#[cfg(test)]
+mod one_row {
+    use super::*;
+
+    fn hit(at: usize, title: &str, by: &str) -> (Item, bool) {
+        (Item::Hit { at, title: title.into(), detail: by.into(), source: "Fixture".into(), id: "fixture".into(), icon: String::new(), playable: true }, false)
+    }
+
+    #[test]
+    fn the_same_song_on_many_records_stands_once_and_the_repeats_wait_behind_all_songs() {
+        let mut rows: Vec<(Item, bool)> = (0..8).map(|n| hit(n, if n % 2 == 0 { "Delta Dawn Road" } else { "Delta Dawn Road (Album Version)" }, "Ridgeline")).collect();
+        for (n, by) in ["Cover Kings", "Bar Band", "Hit Factory", "Jam Session", "Garage Heroes", "Lounge Trio", "Rock Revival"].iter().enumerate() { rows.push(hit(8 + n, "Delta Dawn Road", by)); }
+        let shown = compose("delta dawn road", rows, &HashSet::new(), &|s| s.to_string(), &|_, n| format!("All songs ({n})"));
+        let titles: Vec<String> = shown.iter().filter_map(|i| if let Item::Hit { detail, .. } = i { Some(detail.clone()) } else { None }).collect();
+        assert_eq!(titles.iter().filter(|d| *d == "Ridgeline").count(), 1, "the song once among the first rows: {titles:?}");
+        assert!(titles.contains(&"Cover Kings".to_string()) && titles.contains(&"Bar Band".to_string()), "{titles:?}");
+        assert!(shown.iter().any(|i| matches!(i, Item::More { .. })), "the other seven are behind All songs");
     }
 }
