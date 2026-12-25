@@ -36,6 +36,9 @@ struct Options {
     /// What was given to play: files and folders, or one link.
     open: Option<chilpa_open::Target>,
     upgrade_library: bool,
+    /// The words of `--play`, and whether `--wider` lets other songs in.
+    play: Option<String>,
+    wider: bool,
     #[cfg_attr(not(unix), allow(dead_code))]
     log: Option<PathBuf>,
 }
@@ -59,10 +62,18 @@ fn options() -> Result<Options, String> {
             Some("--outputs") => found.outputs = true,
             Some("--art") => found.art = value()?.to_str().and_then(term::Wanted::named).ok_or("--art takes auto, kitty, iterm, sixel, cells or off")?,
             Some("--screen-reader") => found.reader = Some(value()?.to_str().and_then(Wanted::named).ok_or("--screen-reader takes auto, on or off")?),
+            Some("--play") => found.play = Some(value()?.to_string_lossy().into_owned()),
+            Some("--wider") => found.wider = true,
             Some("--probe") => found.probe = true,
             Some("--no-mouse") => found.no_mouse = true,
             Some("--upgrade-library") => found.upgrade_library = true,
             Some("--log") => found.log = Some(value()?.into()),
+            // After "--" every word is a file, also one that looks like an option.
+            Some("--") => {
+                for rest in args.by_ref() {
+                    words.push(rest.to_str().ok_or("a name that is not text cannot be opened")?.to_string());
+                }
+            }
             Some(word) if !word.starts_with('-') => words.push(word.to_string()),
             Some("--man") => { print_and_leave(&chiltuipa::cli::man(env!("CHILTUIPA_VERSION"))) }
             Some("--completion") => {
@@ -76,6 +87,12 @@ fn options() -> Result<Options, String> {
             Some("--version") => { println!("chiltuipa {} ({})", env!("CHILTUIPA_VERSION"), env!("CHILTUIPA_COMMIT")); std::process::exit(0) }
             _ => return Err(format!("unknown option {}\n\n{}", chilpa_open::plain(&arg.to_string_lossy().escape_debug().to_string(), 100), chiltuipa::cli::help())),
         }
+    }
+    if found.play.is_some() && !words.is_empty() {
+        return Err("--play takes words, not files: give the words in one piece, for example --play \"hip hop christmas\"".into());
+    }
+    if found.wider && found.play.is_none() {
+        return Err("--wider goes with --play".into());
     }
     found.open = given(&words)?;
     Ok(found)
@@ -185,13 +202,20 @@ fn main() {
     let _ = api.stats();
     // Not start_services: it also starts Chilpa's own media controls, which call themselves Chilpa.
     // The library is current here (the gate above); each of these returns at once while the facade says the library is upgrading.
+    // The words of --play are understood before the window opens, so that nothing that fits leaves the shell an error code.
+    let begin = options.play.as_deref().map(|words| chiltuipa::app::play_words::understand(&mut api, words, options.wider));
+    if let Some(chiltuipa::app::play_words::Outcome::Nothing(why)) = &begin {
+        chilpa_api::startup_chain::mark_healthy();
+        println!("chiltuipa: {why}");
+        std::process::exit(3);
+    }
     api.start_plugins();
     api.start_scrobbling();
     api.start_servers();
     if let Some(output) = &options.output {
         api.use_output(output, false);
     }
-    let ended = window(api, &options, reader, started);
+    let ended = window(api, &options, reader, started, begin);
     settle_settings();
     if let Err(why) = ended {
         let _ = writeln!(stdout(), "chiltuipa: {why}");
@@ -199,7 +223,7 @@ fn main() {
     }
 }
 
-fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> std::io::Result<()> {
+fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant, begin: Option<chiltuipa::app::play_words::Outcome>) -> std::io::Result<()> {
     on_signals();
     enable_raw_mode()?;
     let restore = Restore;
@@ -226,7 +250,9 @@ fn window(api: Chilpa, options: &Options, reader: Reader, started: Instant) -> s
     }
     app.pointer.refused = options.no_mouse;
     app.mouse_start();
-    if let Some(given) = &options.open {
+    if let Some(outcome) = begin {
+        app.play_begin(outcome);
+    } else if let Some(given) = &options.open {
         app.open_given(given);
     }
     let mut media = chiltuipa::media::start();

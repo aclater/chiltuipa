@@ -13,13 +13,16 @@
 
 pub mod command;
 pub mod confirm;
+pub mod deck;
 pub mod name;
 pub mod order;
 pub mod origin;
 pub mod picker;
+pub mod words;
 
 pub use command::{parse, Command, CommandError};
 pub use confirm::Confirm;
+pub use deck::Deck;
 pub use order::{Facts, ListOrder, SongOrder};
 pub use name::{clean, is_invisible, NameError, MAX_NAME};
 pub use origin::{delete_refusal, marked, plain, DeleteRefusal, Why, MAX_ORIGIN};

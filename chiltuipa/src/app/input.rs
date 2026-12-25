@@ -51,6 +51,9 @@ impl App {
         if self.command.is_some() {
             return self.type_command(event);
         }
+        if self.play.asking_words() {
+            return self.play_answer(event);
+        }
         let event = if chord || self.rating_waits() || self.playlist_asks() { event } else { self.vi_letter_as_arrow(event) };
         // An open page takes every key: what it has no use for does nothing, and never reaches the list under it.
         if self.page_over() && !self.page_passes(&event) {

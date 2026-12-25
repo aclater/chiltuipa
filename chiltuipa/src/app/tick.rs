@@ -103,6 +103,7 @@ impl App {
             }
         }
         if self.api.library_changed() {
+            self.play_library_changed();
             self.reload();
             changed = true;
         }
@@ -136,6 +137,7 @@ impl App {
         changed |= self.lyrics_tick();
         changed |= self.plugins_refresh();
         changed |= self.open_tick();
+        changed |= self.play_tick();
         changed |= self.info_tick();
         changed |= self.timers_tick();
         changed |= self.folders_tick();

@@ -106,6 +106,11 @@ impl App {
         }
     }
 
+    /// A Song Swarm from this song of the library (`:play` with one song, album or artist meant).
+    pub(super) fn mix_from_id(&mut self, seed: i64) {
+        self.go(route(Screen::Source, 0, &format!("{KEY}{seed}:{DEFAULT_LEN}:0")));
+    }
+
     /// The key `R` on a song.
     pub(super) fn mix_key(&mut self) {
         if let Err(why) = self.mix_from_song(DEFAULT_LEN) {
