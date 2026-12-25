@@ -10,7 +10,9 @@ Runs on its own; Chilpa doesn't have to be installed. If you have it, your setup
 
 Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open an issue here](https://github.com/chiltuipa/chiltuipa/issues).
 
-![An album page of chiltuipa in the kitty terminal: the track list on the left, the cover in full resolution on the right, and the playing track with its format at the bottom](docs/chiltuipa-kitty.png)
+![The home page of chiltuipa in the kitty terminal: recently played albums, recently added albums and most played tracks on the left, the cover of the selected album on the right, and the playing track with its format at the bottom](docs/chiltuipa-kitty-home.png)
+
+![An album page of chiltuipa in the kitty terminal: the track list with format and length on the left, the cover in full resolution on the right, and the playing track with its format and the sound path at the bottom](docs/chiltuipa-kitty.png)
 
 *An album page in kitty. Terminals without a picture protocol draw the cover with coloured characters.*
 
