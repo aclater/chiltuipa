@@ -77,8 +77,7 @@ The tag must be an ancestor of main: tags on a squash-merged release branch are 
    (planned: a tag workflow does this; a release candidate `-rc.N` tag and the rule that the final
    tag is the same commit as its candidate belong to it.)
 3. **Tag.** The commit moves to `main`, then the annotated tag (`v0.2.0-rcN`, then `v0.2.0`) on that same commit; a candidate is a GitHub pre-release, the final release is marked Latest.
-4. **Publish.** The packages, the archive, the AppImage with its `.zsync` file and `SHA256SUMS` go on the GitHub release. `SHA256SUMS` is
-   written by hand over all four files until `build.sh` includes the archive.
+4. **Publish.** There is no release workflow: releases are built by script (`packaging/build.sh`) and uploaded by hand. The files that go on the GitHub release are exactly the files in `build/out`: the rpm, the deb, the archive, the AppImage with its `.zsync` file, the Flatpak and the other packages of the build, and `SHA256SUMS`, which `build.sh` writes over all of them (everything that was built, also when a step failed). When any step fails, `build.sh` still writes the checksums of what exists, prints which step failed (and which steps it made impossible) and ends with a non-zero status: such a run is red and is not published.
 
 ## Changelog fragments
 
@@ -105,7 +104,7 @@ touch the same lines. `.github/scripts/changelog.sh` (tests: `.github/scripts/te
 | `io.github.chiltuipa.Chiltuipa-VERSION.x86_64.flatpak` | Any distribution with Flatpak |
 | `chiltuipa-VERSION-x86_64-linux.tar.gz` | Any x86_64 Linux with glibc 2.34 or newer (the same program as in the deb) |
 | `chiltuipa-VERSION-x86_64.AppImage` and `.AppImage.zsync` | Any x86_64 Linux, also RHEL 9 and Ubuntu 22.04 (the same program, with its own SQLite and PipeWire client library; the zsync file is for AppImageUpdate; about 28 MB) |
-| `SHA256SUMS` | Checksums of the rpm, deb and Flatpak (written by `build.sh`); not the archive, see the checks below |
+| `SHA256SUMS` | The SHA-256 of every other file of the release, written by `build.sh` from the files it finds (rpm, deb, archive, AppImage and `.zsync`, Flatpak, and the other packages) |
 
 ## The oldest system
 
@@ -125,7 +124,7 @@ linked in (`THIRD-PARTY-LICENSES.txt`).
 | --- | --- |
 | `cargo test --locked`, clippy and `cargo deny` green on the tagged commit | runs in `ci.yml` |
 | Install, run and remove proof of each package on a fresh Fedora, Debian and Ubuntu: it starts, plays through Chilpa's engine to a file, the samples equal the source file's, and removal leaves nothing behind (`packaging/proof/prove.sh`, `prove-flatpak.sh`) | exists as scripts, run by hand; planned as a gate of the tag workflow |
-| Checksums: `SHA256SUMS` written from the files that are uploaded | partial: `build.sh` writes it from `*.rpm *.deb *.flatpak`, so the archive is missing from it (a gap); planned in the workflow |
+| Checksums: `SHA256SUMS` written from the files that are uploaded | yes: `build.sh` writes it from every package file it finds; a failed step makes the run red and names the step; a release workflow is planned |
 | Build provenance attestations for each file | planned |
 | SBOM (list of every crate and its licence) published with the release | planned |
 | Test plan rows for a release (soak, 100,000-track library, terminals matrix) | planned ([test-plan.md](test-plan.md)) |
@@ -193,3 +192,12 @@ the source rpm). Only release tags are built, and only commits of `main`:
 `https://chiltuipa.github.io/chiltuipa/install/` is made by `.github/workflows/install-page.yml` from the newest GitHub release (`site/install/build.sh`, with `gh api repos/chiltuipa/chiltuipa/releases/latest`): version, date, file names, sizes and SHA-256 checksums are read from the release, so nothing about a version is in `site/`. It is made again when a release is published and once a day, so a release candidate (a pre-release) never shows. A release that lacks a file (the deb, AppImage, Flatpak or archive) drops that block's line and turns the run red after the page is published; a pull request only runs the test (`tests/install-page/test.sh`, with stored answers) and the accessibility check, and publishes nothing.
 
 Switched on once by the owner of the repository: Settings, Pages, Source "GitHub Actions", and in Settings, Environments, `github-pages`, the deployment rule must also allow the tags `v*` (the run for a published release has the tag as its ref; by default only the default branch may deploy). The job `publish the page` runs in the environment `github-pages` (rights `pages: write` and `id-token: write`, only in that job; the other jobs have `contents: read` or nothing). Once the AUR package is published, set `AUR=1` in `site/install/config.env` so that the Arch block shows it.
+
+## Two COPR streams
+
+- **aclater/chiltuipa**: final releases only. The tag workflow `copr.yml` calls its webhook for a tag `v0.M.P`. Users who enabled it get every release with `sudo dnf update`.
+- **aclater/chiltuipa-beta** (Fedora 44 and 45): release candidates `v0.M.P-rcN` and builds between releases. Its builds are started by hand. For a candidate tag, `copr.yml` ends green with one line saying that the beta project builds it, and calls nothing. A candidate therefore never reaches people who only enabled the normal project.
+
+## Libraries that come with a package
+
+The AppImage carries SQLite, OpenSSL 3 (only used when the system has none) and a PipeWire client library (only used when the system's is older than 0.3.50); the same holds for the packages for systems whose own libraries are too old. Such a library gets security fixes only with our releases, not with the system's updates. Packages never replace a library of the system.
