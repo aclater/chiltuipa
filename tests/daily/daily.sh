@@ -297,6 +297,7 @@ part_c() {
     key Space
     # --- information ---
     key Home; typeline ":info"; seen "C4 the information page opens" "Track and album information" 5
+    for _ in $(seq 50); do screen | grep -qE "Title +Door" && break; sleep 0.2; done
     screen | grep -qE "Title +Door"; check "C4 with the tags of the track under the cursor" $? "no title row"
     key Escape; not_seen "C4 Escape closes it" "Track and album information" 5
     # --- a music server, added on its page ---

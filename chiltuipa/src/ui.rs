@@ -77,10 +77,15 @@ pub fn fit(text: &str, width: usize) -> String {
 }
 
 /// The graphemes of `text` without what must not reach the terminal, each with the columns it takes there.
+/// A joiner at the end of one joins nothing here, but a terminal could join the next one to it and shift the row.
 pub(crate) fn pieces(text: &str) -> Vec<(String, usize)> {
     let text: String = text.chars().filter(|c| !c.is_control() && !is_format(*c)).collect();
     let span = Span::raw(text);
-    let pieces = span.styled_graphemes(Style::default()).map(|g| (g.symbol.to_string(), g.symbol.width())).collect();
+    let pieces = span
+        .styled_graphemes(Style::default())
+        .map(|g| g.symbol.trim_end_matches('\u{200D}'))
+        .map(|symbol| (symbol.to_string(), symbol.width()))
+        .collect();
     pieces
 }
 
