@@ -151,3 +151,25 @@ does not answer although its sockets still accept and read. So a window that has
 does not answer, which a closed socket cannot tell it. A ping is not a command (no rate limit) and not activity: it does not
 restart the quiet period.
 What to do about silence is the window's business: this crate only carries the messages.
+
+## Internal protocol, and what falls away when Chilpa has its own daemon
+
+This protocol is internal to chiltuipa: its window and its player. No option, file or document promises it to other programs, nothing of it is kept on disk (only the socket in the runtime folder), and a window and a player of different major versions refuse each other in plain words ("version 9.0.0 (protocol 2.0) runs ... `[y/N]`"). It may change or go in any release. A listener sees only `chiltuipa`, `:detach` and the options, never a word of it.
+
+Where Chilpa's own interface (`chilpa-api`) has a call, our command means the same, so that a daemon of Chilpa's can take the place of our player with one new implementation of the window's side. The player's side already is one seam: the `Engine` trait of `chilpa-tui-player` (the host keeps no knowledge of chilpa-api). What the window reaches around (`RemotePlayer` and the types of this crate used directly in `app/remote.rs`, `app/playback.rs`, `main.rs`, `overlay.rs`, `player/start.rs`) is listed in the pull request that added this table.
+
+| Ours (command, state) | Chilpa's call (`chilpa-api`, as `FacadeEngine` uses it) | When Chilpa has a daemon |
+|---|---|---|
+| `Play`, `Pause`, `Toggle`, `Stop` | `set_paused`, `listen_command("play", ..)`, `stop` | falls away |
+| `Next`, `Previous` | `next_track`, `back_pressed` | falls away |
+| `Seek`, `SeekBy` | `seek` | falls away |
+| `SetVolume`, `Mute`, `Sleep` | `set_player_volume`, `set_player_muted`, `sleep_in_minutes` | falls away |
+| `SetOutput`, `Set` (audio settings) | `use_output_as_chosen`, `adjust` | falls away |
+| `Shuffle`, `Repeat` | `set_shuffle`, `set_repeat` | falls away |
+| `Enqueue`, `PlayTracks`, `PlayFrom`, `Remove`, `Move`, `Clear`, `SaveQueue` | queue calls (`play_from`, `play_next`, `play_later`, `remove_from_queue`, `clear_queue`) | falls away |
+| `Query`, `Cover`, `AddLocal` | library calls of the facade | falls away |
+| State model, snapshot and changes (`state`, `mirror`) | `now_playing`, `player_volume`, `repeat`, `shuffle`, the queue | falls away |
+| `Hello`, `Welcome`, `Refused`, versions | none | falls away |
+| `Ping`, `Pong`, hung-player question | none (ours: a player that hangs) | stays only if Chilpa's daemon can hang |
+| Coming back to the same page, the settings kept on every way out | none (ours) | stays, in the window |
+| Plain-terminal questions on a player of another build or library version | none (ours) | stays while two builds can meet |
