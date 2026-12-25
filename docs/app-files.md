@@ -13,6 +13,7 @@
 | `settings.rs` | opens the settings page, hands it the keys, carries out its requests through the facade (Ctrl+C and the quit key pass through) | lane D |
 | `rating.rs` | the stars and the heart of the track the listener is on: number keys, the notice, the marks in lists and beside the transport | lane 2 |
 | `tabsay.rs` | the name of a tab, drawn in the tab row and said in the notice line when the tab changes | lane C |
+| `silent.rs` | the fold of silent filler tracks on a record's page, opening it, and which tracks the queue leaves out when `:skipsilent on` | lane 2 (interface) |
 | `command.rs` | the command line | lane 2 |
 | `input.rs` | key handling | lane 2 (mouse, key changes) |
 | `mouse.rs` | mouse reporting on and off, what a click and the wheel do to the window (the meaning is in `chilpa-mouse`) | lane 2 |

@@ -19,6 +19,8 @@ pub struct Config {
     pub start: Start,
     /// The screen reader mode: auto (the desktop says whether one runs), on or off.
     pub screen_reader: crate::reader::Wanted,
+    /// Leave runs of silent filler tracks out of playback; off, as the disc is meant.
+    pub skip_silent: bool,
 }
 
 /// What a double click may be set to, in milliseconds.
@@ -26,7 +28,7 @@ pub const DOUBLE_CLICK: std::ops::RangeInclusive<u64> = 100..=1500;
 
 impl Default for Config {
     fn default() -> Config {
-        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default() }
+        Config { keyline: true, mouse: true, double_click: chilpa_mouse::DOUBLE_MS, theme: Theme::default(), start: Start::Home, screen_reader: Default::default(), skip_silent: false }
     }
 }
 
@@ -52,6 +54,7 @@ impl Config {
             match key.trim() {
                 "keyline" => config.keyline = !is_off(value),
                 "mouse" => config.mouse = !is_off(value),
+                "skip_silent" => config.skip_silent = matches!(value.trim().to_ascii_lowercase().as_str(), "on" | "true" | "yes" | "1"),
                 "theme" => config.theme = Theme::parse(value).unwrap_or_default(),
                 "start" => config.start = Start::parse(value).unwrap_or_default(),
                 "screen_reader" => config.screen_reader = crate::reader::Wanted::named(value).unwrap_or_default(),
@@ -65,7 +68,7 @@ impl Config {
 
     pub fn write(&self) -> String {
         let on = |on: bool| if on { "on" } else { "off" };
-        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name())
+        format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\nskip_silent = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name(), on(self.skip_silent))
     }
 
     /// Written to a file beside the config and renamed over it, so a failed write never leaves half a file.
@@ -100,8 +103,23 @@ mod tests {
         assert!(Config::parse("keyline = on\n").keyline);
         assert!(!Config::parse("keyline = off\n").keyline);
         assert!(!Config::parse("# a comment\nkeyline=no").keyline);
-        let off = Config { keyline: false, theme: Theme::HighContrast, start: Start::Albums, ..Config::default() };
+        let off = Config { keyline: false, theme: Theme::HighContrast, start: Start::Albums, skip_silent: true, ..Config::default() };
         assert_eq!(Config::parse(&off.write()), off);
+    }
+
+    #[test]
+    fn silent_tracks_are_played_unless_asked_to_skip() {
+        assert!(!Config::parse("").skip_silent);
+        assert!(Config::parse("skip_silent = on").skip_silent);
+        assert!(!Config::parse("skip_silent = off\nkeyline = on").skip_silent);
+        for on in ["on", "ON", "true", "Yes", "1"] {
+            assert_eq!(Config::parse(&format!("skip_silent = {on}")).skip_silent, true, "{on}");
+        }
+        // Anything else fails closed: a half-written or mistyped line does not skip.
+        for off in ["", "Off", "OFF", "of", "onn", "garbage", "0", "false"] {
+            assert_eq!(Config::parse(&format!("skip_silent = {off}")).skip_silent, false, "{off:?}");
+        }
+        assert_eq!(Config::parse("skip_silent =").skip_silent, false);
     }
 
     #[test]

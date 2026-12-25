@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mouse off", "mouse on", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "start albums", "start home", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
+const OWN_COMMANDS: &[&str] = &["add ", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mouse off", "mouse on", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "skipsilent off", "skipsilent on", "start albums", "start home", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -154,6 +154,7 @@ impl App {
                 (":mouse on | off".to_string(), "Read the mouse, or leave it to the terminal (to select text)".to_string()),
                 (":theme terminal | dark | light | high-contrast | none".to_string(), self.api.t("Choose the colors of the window")),
                 (":start home | albums".to_string(), self.api.t("Choose the page the program opens on")),
+                (":skipsilent on | off".to_string(), chilpa_i18n::t("Leave runs of silent filler tracks out of playback (off by default)")),
             ]);
             self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0, mark: None });
             return;
@@ -217,6 +218,7 @@ impl App {
                 }
                 None => Some(Err(self.api.t("start home or start albums"))),
             },
+            "skipsilent" => Some(super::silent::set_skip(&mut self.config, rest).and_then(|()| self.config.save())),
             _ => None,
         }
     }

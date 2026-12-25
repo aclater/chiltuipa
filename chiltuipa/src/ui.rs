@@ -327,6 +327,10 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 left = name;
                 right = detail;
             }
+            Item::Silent(rows) => {
+                left = format!("▸ {}", app.silent_label(&rows));
+                right = clock(rows.iter().map(|row| row.duration_ms).sum());
+            }
             Item::Edition { label, detail, .. } => {
                 left = label;
                 right = detail;

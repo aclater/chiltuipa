@@ -39,6 +39,8 @@ pub enum Item {
     /// A result of a source that speaks the native protocol, as the window of
     /// Chilpa takes it: by its found row, and acted on through that.
     Source { row: chilpa_api::FoundRow, title: String, detail: String, playable: bool },
+    /// A row of silent filler tracks before a hidden song, folded into one line.
+    Silent(Vec<TrackRow>),
     /// One edition of a record, when it has several: opens that edition alone.
     Edition { album_id: i64, part: usize, label: String, detail: String },
 }

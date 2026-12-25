@@ -108,6 +108,7 @@ impl App {
         }
         match item {
             Item::Heading(_) => {}
+            Item::Silent(_) => self.open_silent(),
             Item::Album(album) => {
                 let key = self.page().entry_key(album.id);
                 self.go(route(Screen::Album, album.id, key));
@@ -138,6 +139,7 @@ impl App {
             }
             Item::Track { .. } => {
                 let in_search = self.tabs.current().screen == Screen::Search;
+                let skip = super::silent::skips_here(self.config.skip_silent, self.tabs.current().screen);
                 let (paths, start) = match &self.page().rows {
                     Rows::Tracks(ids) => {
                         let ids = ids.clone();
@@ -156,10 +158,9 @@ impl App {
                         } else {
                             (0, items.len())
                         };
-                        let tracks: Vec<(usize, String)> = items.iter().enumerate().skip(from).take(to - from)
-                            .filter_map(|(at, item)| match item { Item::Track { row, .. } => Some((at, row.path.clone())), _ => None }).collect();
-                        let start = tracks.iter().position(|(at, _)| *at == cursor);
-                        (tracks.into_iter().map(|(_, path)| path).collect(), start)
+                        let rows = &items[from..to];
+                        let (paths, start) = super::silent::queue(rows, cursor.saturating_sub(from), skip);
+                        (paths, start)
                     }
                     _ => return,
                 };
