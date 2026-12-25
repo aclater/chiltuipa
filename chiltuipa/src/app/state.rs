@@ -90,6 +90,8 @@ pub struct Page {
     pub(super) raw: Option<RawList>,
     /// The last cover (path, title, artist) a streaming record's page had; it stays while the source has none.
     pub(super) cover: Option<(String, String, String)>,
+    /// Where the home page last put the cursor: the cursor is somewhere else once the listener has moved it.
+    pub(super) home_at: Option<usize>,
 }
 
 /// The line at the bottom while a command is typed.
