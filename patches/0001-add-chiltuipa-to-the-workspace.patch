@@ -1,13 +1,12 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index cae5d4e03..2c99f436f 100644
+index cae5d4e03..ecc505a41 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -57,6 +57,28 @@ members = [
+@@ -57,6 +57,27 @@ members = [
      "crates/chilpa-winshell",
      "crates/chilpa-core",
      "crates/chilpa-api",
 +    "crates/chiltuipa",
-+    "crates/chilpa-resume",
 +    "crates/chilpa-copies",
 +    "crates/chilpa-tui-serverlist",
 +    "crates/chilpa-timers",
@@ -31,7 +30,7 @@ index cae5d4e03..2c99f436f 100644
      "crates/chilpa-qt-kit",
      "crates/chilpa-qt-sources",
      "crates/chilpa-qt-pages",
-@@ -292,3 +314,11 @@ opt-level = "s"
+@@ -292,3 +313,11 @@ opt-level = "s"
  opt-level = "s"
  [profile.release.package.chilpa-qt-wizard]
  opt-level = "s"
@@ -22392,7 +22391,7 @@ index b7bf18337..de1bf265a 100644
 +msgid "↑↓ move · a add · s sync · d turn off or on · x remove · Esc close"
 +msgstr ""
 diff --git a/tools/lint/arquitectura b/tools/lint/arquitectura
-index 3fbbfac03..8d4052337 100755
+index 3fbbfac03..568e07354 100755
 --- a/tools/lint/arquitectura
 +++ b/tools/lint/arquitectura
 @@ -51,6 +51,14 @@ ALLOWED = {
@@ -22410,12 +22409,11 @@ index 3fbbfac03..8d4052337 100755
      # Las letras que vienen con la música. No habla con nadie por la red.
      "chilpa-lyrics": set(),
      # Lo que se puede saber de una pista escuchándola. No toca la salida;
-@@ -84,6 +92,21 @@ ALLOWED = {
+@@ -84,6 +92,20 @@ ALLOWED = {
      # It has no network of its own. Whoever calls it hands in the request,
      # so every test runs without one.
      "chilpa-meta": set(),
 +    # What to do when playback pauses or ends without the listener asking (rules only).
-+    "chilpa-resume": set(),
 +    # A media control server (MPRIS) under a name the caller gives.
 +    "chilpa-media": set(),
 +    # The control protocol of a player process: messages, frames, limits (serde and base64 only).
@@ -22432,7 +22430,7 @@ index 3fbbfac03..8d4052337 100755
      # The library by period and by instrument: what a title or a credit says
      # a work is for. It reads the library it is handed and nothing else.
      "chilpa-repertoire": {"chilpa-library"},
-@@ -133,6 +156,17 @@ ALLOWED = {
+@@ -133,6 +155,17 @@ ALLOWED = {
      "chilpa-alsa": {"chilpa-audio"},
      # PipeWire se alcanza por el PCM que él mismo instala, así que escribe
      # por donde chilpa-alsa ya sabe escribir. No hay una segunda
