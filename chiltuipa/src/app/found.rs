@@ -7,7 +7,7 @@
 
 use super::{App, Item, Page, Rows};
 use chilpa_api::navigation::Screen;
-use chilpa_rank::{arrange_for, recording, Candidate, Kind, Parsed};
+use chilpa_rank::{arrange_for, editions, images, Candidate, Kind, Parsed};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -67,18 +67,27 @@ fn identity(item: &Item) -> String {
 fn candidate(item: &Item, library: bool) -> Option<Candidate> {
     // A source can send anything: only the first 512 characters of each text are looked at.
     let cut = |text: &str| -> String { text.chars().take(chilpa_rank::LONGEST).collect() };
-    let make = |kind, title: &str, by: &str, album: &str, top| Some(Candidate { kind, title: cut(title), by: cut(by), album: cut(album), top, library });
+    let make = |kind, title: &str, by: &str, album: &str, top| Some(Candidate { kind, title: cut(title), by: cut(by), album: cut(album), top, library, ..Default::default() });
+    let timed = |mut c: Candidate, ms: u64, grade: u64| { c.secs = u32::try_from(ms / 1000).unwrap_or(u32::MAX); c.grade = grade; Some(c) };
     match item {
         Item::Artist(a) => make(Kind::Artist, &a.name, "", "", false),
         Item::Album(a) => make(Kind::Album, &a.title, &a.artist, "", false),
-        Item::Track { row, .. } => make(Kind::Song, &row.title, &row.artist, &row.album, false),
+        Item::Track { row, .. } => {
+            // What the row holds of its file: how long it runs and how good it is.
+            let q = &row.quality;
+            let tier = match q.tier { chilpa_api::Tier::Unknown => 0, chilpa_api::Tier::Lossy => 1, chilpa_api::Tier::Lossless => 2, chilpa_api::Tier::HiRes => 3, chilpa_api::Tier::Dsd => 4 };
+            timed(make(Kind::Song, &row.title, &row.artist, &row.album, false)?, row.duration_ms, chilpa_rank::grade(tier, q.bits.or(row.bit_depth), q.rate_hz))
+        }
         Item::Hit { title, detail, .. } => make(Kind::Song, title, detail, "", false),
         Item::Playlist { name, .. } | Item::Smart { name, .. } => make(Kind::Playlist, name, "", "", false),
         Item::Source { row: chilpa_api::FoundRow::Remote(r), title, detail, .. } => {
             let kind = match r.entity.as_str() { "artist" => Kind::Artist, "album" => Kind::Album, "playlist" => Kind::Playlist, _ => Kind::Song };
             let by = r.item.as_ref().and_then(|i| i["artist"].as_str()).unwrap_or(if kind == Kind::Album || kind == Kind::Song { detail.split(" · ").find(|p| *p != "Album").unwrap_or_default() } else { "" });
             let album = r.item.as_ref().and_then(|i| i["album"].as_str()).unwrap_or_default();
-            make(kind, title, by, album, r.item.as_ref().is_some_and(|i| i["top"] == true))
+            // A service's row says its quality when it knows: {"codec": "flac", "bits": 24, "rate": 96000}.
+            let said = r.item.as_ref().map(|i| &i["quality"]).filter(|q| q.is_object());
+            let grade = said.map_or(0, |q| chilpa_rank::grade_of_codec(q["codec"].as_str().unwrap_or_default(), q["bits"].as_u64().and_then(|b| u8::try_from(b).ok()), q["rate"].as_u64().and_then(|r| u32::try_from(r).ok())));
+            timed(make(kind, title, by, album, r.item.as_ref().is_some_and(|i| i["top"] == true))?, r.duration_ms, grade)
         }
         _ => None,
     }
@@ -99,15 +108,21 @@ pub(super) fn compose(line: &Parsed, note: &str, rows: Vec<(Item, bool)>, opened
     }
     for (at, label) in ["Artists", "Songs", "Albums", "Playlists"].into_iter().enumerate() {
         let mut group = order.groups[at].clone();
+        // Rows that stand in the five: the repeats of a recording (other editions, other records) wait behind "All songs".
+        let mut standing: Vec<usize> = group.clone();
         if at == 1 {
-            // One recording is one row: the same song on eight records stands once, the repeats behind "All songs".
-            let mut seen: Vec<String> = order.best.map(|b| recording(&found[b])).into_iter().collect();
-            let (mut first, mut repeats) = (Vec::new(), Vec::new());
+            // One recording is one row: the best edition of it stands once (the order puts the best quality first),
+            // the same song on eight records or in five qualities follows behind "All songs".
+            let same = editions(&found);
+            let mut seen: Vec<usize> = order.best.map(|b| same[b]).into_iter().collect();
+            let (mut first, mut repeats, mut discs) = (Vec::new(), Vec::new(), Vec::new());
+            let image = images(&found);
             for &i in &group {
-                let key = recording(&found[i]);
-                if seen.contains(&key) { repeats.push(i) } else { seen.push(key); first.push(i) }
+                if image[i] { discs.push(i) } else if seen.contains(&same[i]) { repeats.push(i) } else { seen.push(same[i]); first.push(i) }
             }
+            standing = first.iter().chain(&discs).copied().collect();
             first.append(&mut repeats);
+            first.append(&mut discs);
             group = first;
         }
         if group.is_empty() {
@@ -115,8 +130,9 @@ pub(super) fn compose(line: &Parsed, note: &str, rows: Vec<(Item, bool)>, opened
         }
         let label = name(label);
         items.push(Item::Heading(label.clone()));
-        let limit = if opened.contains(&at) { group.len() } else { SHOWN };
-        items.extend(group.iter().take(limit).map(|&i| kept[i].1.clone()));
+        let shown: Vec<usize> = if opened.contains(&at) { group.clone() } else { standing.iter().copied().take(SHOWN).collect() };
+        let limit = shown.len();
+        items.extend(shown.iter().map(|&i| kept[i].1.clone()));
         if group.len() > limit {
             items.push(Item::More { group: at, label: all(at, group.len()), hidden: group.len() - limit });
         }
@@ -222,6 +238,14 @@ impl App {
 
 
 
+/// A row that makes the answer something: a song or record that is near the words, or an artist, record or
+/// playlist the words are the beginning of (one word of "Anna Bell", "bel" of it) or that scores at all. Only a
+/// page with nothing of that says "Nothing for", and only then are the sources asked once more.
+fn shown_for(parsed: &Parsed, c: &Candidate) -> bool {
+    let worth = parsed.worth(c);
+    worth >= 30 || (c.kind != Kind::Song && (worth > 0 || chilpa_rank::name_matches(&parsed.ranked(), &c.title)))
+}
+
 /// What the library finds for the line: for the words without the keywords, and for the whole line when the
 /// keyword was a guess; when nothing near comes back, the library's own words mend a slip, and what they
 /// mend it to is left in `mended` for the sources to be asked once more.
@@ -238,7 +262,7 @@ pub(super) fn library_rows(reader: &chilpa_api::Reader, parsed: &Parsed, mended:
     }
     let mut seen = HashSet::new();
     items.retain(|i| seen.insert(identity(i)));
-    let near = items.iter().filter_map(|i| candidate(i, true)).any(|c| parsed.worth(&c) >= 30);
+    let near = items.iter().filter_map(|i| candidate(i, true)).any(|c| shown_for(parsed, &c));
     let typed = chilpa_rank::words(&parsed.ranked());
     if !near && typed.iter().any(|w| w.chars().count() >= 4) {
         let mut vocab: Vec<String> = Vec::new();
@@ -307,7 +331,7 @@ impl App {
         let Some(view) = self.searched.get_mut(&visit) else { return false };
         let everything: Vec<Item> = view.library.clone().unwrap_or_default().into_iter().chain(view.stash.clone()).chain(live.clone()).collect();
         let found: Vec<Candidate> = everything.iter().filter_map(|i| candidate(i, false)).collect();
-        let near = found.iter().any(|c| view.parsed.worth(c) >= 30);
+        let near = found.iter().any(|c| shown_for(&view.parsed, c));
         let native: Vec<Item> = live.into_iter().filter(|i| matches!(i, Item::Source { .. })).collect();
         let typed = chilpa_rank::words(&view.parsed.ranked());
         fn ask(api: &mut chilpa_api::Chilpa, view: &mut View, native: &[Item], text: &str) {
@@ -423,6 +447,27 @@ mod tests {
 }
 
 #[cfg(test)]
+mod found_something {
+    use super::*;
+
+    fn kind_of(kind: Kind, title: &str) -> Candidate { Candidate { kind, title: title.into(), ..Default::default() } }
+
+    #[test]
+    fn an_artist_a_record_or_a_playlist_found_by_part_of_its_name_counts_as_found_and_a_stray_song_does_not() {
+        // The cause: a partial name scores below 30 for its own artist, so "near" (worth >= 30) was false and the page said "Nothing for".
+        assert!(chilpa_rank::parse("anna", &[]).worth(&kind_of(Kind::Artist, "Anna Bell")) < 30);
+        for typed in ["anna", "an", "bell"] {
+            assert!(shown_for(&chilpa_rank::parse(typed, &[]), &kind_of(Kind::Artist, "Anna Bell")), "{typed}: the artist");
+        }
+        assert!(shown_for(&chilpa_rank::parse("road", &[]), &kind_of(Kind::Playlist, "Road Trip Mix")), "a playlist found alone");
+        assert!(shown_for(&chilpa_rank::parse("moth", &[]), &kind_of(Kind::Album, "Moth")));
+        let song = Candidate { kind: Kind::Song, title: "Quiet Night".into(), by: "Anna Bell".into(), ..Default::default() };
+        assert!(!shown_for(&chilpa_rank::parse("anna", &[]), &song), "a song found through its artist is not near: the artist's row is what counts");
+        assert!(!shown_for(&chilpa_rank::parse("zebra", &[]), &kind_of(Kind::Artist, "Anna Bell")));
+    }
+}
+
+#[cfg(test)]
 mod one_row {
     use super::*;
 
@@ -439,5 +484,31 @@ mod one_row {
         assert_eq!(titles.iter().filter(|d| *d == "Ridgeline").count(), 1, "the song once among the first rows: {titles:?}");
         assert!(titles.contains(&"Cover Kings".to_string()) && titles.contains(&"Bar Band".to_string()), "{titles:?}");
         assert!(shown.iter().any(|i| matches!(i, Item::More { .. })), "the other seven are behind All songs");
+    }
+
+    fn file(id: i64, title: &str, album: &str, secs: u64, tier: chilpa_api::Tier, bits: Option<u8>, rate: u32) -> (Item, bool) {
+        let quality = chilpa_api::Quality { format: String::new(), bits, rate_hz: Some(rate), tier };
+        let row = chilpa_api::TrackRow { id, path: format!("/m/{id}.flac"), title: title.into(), artist: "Moth Band".into(), album: album.into(), album_id: 0, disc: 1, number: 1, duration_ms: secs * 1000, plays: 0, quality, bit_depth: bits, artwork_path: String::new(), available: true, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(), groups: None, explicit: None, ai_generated: None, credits: None, position: String::new(), root_work_id: 0, section: String::new() };
+        (Item::Track { row, key: String::new() }, true)
+    }
+
+    fn albums_titles(shown: &[Item]) -> Vec<String> {
+        shown.iter().map(|i| match i { Item::Track { row, .. } => format!("{}#{}", row.title, row.id), Item::Album(a) => format!("album {}", a.title), Item::Heading(h) => format!("[{h}]"), Item::More { label, .. } => label.clone(), _ => String::new() }).collect()
+    }
+
+    #[test]
+    fn editions_of_one_recording_stand_once_best_quality_first_and_a_disc_image_is_not_the_top_result() {
+        use chilpa_api::Tier::{Dsd, HiRes, Lossless};
+        let album = (Item::Album(chilpa_api::Album { id: 1, title: "Moth".into(), artist: "Moth Band".into(), year: None, track_count: 0, artwork_path: String::new(), play_count: 0, explicit: None, ai_generated: None }), true);
+        let rows = vec![
+            file(1, "Ball and Biscuit", "Moth", 241, Lossless, Some(16), 44_100), file(2, "Ball and Biscuit", "Moth DSD", 242, Dsd, None, 2_822_400), file(3, "Ball and Biscuit", "Moth 24", 241, HiRes, Some(24), 96_000),
+            file(4, "Moth [X1AB 20]", "Moth", 3453, Lossless, Some(16), 44_100), album,
+        ];
+        let compose_for = |typed: &str, rows: Vec<(Item, bool)>| albums_titles(&compose(&chilpa_rank::parse(typed, &[]), "", rows, &HashSet::new(), &|s| s.to_string(), &|_, n| format!("All songs ({n})")));
+        let shown = compose_for("ball and biscuit", rows.clone());
+        assert_eq!(&shown[..5], ["[Top result]", "Ball and Biscuit#2", "[Songs]", "Moth [X1AB 20]#4", "All songs (3)"], "the DSD edition on top, the disc image the only other song in the five, the other editions behind All songs: {shown:?}");
+        let shown = compose_for("moth", rows);
+        assert_eq!(&shown[..2], ["[Top result]", "album Moth"], "the record is meant, not the disc image: {shown:?}");
+        assert_eq!(shown[shown.len() - 2], "Moth [X1AB 20]#4", "the image is the last song in the five, the editions of one song behind All songs: {shown:?}");
     }
 }

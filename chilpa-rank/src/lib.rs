@@ -8,16 +8,17 @@ pub mod query;
 pub use query::{close, mend, meant, parse, Field, Parsed, WORDS};
 
 /// What a result is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Kind {
     Artist,
+    #[default]
     Song,
     Album,
     Playlist,
 }
 
 /// What a result says of itself.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Candidate {
     pub kind: Kind,
     /// The name of an artist, the title of the rest.
@@ -29,6 +30,10 @@ pub struct Candidate {
     pub top: bool,
     /// It is in the listener's own library.
     pub library: bool,
+    /// How long the song runs, in seconds; 0 when the row does not say.
+    pub secs: u32,
+    /// How good the file is, from [`grade`]; 0 when the row does not say.
+    pub grade: u64,
 }
 
 /// The place of each result, as positions in the list that was given: the best one, and the groups in the
@@ -37,6 +42,30 @@ pub struct Candidate {
 pub struct Order {
     pub best: Option<usize>,
     pub groups: [Vec<usize>; 4],
+}
+
+/// A song this long, named like its record, is the whole record in one file (a disc image).
+const IMAGE_SECS: u32 = 20 * 60;
+/// Two rows of one recording differ in length by no more than this (seconds), or by 3 in 100.
+const SAME_LENGTH: u32 = 5;
+
+/// How good a file is as one number, to compare: `tier` 0 unknown, 1 lossy, 2 lossless (16 bit up to 48 kHz),
+/// 3 hi-res (24 bit or more, or above 48 kHz), 4 DSD (the order of Chilpa's quality icon). For lossless, hi-res and
+/// DSD the bit depth and then the rate refine it; a lossy or unknown file is its tier alone.
+pub fn grade(tier: u8, bits: Option<u8>, rate_hz: Option<u32>) -> u64 {
+    let fine = if tier >= 2 { (u64::from(bits.unwrap_or(0)) << 32) | u64::from(rate_hz.unwrap_or(0)) } else { 0 };
+    (u64::from(tier) << 48) | fine
+}
+
+/// The grade of a row of a service that says its codec, bits and rate (`{"codec":"flac","bits":24,"rate":96000}`).
+pub fn grade_of_codec(codec: &str, bits: Option<u8>, rate_hz: Option<u32>) -> u64 {
+    let codec = codec.to_lowercase();
+    let tier = if codec.is_empty() && bits.is_none() { 0 }
+        else if ["mp3", "aac", "ogg", "opus", "vorbis", "mp4a", "lossy"].iter().any(|c| codec.contains(c)) { 1 }
+        else if codec.contains("dsd") || codec.contains("dsf") { 4 }
+        else if bits.is_some_and(|b| b > 16) || rate_hz.is_some_and(|r| r > 48_000) { 3 }
+        else { 2 };
+    grade(tier, bits, rate_hz)
 }
 
 /// A score from this puts a result first of all.
@@ -188,8 +217,10 @@ pub fn score(query: &str, c: &Candidate) -> i32 {
         let exact = same(&typed, &title).max(same(&typed, &base));
         let whole = same(&typed, &title) == 2;
         let rest = |full: i32| if song { full } else { full - 8 };
+        // An album whose whole title was typed (77) is above a song that is that title only once what is
+        // added in brackets is dropped (75), and below a song of exactly that title (80).
         worth = match together { 2 => rest(120), 1 => rest(100), _ => 0 }.max(match exact {
-            2 if whole => rest(80),
+            2 if whole => if song { 80 } else { 77 },
             2 => rest(75),
             1 => rest(72),
             _ => 0,
@@ -270,11 +301,76 @@ pub fn arrange_alone(query: &str, found: &[Candidate]) -> Order {
     arrange_by(found, |i| score(query, &found[i]))
 }
 
-/// The order for a worth given to each row (by its place in `found`).
+/// The first artist of a name: "A feat. B", "A, B" and "A & B" are A's.
+fn first_artist(by: &str) -> String {
+    let lower = by.to_lowercase();
+    let end = [" feat", " ft.", " ft ", " featuring", ",", ";", " & ", " with "].iter().filter_map(|m| lower.find(m)).min().unwrap_or(lower.len());
+    words(&lower[..end]).join(" ")
+}
+
+/// For each row the place of the first row that is the same recording: a song of the same artist, the same
+/// title (brackets dropped unless they say live, remaster, demo or acoustic) and about the same length (the length that is not known fits).
+/// A row that is nobody's repeat is its own place. Records, artists and playlists are always their own.
+pub fn editions(found: &[Candidate]) -> Vec<usize> {
+    let mut first: std::collections::HashMap<String, Vec<usize>> = std::collections::HashMap::new();
+    let mut at: Vec<usize> = (0..found.len()).collect();
+    for (i, c) in found.iter().enumerate().filter(|(_, c)| c.kind == Kind::Song) {
+        // The title without what is added in brackets, but a live, remastered, demo or acoustic one is its own.
+        let added = words(c.title.get(core(&c.title).len()..).unwrap_or_default());
+        let kind = VARIANTS.iter().filter(|v| added.iter().any(|a| a.starts_with(*v))).copied().collect::<Vec<_>>().join(",");
+        let key = format!("{}|{}|{kind}", first_artist(&c.by), words(core(&c.title)).join(" "));
+        let near = |o: &Candidate| c.secs == 0 || o.secs == 0 || c.secs.abs_diff(o.secs) <= SAME_LENGTH.max(c.secs.max(o.secs) * 3 / 100);
+        let known = first.entry(key).or_default();
+        if let Some(&lead) = known.iter().find(|&&j| near(&found[j])) {
+            at[i] = lead;
+        } else {
+            known.push(i);
+        }
+    }
+    at
+}
+
+/// A song that is a whole record in one file: it runs long and is named like its record.
+fn is_image(c: &Candidate) -> bool {
+    let core_words = |t: &str| words(core(t));
+    c.kind == Kind::Song && c.secs > IMAGE_SECS && !c.album.is_empty() && core_words(&c.title) == core_words(&c.album) && !core_words(&c.title).is_empty()
+}
+
+/// Which rows are a disc image whose record is among the rows too: they go last and are never the best.
+pub fn images(found: &[Candidate]) -> Vec<bool> {
+    let albums: Vec<(Vec<String>, Vec<String>)> = found.iter().filter(|c| c.kind == Kind::Album).map(|c| (words(core(&c.title)), words(&c.by))).collect();
+    found.iter().map(|c| is_image(c) && {
+        let (title, by) = (words(core(&c.title)), words(&c.by));
+        albums.iter().any(|(t, b)| *t == title && (by.is_empty() || b.is_empty() || *b == by))
+    }).collect()
+}
+
+/// The order for a worth given to each row (by its place in `found`). Rows that are one recording (see
+/// [`editions`]) are worth the best of them and stand the library's first, then the better quality (a DSD or
+/// 24 bit file before a 16 bit one, lossless before lossy); a disc image whose record is there stands last.
 pub fn arrange_by(found: &[Candidate], worth_of: impl Fn(usize) -> i32) -> Order {
-    let worth: Vec<i32> = (0..found.len()).map(worth_of).collect();
+    let mut worth: Vec<i32> = (0..found.len()).map(worth_of).collect();
+    let same = editions(found);
+    let mut top = worth.clone();
+    for (i, &lead) in same.iter().enumerate() {
+        top[lead] = top[lead].max(worth[i]);
+    }
+    let mut many = vec![false; found.len()];
+    for (i, &lead) in same.iter().enumerate().filter(|(i, l)| i != *l) {
+        (many[i], many[lead]) = (true, true);
+    }
+    for i in 0..found.len() {
+        if many[i] {
+            worth[i] = top[same[i]];
+        }
+    }
+    for (i, image) in images(found).into_iter().enumerate() {
+        if image {
+            worth[i] = -1;
+        }
+    }
     let mut by_worth: Vec<usize> = (0..found.len()).collect();
-    by_worth.sort_by_key(|&i| std::cmp::Reverse(worth[i]));
+    by_worth.sort_by_key(|&i| (std::cmp::Reverse(worth[i]), std::cmp::Reverse(many[i].then_some((found[i].library, found[i].grade)))));
     let best = by_worth.first().copied().filter(|&i| worth[i] >= BEST);
     let mut groups: [Vec<usize>; 4] = Default::default();
     for i in by_worth.into_iter().filter(|&i| Some(i) != best) {
@@ -289,7 +385,7 @@ mod tests {
     use super::*;
 
     fn make(kind: Kind, title: &str, by: &str) -> Candidate {
-        Candidate { kind, title: title.into(), by: by.into(), album: String::new(), top: false, library: false }
+        Candidate { kind, title: title.into(), by: by.into(), album: String::new(), top: false, library: false, ..Default::default() }
     }
     fn song(title: &str, by: &str) -> Candidate { make(Kind::Song, title, by) }
 
@@ -420,5 +516,70 @@ mod tests {
         seen.sort_unstable();
         assert_eq!(seen, (0..9).collect::<Vec<_>>());
         assert_eq!(arrange("", &found).best, None);
+    }
+
+    fn timed(kind: Kind, title: &str, by: &str, album: &str, secs: u32) -> Candidate {
+        Candidate { kind, title: title.into(), by: by.into(), album: album.into(), secs, ..Default::default() }
+    }
+
+    #[test]
+    fn an_exact_title_beats_a_title_with_brackets_and_an_album_beats_a_song_that_is_only_the_title_without_them() {
+        let found = [timed(Kind::Song, "Moth [X1AB 20]", "Band", "Moth", 190), timed(Kind::Album, "Moth", "Band", "", 0)];
+        assert_eq!(arrange("moth", &found).best, Some(1), "the album of exactly that title");
+        let found = [timed(Kind::Song, "Moth [X1AB 20]", "Band", "Other", 190), timed(Kind::Song, "Moth", "Other Band", "Other", 200)];
+        assert_eq!(arrange("moth", &found).best, Some(1), "a title with something added stands below the exact one");
+    }
+
+    #[test]
+    fn a_disc_image_named_like_its_record_is_never_the_best_while_the_record_is_there_and_goes_last_in_songs() {
+        let found = [timed(Kind::Song, "Moth [X1AB 20]", "Band", "Moth", 3453), timed(Kind::Song, "Moth Song", "Band", "Moth", 200), timed(Kind::Album, "Moth", "Band", "", 0), timed(Kind::Song, "Moth Dance", "Band", "Moth", 200)];
+        let order = arrange("moth", &found);
+        assert_eq!(order.best, Some(2));
+        assert_eq!(order.groups[1].last(), Some(&0), "last of the songs");
+        let alone = [found[0].clone(), found[1].clone()];
+        assert_eq!(arrange("moth", &alone).best, Some(0), "without the record it is just a long song");
+    }
+
+    #[test]
+    fn a_song_of_exactly_the_title_goes_before_its_album_of_the_same_name() {
+        // Song first because people mostly type a name meaning the song; its album is the top of Albums right below the songs.
+        let found = [timed(Kind::Album, "Thriller", "Star", "", 0), timed(Kind::Song, "Thriller", "Star", "Thriller", 357), timed(Kind::Song, "Thriller", "Star", "Thriller", 3600)];
+        let order = arrange("thriller", &found);
+        assert_eq!(order.best, Some(1));
+        assert_eq!(order.groups[2], vec![0]);
+        assert_eq!(order.groups[1], vec![2], "the hour-long file named like the record stays last");
+    }
+
+    #[test]
+    fn of_one_recording_the_best_quality_comes_first_the_library_before_a_service_and_the_others_follow() {
+        let cd = Candidate { library: true, grade: grade(2, Some(16), Some(44_100)), ..timed(Kind::Song, "Ball", "Band", "CD", 241) };
+        let dsd = Candidate { library: true, grade: grade(4, None, Some(2_822_400)), ..timed(Kind::Song, "Ball", "Band", "DSD", 242) };
+        let hires = Candidate { library: true, grade: grade(3, Some(24), Some(96_000)), ..timed(Kind::Song, "Ball", "Band", "24", 241) };
+        let live = timed(Kind::Song, "Ball", "Band", "Live", 400);
+        let service = Candidate { grade: grade(3, Some(24), Some(192_000)), ..timed(Kind::Song, "Ball", "Band", "S", 241) };
+        let found = [cd, hires, service, live, dsd];
+        let order = arrange("ball", &found);
+        assert_eq!(order.best, Some(4), "DSD over 24 bit over 16 bit");
+        assert_eq!(order.groups[1], vec![1, 0, 2, 3], "library 24 bit, library 16 bit, then the service, then the live one");
+        let same = editions(&found);
+        assert_eq!(same, vec![0, 0, 0, 3, 0], "four editions of one length, the live one of another");
+        assert!(grade(1, None, None) < grade(2, Some(16), Some(44_100)) && grade(2, Some(24), Some(44_100)) > grade(2, Some(16), Some(48_000)));
+        assert_eq!(grade_of_codec("mp3", Some(16), Some(44_100)), grade(1, None, None));
+        assert!(grade_of_codec("flac", Some(24), Some(96_000)) > grade_of_codec("flac", Some(16), Some(44_100)));
+    }
+
+    #[test]
+    fn the_same_recording_on_many_records_of_a_service_is_one_row_even_with_a_guest_named() {
+        let found: Vec<Candidate> = (0..5).map(|n| timed(Kind::Song, "Moth Song", if n % 2 == 0 { "Band" } else { "Band feat. Guest" }, &format!("Record {n}"), 200 + n)).collect();
+        assert_eq!(editions(&found), vec![0; 5]);
+    }
+
+    #[test]
+    fn four_hundred_rows_are_ordered_fast_with_editions_and_images() {
+        let found: Vec<Candidate> = (0..400).map(|n| timed(Kind::Song, &format!("Moth Song {}", n % 40), &format!("Band {}", n % 7), &format!("Record {n}"), 200 + n % 3)).collect();
+        let start = std::time::Instant::now();
+        let order = arrange("moth song", &found);
+        assert!(start.elapsed() < std::time::Duration::from_millis(60), "{:?} even in a debug build", start.elapsed());
+        assert_eq!(order.groups.iter().map(Vec::len).sum::<usize>() + usize::from(order.best.is_some()), 400);
     }
 }

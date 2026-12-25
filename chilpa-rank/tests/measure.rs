@@ -20,7 +20,7 @@ const SONGS: [(&str, &str); 40] = [
 ];
 
 fn row(kind: Kind, title: &str, by: &str, top: bool, library: bool) -> Candidate {
-    Candidate { kind, title: title.into(), by: by.into(), album: String::new(), top, library }
+    Candidate { kind, title: title.into(), by: by.into(), album: String::new(), top, library, ..Default::default() }
 }
 
 /// How people type it: 14 the title, 17 artist and title in either order, 9 with one slip (two letters of
@@ -142,16 +142,16 @@ fn crowded(at: usize) -> Vec<Candidate> {
     let bands = ["Studio Players", "The Cover Kings", "Hit Factory", "Rock Revival", "Bar Band Boys", "Jam Session", "Garage Heroes", "Lounge Trio"];
     let mut out: Vec<Candidate> = Vec::new();
     let mut original = vec![
-        Candidate { kind: Kind::Song, title: title.into(), by: artist.into(), album: format!("{artist}: the first record"), top: false, library: false },
-        Candidate { kind: Kind::Song, title: title.into(), by: artist.into(), album: format!("Best of {artist}"), top: false, library: false },
-        Candidate { kind: Kind::Song, title: format!("{title} (Live)"), by: artist.into(), album: "Live".into(), top: false, library: false },
-        Candidate { kind: Kind::Song, title: format!("{title} (2009 Remaster)"), by: artist.into(), album: "Remastered".into(), top: false, library: false },
-        Candidate { kind: Kind::Album, title: title.into(), by: artist.into(), album: String::new(), top: false, library: false },
+        Candidate { kind: Kind::Song, title: title.into(), by: artist.into(), album: format!("{artist}: the first record"), top: false, library: false, ..Default::default() },
+        Candidate { kind: Kind::Song, title: title.into(), by: artist.into(), album: format!("Best of {artist}"), top: false, library: false, ..Default::default() },
+        Candidate { kind: Kind::Song, title: format!("{title} (Live)"), by: artist.into(), album: "Live".into(), top: false, library: false, ..Default::default() },
+        Candidate { kind: Kind::Song, title: format!("{title} (2009 Remaster)"), by: artist.into(), album: "Remastered".into(), top: false, library: false, ..Default::default() },
+        Candidate { kind: Kind::Album, title: title.into(), by: artist.into(), album: String::new(), top: false, library: false, ..Default::default() },
     ];
     // Four to ten places before the first of the original's rows: one-off names that hold exactly the title.
     let before = 3 + at % 7;
     for (n, band) in bands.iter().cycle().take(before + 4).enumerate() {
-        out.push(Candidate { kind: if n % 3 == 2 { Kind::Album } else { Kind::Song }, title: title.into(), by: (*band).into(), album: format!("Hits {n}"), top: false, library: false });
+        out.push(Candidate { kind: if n % 3 == 2 { Kind::Album } else { Kind::Song }, title: title.into(), by: (*band).into(), album: format!("Hits {n}"), top: false, library: false, ..Default::default() });
         if n == before - 1 { out.append(&mut original); }
     }
     out
@@ -189,12 +189,12 @@ fn the_original_of_a_title_that_many_have_recorded_is_in_the_first_three_from_th
 fn a_cover_the_listener_names_is_first_and_a_modern_song_is_not_pushed_down_by_an_older_namesake() {
     let all = crowded(0);
     let mut with_cover = all.clone();
-    with_cover.push(Candidate { kind: Kind::Song, title: "Mississippi Queen".into(), by: "Ozzy Osbourne".into(), album: "Covers".into(), top: false, library: false });
+    with_cover.push(Candidate { kind: Kind::Song, title: "Mississippi Queen".into(), by: "Ozzy Osbourne".into(), album: "Covers".into(), top: false, library: false, ..Default::default() });
     let order = arrange("mississippi queen ozzy osbourne", &with_cover);
     assert_eq!(with_cover[order.best.unwrap()].by, "Ozzy Osbourne", "named, it is what was meant");
     // "Hurt": an older song of a name held on four records, and a modern one the source calls its best.
-    let mut hurt: Vec<Candidate> = (0..4).map(|n| Candidate { kind: Kind::Song, title: "Hurt".into(), by: "Old Timer".into(), album: format!("Record {n}"), top: false, library: false }).collect();
-    hurt.push(Candidate { kind: Kind::Song, title: "Hurt".into(), by: "Modern Star".into(), album: "New".into(), top: true, library: false });
+    let mut hurt: Vec<Candidate> = (0..4).map(|n| Candidate { kind: Kind::Song, title: "Hurt".into(), by: "Old Timer".into(), album: format!("Record {n}"), top: false, library: false, ..Default::default() }).collect();
+    hurt.push(Candidate { kind: Kind::Song, title: "Hurt".into(), by: "Modern Star".into(), album: "New".into(), top: true, library: false, ..Default::default() });
     let order = arrange("hurt", &hurt);
     assert_eq!(hurt[order.best.unwrap()].by, "Modern Star", "the source's best of the title stays first");
 }
@@ -203,10 +203,10 @@ fn a_cover_the_listener_names_is_first_and_a_modern_song_is_not_pushed_down_by_a
 /// karaoke channel first, then fourteen tracks where one artist holds ten rows on eight records.
 fn real_shape() -> Vec<Candidate> {
     let mut rows: Vec<Candidate> = ["Blackout Lane", "Audio Pyre", "Tractor Girl", "Cry Baby Blues", "Gorgo Lord", "The Karaoke Channel"].iter()
-        .map(|by| Candidate { kind: Kind::Album, title: "Delta Dawn Road".into(), by: (*by).into(), album: String::new(), top: false, library: false }).collect();
+        .map(|by| Candidate { kind: Kind::Album, title: "Delta Dawn Road".into(), by: (*by).into(), album: String::new(), top: false, library: false, ..Default::default() }).collect();
     for (title, album) in [("Delta Dawn Road", "Highlands"), ("Delta Dawn Road (Album Version)", "The Best Of Ridgeline"), ("Delta Dawn Road", "Highlands"), ("Delta Dawn Road", "Over The Hill"),
         ("Delta Dawn Road", "Super Hits"), ("Delta Dawn Road (Album Version)", "Flowers"), ("Delta Dawn Road (Live at New Years 1971)", "Live in the 70s"), ("Delta Dawn Road", "Best Of Ridgeline")] {
-        rows.push(Candidate { kind: Kind::Song, title: title.into(), by: "Ridgeline".into(), album: album.into(), top: false, library: false });
+        rows.push(Candidate { kind: Kind::Song, title: title.into(), by: "Ridgeline".into(), album: album.into(), top: false, library: false, ..Default::default() });
     }
     rows
 }
