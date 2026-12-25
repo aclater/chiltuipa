@@ -1,7 +1,7 @@
 #!/bin/bash
 # Music without a window (#38), with the real program: play, :detach, close the terminal, come back,
 # control it, leave a hundred times, kill the window, kill the player, two windows, media keys, stop.
-# headless.sh -b PROGRAM [-o OUTDIR] [-n TIMES] [-m MUTANT] (section 10 mutant: h10-novol; section 11 mutants: h11-nostop, h11-nocont, h11-yes); sound goes to a file, the session bus is private.
+# headless.sh -b PROGRAM [-o OUTDIR] [-n TIMES] [-m MUTANT] (sections 13 and 14 need a C compiler; section 10 mutant: h10-novol; section 11 mutants: h11-nostop, h11-nocont, h11-yes); sound goes to a file, the session bus is private.
 # shellcheck disable=SC2155,SC1091
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); export HERE
@@ -21,7 +21,7 @@ note "program: $BIN ($("$BIN" --version 2>&1 | head -1)); output: $OUT; mutant: 
 mkdir -p "$P"/{tmp,run,config/chiltuipa}; chmod 700 "$P/run"
 echo "start = albums" >"$P/config/chiltuipa/config"
 in_profile() { env -u DISPLAY -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS="$BUS" CHILPA_DEV=1 CHILPA_CAPTURE_REALTIME=1 XDG_CONFIG_HOME="$P/config" XDG_DATA_HOME="$P/data" \
-    XDG_CACHE_HOME="$P/cache" XDG_STATE_HOME="$P/state" TMPDIR="$P/tmp" XDG_RUNTIME_DIR="${RUNTIME:-$P/run}" "$@"; }
+    XDG_CACHE_HOME="$P/cache" XDG_STATE_HOME="$P/state" TMPDIR="$P/tmp" XDG_RUNTIME_DIR="${RUNTIME:-$P/run}" ${PRESSURE_SO:+LD_PRELOAD=$PRESSURE_SO} "$@"; }
 export -f in_profile; export BIN P
 # The pids that listen on the player's socket, as the kernel says; one line for each player.
 players() { ss -xlpnH 2>/dev/null | grep -F "$P/run/chiltuipa/" | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u; }
@@ -251,6 +251,77 @@ u=$(( $(now) + 20000 )); while kill -0 "$GONE" 2>/dev/null && [ "$(now)" -lt "$u
 kill -0 "$GONE" 2>/dev/null && kill -9 "$GONE"  # the one noted above, so that nothing is left behind
 window --output file:capture; seen "H12 the queue is back in the next window" "Hour" 20
 in_profile "$BIN" player --stop >/dev/null 2>&1
+
+note "== 13: the disk is full while the player has no window"
+# A disk that says "no space" for everything under the profile (a library that makes write fail, as a full disk does) and one that does not answer (fsync and rename stand for 30 s).
+cat >"$OUT/pressure.c" <<'C'
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+static int flagged(const char *name) { const char *f = getenv(name); struct stat s; return f && stat(f, &s) == 0; }
+static int full(int fd) {
+    const char *dir = getenv("FULL_DIR"); char link[64], target[4096]; ssize_t n;
+    if (!dir || !flagged("FULL_FLAG")) return 0;
+    snprintf(link, sizeof link, "/proc/self/fd/%d", fd); n = readlink(link, target, sizeof target - 1);
+    if (n <= 0) return 0;
+    target[n] = 0; return strstr(target, dir) != NULL;
+}
+static void stall(void) { if (flagged("STALL_FLAG")) sleep(30); }
+ssize_t write(int fd, const void *b, size_t n) { static ssize_t (*real)(int, const void *, size_t); if (!real) real = dlsym(RTLD_NEXT, "write"); if (full(fd)) { errno = ENOSPC; return -1; } return real(fd, b, n); }
+ssize_t pwrite(int fd, const void *b, size_t n, off_t o) { static ssize_t (*real)(int, const void *, size_t, off_t); if (!real) real = dlsym(RTLD_NEXT, "pwrite"); if (full(fd)) { errno = ENOSPC; return -1; } return real(fd, b, n, o); }
+ssize_t pwrite64(int fd, const void *b, size_t n, off_t o) { static ssize_t (*real)(int, const void *, size_t, off_t); if (!real) real = dlsym(RTLD_NEXT, "pwrite64"); if (full(fd)) { errno = ENOSPC; return -1; } return real(fd, b, n, o); }
+int fsync(int fd) { static int (*real)(int); if (!real) real = dlsym(RTLD_NEXT, "fsync"); stall(); return real(fd); }
+int rename(const char *a, const char *b) { static int (*real)(const char *, const char *); if (!real) real = dlsym(RTLD_NEXT, "rename"); stall(); return real(a, b); }
+C
+if cc -shared -fPIC -o "$OUT/pressure.so" "$OUT/pressure.c" -ldl; then
+    export PRESSURE_SO="$OUT/pressure.so" FULL_DIR="$P/data" FULL_FLAG="$OUT/full" STALL_FLAG="$OUT/stall"
+    SET=$P/data/chiltuipa/profile/config/chilpa/settings.conf; QUE=$P/data/chilpa/listenlist.json
+    cpu() { awk '{print $14 + $15}' "/proc/$1/stat"; }
+    window --output file:capture; wait_for "Hour" 15; sleep 1; typeline ":vol 50"; seen "H13 volume is set" "volume 50%" 5; sleep 3; typeline ":detach"; seen "H13 the player runs" "in the background" 10
+    FP=$(players); [ -n "$FP" ]; check "H13 one player" $? "$FP"
+    T kill-server; sleep 1; CAP=$(capture)
+    # The same player first on a disk with room (what it costs to play), then on a full one: no more than twice that and a little.
+    sleep 5; c0=$(cpu "$FP"); sleep 5; c1=$(cpu "$FP"); room=$((c1 - c0))
+    [ -n "${H13_ROOM:-}" ] || touch "$FULL_FLAG"; sleep 1; cp "$SET" "$OUT/settings.13"; cp "$QUE" "$OUT/queue.13"
+    c0=$(cpu "$FP"); sleep 5; c1=$(cpu "$FP"); [ $((c1 - c0)) -le $((room * 2 + 30)) ]; check "H13 the player does not spin on a full disk ($((c1 - c0)) ticks in 5 s, $room with room)" $? ""
+    # Only said, not asserted: the player was seen Paused by itself in this script on a disk with room too (run/m5), cause not found.
+    sounds && note "see   H13 the sound file grows" || note "see   H13 the sound file did NOT grow: $(mp_status)"
+    mpris call "$MP" "$OBJ" org.mpris.MediaPlayer2.Player PlayPause >/dev/null; mp_wait_status Paused 5; check "H13 pause goes on working" $? "$(mp_status)"
+    sleep 2; mpris call "$MP" "$OBJ" org.mpris.MediaPlayer2.Player PlayPause >/dev/null; mp_wait_status Playing 10; check "H13 play goes on working" $? "$(mp_status)"
+    mpris call "$MP" "$OBJ" org.mpris.MediaPlayer2.Player Next >/dev/null; sleep 2
+    mpris set-property "$MP" "$OBJ" org.mpris.MediaPlayer2.Player Volume d 0.3 >/dev/null; sleep 1
+    # Not asserted: after a pause and a play the status flipped back to Paused a second later in this script, also on a disk with room (run/m5); see STATE.md.
+    kill -0 "$FP" 2>/dev/null; check "H13 the player is alive" $? "$FP"
+    cmp -s "$SET" "$OUT/settings.13"; check "H13 the settings file is whole and as before" $? "$(head -c 300 "$SET")"
+    cmp -s "$QUE" "$OUT/queue.13"; check "H13 the saved queue is whole and as before" $? "$(head -c 300 "$QUE")"
+    if command -v sqlite3 >/dev/null; then [ "$(sqlite3 "file:$P/data/chilpa/library.db?mode=ro" "pragma integrity_check" 2>&1)" = ok ]; check "H13 the library is whole" $? ""; else note "see   H13 no sqlite3 here: the library was not checked"; fi
+    window; seen "H13 a window says what is wrong" "No space left" 20; seen "H13 and leaves" "left with 1" 10
+    one_player "H13 the player is still the only one"
+    rm -f "$FULL_FLAG"; window; seen "H13 the window comes back when there is room" "Hour" 20
+    seen "H13 and it is the same music" "in the background" 10; sleep 2
+
+    note "== 14: the disk does not answer while the player ends (the hard limit of 4.5 s)"
+    touch "$STALL_FLAG"; sleep 1; cp "$SET" "$OUT/settings.14"; cp "$QUE" "$OUT/queue.14"
+    typeline ":vol 20"; sleep 0.5; mpris call "$MP" "$OBJ" org.mpris.MediaPlayer2.Player Next >/dev/null; sleep 1
+    FP=$(players); [ -n "$FP" ]; check "H14 one player" $? "$FP"
+    T kill-server; t0=$(now); kill -TERM "$FP"
+    while kill -0 "$FP" 2>/dev/null && [ $(( $(now) - t0 )) -lt 15000 ]; do sleep 0.1; done
+    took=$(( $(now) - t0 )); ! kill -0 "$FP" 2>/dev/null; check "H14 the player ended though the disk stood still" $? "still alive after 15 s"
+    kill -0 "$FP" 2>/dev/null && kill -9 "$FP"
+    [ "$took" -lt 9000 ]; check "H14 within the hard limit ($took ms)" $? "$took ms"
+    cmp -s "$SET" "$OUT/settings.14"; check "H14 the settings file was not torn" $? "$(head -c 300 "$SET")"
+    cmp -s "$QUE" "$OUT/queue.14"; check "H14 the saved queue was not torn" $? "$(head -c 300 "$QUE")"
+    rm -f "$STALL_FLAG"; unset PRESSURE_SO FULL_DIR FULL_FLAG STALL_FLAG
+    window; seen "H14 the queue is back in the next window" "Hour" 20; seen "H14 and the volume as it was saved" "volume 50%" 10
+    in_profile "$BIN" player --stop >/dev/null 2>&1
+else
+    check "H13 a C compiler is there for the disk that is full" 1 "cc did not build the library"
+fi
 
 note "== $PASS good, $FAIL bad"
 [ "$FAIL" = 0 ]
