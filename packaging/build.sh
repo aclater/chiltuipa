@@ -5,7 +5,7 @@
 #
 #   packaging/build.sh
 #
-# Steps: rpm, old (the program on glibc 2.34), deb (also makes the archive; runs old first), flatpak, licenses (default: all). Results: build/out/*.rpm, *.deb, *.flatpak and SHA256SUMS.
+# Steps: rpm, appimage (needs the old and licenses steps first), old (the program on glibc 2.34), deb (also makes the archive; runs old first), flatpak, licenses (default: all). Results: build/out/*.rpm, *.deb, *.flatpak and SHA256SUMS.
 # WORK=/some/folder moves the build folder; JOBS=n sets the compiler jobs;
 # CPUS=n and MEMORY=size (default 8 and 8g) limit each container.
 # The version is 0.1.N, made by version.sh from the commit count; RELEASE sets the package release;
@@ -62,6 +62,8 @@ fi
 if [ "$steps" != all ] && wants licenses; then image chiltuipa-builder builder.Containerfile; run chiltuipa-builder licenses.sh "$work/target-rpm"; fi
 if wants old || wants deb; then image chiltuipa-old old.Containerfile; run chiltuipa-old old.sh "$work/target-old"; [ -d "$work/out/library" ] || run chiltuipa-old library.sh "$work/target-old"; fi
 if wants deb; then image chiltuipa-deb deb.Containerfile; run chiltuipa-deb deb.sh "$work/target-deb"; fi
+# The AppImage, from the program of the old step (needs the network for the two pinned tools, see appimage/tools.lock).
+if wants appimage; then image chiltuipa-old old.Containerfile; run chiltuipa-old appimage.sh "$work/target-old"; fi
 if wants flatpak; then
     image chiltuipa-flatpak flatpak.Containerfile
     # The Flatpak build gets the licence texts and the metadata inside the source folder.
@@ -82,5 +84,5 @@ fi
 
 cd "$work/out"
 rm -f SHA256SUMS
-sha256sum $(ls *.rpm *.deb *.tar.gz *.flatpak 2>/dev/null) > SHA256SUMS
+sha256sum $(ls *.rpm *.deb *.tar.gz *.flatpak *.AppImage *.AppImage.zsync 2>/dev/null) > SHA256SUMS
 cat SHA256SUMS

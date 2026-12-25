@@ -73,11 +73,11 @@ The tag must be an ancestor of main: tags on a squash-merged release branch are 
    say "Unreleased" until the number is known. `changelog.sh check` passes (see
    [Changelog fragments](#changelog-fragments)).
 2. **Build.** Packages are built from exactly the commit that will be tagged, with
-   `packaging/build.sh` (rpm, deb with the plain archive, Flatpak), and proved on fresh systems.
+   `packaging/build.sh` (rpm, deb with the plain archive, AppImage, Flatpak), and proved on fresh systems.
    (planned: a tag workflow does this; a release candidate `-rc.N` tag and the rule that the final
    tag is the same commit as its candidate belong to it.)
 3. **Tag.** The commit moves to `main`, then the annotated tag (`v0.2.0-rcN`, then `v0.2.0`) on that same commit; a candidate is a GitHub pre-release, the final release is marked Latest.
-4. **Publish.** The packages, the archive and `SHA256SUMS` go on the GitHub release. `SHA256SUMS` is
+4. **Publish.** The packages, the archive, the AppImage with its `.zsync` file and `SHA256SUMS` go on the GitHub release. `SHA256SUMS` is
    written by hand over all four files until `build.sh` includes the archive.
 
 ## Changelog fragments
@@ -104,6 +104,7 @@ touch the same lines. `.github/scripts/changelog.sh` (tests: `.github/scripts/te
 | `chiltuipa_VERSION-1_amd64.deb` | Debian, Ubuntu, Linux Mint (the program is built on AlmaLinux 9, glibc 2.34; see "The oldest system" below) |
 | `io.github.chiltuipa.Chiltuipa-VERSION.x86_64.flatpak` | Any distribution with Flatpak |
 | `chiltuipa-VERSION-x86_64-linux.tar.gz` | Any x86_64 Linux with glibc 2.34 or newer (the same program as in the deb) |
+| `chiltuipa-VERSION-x86_64.AppImage` and `.AppImage.zsync` | Any x86_64 Linux, also RHEL 9 and Ubuntu 22.04 (the same program, with its own SQLite and PipeWire client library; the zsync file is for AppImageUpdate; about 28 MB) |
 | `SHA256SUMS` | Checksums of the rpm, deb and Flatpak (written by `build.sh`); not the archive, see the checks below |
 
 ## The oldest system
