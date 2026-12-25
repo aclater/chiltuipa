@@ -47,7 +47,7 @@ impl App {
     /// The origin as its server knows it: one server, one name and sign on every page.
     pub(crate) fn server_origin(&mut self, from: Origin) -> Origin {
         if matches!(from, Origin::Library) { return from; }
-        if self.signs.servers.as_ref().is_none_or(|(at, _)| at.elapsed() > FRESH) {
+        if self.signs.servers.as_ref().is_none_or(|(at, l)| at.elapsed() > FRESH || (l.is_empty() && at.elapsed() > std::time::Duration::from_secs(1))) {
             let list = self.api.servers().into_iter().map(|s| crate::source_sign::Srv { id: s.id, provider: s.provider, name: s.name, icon: s.icon, product: s.product }).collect();
             self.signs.servers = Some((std::time::Instant::now(), list));
         }
@@ -75,6 +75,20 @@ impl App {
     pub(crate) fn playing_from(&mut self) -> Origin {
         if let Some((path, from)) = &self.playing_from {
             if *path == self.now.path { return from.clone(); }
+        }
+        // The song's address names its server by key: that finds it however the name was given, with two
+        // servers of one product, and a removed or switched-off one falls through to the name below.
+        if let Some((provider, key)) = crate::reach::provider_of(&self.now.path) {
+            let want = Origin::Named { name: String::new(), id: format!("{provider}:{key}"), icon: String::new() };
+            let from = self.server_origin(want.clone());
+            if from == want && self.signs.servers.as_ref().is_none_or(|(_, l)| l.is_empty()) {
+                // The servers are not read yet: no sign of a kind, asked again with the next frame, and not kept.
+                return Origin::Named { name: String::new(), id: String::new(), icon: String::new() };
+            }
+            if from != want {
+                self.playing_from = Some((self.now.path.clone(), from.clone()));
+                return from;
+            }
         }
         let name = self.api.playing_source_name();
         let from = if name.is_empty() { Origin::Library } else {
