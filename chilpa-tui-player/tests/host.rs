@@ -197,7 +197,7 @@ fn the_seventeenth_window_is_refused_until_one_leaves() {
     let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
     let mut wins: Vec<Win> = (0..16).map(|_| rig.window()).collect();
     let mut s = rig.raw();
-    assert!(matches!(recv(&mut s, Duration::from_secs(5)), Some(Message::Refused { reason: RefuseReason::Other, .. })));
+    assert!(matches!(recv(&mut s, Duration::from_secs(5)), Some(Message::Refused { reason: RefuseReason::Busy, .. })));
     assert_eq!(recv(&mut s, Duration::from_secs(5)), None);
     wins.pop();
     let end = Instant::now() + Duration::from_secs(5);
@@ -491,4 +491,19 @@ fn a_connection_that_never_finishes_its_hello_is_closed() {
     let took = t.elapsed();
     assert!(took >= Duration::from_secs(2) && took < Duration::from_secs(15), "{took:?}");
     sender.join().unwrap();
+}
+
+#[test]
+fn connections_that_say_nothing_cannot_hold_every_place_and_a_window_still_gets_in() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    // Four that say nothing hold the places for such; a fifth, at once, is told the player is busy.
+    let silent: Vec<std::os::unix::net::UnixStream> = (0..4).map(|_| rig.raw()).collect();
+    let mut fifth = rig.raw();
+    assert!(matches!(recv(&mut fifth, Duration::from_secs(5)), Some(Message::Refused { reason: RefuseReason::Busy, .. })));
+    // After a second the one that has been silent longest is sent away for a window that says Hello.
+    std::thread::sleep(Duration::from_millis(1200));
+    let mut w = rig.raw();
+    write_frame(&mut w, &hello(CURRENT)).unwrap();
+    assert!(matches!(recv(&mut w, Duration::from_secs(5)), Some(Message::Welcome { .. })), "a window gets in");
+    drop(silent);
 }

@@ -7,7 +7,9 @@
 
 use std::collections::HashMap;
 use std::os::unix::net::UnixStream;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::SyncSender;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use chilpa_remote::writer::{ClientWriter, Closed};
@@ -15,6 +17,54 @@ use chilpa_remote::{read_frame, Message};
 
 /// How long a connection may stay silent before it says `Hello`.
 pub const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Most connections that have not said `Hello` yet: a peer that connects and says nothing holds one of these
+/// for [`HELLO_TIMEOUT`], and may not hold them all.
+pub const MAX_PENDING: usize = 4;
+/// A silent connection younger than this is not sent away for a new one (a window says `Hello` at once).
+const PENDING_GRACE: Duration = Duration::from_secs(1);
+/// Most bytes of read frames that wait for the command loop, all clients together. A reader that cannot
+/// add its frame within [`INBOX_WAIT`] is cut off.
+pub const INBOX_BYTES: usize = 8 * 1024 * 1024;
+const INBOX_WAIT: Duration = Duration::from_secs(2);
+
+/// The bytes of the frames that were read and not yet taken by the command loop. Counted before a frame
+/// is queued, so that a full queue of big frames cannot be the whole memory of the player.
+pub(crate) struct Inbox {
+    used: AtomicUsize,
+    cap: usize,
+}
+
+impl Inbox {
+    pub fn new(cap: usize) -> Inbox {
+        Inbox { used: AtomicUsize::new(0), cap }
+    }
+
+    /// Takes room for `n` bytes, waiting up to `within` for the loop to free some. An empty inbox always has room for one frame.
+    pub fn reserve(&self, n: usize, within: Duration) -> bool {
+        let end = Instant::now() + within;
+        loop {
+            let used = self.used.load(Ordering::Acquire);
+            if (used == 0 || used.saturating_add(n) <= self.cap)
+                && self.used.compare_exchange(used, used + n, Ordering::AcqRel, Ordering::Acquire).is_ok()
+            {
+                return true;
+            }
+            if Instant::now() >= end {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    pub fn release(&self, n: usize) {
+        self.used.fetch_sub(n, Ordering::AcqRel);
+    }
+
+    pub fn used(&self) -> usize {
+        self.used.load(Ordering::Acquire)
+    }
+}
 
 /// Why a client's reader ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,7 +79,8 @@ pub(crate) enum Gone {
 /// What reaches the command loop.
 pub(crate) enum Event {
     Accepted(UnixStream),
-    Frame(u64, Box<Message>),
+    /// The client, the message and the bytes it took (given back to the inbox when the loop takes it).
+    Frame(u64, Box<Message>, usize),
     Gone(u64, Gone),
     Stop { save: bool },
 }
@@ -75,6 +126,8 @@ pub(crate) struct Client {
     /// The loop's own handle on the connection, to close it.
     pub stream: UnixStream,
     pub limit: RateLimit,
+    /// When it connected.
+    pub since: Instant,
 }
 
 impl Client {
@@ -96,11 +149,42 @@ pub(crate) struct Clients {
     map: HashMap<u64, Client>,
     next_id: u64,
     max: usize,
+    inbox: Arc<Inbox>,
 }
 
 impl Clients {
     pub fn new(max: usize) -> Clients {
-        Clients { map: HashMap::new(), next_id: 1, max }
+        Clients::sized(max, INBOX_BYTES)
+    }
+
+    /// With room for `inbox` bytes of frames waiting for the loop.
+    pub fn sized(max: usize, inbox: usize) -> Clients {
+        Clients { map: HashMap::new(), next_id: 1, max, inbox: Arc::new(Inbox::new(inbox)) }
+    }
+
+    /// The loop has taken a frame of `bytes` out of the queue.
+    pub fn taken(&self, bytes: usize) {
+        self.inbox.release(bytes);
+    }
+
+    pub fn inbox_used(&self) -> usize {
+        self.inbox.used()
+    }
+
+    /// Makes room for a connection that has not said `Hello`: true when there are fewer than [`MAX_PENDING`] of
+    /// them, or when the one that has been silent longest (past [`PENDING_GRACE`]) was sent away.
+    fn pending_room(&mut self) -> bool {
+        let pending: Vec<(u64, Instant)> = self.map.iter().filter(|(_, c)| matches!(c.phase, Phase::Pending)).map(|(id, c)| (*id, c.since)).collect();
+        if pending.len() < MAX_PENDING {
+            return true;
+        }
+        match pending.into_iter().min_by_key(|(_, since)| *since) {
+            Some((id, since)) if since.elapsed() >= PENDING_GRACE => {
+                self.remove(id);
+                true
+            }
+            _ => false,
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -118,17 +202,18 @@ impl Clients {
     /// Takes a new connection in, or gives it back when the limit is reached. The reader thread
     /// is started; it ends by itself when the connection is closed.
     pub fn add(&mut self, stream: UnixStream, per_second: u32, hello_within: Duration, tx: SyncSender<Event>) -> Result<u64, UnixStream> {
-        if self.map.len() >= self.max {
+        if self.map.len() >= self.max || !self.pending_room() {
             return Err(stream);
         }
         let Ok(read_half) = stream.try_clone() else { return Err(stream) };
         let id = self.next_id;
         self.next_id += 1;
-        let spawned = std::thread::Builder::new().name("player-reader".into()).spawn(move || read_loop(id, read_half, hello_within, &tx));
+        let inbox = Arc::clone(&self.inbox);
+        let spawned = std::thread::Builder::new().name("player-reader".into()).spawn(move || read_loop(id, read_half, hello_within, &tx, &inbox));
         if spawned.is_err() {
             return Err(stream);
         }
-        self.map.insert(id, Client { phase: Phase::Pending, stream, limit: RateLimit::new(per_second, Instant::now()) });
+        self.map.insert(id, Client { phase: Phase::Pending, stream, limit: RateLimit::new(per_second, Instant::now()), since: Instant::now() });
         Ok(id)
     }
 
@@ -149,26 +234,35 @@ impl Clients {
 /// hold a place for ever.
 struct Until<'a> {
     stream: &'a UnixStream,
-    by: Instant,
+    /// `None`: no deadline (after `Hello`).
+    by: Option<Instant>,
+    /// How many bytes were read through it.
+    bytes: usize,
 }
 
 impl std::io::Read for Until<'_> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        let left = self.by.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Err(std::io::ErrorKind::TimedOut.into());
+        if let Some(by) = self.by {
+            let left = by.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(std::io::ErrorKind::TimedOut.into());
+            }
+            self.stream.set_read_timeout(Some(left))?;
         }
-        self.stream.set_read_timeout(Some(left))?;
-        (&mut &*self.stream).read(buf)
+        let n = (&mut &*self.stream).read(buf)?;
+        self.bytes += n;
+        Ok(n)
     }
 }
 
 /// Reads frames and passes them on. The first must be `Hello` (or `Shutdown`, which ends the player from any version) and come within [`HELLO_TIMEOUT`] (or the host's own limit).
-fn read_loop(id: u64, mut stream: UnixStream, hello_within: Duration, tx: &SyncSender<Event>) {
+fn read_loop(id: u64, stream: UnixStream, hello_within: Duration, tx: &SyncSender<Event>, inbox: &Inbox) {
     let by = Instant::now() + hello_within;
     let mut greeted = false;
     let end = loop {
-        let read = if greeted { read_frame(&mut stream) } else { read_frame(&mut Until { stream: &stream, by }) };
+        let mut source = Until { stream: &stream, by: if greeted { None } else { Some(by) }, bytes: 0 };
+        let read = read_frame(&mut source);
+        let bytes = source.bytes;
         match read {
             Ok(Some(msg)) => {
                 if !greeted {
@@ -178,7 +272,12 @@ fn read_loop(id: u64, mut stream: UnixStream, hello_within: Duration, tx: &SyncS
                     greeted = true;
                     let _ = stream.set_read_timeout(None);
                 }
-                if tx.send(Event::Frame(id, Box::new(msg))).is_err() {
+                // Counted before it is queued; a peer that fills the inbox and keeps on is cut off.
+                if !inbox.reserve(bytes, INBOX_WAIT) {
+                    break Gone::Rubbish;
+                }
+                if tx.send(Event::Frame(id, Box::new(msg), bytes)).is_err() {
+                    inbox.release(bytes);
                     return;
                 }
             }
@@ -213,5 +312,50 @@ mod tests {
         let mut r = RateLimit::new(10, t);
         assert_eq!((0..20).filter(|_| r.allow(t)).count(), 10);
         assert!(!r.allow(t - Duration::from_secs(5)));
+    }
+}
+
+#[cfg(test)]
+mod inbox_tests {
+    use super::*;
+    use chilpa_remote::{write_frame, Cmd, CURRENT};
+    use std::sync::mpsc::sync_channel;
+
+    #[test]
+    fn the_inbox_gives_room_up_to_its_bytes_and_one_frame_when_empty() {
+        let inbox = Inbox::new(10);
+        assert!(inbox.reserve(6, Duration::ZERO));
+        assert!(!inbox.reserve(6, Duration::from_millis(20)), "past the cap, after waiting");
+        inbox.release(6);
+        assert!(inbox.reserve(6, Duration::ZERO));
+        inbox.release(6);
+        assert!(inbox.reserve(50, Duration::ZERO), "an empty inbox takes one frame, however big");
+        assert_eq!(inbox.used(), 50);
+    }
+
+    #[test]
+    fn frames_that_wait_for_a_loop_that_does_not_take_them_are_bound_by_bytes() {
+        // A loop that takes nothing (the channel is never read) and a peer that sends 8 MiB of frames.
+        let cap = 2 * 1024 * 1024;
+        let mut clients = Clients::sized(4, cap);
+        let (tx, _rx) = sync_channel(1024);
+        let (mine, theirs) = UnixStream::pair().unwrap();
+        clients.add(theirs, 200, Duration::from_secs(5), tx).unwrap();
+        let sender = std::thread::spawn(move || {
+            let mut mine = mine;
+            let _ = write_frame(&mut mine, &Message::Hello { protocol: CURRENT, build: "t".into(), client: chilpa_remote::ClientKind::Window });
+            let big = Message::Command { req: 1, cmd: Cmd::Enqueue { tracks: (0..200).map(|i| format!("{i:04}{}", "x".repeat(4000))).collect(), at: chilpa_remote::At::Later } };
+            for _ in 0..10 {
+                if write_frame(&mut mine, &big).is_err() {
+                    break;
+                }
+            }
+        });
+        std::thread::sleep(Duration::from_millis(1000));
+        let used = clients.inbox_used();
+        assert!(used > 0, "something was read");
+        assert!(used <= cap + 1024 * 1024, "{used} bytes wait, the cap is {cap}");
+        drop(clients);
+        let _ = sender.join();
     }
 }

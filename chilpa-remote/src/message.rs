@@ -40,6 +40,8 @@ pub enum RefuseReason {
     Protocol,
     LibraryNewer,
     LibraryUnreadable,
+    /// The player has all the places for windows it gives (or too many that have not said Hello); try again.
+    Busy,
     #[serde(other)]
     Other,
 }

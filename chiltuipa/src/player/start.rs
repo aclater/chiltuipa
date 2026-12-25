@@ -255,6 +255,8 @@ pub fn sentence(outcome: Outcome) -> String {
         Outcome::Player(_) => String::new(),
         Outcome::Held => crate::overlay::ALREADY_RUNNING.to_string(),
         Outcome::Text(text) => text,
+        // Full is no fault of a version: the player is fine and says so.
+        Outcome::Refused(Refusal { reason: RefuseReason::Busy, .. }) => chilpa_i18n::t("The player has no place for another window now; close one or try again in a moment"),
         Outcome::Refused(_) => REFUSED.to_string(),
         Outcome::Failed(why) => format!("chiltuipa: {why}"),
     }
@@ -300,6 +302,14 @@ pub fn replace(paths: &SocketPaths, exe: &Path, env: &[(&str, &Path)], build: &s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_player_that_is_full_says_so_and_does_not_blame_a_version() {
+        let refusal = |reason| Outcome::Refused(Refusal { reason, protocol: chilpa_remote::CURRENT, build: "x".into() });
+        let full = sentence(refusal(RefuseReason::Busy));
+        assert!(full.contains("no place") && !full.contains("--stop") && !full.contains("another version"), "{full}");
+        assert_eq!(sentence(refusal(RefuseReason::Protocol)), REFUSED, "a version that does not fit still says that");
+    }
 
     #[test]
     fn only_a_line_that_begins_with_y_is_yes() {

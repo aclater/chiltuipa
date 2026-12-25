@@ -528,7 +528,10 @@ impl<E: Engine> Core<E> {
                 let _: Gone = why;
                 self.clients.remove(id);
             }
-            Event::Frame(id, msg) => return self.frame(id, *msg),
+            Event::Frame(id, msg, bytes) => {
+                self.clients.taken(bytes);
+                return self.frame(id, *msg);
+            }
             Event::Stop { save } => return Some((EndReason::Requested, save)),
         }
         None
@@ -536,7 +539,8 @@ impl<E: Engine> Core<E> {
 
     fn accept(&mut self, stream: UnixStream) {
         if let Err(stream) = self.clients.add(stream, self.cfg.commands_per_second, self.cfg.hello_within, self.tx.clone()) {
-            self.refuse(stream, RefuseReason::Other);
+            // Full, or too many that have not said Hello: not a fault of the window's build.
+            self.refuse(stream, RefuseReason::Busy);
         }
     }
 
