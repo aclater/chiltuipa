@@ -117,6 +117,8 @@ fn late_songs_with(key: KeyCode) {
     assert!(screen.contains("Later Song") && !screen.contains("Reading it from"), "{screen}");
     let at = app.page().cursor;
     assert!(matches!(app.item(at), Some(Item::Track { row, .. }) if row.title == "Late Song"), "the cursor is not on the first song");
+    // The page does not stamp the record as the origin of queues started later.
+    assert!(app.api.browse_origin().is_none(), "the record became the origin of later queues");
 }
 
 #[test]

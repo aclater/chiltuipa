@@ -3,8 +3,9 @@
 //! they come, and says in words when the source failed, has none or did not answer in time.
 //!
 //! Invariants: only the page (visit) that asked is filled, so a listener who has gone elsewhere is not
-//! disturbed; the page is told to Chilpa as Chilpa's own window tells it (`protect_tabs`,
-//! `set_browse_route`), which keeps the record and wakes its source; a wait is read again only when
+//! disturbed; the open pages are told to Chilpa as its own window tells it (`protect_tabs`), which keeps
+//! the record and wakes its source (`set_browse_route` is not called: it would stamp the record as the
+//! origin of later queues); a wait is read again only when
 //! Chilpa's revisions moved (or once a second), never faster than four times a second, and ends after
 //! `source_patience`; the cursor ends on the first song.
 
@@ -27,10 +28,8 @@ pub(super) struct Wait {
 impl App {
     /// Reads the page of the source record `id` for `visit`, when the listener opens it.
     pub(super) fn read_source_album(&mut self, visit: u64, id: i64) {
-        // The record is kept and its source asked as when Chilpa's window shows a page.
+        // The record is kept and its source woken as when Chilpa's window shows a page.
         self.api.protect_tabs(&self.tabs);
-        let route = self.tabs.current();
-        self.api.set_browse_route(&route);
         self.read_source(Wait { visit, id, since: Instant::now() }, false);
     }
 
