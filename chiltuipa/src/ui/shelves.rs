@@ -105,9 +105,10 @@ fn where_in(app: &App, shelf: &crate::shelf_layout::Shelf, offset: usize, across
     if !at.more_left && !at.more_right {
         return String::new();
     }
-    let of = app.api.t("of");
-    let range = if at.first == at.last { at.first.to_string() } else { format!("{}-{}", at.first, at.last) };
-    format!("{} {range} {of} {} {}", if at.more_left { "‹" } else { " " }, at.total, if at.more_right { "›" } else { " " })
+    let (first, last, total) = (at.first.to_string(), at.last.to_string(), at.total.to_string());
+    // Two literal texts, so that the extractor sees both.
+    let range = if at.first == at.last { chilpa_i18n::t_args("{} of {}", &[&first, &total]) } else { chilpa_i18n::t_args("{}-{} of {}", &[&first, &last, &total]) };
+    format!("{} {range} {}", if at.more_left { "‹" } else { " " }, if at.more_right { "›" } else { " " })
 }
 
 /// Marks the cursor's tile with shapes in the cells around its cover, which belong to the tile and hold
