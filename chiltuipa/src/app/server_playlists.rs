@@ -61,13 +61,14 @@ impl App {
         self.playlist_list_rows(lists, &names)
     }
 
-    /// The tracks of a playlist in its order. A plugin's are read from its card.
+    /// The tracks of a playlist in the order shown, which is the one Chilpa kept for it: the page, playing
+    /// and the queue all read through here. A plugin's are read from its card.
     fn playlist_rows_of(&mut self, id: i64) -> Vec<chilpa_api::TrackRow> {
         if id < 0 {
-            self.api.album_track_rows(id)
-        } else {
-            self.api.playlist_rows(id)
+            return self.api.album_track_rows(id);
         }
+        let (order, ascending) = self.song_order(id);
+        if order == chilpa_playlists::SongOrder::Own { self.api.playlist_rows(id) } else { self.api.playlist_rows_sorted(id, order.key(), ascending) }
     }
 
     /// The rows of one playlist: a heading (with its owner) and its tracks in its order.
@@ -77,12 +78,12 @@ impl App {
         };
         let names = self.origin_names();
         let origin = Self::origin_of(&playlist, &names);
-        let order = self.song_order(id);
-        let rows = if order == chilpa_playlists::SongOrder::Own { self.playlist_rows_of(id) } else { self.api.playlist_rows_sorted(id, order.key(), true) };
+        let (order, ascending) = self.song_order(id);
+        let rows = self.playlist_rows_of(id);
         let count = self.api.tf("{} track", "{} tracks", rows.len() as i64, &strs(&counted(rows.len(), &[])));
         let shown = Self::shown_name(&playlist);
         let mut heading = format!("{} · {}", shown, marked(&count, &origin));
-        if let Some(by) = self.song_order_heading(order) {
+        if let Some(by) = self.song_order_heading(order, ascending) {
             heading = format!("{heading} · {by}");
         }
         if !playlist.writable {

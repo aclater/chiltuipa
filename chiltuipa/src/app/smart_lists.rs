@@ -58,14 +58,20 @@ impl App {
         self.api.tf("Playlists by {}; O changes the order", "Playlists by {}; O changes the order", 1, &[&self.list_order_words(order)])
     }
 
-    /// The order of the songs of a playlist, as Chilpa kept it.
-    pub(super) fn song_order(&self, id: i64) -> SongOrder {
-        if id <= 0 { SongOrder::Own } else { SongOrder::from_kept(&self.api.playlist_track_order(id)) }
+    /// The order of the songs of a playlist as Chilpa kept it, and whether it runs its own way (Chilpa
+    /// keeps "title-desc" for the other way round, the desktop's second press).
+    pub(super) fn song_order(&self, id: i64) -> (SongOrder, bool) {
+        if id <= 0 {
+            return (SongOrder::Own, true);
+        }
+        let kept = self.api.playlist_track_order(id);
+        (SongOrder::from_kept(&kept), !kept.ends_with("-desc"))
     }
 
     /// The words that go in the heading of a playlist when its songs are not in its own order.
-    pub(super) fn song_order_heading(&self, order: SongOrder) -> Option<String> {
-        (order != SongOrder::Own).then(|| self.api.tf("by {}", "by {}", 1, &[&self.song_order_words(order)]))
+    pub(super) fn song_order_heading(&self, order: SongOrder, ascending: bool) -> Option<String> {
+        let by = self.api.tf("by {}", "by {}", 1, &[&self.song_order_words(order)]);
+        (order != SongOrder::Own).then(|| if ascending { by } else { format!("{by}, {}", self.api.t("reversed")) })
     }
 
     pub(super) fn playlist_facts(&self, playlist: &Playlist, origin: &str) -> Facts {
@@ -83,7 +89,7 @@ impl App {
         } else if at.id <= 0 {
             self.notice = self.api.t("This playlist keeps its own order");
         } else {
-            let next = self.song_order(at.id).next();
+            let next = self.song_order(at.id).0.next();
             self.api.set_playlist_track_order(at.id, next.key());
             self.refresh_playlists(None);
             self.notice = self.api.tf("Songs by {}", "Songs by {}", 1, &[&self.song_order_words(next)]);

@@ -105,9 +105,9 @@ fn delete_asks_once_and_only_y_says_yes() {
     press(&mut app, ":playlists\nj");
     settle(&mut app, 80, 24);
     press(&mut app, "D");
-    shows(&settle(&mut app, 80, 24), &["Delete the playlist Anna only?", "y deletes, n keeps it"]);
+    shows(&settle(&mut app, 80, 24), &["Delete the smart playlist Anna only?", "y deletes, n keeps it"]);
     press(&mut app, "\n x");
-    shows(&settle(&mut app, 80, 24), &["Delete the playlist Anna only?"]);
+    shows(&settle(&mut app, 80, 24), &["Delete the smart playlist Anna only?"]);
     assert!(app.api.smart_lists_json().contains("Anna only"), "nothing was deleted by Enter or another key");
     press(&mut app, "n");
     settle(&mut app, 80, 24);
@@ -132,23 +132,28 @@ fn the_list_has_orders_one_key_goes_through_them_and_the_choice_is_kept() {
         let ids: Vec<i64> = anna_tracks(&mut app).into_iter().take(songs).map(|row| row.id).collect();
         app.api.add_track_ids_to_playlist(id, &ids);
     }
+    // One more, made seconds later (Chilpa dates a playlist to the second): the newest.
+    std::thread::sleep(std::time::Duration::from_millis(2200));
+    press(&mut app, ":playlist new Delta\n");
+    settle(&mut app, 80, 24);
     press(&mut app, ":playlists\n");
     settle(&mut app, 80, 24);
-    assert_eq!(playlist_names(&mut app), ["Alpha", "Bravo", "Charlie"]);
+    assert_eq!(playlist_names(&mut app), ["Alpha", "Bravo", "Charlie", "Delta"]);
     press(&mut app, "O");
     let page = settle(&mut app, 80, 24);
     assert_eq!(app.notice, "Playlists by last changed, newest first");
     shows(&page, &["Playlists by last changed, newest first"]);
+    assert_eq!(playlist_names(&mut app)[0], "Delta", "the one made last is first: {page}");
     press(&mut app, "O");
     let page = settle(&mut app, 80, 24);
     shows(&page, &["Playlists by most songs first"]);
-    assert_eq!(playlist_names(&mut app), ["Charlie", "Bravo", "Alpha"]);
+    assert_eq!(playlist_names(&mut app), ["Charlie", "Bravo", "Alpha", "Delta"]);
     // Kept: a new window opens in the order that was chosen.
     chilpa_api::settle_preferences(std::time::Duration::from_secs(10));
     let mut again = common::app(true, false);
     press(&mut again, ":playlists\n");
     shows(&settle(&mut again, 80, 24), &["Playlists by most songs first"]);
-    assert_eq!(playlist_names(&mut again), ["Charlie", "Bravo", "Alpha"]);
+    assert_eq!(playlist_names(&mut again), ["Charlie", "Bravo", "Alpha", "Delta"]);
     // Three more presses come back round to the name.
     press(&mut again, "OOO");
     shows(&settle(&mut again, 80, 24), &["Playlists by name"]);
@@ -181,6 +186,19 @@ fn the_songs_of_a_playlist_have_orders_the_playlist_is_not_changed_and_playing_f
     // Playing follows the order shown: the first row is Dew.
     press(&mut app, "\n");
     wait(&mut app, "it plays", |app| app.now.playing && app.now.title == "Dew");
+    // The command and the list play in the order shown too, not in the playlist's own.
+    press(&mut app, ":playlist play\n");
+    wait(&mut app, "the command plays the first row shown", |app| app.now.playing && app.now.title == "Dew");
+    // The other way round, as Chilpa's window keeps it: Lark first, on the page and in playing.
+    app.api.set_playlist_track_order(id, "title-desc");
+    press(&mut app, "\u{1b}");
+    press(&mut app, ":playlists\n\n");
+    let reversed = settle(&mut app, 80, 24);
+    shows(&reversed, &["by title, reversed"]);
+    assert!(reversed.find("Lark").unwrap() < reversed.find("Gate").unwrap() && reversed.find("Gate").unwrap() < reversed.find("Dew").unwrap(), "{reversed}");
+    press(&mut app, ":playlist play\n");
+    wait(&mut app, "reversed plays Lark first", |app| app.now.playing && app.now.title == "Lark");
+    app.api.set_playlist_track_order(id, "title");
     // The playlist itself is as it was.
     let stored: Vec<String> = app.api.playlist_rows(id).into_iter().map(|row| row.title).collect();
     assert_eq!(stored, ["Lark", "Dew", "Gate"]);
