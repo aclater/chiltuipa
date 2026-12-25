@@ -322,12 +322,12 @@ fn a_discover_that_arrives_late_moves_nothing_under_a_listener_who_has_not_moved
         let Rows::Mixed(items) = &app.page().rows else { continue };
         waited |= items.iter().any(|i| matches!(i, Item::Waiting(_)));
         if kept.is_none() {
-            let Some(at) = items.iter().position(|i| matches!(i, Item::Album(_))) else { continue };
-            app.page().cursor = at;
-            kept = under_cursor(&mut app);
-        } else {
-            assert_eq!(under_cursor(&mut app), kept, "the record under the cursor changed without a key");
+            if !items.iter().any(|i| matches!(i, Item::Album(_))) { continue; }
+            kept = Some(String::new());
         }
+        // Not moved by a key: the first tile of the topmost shelf, whatever arrived and wherever (owner, 25 Dec).
+        let first = items.iter().position(|i| !matches!(i, Item::Heading(_) | Item::Waiting(_)));
+        assert_eq!(Some(app.page().cursor), first, "the choice left the first tile of the topmost shelf without a key");
         arrived = found;
         assert!(std::time::Instant::now() < until, "Discover never arrived");
     }
@@ -358,13 +358,15 @@ fn a_screen_reader_never_hears_the_waiting_place_and_starts_on_the_first_real_ti
         let at = app.page().cursor;
         let under = under_cursor(&mut app);
         if first.is_none() {
-            // The first frame that has rows: the cursor is on a record already, and it is not Discover's.
+            // The first frame that has rows: the cursor is on a record already.
             if matches!(&app.page().rows, Rows::Mixed(items) if items.iter().any(|i| matches!(i, Item::Album(_)))) {
                 assert!(under.is_some(), "the cursor stands on no record at row {at}");
                 first = under;
             }
         } else {
-            assert_eq!(under, first, "the record under the cursor changed when Discover came");
+            // Not moved: the first tile of the topmost shelf, which is Discover's once it is there (owner, 25 Dec).
+            let Rows::Mixed(items) = &app.page().rows else { continue };
+            assert_eq!(Some(at), items.iter().position(|i| !matches!(i, Item::Heading(_) | Item::Waiting(_))), "the choice is not on the first tile of the topmost shelf");
         }
         if first.is_some() && !shelf(&mut app).is_empty() { break; }
         assert!(std::time::Instant::now() < until, "no result");

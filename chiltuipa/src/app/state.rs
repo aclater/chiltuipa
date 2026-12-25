@@ -95,6 +95,8 @@ pub struct Page {
     /// Counts the reads made because the library changed underneath: the rows of each keep the row under the cursor. Never for a list the
     /// listener opened, sorted or narrowed.
     pub(super) keep_row: u8,
+    /// A key or a click moved the choice on the home page: until then it is the first tile of the topmost shelf.
+    pub(super) moved: bool,
 }
 
 /// The line at the bottom while a command is typed.
@@ -161,6 +163,7 @@ pub struct Verdict {
 
 impl Page {
     pub(super) fn move_to(&mut self, to: usize, direction: isize) {
+        self.moved = true;
         self.cursor = to.min(self.rows.len().saturating_sub(1));
         self.settle(direction);
     }

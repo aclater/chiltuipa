@@ -234,7 +234,7 @@ impl App {
         if !matches!(&page.rows, Rows::Mixed(old) if old.len() == rows.len() && old.iter().zip(&rows).all(|(a, b)| same(a, b) || (matches!(a, Item::Heading(_)) && matches!(b, Item::Heading(_))))) {
             self.shelf.stale = true;
         }
-        let untouched = !matches!(&page.rows, Rows::Mixed(old) if !old.is_empty() && page.home_at != Some(page.cursor));
+        let untouched = !page.moved;
         let (old_titles, new_titles) = (shelf_titles(&page.rows), shelf_titles_of(&rows));
         keep_cursor(page, rows);
         // The screen follows the shelves: what stood on top stays on top, and each shelf keeps its place along it.
@@ -266,17 +266,14 @@ fn shelf_titles(rows: &Rows) -> Vec<Option<String>> {
     }
 }
 
-/// Replaces the rows. A listener who has not moved is on the first tile of the topmost shelf and stays on that tile when
-/// a shelf comes in above (Discover, ready a moment after the others), as one who has moved does: the same tile,
-/// the same shelf (by its heading) and the same record in it; gone, its nearest neighbour in that shelf.
-/// A record in two shelves is never taken from the shelf it was chosen in.
+/// Replaces the rows. A listener who has not moved (no key or click moved the choice) is on the first tile
+/// of the topmost shelf every time, whatever shelf came in. One who has moved keeps the same tile: the same
+/// shelf (by its heading) and the same record in it; gone, its nearest neighbour in that shelf, or in the
+/// nearest shelf when the shelf is gone. A record in two shelves is never taken from the shelf it was chosen in.
 fn keep_cursor(page: &mut Page, rows: Vec<Item>) {
-    let untouched = match &page.rows {
-        Rows::Mixed(old) => old.is_empty(),
-        _ => true,
-    };
-    let at = match (&page.rows, untouched) {
-        (Rows::Mixed(old), false) if page.cursor < old.len() => {
+    let tile = |rows: &[Item], from: usize| (from..rows.len()).find(|&n| !matches!(rows[n], Item::Heading(_) | Item::Waiting(_)));
+    let at = match &page.rows {
+        Rows::Mixed(old) if page.moved && page.cursor < old.len() => {
             let (first_old, title) = shelf_of(old, page.cursor);
             let place = page.cursor.saturating_sub(first_old);
             let on = super::super::found::identity(&old[page.cursor]);
@@ -290,15 +287,15 @@ fn keep_cursor(page: &mut Page, rows: Vec<Item>) {
                     (first..end).filter(|&n| super::super::found::identity(&rows[n]) == on).min_by_key(|n| (n - first).abs_diff(place))
                         .unwrap_or_else(|| (first + place).min(end.saturating_sub(1)))
                 }
-                None => page.cursor,
+                // The shelf is gone: the first tile of the shelf that now stands where it did.
+                None => tile(&rows, first_old.min(rows.len().saturating_sub(1))).or_else(|| tile(&rows, 0)).unwrap_or(0),
             }
         }
-        _ => 0,
+        _ => tile(&rows, 0).unwrap_or(0),
     };
     page.rows = Rows::Mixed(rows);
     page.cursor = at.min(page.rows.len().saturating_sub(1));
     page.settle(1);
-    page.home_at = Some(page.cursor);
 }
 
 /// The first tile row of the shelf row `at` is in, and the shelf's heading (none for tiles before any heading).
@@ -354,12 +351,13 @@ mod tests {
             rows
         };
         // Album 5 is row 1 of the first shelf and row 6 of the second.
-        let mut page = Page { rows: Rows::Mixed(two(&[5, 1], &[2, 3, 5])), cursor: 6, ..Page::default() };
+        let mut page = Page { rows: Rows::Mixed(two(&[5, 1], &[2, 3, 5])), cursor: 6, moved: true, ..Page::default() };
         keep_cursor(&mut page, two(&[5, 1], &[2, 3, 5]));
         assert_eq!(page.cursor, 6, "the same row, not the first shelf");
         keep_cursor(&mut page, two(&[5, 1], &[9, 2, 3, 5]));
         assert_eq!(page.cursor, 7, "the second shelf moved one down and the cursor with it");
         page.cursor = 1;
+        page.moved = true;
         keep_cursor(&mut page, two(&[9, 5, 1], &[2, 5]));
         assert_eq!(page.cursor, 2, "in the first shelf it stays in the first shelf");
         // Another shelf comes in above: the cursor stays on its record, on the first tile as on any other.
@@ -367,10 +365,12 @@ mod tests {
         more.extend(two(&[9, 5, 1], &[2, 5]));
         page.rows = Rows::Mixed(two(&[9, 5, 1], &[2, 5]));
         page.cursor = 1;
+        page.moved = true;
         keep_cursor(&mut page, more.clone());
         assert_eq!(page.cursor, 4, "record 9 was row 1 and is row 4 now: the listener has not moved");
         page.rows = Rows::Mixed(two(&[9, 5, 1], &[2, 5]));
         page.cursor = 2;
+        page.moved = true;
         keep_cursor(&mut page, more);
         assert_eq!(page.cursor, 5, "any other row is kept the same way");
     }
@@ -378,7 +378,7 @@ mod tests {
     #[test]
     fn the_cursor_stays_on_its_row_when_the_rows_move_and_is_never_on_a_heading() {
         let shelf = |ids: &[i64]| -> Vec<Item> { items("H", &HomeRows::Albums(ids.iter().map(|i| album(*i, "t")).collect())) };
-        let mut page = Page { rows: Rows::Mixed(shelf(&[1, 2, 3])), cursor: 2, ..Page::default() };
+        let mut page = Page { rows: Rows::Mixed(shelf(&[1, 2, 3])), cursor: 2, moved: true, ..Page::default() };
         keep_cursor(&mut page, shelf(&[9, 1, 2, 3]));
         assert_eq!(page.cursor, 3, "record 2 moved down one place");
         keep_cursor(&mut page, shelf(&[7]));
@@ -437,7 +437,18 @@ mod start_tests {
         let mut rows = shelf("Discover", &(10..=29).chain(std::iter::once(1)).collect::<Vec<_>>());
         rows.extend(shelf("Recently added", &added));
         keep_cursor(&mut page, rows);
-        assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 1), "the same tile, in the shelf it was chosen in, not the copy in Discover");
+        assert_eq!((title_at(&page), id_at(&page)), ("Discover".into(), 10), "not moved: the first tile of the topmost shelf, whatever arrived");
+    }
+
+    #[test]
+    fn the_first_shelf_to_arrive_does_not_keep_the_choice_when_a_shelf_comes_in_above_it() {
+        let mut page = start(shelf("Playlists of the week", &[100, 101]));
+        keep_cursor(&mut page, [shelf("Recently added", &[1, 2, 3]), shelf("Playlists of the week", &[100, 101])].concat());
+        assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 1), "not moved: the topmost shelf");
+        page.cursor += 1; // moved
+        page.moved = true;
+        keep_cursor(&mut page, [shelf("Playlists of the week", &[100, 101]), shelf("Recently added", &[1, 2, 3])].concat());
+        assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 2), "moved: the same tile");
     }
 
     #[test]
@@ -445,6 +456,7 @@ mod start_tests {
         let added: Vec<i64> = (1..=5).collect();
         let mut page = start(shelf("Recently added", &added));
         page.cursor = 3; // moved: record 3
+        page.moved = true;
         let mut rows = shelf("Discover", &[3, 20, 21]);
         rows.extend(shelf("Recently added", &added));
         keep_cursor(&mut page, rows);
@@ -455,15 +467,18 @@ mod start_tests {
     fn a_list_made_anew_or_a_sync_keeps_the_tile_or_its_nearest_neighbour_in_its_shelf() {
         let mut page = start([shelf("Discover", &[10, 11, 12, 13]), shelf("Recently added", &[1, 2, 3])].concat());
         page.cursor = 3; // Discover, record 12
+        page.moved = true;
         keep_cursor(&mut page, [shelf("Discover", &[12, 40, 41, 42]), shelf("Recently added", &[1, 2, 3])].concat());
         assert_eq!((title_at(&page), id_at(&page)), ("Discover".into(), 12), "the same record, wherever it moved to");
         keep_cursor(&mut page, [shelf("Discover", &[50, 51, 52, 53]), shelf("Recently added", &[1, 2, 3])].concat());
         assert_eq!((title_at(&page), id_at(&page)), ("Discover".into(), 50), "gone: its neighbour in the same shelf, not another shelf");
         page.cursor = 7; // Recently added, record 2
+        page.moved = true;
         keep_cursor(&mut page, [shelf("Discover", &[50]), shelf("Recently added", &[9, 2, 3])].concat());
         assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 2));
         // A sync that makes the shelf shorter.
         page.cursor = 4; // Recently added, record 2
+        page.moved = true;
         keep_cursor(&mut page, [shelf("Discover", &[50]), shelf("Recently added", &[9])].concat());
         assert_eq!((title_at(&page), id_at(&page)), ("Recently added".into(), 9));
     }
