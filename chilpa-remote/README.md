@@ -20,6 +20,13 @@ terminal and no Chilpa; the Unix socket transport and the per-client writer thre
   A reader ignores unknown fields and unknown messages, answers an unknown command with
   `unsupported`, and counts an unknown change (its `seq` is used, nothing else happens), so a 1.x
   peer can add fields, commands, changes and messages with a higher minor only.
+- **The envelope rule for commands:** "unknown fields are ignored" holds for events and for purely descriptive
+  data only. A field that changes what a command does ("only this copy", "without deleting") is never added to
+  an existing command: an older player would ignore it and do the wider thing. It is a NEW command (an older
+  player answers `unsupported`, does nothing, and the window says so: "The player cannot do that yet"), or the
+  command names the minor it needs and is refused below it. Tested by `a_command_from_the_future_does_nothing_and_is_answered_unsupported`
+  (`chilpa-tui-player/tests/host.rs`). The socket path and the lock file are fixed from the first release; the lock on
+  the library and the output does not depend on the protocol's version.
 - **Frozen from the first release:** the frame, `Hello`, `Welcome`, `Refused` and `Shutdown`, so
   that any version can end any other one. `Shutdown` is also accepted as the first message of a
   connection, without `Hello`. The player always saves; `save: false` no longer means "do not

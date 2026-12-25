@@ -507,3 +507,27 @@ fn connections_that_say_nothing_cannot_hold_every_place_and_a_window_still_gets_
     assert!(matches!(recv(&mut w, Duration::from_secs(5)), Some(Message::Welcome { .. })), "a window gets in");
     drop(silent);
 }
+
+/// The envelope rule: what changes the meaning of a command is a NEW command, never a field added to an old one.
+/// A newer window's command is one this player does not know: nothing happens, and the answer says why.
+#[test]
+fn a_command_from_the_future_does_nothing_and_is_answered_unsupported() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let mut w = rig.window();
+    let id = w.current();
+    let before = rig.engine.with(|f| (f.queue.clone(), f.cur, f.nexts, f.saved));
+    // A removal that "only takes this copy": under the rule that is its own command, not a field of `remove`.
+    let json = format!(r#"{{"type":"command","req":41,"cmd":{{"cmd":"remove_this_copy_only","ids":[{id}]}}}}"#);
+    let msg = decode_message(json.as_bytes()).unwrap();
+    assert!(matches!(msg, Message::Command { cmd: Cmd::Unknown, .. }), "{msg:?}");
+    write_frame(&mut w.stream, &msg).unwrap();
+    let answer = loop {
+        match recv(&mut w.stream, Duration::from_secs(5)) {
+            Some(Message::Done { req: 41, result }) => break result,
+            Some(_) => {}
+            None => panic!("no answer"),
+        }
+    };
+    assert_eq!(answer, CmdResult::Err { code: Code::Unsupported, args: vec![] });
+    assert_eq!(rig.engine.with(|f| (f.queue.clone(), f.cur, f.nexts, f.saved)), before, "nothing happened");
+}
