@@ -29,8 +29,6 @@ pub enum Why {
     SameLabel(String),
     Liked,
     Rated(u8),
-    /// Nothing closer is left (only in a list that goes on, [`crate::Endless`]).
-    FurtherAway,
 }
 
 impl Why {
@@ -53,7 +51,6 @@ impl Why {
             Why::SameLabel(l) => format!("same label ({l})"),
             Why::Liked => "you liked it".into(),
             Why::Rated(r) => format!("you rated it {r} of 5"),
-            Why::FurtherAway => "further away, nothing closer is left".into(),
         }
     }
 }

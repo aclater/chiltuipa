@@ -42,7 +42,7 @@ by hand, with their "since" text.
 ## Then: a complete player
 
 - [ ] Playlists, ratings and an editable queue ([#12](https://github.com/chiltuipa/chiltuipa/issues/12), [#15](https://github.com/chiltuipa/chiltuipa/issues/15), [#16](https://github.com/chiltuipa/chiltuipa/issues/16))
-- [ ] Song Swarm, a playlist from one song with the reason for every song: the page is there, without end if wanted; streaming services and the sound part are not (part of [#143](https://github.com/chiltuipa/chiltuipa/issues/143))
+- [ ] Song Swarm, a playlist from one song with the reason for every song: the page is there; streaming services and the sound part are not (part of [#143](https://github.com/chiltuipa/chiltuipa/issues/143))
 - [ ] The folders of the library: look through them, add, read again and take out ([#13](https://github.com/chiltuipa/chiltuipa/issues/13))
 - [ ] Genres, years and composers ([#14](https://github.com/chiltuipa/chiltuipa/issues/14))
 - [ ] Settings, plugins and music servers from inside the program ([#11](https://github.com/chiltuipa/chiltuipa/issues/11), [#19](https://github.com/chiltuipa/chiltuipa/issues/19), [#20](https://github.com/chiltuipa/chiltuipa/issues/20))

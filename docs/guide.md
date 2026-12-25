@@ -261,7 +261,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:playlist add` | choose a playlist for the track or record under the cursor (`P`, or "Add to playlist" in the track menu); type to narrow the list, or type a new name to make one |
 | `:playlist play`, `:playlist delete` | play the open or selected playlist (a server that does not answer is named and nothing changes; the queue stays); delete one of your own after one question (`D`, then `y`; on the page of an open playlist `D` deletes that playlist, never the track under the cursor). A server's or plugin's playlist is not deleted from here |
 | `:info` | a page about the track under the cursor (or the one that plays) and its album; opening it may ask MusicBrainz and other text sources over the network, in the background |
-| `:swarm`, `:swarm 50`, `:swarm again`, `:swarm on`, `:swarm off`, `:swarm save` | [Song Swarm](#song-swarm): songs that fit the one under the cursor, 25 or the number you give (`R`); another list; go on without end, or no longer; save it as a playlist. `:mix` is the same command |
+| `:swarm`, `:swarm 50`, `:swarm again`, `:swarm on`, `:swarm off`, `:swarm save` | [Song Swarm](#song-swarm): songs that fit the one under the cursor, 25 or the number you give (`R`); another list; infinite play on or off; save it as a playlist. `:mix` is the same command |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
 | `:mouse off` | leave the mouse to the terminal, to select text |
@@ -271,6 +271,12 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:skipsilent on` | leave runs of silent filler tracks (`[silence]`, under ten seconds) out of playback; they are one folded line on a record's page that Enter opens; it applies only when a track is started on a record's page, not when a whole record is played |
 | `:q` | quit (`:tabclose` or `Ctrl+W` closes a tab) |
 
+The options of the program itself (`chiltuipa --help`) are also in the manual page, `man chiltuipa`, and bash, zsh and fish complete them with the Tab key. The rpm and the deb install both. With the plain archive print them yourself, for example for bash:
+
+    mkdir -p ~/.local/share/bash-completion/completions ~/.local/share/man/man1
+    chiltuipa --completion bash > ~/.local/share/bash-completion/completions/chiltuipa
+    chiltuipa --man > ~/.local/share/man/man1/chiltuipa.1
+
 ## Song Swarm
 
 Put the cursor on a song and press `R` (or type `:swarm`): you get 25 songs of your library that fit it, each with the reason in words, for example "Same genre (Jazz) · Same year (1962)". On a record, an artist or a playlist it starts from the first song there; anywhere else from the song that plays. `:swarm 50` makes a longer list, up to 100 songs.
@@ -279,22 +285,18 @@ Put the cursor on a song and press `R` (or type `:swarm`): you get 25 songs of y
 | --- | --- |
 | Enter | play from this song, the list as the queue |
 | `X` or `:swarm again` | another list from the same song; songs of the lists before are left out until too few are left; going back shows the list before |
-| `E` or `:swarm on` | go on without end (when nothing plays, it starts from this row): when ten songs are left, more are added quietly. `E` again, or `:swarm off` anywhere, ends that; the queue plays to its end |
+| `E`, `:swarm on` or `:swarm off` | switch infinite play on or off, see below |
 | `W` or `:swarm save` | save it as a playlist: a name is typed already, change it or press Enter |
 
 The other keys work as on every list: `P` adds the song to a playlist, `o` opens its menu, `*` and a digit rate it. `:mix` is the same command.
 
-The first list reads the whole library, which takes a moment on a big one; the keys work meanwhile. Nothing leaves your computer: genres, years, records shared by artists, composers, your favorites and your ratings decide. The rules are in [more-like-this.md](more-like-this.md).
+The first list reads the whole library, which takes a moment on a big one; the keys work meanwhile. For the list nothing leaves your computer: genres, years, records shared by artists, composers, your favorites and your ratings decide. The rules are in [more-like-this.md](more-like-this.md).
 
-Without end, it goes on from the first song and from what you listened to since; a song you skip holds back what is like it. No song comes twice within 500 (in a library too small for that: within three quarters of its songs), no artist twice within ten (sooner only when the library has no other left). When nothing close is left, the row says "Further away". It never starts the music by itself. It ends when you play something else, when AutoMix is switched on (starting it switches AutoMix off, because both order the queue), when nothing of the library can come any more, at 5,000 songs in the queue, and when you leave the program.
+Infinite play is Chilpa's own: when two songs are left, Chilpa adds up to 25 like the last one of the queue. It is one switch, for every queue, also one of opened files. At first it is set as in desktop Chilpa; from then on each program keeps its own, and it stays as you left it after a restart. Chilpa chooses these songs, not Song Swarm: it asks the music server of the last song and Last.fm, if they are set up, and then its own analysis of the sound. So with it on, the title and artist of a song can leave your computer, and in a library that was never analysed it may find nothing. It adds nothing while repeat is on.
+
+What the blacklist of Chilpa hides is in no Song Swarm.
 
 What it cannot do yet: songs you heard in the last hours are not left out, because Chilpa does not tell chiltuipa when a song was played. What you played together, similar artists and the label are not used. It takes songs from your library only, servers included, not from streaming services. A library with few genre tags gives short lists.
-
-The options of the program itself (`chiltuipa --help`) are also in the manual page, `man chiltuipa`, and bash, zsh and fish complete them with the Tab key. The rpm and the deb install both. With the plain archive print them yourself, for example for bash:
-
-    mkdir -p ~/.local/share/bash-completion/completions ~/.local/share/man/man1
-    chiltuipa --completion bash > ~/.local/share/bash-completion/completions/chiltuipa
-    chiltuipa --man > ~/.local/share/man/man1/chiltuipa.1
 
 ## Covers in your terminal, tmux and ssh
 

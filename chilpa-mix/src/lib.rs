@@ -13,13 +13,11 @@
 //! list; another list ("again") comes from another
 //! [`Options::variation`].
 
-mod endless;
 mod index;
 mod key;
 mod score;
 mod why;
 
-pub use endless::{Endless, ARTIST_GAP, NO_REPEAT};
 pub use index::Library;
 pub use key::kind_of;
 pub use why::Why;
