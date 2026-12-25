@@ -126,6 +126,8 @@ pub struct Reader {
     /// The cover view was drawn in the last frame.
     cover: bool,
     notice: String,
+    /// The player's error said at the first look of a window that joined it (#38): not said again when the greeting goes.
+    error_said: String,
     player: Option<Player>,
     /// Something was started whose title has not come yet.
     starting: bool,
@@ -316,9 +318,12 @@ fn page_notice(app: &mut App) -> Option<&mut String> {
 /// What is new since the last frame, in words: the notice, the player, the row, the end of a list.
 fn words(app: &mut App, cells: &Buffer, row: Option<&(u16, String)>, from_page: &str, cover: bool) -> String {
     let mut words: Vec<String> = Vec::new();
+    if app.now.error != app.reader.error_said {
+        app.reader.error_said.clear();
+    }
     let notice = [from_page, app.notice.as_str(), app.now.error.as_str(), app.outputs_trouble.as_str()].into_iter().find(|s| !s.is_empty()).unwrap_or_default().to_string();
     // The same text again counts as new only when the key wrote it, not when it still stands.
-    if !notice.is_empty() && (notice != app.reader.notice || (app.reader.pressed && notice == app.notice)) {
+    if !notice.is_empty() && notice != app.reader.error_said && (notice != app.reader.notice || (app.reader.pressed && notice == app.notice)) {
         words.push(notice.clone());
     }
     app.reader.notice = notice;
@@ -439,8 +444,19 @@ fn player(app: &mut App, words: &mut Vec<String>) {
         if now.paused && !now.title.is_empty() {
             words.push(format!("{}: {}", app.api.t("Paused"), now.title));
         }
+        // A window that joins a player which stands or is paused with a sentence to say (the output went away) says it
+        // at its first look: the greeting holds the place of the notice, and the changed-state branch above never comes.
+        if let Some(error) = first_look_error(&words, now.playing && !now.paused, &app.now.error) {
+            words.push(error.clone());
+            app.reader.error_said = error;
+        }
     }
     app.reader.player = Some(now);
+}
+
+/// The player's error at the first look of a window: said when the music is not playing and the sentence was not said already.
+fn first_look_error(said: &[String], sounding: bool, error: &str) -> Option<String> {
+    (!sounding && !error.is_empty() && !said.iter().any(|w| w == error)).then(|| error.to_string())
 }
 
 /// What the player does, as a word instead of a sign.
@@ -543,6 +559,16 @@ fn wrap(text: &str, width: usize, most: usize) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_window_that_joins_a_paused_player_says_its_error_once() {
+        let gone = "The output Bench is gone. Paused at 0:24.";
+        assert_eq!(super::first_look_error(&["Volume 100 %".into(), "Paused: Dew".into()], false, gone).as_deref(), Some(gone));
+        // Already said by the notice: not twice. Music that plays, or no error: nothing.
+        assert_eq!(super::first_look_error(&[gone.into()], false, gone), None);
+        assert_eq!(super::first_look_error(&[], true, gone), None);
+        assert_eq!(super::first_look_error(&[], false, ""), None);
+    }
+
     use super::*;
 
     #[test]
