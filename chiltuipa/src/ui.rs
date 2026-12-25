@@ -641,7 +641,10 @@ fn player(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     frame.render_widget(Paragraph::new(lines), text);
     if let Some((x, y)) = played {
         let origin = app.playing_from();
-        signs::draw(frame, app, &origin, x, y, false);
+        // Not known yet, or not to be told apart: nothing, not a question mark.
+        if !matches!(&origin, Origin::Named { name, .. } if name.is_empty()) {
+            signs::draw(frame, app, &origin, x, y, false);
+        }
     }
     if app.question_waits() && !app.reader.on {
         // The prompt is what the listener is on; the next frame puts the cursor back on the row.
