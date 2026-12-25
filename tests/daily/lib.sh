@@ -116,7 +116,7 @@ gen_music() { # DIR: two normal albums, one compilation of three artists, one al
 
 # --- a real Navidrome in a container with the generated music ---
 ND_IMAGE=${ND_IMAGE:-docker.io/deluan/navidrome@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f}
-ND_USER=daily; ND_PASS=daily-pass
+ND_USER=daily; ND_PASS=daily-p@ss
 nd_up() { # NAME PORT MUSICDIR DATADIR SONGS
     NDNAME=$1 NDPORT=$2
     podman rm -f -t0 "$1" >/dev/null 2>&1

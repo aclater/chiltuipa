@@ -189,3 +189,39 @@ fn a_click_on_a_tab_does_not_end_the_typing() {
     app.mouse(click);
     assert!(app.servers_page.is_none(), "on the list of servers the tab opens");
 }
+
+/// Many keyboards write `@`, `{`, `€` with AltGr. Some terminals send the bare character, others the character with
+/// Ctrl and Alt held; both are text in every field, and Ctrl or Alt alone is not. (`tests/daily` types a password so.)
+#[test]
+fn altgr_characters_are_text_in_every_field_however_they_are_reported() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    let altgr = KeyModifiers::CONTROL | KeyModifiers::ALT;
+    for held in [KeyModifiers::NONE, altgr, altgr | KeyModifiers::SHIFT] {
+        let write = |app: &mut App| {
+            "@{€".chars().for_each(|c| app.key(KeyEvent::new(KeyCode::Char(c), held)));
+            for alone in [KeyModifiers::CONTROL, KeyModifiers::ALT] {
+                app.key(KeyEvent::new(KeyCode::Char('x'), alone));
+            }
+        };
+        app.run("commands.open", &serde_json::Value::Null);
+        write(&mut app);
+        assert!(app.command.as_ref().unwrap().text.ends_with("@{€"), "command line, {held:?}: {}", app.command.as_ref().unwrap().text);
+        press(&mut app, KeyCode::Esc);
+
+        open(&mut app);
+        type_in(&mut app, "a1");
+        write(&mut app);
+        assert_eq!(app.servers_page.as_ref().unwrap().field, "@{€", "address, {held:?}");
+        press(&mut app, KeyCode::Esc);
+        press(&mut app, KeyCode::Esc);
+
+        app.open_settings();
+        press(&mut app, KeyCode::Char('/'));
+        write(&mut app);
+        assert!(settle(&mut app, 100, 24).contains("@{€"), "search of the settings, {held:?}");
+        press(&mut app, KeyCode::Esc);
+        press(&mut app, KeyCode::Esc);
+        app.settings = None;
+    }
+}
