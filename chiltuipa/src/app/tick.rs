@@ -10,6 +10,30 @@ use super::{App, Playing, Rows, Verdict};
 use serde_json::Value;
 
 impl App {
+    /// What Chilpa does to the samples, in words: since Chilpa 0.1.6 the signal path has one stage for each
+    /// change (DSD to PCM, Normalization, Volume and so on) between the source and the output, so the
+    /// labels of those stages are the words; a stage called Processing holds one word of its own
+    /// ("Receiver", "Unchanged").
+    fn processing_words(&self, path: &Value) -> String {
+        let fixed: Vec<String> = ["Source", "Output", "System mixer", "Device"].iter().map(|label| self.api.t(label)).collect();
+        let processing = self.api.t("Processing");
+        let stages = path["stages"].as_array().cloned().unwrap_or_default();
+        let words: Vec<String> = stages
+            .iter()
+            .filter_map(|stage| {
+                let label = stage["label"].as_str()?;
+                if fixed.iter().any(|f| f == label) {
+                    None
+                } else if label == processing {
+                    stage["value"].as_str().map(str::to_string)
+                } else {
+                    Some(label.to_string())
+                }
+            })
+            .collect();
+        words.join(", ")
+    }
+
     /// Collects what happened since the last one. True when something that
     /// is drawn changed.
     pub fn tick(&mut self) -> bool {
@@ -45,7 +69,7 @@ impl App {
         }
         let path: Value = serde_json::from_str(&self.api.audio_signal_path()).unwrap_or_default();
         let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
-        self.verdict = Verdict { status: text(&path["status"]), summary: text(&path["summary"]), processing: text(&path["stages"][1]["value"]) };
+        self.verdict = Verdict { status: text(&path["status"]), summary: text(&path["summary"]), processing: self.processing_words(&path) 
 
         if self.api.outputs_changed() || self.api.outputs_revision() != self.outputs_seen {
             self.outputs_seen = self.api.outputs_revision();

@@ -100,6 +100,11 @@ fn a_kill_after_a_change_loses_nothing() {
     let mut app = start(&folders);
     type_line(&mut app, ":vol 55\n");
     wait(&mut app, "55 shown", |app| app.volume.percent == 55);
+    // Chilpa 0.1.6 keeps a setting at once in memory and writes the file from a thread of its own, so the file follows within moments.
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while saved(&folders).is_none() && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
     assert_eq!(saved(&folders).as_deref(), Some("55"), "written when set, not at quit");
     std::mem::forget(app); // kill -9: nothing runs at the end
     let app = start(&folders);
