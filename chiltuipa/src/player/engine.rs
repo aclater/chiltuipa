@@ -31,6 +31,7 @@ use chilpa_api::{Chilpa, Repeat as FacadeRepeat, TrackEntry};
 use chilpa_remote::observe::{Observed, ObservedItem, ObservedText};
 use chilpa_remote::state::{Mode, Repeat, Sound, INTERNED_FROM, MAX_TEXT};
 use chilpa_remote::RepeatMode;
+use super::output_watch::{Look, OutputWatch, ASKED};
 use chilpa_tui_player::{Engine, EngineError, EnqueueAt, PlayerCmd, QueueCmd};
 
 /// The sound texts are read again at most this often while playing (the host asks every 250 ms).
@@ -196,6 +197,11 @@ pub struct FacadeEngine {
     sound_at: Option<Instant>,
     sound_seen: (u64, u64),
     sound_reads: u64,
+    /// Why the music stopped when the output went away, and the last command of ours (a pause it caused is not blamed on the output).
+    watch: OutputWatch,
+    said: String,
+    asked: Option<Instant>,
+    outputs_seen: (u64, Vec<(String, String)>),
 }
 
 impl FacadeEngine {
@@ -225,6 +231,10 @@ impl FacadeEngine {
             sound_at: None,
             sound_seen: (u64::MAX, u64::MAX),
             sound_reads: 0,
+            watch: OutputWatch::default(),
+            said: String::new(),
+            asked: None,
+            outputs_seen: (u64::MAX, Vec::new()),
         }
     }
 
@@ -269,6 +279,42 @@ impl FacadeEngine {
         }
         (self.sound, self.sound_at, self.sound_seen) = (sound.clone(), Some(Instant::now()), seen);
         sound
+    }
+
+    /// The sentence for an output that went away while the music played, or none; it also goes to the log once.
+    fn output_gone(&mut self, mode: Mode, seconds: f64) -> String {
+        if mode != Mode::Stopped {
+            // A card that came or went makes the list again at once, not on its timer. Asked at every look: the first
+            // answer only takes a note of the stacks, so a call that starts after the card went would see nothing.
+            self.api.outputs_changed();
+        }
+        let revision = self.api.outputs_revision();
+        if self.outputs_seen.0 != revision {
+            self.outputs_seen = (revision, self.api.outputs().into_iter().map(|o| (o.id, o.label)).collect());
+        }
+        let look = Look {
+            now: Instant::now(),
+            mode,
+            seconds: seconds.max(0.0) as u64,
+            chosen: &self.api.chosen_output().0,
+            listed: self.api.outputs_listed() && self.api.outputs_failure().is_none(),
+            outputs: &self.outputs_seen.1,
+            asked: self.asked.is_some_and(|t| t.elapsed() < ASKED),
+        };
+        let said = self.watch.look(&look).unwrap_or_default();
+        // The list of outputs looks again by itself only while somebody watches it: the watch is on while this needs it.
+        self.api.watch_outputs(self.watch.watching());
+        if said != self.said && !said.is_empty() {
+            eprintln!("chiltuipa player: {}", cut(&said));
+        }
+        self.said = said;
+        self.said.clone()
+    }
+
+    /// Notes that a window asked for something just now: a pause or stop it causes is not blamed on the
+    /// output. Commands of the desktop's media keys do not count: such a pause says nothing about why.
+    pub fn asked_now(&mut self) {
+        self.asked = Some(Instant::now());
     }
 
     /// How many times the sound was read from the facade: at most one in 250 ms while nothing changes.
@@ -476,15 +522,17 @@ impl Engine for FacadeEngine {
             FacadeRepeat::All => Repeat::All,
             FacadeRepeat::One => Repeat::One,
         };
+        let mode = match (playing, paused) {
+            (true, false) => Mode::Playing,
+            (true, true) => Mode::Paused,
+            _ => Mode::Stopped,
+        };
+        let gone = self.output_gone(mode, seconds);
         let live = (playing && !title.is_empty()).then(|| ObservedText { title, artist, album, duration_ms: (total.max(0.0) * 1000.0) as u64 });
         Observed {
             queue: self.items.clone(),
             current,
-            mode: match (playing, paused) {
-                (true, false) => Mode::Playing,
-                (true, true) => Mode::Paused,
-                _ => Mode::Stopped,
-            },
+            mode,
             position_ms: (seconds.max(0.0) * 1000.0) as u64,
             rate_milli: 1000,
             volume: self.volume.1,
@@ -492,7 +540,14 @@ impl Engine for FacadeEngine {
             repeat,
             now_playing: current.and_then(|_| live.or_else(|| self.cursor_text.as_ref().map(|(_, t)| t.clone()))),
             texts: HashMap::new(),
-            sound: self.read_sound(),
+            sound: {
+                let mut sound = self.read_sound();
+                // Ours says which output and where playback stands; Chilpa's, when it said something, follows.
+                if !gone.is_empty() {
+                    sound.trouble = if sound.trouble.is_empty() { cut(&gone) } else { cut(&format!("{gone} {}", sound.trouble)) };
+                }
+                sound
+            },
         }
     }
 

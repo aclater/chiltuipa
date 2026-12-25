@@ -393,9 +393,13 @@ impl ProcessEngine {
 
 impl Engine for ProcessEngine {
     fn observe(&mut self) -> Observed { self.inner.observe() }
-    fn player(&mut self, cmd: PlayerCmd) -> Result<(), EngineError> { self.inner.player(cmd) }
+    fn player(&mut self, cmd: PlayerCmd) -> Result<(), EngineError> {
+        self.inner.asked_now();
+        self.inner.player(cmd)
+    }
     fn queue(&mut self, cmd: QueueCmd) -> Result<(), EngineError> {
         self.unsaved = Some(Instant::now());
+        self.inner.asked_now();
         self.inner.queue(cmd)
     }
     fn save(&mut self) -> Result<(), EngineError> { self.inner.save() }

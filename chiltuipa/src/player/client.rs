@@ -1,4 +1,4 @@
-//! The window as a client of the player process ([#38](https://github.com/aclater/chiltuipa/issues/38)).
+//! The window as a client of the player process ([#38](https://github.com/chiltuipa/chiltuipa/issues/38)).
 //!
 //! [`RemotePlayer`] says `Hello`, subscribes, keeps a copy of the player's state (a snapshot, then
 //! the changes) and sends commands. The window's thread never waits for the socket after

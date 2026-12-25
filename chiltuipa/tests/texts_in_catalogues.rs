@@ -22,6 +22,19 @@ fn literal(s: &str) -> Option<(&str, &str)> {
     None
 }
 
+/// A backslash at the end of a line takes the line break and the next line's indent out, as Rust does (Chilpa's own
+/// long texts are written so).
+fn joined(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("\\\n") {
+        out.push_str(&rest[..at]);
+        rest = rest[at + 2..].trim_start();
+    }
+    out.push_str(rest);
+    out
+}
+
 /// The msgids a source asks for.
 fn asked(source: &str, into: &mut BTreeSet<String>) {
     for (call, two) in [("t", false), ("t_args", false), ("mark", false), ("tn", true), ("tf", true)] {
@@ -29,10 +42,10 @@ fn asked(source: &str, into: &mut BTreeSet<String>) {
             let needle = format!("{lead}{call}(");
             for (at, _) in source.match_indices(&needle) {
                 let Some((first, rest)) = literal(&source[at + needle.len()..]) else { continue };
-                into.insert(first.to_string());
+                into.insert(joined(first));
                 if two {
                     if let Some((second, _)) = rest.trim_start().strip_prefix(',').and_then(literal) {
-                        into.insert(second.to_string());
+                        into.insert(joined(second));
                     }
                 }
             }

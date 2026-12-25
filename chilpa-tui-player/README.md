@@ -1,6 +1,6 @@
 # chilpa-tui-player
 
-The player host of [#38](https://github.com/aclater/chiltuipa/issues/38): one process owns sound and
+The player host of [#38](https://github.com/chiltuipa/chiltuipa/issues/38): one process owns sound and
 queue, and windows are clients on the Unix socket of [`chilpa-remote`](../chilpa-remote/README.md).
 No terminal drawing and no user text. It does not depend on `chilpa-api`: the engine is the trait
 `Engine` (made on the loop thread by a factory, so it need not be `Send`), and Chilpa's facade is put behind it by `chiltuipa/src/player`. Tests use a fake engine

@@ -238,6 +238,8 @@ struct Until<'a> {
     stream: &'a UnixStream,
     /// `None`: no deadline (after `Hello`).
     by: Option<Instant>,
+    /// After the first byte of a frame of a greeted peer: how long the rest may take.
+    whole_within: Option<Duration>,
     /// How many bytes were read through it.
     bytes: usize,
 }
@@ -252,6 +254,10 @@ impl std::io::Read for Until<'_> {
             self.stream.set_read_timeout(Some(left))?;
         }
         let n = (&mut &*self.stream).read(buf)?;
+        // A greeted peer may be idle, but a frame it has begun must come whole within the same limit.
+        if self.by.is_none() && self.bytes == 0 && n > 0 {
+            self.by = self.whole_within.map(|d| Instant::now() + d);
+        }
         self.bytes += n;
         Ok(n)
     }
@@ -262,7 +268,11 @@ fn read_loop(id: u64, stream: UnixStream, hello_within: Duration, tx: &SyncSende
     let by = Instant::now() + hello_within;
     let mut greeted = false;
     let end = loop {
-        let mut source = Until { stream: &stream, by: if greeted { None } else { Some(by) }, bytes: 0 };
+        // The limit of the last frame's rest is taken off: an idle peer waits without one.
+        if greeted {
+            let _ = stream.set_read_timeout(None);
+        }
+        let mut source = Until { stream: &stream, by: if greeted { None } else { Some(by) }, whole_within: greeted.then_some(hello_within), bytes: 0 };
         let read = read_frame(&mut source);
         let bytes = source.bytes;
         match read {

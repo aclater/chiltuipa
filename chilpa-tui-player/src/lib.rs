@@ -1,4 +1,4 @@
-//! The player process of the terminal frontend ([#38](https://github.com/aclater/chiltuipa/issues/38)):
+//! The player process of the terminal frontend ([#38](https://github.com/chiltuipa/chiltuipa/issues/38)):
 //! one process owns sound and queue, and windows are clients on a Unix socket.
 //!
 //! This crate is the host and nothing else: it accepts windows, speaks the protocol of

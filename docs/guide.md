@@ -36,6 +36,8 @@ On Fedora 44 and 45 (x86_64) the package comes from COPR, and `sudo dnf update` 
     sudo dnf copr enable aclater/chiltuipa
     sudo dnf install chiltuipa
 
+If music plays in the background while you update, that player keeps the old version until you restart it: the next window says "Player of another build", and `:restart` saves, ends it and starts the new one at the same place (it plays again only if it was playing). Stopping it with `chiltuipa player --stop` and playing again does the same.
+
 `dnf copr enable` asks you to confirm, because COPR is not part of Fedora. The packages are signed: the repository file sets `gpgcheck=1` with the key of the COPR project, and dnf may ask you to confirm that key at the first install.
 
 The other systems download the file of their system, see the [README](../README.md#install).

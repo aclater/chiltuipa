@@ -202,7 +202,8 @@ fn a_file_outside_the_library_plays_through_a_path_reference_and_has_text() {
     // The copy has the tags of the track it was copied from: the text is what the file says.
     assert_eq!(text.title, "Dew");
     assert_eq!(e.text(ids[0]), None, "a library track has none: a window looks it up");
-    assert_eq!(o.now_playing.unwrap().title, "Dew");
+    // The loose file lasts a few milliseconds, so the next song may already be the one that plays when this looks.
+    assert!(["Dew", "Lark"].contains(&o.now_playing.unwrap().title.as_str()));
 }
 
 #[test]
@@ -360,4 +361,26 @@ fn paths_that_never_reach_the_queue_are_let_go() {
         e.queue(QueueCmd::Clear).unwrap();
     }
     assert!(e.interned_len() < 10, "{} paths are still held", e.interned_len());
+}
+
+/// An engine whose list of outputs is empty from the start (a list that has nothing in it yet or at all).
+fn engine_with_empty_list() -> FacadeEngine {
+    let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+    api.use_output("file:capture", false);
+    FacadeEngine::new(api)
+}
+
+#[test]
+fn a_pause_the_player_did_not_ask_for_says_nothing_about_an_output_when_the_list_has_none() {
+    let _turn = common::turn();
+    let mut e = engine_with_empty_list();
+    let ids = ids(&mut e);
+    e.queue(QueueCmd::PlayTracks { tracks: ids, start: 0 }).unwrap();
+    playing(&mut e);
+    // Paused behind the engine's back, as a desk key or an output going away does it.
+    e.api().set_paused(true);
+    let o = until(&mut e, "paused", |o| o.mode == Mode::Paused);
+    std::thread::sleep(Duration::from_millis(1500));
+    let o2 = e.observe();
+    assert_eq!((o.sound.trouble.as_str(), o2.sound.trouble.as_str()), ("", ""), "an empty list proves nothing: no sentence");
 }

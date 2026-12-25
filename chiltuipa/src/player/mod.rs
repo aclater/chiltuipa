@@ -6,6 +6,7 @@ pub mod client;
 pub mod engine;
 #[cfg(target_os = "linux")]
 pub mod front;
+pub mod output_watch;
 pub mod process;
 pub mod start;
 

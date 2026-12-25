@@ -645,3 +645,28 @@ fn a_player_whose_socket_path_is_gone_saves_and_ends_by_itself() {
     assert_eq!(end.reason, EndReason::SocketGone);
     assert_eq!(engine.with(|f| f.saved), 1);
 }
+
+#[test]
+fn a_greeted_connection_that_sends_half_a_frame_and_stops_is_let_go_and_an_idle_one_is_not() {
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |c| c.hello_within = Duration::from_secs(2));
+    let mut idle = rig.window();
+    let mut half = rig.window();
+    // Half a frame: the length and a part of the body, then nothing.
+    let mut frame = Vec::new();
+    write_frame(&mut frame, &Message::Command { req: 1, cmd: Cmd::Pause }).unwrap();
+    std::io::Write::write_all(&mut half.stream, &frame[..frame.len() - 1]).unwrap();
+    let t = Instant::now();
+    // The half one is closed within the limit, the idle one is still there after it and answers.
+    let mut closed = false;
+    while t.elapsed() < Duration::from_secs(12) && !closed {
+        half.stream.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
+        let mut byte = [0u8; 1];
+        closed = match std::io::Read::read(&mut half.stream, &mut byte) {
+            Ok(0) => true,
+            Ok(_) => false,
+            Err(e) => !matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut),
+        };
+    }
+    assert!(closed && t.elapsed() >= Duration::from_millis(1500), "the half frame held its place");
+    assert!(matches!(idle.call(Cmd::Pause), CmdResult::Ok), "an idle greeted window is not cut off");
+}
