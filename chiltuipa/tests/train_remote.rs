@@ -116,10 +116,6 @@ fn press(app: &mut App, keys: &str) {
     }
 }
 
-fn first_queue_title(watcher: &RemotePlayer) -> String {
-    watcher.model().queue.first().map(|q| q.title.clone()).unwrap_or_default()
-}
-
 #[test]
 fn enter_on_a_search_result_plays_in_the_player() {
     let _turn = common::turn();
@@ -184,7 +180,8 @@ fn a_playlist_plays_in_the_order_shown_in_the_player() {
     press(&mut app, ":playlist play\n");
     common::settle(&mut app, 100, 30);
     wait_for("playing", || watcher.model().transport.mode == Mode::Playing);
-    assert_eq!(first_queue_title(&watcher), shown_first, "the player starts with the first row shown");
+    wait_for("the title is shown", || { app.tick(); app.now.playing && !app.now.title.is_empty() });
+    assert_eq!(app.now.title, shown_first, "the player starts with the first row shown");
     silent(&app, "a playlist in another order");
 }
 
