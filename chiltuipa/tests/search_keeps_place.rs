@@ -23,19 +23,19 @@ fn plugin() {
     let folder = chilpa_api::Chilpa::plugins_dir().join(ID);
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("manifest.json"), format!(r#"{{"id":"{ID}","name":"Place fixture","version":"0.1.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{{"type":"register_source"}},{{"type":"register_panel"}}]}}"#)).unwrap();
-    let script = format!(r##"#!/usr/bin/bash
+    let script = r##"#!/usr/bin/bash
 n=0
 while IFS= read -r line; do
  id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
  method=$(printf '%s' "$line" | sed -E 's/.*"method":"([^"]*)".*/\1/')
  case "$method" in
- initialize) result='{{"protocol":1,"capabilities":{{"search":true,"pages":true,"audio":true}},"name":"Place fixture"}}' ;;
- search) n=$((n+1)); result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Marsh '$n'","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}}]}}' ;;
- *) result='{{}}' ;;
+ initialize) result='{"protocol":1,"capabilities":{"search":true,"pages":true,"audio":true},"name":"Place fixture"}' ;;
+ search) n=$((n+1)); result='{"tracks":[{"kind":"track","ref":"track:one","title":"Streamed Marsh '$n'","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}]}' ;;
+ *) result='{}' ;;
  esac
- printf '{{"jsonrpc":"2.0","id":%s,"result":%s}}\n' "$id" "$result"
+ printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$id" "$result"
 done
-"##);
+"##.to_string();
     std::fs::write(folder.join("plugin"), script).unwrap();
     std::fs::set_permissions(folder.join("plugin"), std::fs::Permissions::from_mode(0o755)).unwrap();
 }
@@ -46,7 +46,7 @@ fn key(app: &mut chiltuipa::app::App, code: KeyCode) {
 
 #[test]
 fn a_search_keeps_its_place_when_the_library_changes_and_the_sources_are_not_asked_again() {
-    let turn = turn_with(songs);
+    let _turn = turn_with(songs);
     plugin();
     let mut app = app(false, false);
     app.api.load_plugins();
