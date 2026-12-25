@@ -26,14 +26,23 @@ press Down; record "Down on the home page"
 press End; press Down; record "Down at the last row of the home page"
 spoken "Down at the last row of the home page speaks the end of the list" 'End of list'
 
-section "Home: Discover and the view key (a screen reader always gets the list, never shelves)"
-# Discover is the first shelf: its rows are read as "Discover. Title, Artist. Reason." The reason is a sentence.
+section "Home: Discover after a play, and the view key (a screen reader always gets the list, never shelves)"
+# Discover needs at least one play (it learns the taste from what was played): a song is played first, then the list is
+# asked for again. Its rows are read as "Discover. Title, Artist. Reason." The reason is a sentence.
+press Home; press Return; press Return; record "a song is played from the home page, for the taste of Discover"
+spoken "the play that gives Discover its taste is spoken" 'playing: '
+press Escape; press Escape; record "Esc back to the home page"
+command_line "discover again"; record ":discover again"
+# The new list is made in the background: the rows (with their reasons) are on the screen when it is there.
+for _ in $(seq 40); do sleep 1; screen_text | grep -qE 'Not played yet|Like |More by|Same genre|Same decade' && break; done
+settle 3 20
 press Home; press j; record "j on the first row of the home page (Discover)"
 spoken "a Discover row names its section, then the record and its reason" 'Discover[.,:]? .*(Not played yet|Like |More by|Same genre|Same decade)'
 press v; record "v on the home page"
 spoken "v says which view the page is in, as a sentence" 'Home: lines'
 press Home; press Down; record "Down after v"
 spoken "the list is still one row for each line after v" 'Discover|Morning Field|Stones|End of list'
+press Escape; command_line "queue clear"; record ":queue clear"   # nothing of this play stays for the sections after
 
 section "Library (Albums tab)"
 press Home; press g t; record "gt (next tab)"
