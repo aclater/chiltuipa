@@ -8,16 +8,17 @@
 # a file in it: mktemp -d makes a NEW folder (mode 0700, ours, never one that exists), under the user's own runtime
 # folder when there is one and under /tmp otherwise; it is checked, and removed when the program ends. If it cannot
 # be made safely, the start ends with a sentence.
+chiltuipa_priv=
 private_dir() {
-    [ -n "${dir:-}" ] && return 0
+    [ -n "${chiltuipa_priv:-}" ] && return 0
     base=${XDG_RUNTIME_DIR:-}; [ -n "$base" ] && [ -d "$base" ] && [ -O "$base" ] || base=${TMPDIR:-/tmp}
-    dir=$(mktemp -d "$base/chiltuipa-appimage.XXXXXXXX" 2>/dev/null) || dir=
-    if [ -z "$dir" ] || [ ! -O "$dir" ] || [ -L "$dir" ] || [ "$(stat -c %a "$dir")" != 700 ]; then
+    chiltuipa_priv=$(mktemp -d "$base/chiltuipa-appimage.XXXXXXXX" 2>/dev/null) || chiltuipa_priv=
+    if [ -z "$chiltuipa_priv" ] || [ ! -O "$chiltuipa_priv" ] || [ -L "$chiltuipa_priv" ] || [ "$(stat -c %a "$chiltuipa_priv")" != 700 ]; then
         echo "chiltuipa cannot start: it could not make a private folder for its libraries in $base (a folder only you can write to). Set XDG_RUNTIME_DIR or TMPDIR to one." >&2
-        [ -n "$dir" ] && [ -O "$dir" ] && rm -rf "$dir"
+        [ -n "$chiltuipa_priv" ] && [ -O "$chiltuipa_priv" ] && rm -rf "$chiltuipa_priv"
         exit 126
     fi
-    trap 'rm -rf "$dir"' EXIT; trap 'exit 143' HUP INT TERM
+    trap 'rm -rf "$chiltuipa_priv"' EXIT; trap 'exit 143' HUP INT TERM
 }
 here=$(dirname "$(readlink -f "$0")")
 bin=$here/usr/bin/chiltuipa
@@ -26,8 +27,8 @@ LD_LIBRARY_PATH="$here/usr/lib/sqlite${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; exp
 missing=$(ldd "$bin" 2>/dev/null | sed -n 's/^[[:space:]]*\([^ ]*\) => not found.*/\1/p')
 if [ -n "$missing" ]; then
     private_dir
-    for lib in $missing; do [ -e "$fallback/$lib" ] && ln -s "$fallback/$lib" "$dir/$lib"; done
-    LD_LIBRARY_PATH="$dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; export LD_LIBRARY_PATH
+    for lib in $missing; do [ -e "$fallback/$lib" ] && ln -s "$fallback/$lib" "$chiltuipa_priv/$lib"; done
+    LD_LIBRARY_PATH="$chiltuipa_priv${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; export LD_LIBRARY_PATH
     still=$(ldd "$bin" 2>/dev/null | sed -n 's/^[[:space:]]*\([^ ]*\) => not found.*/\1/p' | tr '\n' ' ')
     if [ -n "$still" ]; then
         . /etc/os-release 2>/dev/null
@@ -47,11 +48,11 @@ fi
 # servers) is used, with its own plugins. A host with a new enough PipeWire is never touched.
 if ldd -r "$bin" 2>&1 | grep -q "undefined symbol: pw_"; then
     pw=$here/usr/lib/pipewire-fallback
-    private_dir; ln -sf "$pw/libpipewire-0.3.so.0" "$dir/libpipewire-0.3.so.0"
-    LD_LIBRARY_PATH="$dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; export LD_LIBRARY_PATH
+    private_dir; ln -sf "$pw/libpipewire-0.3.so.0" "$chiltuipa_priv/libpipewire-0.3.so.0"
+    LD_LIBRARY_PATH="$chiltuipa_priv${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; export LD_LIBRARY_PATH
     SPA_PLUGIN_DIR=$pw/spa-0.2 PIPEWIRE_MODULE_DIR=$pw/pipewire-0.3 PIPEWIRE_CONFIG_DIR=$pw/config; export SPA_PLUGIN_DIR PIPEWIRE_MODULE_DIR PIPEWIRE_CONFIG_DIR
 fi
 "$bin" "$@"
 rc=$?
-[ -n "${dir:-}" ] && rm -rf "$dir"
+[ -n "${chiltuipa_priv:-}" ] && rm -rf "$chiltuipa_priv"
 exit $rc

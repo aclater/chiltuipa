@@ -117,6 +117,11 @@ if [ $kind = appimage ]; then
   out=$(env -u XDG_RUNTIME_DIR APPIMAGE_EXTRACT_AND_RUN=1 "$run" --version 2>&1); rc=$?
   [ $rc = 127 ] && ok "planted folder $pl not used (still exit 127)" || bad "planted library was used: status $rc: $out"
   ls -d /tmp/chiltuipa-appimage.* 2>/dev/null && bad "a private folder was left behind" || ok "no private folder left behind"
+  # variables of the caller's environment (dir, chiltuipa_priv) are never used and never deleted
+  mkdir -p /tmp/precious; echo keep > /tmp/precious/file
+  out=$(env -u XDG_RUNTIME_DIR dir=/tmp/precious chiltuipa_priv=/tmp/precious APPIMAGE_EXTRACT_AND_RUN=1 "$run" --version 2>&1); rc=$?
+  [ $rc = 127 ] && [ "$(cat /tmp/precious/file 2>/dev/null)" = keep ] && ok "a folder named by dir= or chiltuipa_priv= in the environment is left alone" || bad "the caller's folder was used or removed (status $rc)"
+  rm -rf /tmp/precious
   (cd /tmp && APPIMAGE_EXTRACT_AND_RUN=1 "$run" --appimage-extract >/dev/null 2>&1)
   out=$(env -u XDG_RUNTIME_DIR TMPDIR=/proc/nowhere /tmp/squashfs-root/AppRun --version 2>&1); rc=$?; rm -rf /tmp/squashfs-root
   [ $rc = 126 ] && echo "$out" | grep -q "could not make a private folder" && ok "no safe folder: exit 126 and a sentence" || bad "unsafe folder case: status $rc: $out"
