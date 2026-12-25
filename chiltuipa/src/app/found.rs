@@ -171,13 +171,15 @@ impl App {
     }
 
     /// What the library found, in place of the rows it was asked for: the page is made from it.
-    pub(super) fn take_library(&mut self, visit: u64, rows: Rows) -> Rows {
+    /// None when the page was made before: it is then arranged again from its old rows, with the cursor kept.
+    pub(super) fn take_library(&mut self, visit: u64, rows: Rows) -> Option<Rows> {
         match (rows, self.searched.get_mut(&visit)) {
             (Rows::Mixed(items), Some(view)) => {
+                let again = view.library.is_some();
                 view.library = Some(items);
-                Rows::Mixed(Vec::new())
+                (!again).then(|| Rows::Mixed(Vec::new()))
             }
-            (other, _) => other,
+            (other, _) => Some(other),
         }
     }
 
