@@ -144,7 +144,7 @@ fn letters_stand_straight_in_front_of_every_row_at_60_80_and_129_columns() {
         assert!(!by_row.contains(&library) && !by_row.is_empty(), "{found:?}");
         // The word is no column any more: no row ends with a source's name.
         for (_, _, line) in &found {
-            assert!(!line.trim_end().ends_with("library") && !line.trim_end().ends_with("Search fixture") || line.contains(" · "), "a word column at {width}: {line:?}");
+            assert!(!line.trim_end().ends_with("library") && !line.trim_end().ends_with("Search fixture"), "a word column at {width}: {line:?}");
         }
     }
 }
@@ -215,7 +215,7 @@ fn the_sign_has_a_line_in_the_keys_sheet_and_the_command_is_completed() {
     type_text(&mut app, ":source i");
     app.key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
     let command = app.command.as_ref().expect("the command line");
-    assert!(command.text.starts_with("source ") && (command.choices.iter().any(|x| x == "source icon") || command.text == "source icon"), "no completion: {:?} {:?}", command.text, command.choices);
+    assert_eq!(command.text, "source icon", "no completion: {:?} {:?}", command.text, command.choices);
 }
 
 fn kitty() -> chiltuipa::art::Kind {
@@ -265,29 +265,72 @@ fn each_icon_is_sent_once_whatever_the_rows_scrolled() {
 fn a_broken_huge_or_missing_icon_gives_no_picture_and_the_program_goes_on() {
     let dir = std::env::temp_dir().join(format!("chiltuipa-icons-bad-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let (broken, huge, bomb, wrong) = (dir.join("broken.png"), dir.join("huge.png"), dir.join("big.svg"), dir.join("x.gif"));
-    std::fs::write(&broken, b"not a png at all").unwrap();
-    std::fs::write(&huge, vec![0u8; 300 * 1024]).unwrap();
-    std::fs::write(&bomb, r#"<svg xmlns="http://www.w3.org/2000/svg" width="100000" height="100000"><rect width="5" height="5"/></svg>"#).unwrap();
-    std::fs::write(&wrong, b"GIF89a").unwrap();
-    let broken_svg = dir.join("broken.svg");
-    std::fs::write(&broken_svg, "<svg><").unwrap();
-    // A png that claims a gigantic size in its header.
-    let big = dir.join("claims.png");
-    { let mut f = Vec::new(); image::codecs::png::PngEncoder::new(&mut f); let _ = f; }
-    std::fs::write(&big, [0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0x10, 0, 0, 0, 0x10, 0, 0, 8, 6, 0, 0, 0, 0, 0, 0, 0]).unwrap();
     let kind = kitty();
-    let mut icons = Icons::default();
     let mut buffer = Buffer::empty(Rect::new(0, 0, 10, 2));
-    for path in [&broken, &huge, &bomb, &wrong, &broken_svg, &big, &dir.join("missing.png")] {
-        assert!(!icons.draw(&kind, &address(path, ""), [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer), "{path:?} gave a picture");
-    }
+    let mut drew = |path: &std::path::Path| Icons::default().draw(&kind, &address(path, ""), [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer);
+    // The controls: the same kinds of file, whole, do draw. So each refusal below is the file's, not a missing reader.
+    let (good_png, good_svg) = (dir.join("good.png"), dir.join("good.svg"));
+    png(&good_png, [200, 20, 20, 255]);
+    std::fs::write(&good_svg, r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect width="5" height="5" fill="#000"/></svg>"##).unwrap();
+    assert!(drew(&good_png) && drew(&good_svg), "the control icons do not draw");
+    // Too long a file: a real png padded past the size limit with noise in a text chunk's place (still a valid png).
+    let noisy = dir.join("noisy.png");
+    let mut noise = image::RgbaImage::new(400, 400);
+    let mut seed = 7u32;
+    for p in noise.pixels_mut() { seed = seed.wrapping_mul(1664525).wrapping_add(1013904223); p.0 = seed.to_be_bytes(); }
+    noise.save(&noisy).unwrap();
+    assert!(std::fs::metadata(&noisy).unwrap().len() > chiltuipa::source_icon::MOST_BYTES, "the fixture is not long enough");
+    let small = dir.join("small-noise.png");
+    image::RgbaImage::from_fn(16, 16, |x, y| image::Rgba([(x * 15) as u8, (y * 15) as u8, 99, 255])).save(&small).unwrap();
+    assert!(drew(&small) && !drew(&noisy), "the size limit");
+    // A picture of the right kind whose bytes are not.
+    let (broken, broken_svg) = (dir.join("broken.png"), dir.join("broken.svg"));
+    std::fs::write(&broken, b"not a png at all").unwrap();
+    std::fs::write(&broken_svg, "<svg><").unwrap();
+    assert!(!drew(&broken) && !drew(&broken_svg), "broken bytes gave a picture");
+    // The same png under another name is no icon; an svg that claims a huge size is none, a small one is.
+    let (wrong, bomb) = (dir.join("x.gif"), dir.join("big.svg"));
+    std::fs::copy(&good_png, &wrong).unwrap();
+    std::fs::write(&bomb, r#"<svg xmlns="http://www.w3.org/2000/svg" width="100000" height="100000"><rect width="5" height="5"/></svg>"#).unwrap();
+    assert!(!drew(&wrong), "a gif name gave a picture");
+    assert!(!drew(&bomb), "a 100000 pixel svg gave a picture");
+    assert!(!drew(&dir.join("missing.png")));
+    // A png whose header claims more than the limit, cut off after the header.
+    let claims = dir.join("claims.png");
+    std::fs::write(&claims, [0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0x20, 0, 0, 0, 0x20, 0, 8, 6, 0, 0, 0, 0, 0, 0, 0]).unwrap();
+    assert!(!drew(&claims));
+    let mut icons = Icons::default();
     assert!(!icons.draw(&kind, "https://example.com/i.png", [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer), "a network address");
     assert!(!icons.draw(&kind, "", [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer));
     assert_eq!(icons.uploads, 0);
     // A terminal that draws no pictures gets none.
-    let cells = chiltuipa::art::Kind::Off;
-    assert!(!Icons::default().draw(&cells, chiltuipa::source_icon::LIBRARY, [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer));
+    assert!(!Icons::default().draw(&chiltuipa::art::Kind::Off, chiltuipa::source_icon::LIBRARY, [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer));
+}
+
+/// A panic inside the picture code is caught: letters, and the program goes on.
+#[test]
+fn a_panic_while_making_an_icon_gives_no_picture_and_no_noise() {
+    assert!(chiltuipa::source_icon::guarded::<u8>(|| panic!("a parser gone wrong")).is_none());
+    assert!(chiltuipa::source_icon::guarded(|| Some(3u8)) == Some(3));
+    assert!(!chiltuipa::source_icon::making(), "still inside the making after the panic");
+}
+
+
+/// What the terminal is sent for the icon at `address`, without the picture's number.
+fn payload(address: &str) -> String {
+    let mut icons = Icons::default();
+    let mut buffer = Buffer::empty(Rect::new(0, 0, 10, 2));
+    icons.begin(Rect::new(0, 0, 10, 2), 0);
+    assert!(icons.draw(&kitty(), address, [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer), "{address} gave no picture");
+    icons.finish(&mut buffer);
+    let text = buffer[(0, 0)].symbol().split(PLACEHOLDER).next().unwrap_or_default().to_string();
+    let mut out = String::new();
+    let mut rest = text.as_str();
+    while let Some(at) = rest.find("i=") {
+        out += &rest[..at + 2];
+        rest = rest[at + 2..].trim_start_matches(|c: char| c.is_ascii_digit());
+    }
+    out + rest
 }
 
 #[test]
@@ -296,63 +339,18 @@ fn an_svg_cannot_read_a_file_or_draw_text() {
     std::fs::create_dir_all(&dir).unwrap();
     let secret = dir.join("other.png");
     png(&secret, [255, 0, 0, 255]);
-    let svg = dir.join("leak.svg");
-    std::fs::write(&svg, format!(r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10"><image xlink:href="{}" width="10" height="10"/><text x="1" y="8" font-size="8">Q</text></svg>"#, secret.display())).unwrap();
-    let mut icons = Icons::default();
-    let mut buffer = Buffer::empty(Rect::new(0, 0, 10, 2));
-    // It is a valid svg that draws nothing: a picture of transparent cells, never the file's pixels.
-    let drawn = icons.draw(&kitty(), &address(&svg, ""), [1, 2, 3], Rect::new(0, 0, 2, 1), &mut buffer);
-    if drawn {
-        let symbol = buffer[(0, 0)].symbol().to_string();
-        assert!(!symbol.is_empty());
-    }
+    let leak = dir.join("leak.svg");
+    std::fs::write(&leak, format!(r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10"><rect width="10" height="10" fill="none"/><image xlink:href="{}" width="10" height="10"/><text x="1" y="8" font-size="8">Q</text></svg>"#, secret.display())).unwrap();
+    let empty = dir.join("empty.svg");
+    std::fs::write(&empty, r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="none"/></svg>"#).unwrap();
+    // The control: a picture that does draw something is a different one.
+    let drawn = dir.join("drawn.svg");
+    std::fs::write(&drawn, r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#f00"/></svg>"##).unwrap();
+    assert_ne!(payload(&address(&drawn, "")), payload(&address(&empty, "")), "the control cannot tell a picture from an empty one");
+    // The leaking svg is the empty one: the file and the text are not drawn.
+    assert!(payload(&address(&leak, "")) == payload(&address(&empty, "")), "the svg drew what is inside it");
 }
 
-/// Bytes the terminal gets for one step of scrolling 40 rows, with the word column and with icons.
-#[test]
-fn a_scroll_step_costs_a_few_bytes_per_row_not_a_new_upload() {
-    use ratatui::backend::CrosstermBackend;
-    let dir = std::env::temp_dir().join(format!("chiltuipa-icons-bytes-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let (a, b) = (dir.join("a.png"), dir.join("b.png"));
-    png(&a, [200, 20, 20, 255]);
-    png(&b, [20, 20, 200, 255]);
-    let urls = [address(&a, ""), address(&b, "")];
-    let kind = kitty();
-    let run = |icons: bool| -> (usize, usize) {
-        #[derive(Clone, Default)]
-        struct Count(std::sync::Arc<std::sync::atomic::AtomicUsize>);
-        impl std::io::Write for Count {
-            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> { self.0.fetch_add(b.len(), std::sync::atomic::Ordering::SeqCst); Ok(b.len()) }
-            fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
-        }
-        let count = Count::default();
-        let mut out = ratatui::Terminal::with_options(CrosstermBackend::new(count.clone()), ratatui::TerminalOptions { viewport: ratatui::Viewport::Fixed(Rect::new(0, 0, 100, 40)) }).unwrap();
-        let mut ic = Icons::default();
-        let mut measured = (0, 0);
-        for step in 0..3usize {
-            count.0.store(0, std::sync::atomic::Ordering::SeqCst);
-            out.draw(|frame| {
-                ic.begin(frame.area(), 0);
-                for row in 0..40u16 {
-                    let n = usize::from(row) + step;
-                    let title = format!("Song number {n} by someone");
-                    let area = Rect::new(0, row, 100, 1);
-                    frame.render_widget(ratatui::text::Line::from(format!("  {}   {title:<60}{}", if icons { "  " } else { "" }, if icons { String::new() } else { ["Qobuz", "Spotify"][n % 2].to_string() })), area);
-                    if icons { ic.draw(&kind, &urls[n % 2], [200, 200, 200], Rect::new(2, row, 2, 1), frame.buffer_mut()); }
-                }
-                ic.finish(frame.buffer_mut());
-            }).unwrap();
-            let bytes = count.0.load(std::sync::atomic::Ordering::SeqCst);
-            if step == 0 { measured.0 = bytes } else { measured.1 = bytes }
-        }
-        measured
-    };
-    let (word_first, word_step) = run(false);
-    let (icon_first, icon_step) = run(true);
-    eprintln!("bytes: first screen word {word_first} icon {icon_first}; one scroll step word {word_step} icon {icon_step}");
-    assert!(icon_step < word_step * 3, "an icon scroll step is {icon_step} bytes, the word one {word_step}");
-}
 
 // ---- the real page in a terminal that draws kitty pictures, read on the bytes it is sent ----
 
@@ -487,4 +485,92 @@ fn an_icon_whose_cell_is_covered_waits_and_is_sent_with_the_frame_that_shows_it(
     assert_eq!(covered(&mut icons, false), 0, "sent twice");
     icons.forget();
     assert_eq!(covered(&mut icons, false), 1, "not sent after the terminal forgot");
+}
+
+fn plugin_icons() {
+    let dir = chilpa_api::Chilpa::plugins_dir().join(".icons");
+    std::fs::create_dir_all(&dir).unwrap();
+    png(&dir.join(format!("{PNG}.png")), [200, 30, 30, 255]);
+    std::fs::write(dir.join(format!("{SVG}.svg")), r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#2a2"/></svg>"##).unwrap();
+    // A service whose icon is broken keeps its letter.
+    std::fs::write(dir.join(format!("{}.png", WIDE[0].0)), b"not a png").unwrap();
+}
+
+/// The real search page in a kitty terminal, with a png, an svg, a broken icon and the library's house: where the pictures stand.
+#[test]
+fn the_real_page_puts_each_picture_in_front_of_its_title_at_80_and_129_columns() {
+    let _turn = turn();
+    fixtures();
+    plugin_icons();
+    for width in [80u16, 129] {
+        let mut app = kitty_app();
+        let Some(screen) = searched(&mut app, width) else { return };
+        let found = rows(&screen);
+        assert!(found.len() >= 5, "{found:?}");
+        let mut ids = std::collections::BTreeSet::new();
+        let (mut with_picture, mut with_letters) = (0, 0);
+        for y in 0..screen.area.height {
+            let line: String = cells(&screen, y).concat();
+            if !["Streamed Song", "Fixture Record", "Fixture List", "Morning Field"].iter().any(|t| line.contains(t)) || line.contains(" · WAV") { continue; }
+            let (a, b) = (&screen[(2, y)], &screen[(3, y)]);
+            let title = cells(&screen, y)[5..].concat();
+            assert!(title.trim_start().starts_with(['S', 'F', 'M', 'A']), "the title does not start at the sixth cell at {width}: {line:?}");
+            if a.symbol().contains(PLACEHOLDER) {
+                assert!(b.symbol().contains(PLACEHOLDER), "half a picture at {width}: {line:?}");
+                ids.insert(format!("{:?}", a.fg));
+                with_picture += 1;
+            } else {
+                assert!(!a.symbol().trim().is_empty(), "a row without a sign at {width}: {line:?}");
+                with_letters += 1;
+            }
+        }
+        assert!(ids.len() >= 3, "pictures of {} icons at {width}, wanted the house, the png and the svg: {ids:?}", ids.len());
+        assert!(with_picture >= 3 && with_letters >= 1, "{with_picture} rows with a picture and {with_letters} with letters at {width}");
+        assert!(text_of(&screen).contains("日 "), "the service with the broken icon lost its letter at {width}");
+    }
+}
+
+/// The bytes of the real page: each picture sent once, a step of `j` sends no picture, and costs what the word page costs.
+#[test]
+fn the_real_page_sends_three_pictures_once_and_a_step_costs_little() {
+    let _turn = turn();
+    fixtures();
+    plugin_icons();
+    let wire = Wire::default();
+    let mut term = screen(&wire, 129, 30);
+    let mut app = kitty_app();
+    app.api.load_plugins();
+    for id in [ID, PNG, SVG, WIDE[0].0, WIDE[1].0] { app.api.approve_plugin(id); }
+    if app.api.plugins().iter().any(|p| p.id == ID && p.state == "unavailable") {
+        assert!(std::env::var_os("CI").is_none(), "the plugin sandbox is not available in CI");
+        return;
+    }
+    type_text(&mut app, "/morning\n");
+    let end = Instant::now() + Duration::from_secs(20);
+    let mut all = String::new();
+    while all.matches("Streamed Song").count() < 3 {
+        all += &frame(&mut app, &mut term, &wire);
+        assert!(Instant::now() < end, "no results");
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    for _ in 0..3 { all += &frame(&mut app, &mut term, &wire); }
+    assert_eq!(sent(&all), 3, "the house, the png and the svg are sent once each, the broken icon not at all");
+    let mut step = |app: &mut chiltuipa::app::App, term: &mut Screen| -> (usize, usize) {
+        let mut total = (0, 0);
+        for _ in 0..6 {
+            type_text(app, "j");
+            let bytes = frame(app, term, &wire);
+            total = (total.0 + bytes.len(), total.1 + sent(&bytes));
+        }
+        total
+    };
+    let (icon_bytes, icon_sent) = step(&mut app, &mut term);
+    type_text(&mut app, ":source word\n");
+    let _ = frame(&mut app, &mut term, &wire);
+    type_text(&mut app, "gg");
+    let _ = frame(&mut app, &mut term, &wire);
+    let (word_bytes, _) = step(&mut app, &mut term);
+    eprintln!("six steps of j: icons {icon_bytes} bytes, words {word_bytes} bytes");
+    assert_eq!(icon_sent, 0, "a step sent a picture again");
+    assert!(icon_bytes <= word_bytes * 2 + 600, "six steps cost {icon_bytes} bytes with icons and {word_bytes} with words");
 }
