@@ -22,6 +22,7 @@ impl App {
         self.command.is_some()
             || self.blocklist.as_ref().is_some_and(|page| page.typing)
             || self.picker.is_some()
+            || self.finding
             || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search)
             || self.servers_page.as_ref().is_some_and(|page| page.typing())
     }
@@ -59,6 +60,9 @@ impl App {
         // An open page takes every key: what it has no use for does nothing, and never reaches the list under it.
         if self.page_over() && !self.page_passes(&event) {
             return self.page_press(event);
+        }
+        if self.finding && !self.quits(&event) {
+            return self.finding_key(event);
         }
         if self.playlist_asks() && !self.quits(&event) {
             return if self.picker.is_some() { self.picker_key(event) } else { self.confirm_key(event) };
@@ -141,6 +145,7 @@ impl App {
             KeyCode::Char('B') if letter && self.sheet.is_none() => self.block_key(false),
             KeyCode::Char('b') if plain && self.sheet.is_none() => self.block_key(true),
             KeyCode::Char('c') if plain && self.sheet.is_none() => self.new_playlist_key(),
+            KeyCode::Char('F') if letter && self.sheet.is_none() => self.find_playlist_key(),
             KeyCode::Char('D') if letter && self.sheet.is_none() => self.delete_key(),
             KeyCode::Char('R') if letter && self.sheet.is_none() => self.mix_key(),
             KeyCode::Char('X') if letter && self.sheet.is_none() && self.is_mix_page() => self.mix_again_key(),
@@ -188,6 +193,9 @@ impl App {
 
     /// Closes what is open over the page; with nothing open, goes back one page.
     fn back_or_close(&mut self) {
+        if self.find_cleared() {
+            return;
+        }
         if self.menu.is_some() || self.sheet.is_some() || self.queue.is_some() || self.immersive {
             self.run("ui.escape", &Value::Null);
         } else {

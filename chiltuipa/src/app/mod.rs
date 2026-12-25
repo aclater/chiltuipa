@@ -15,6 +15,7 @@ mod discover;
 mod compilations;
 mod focus;
 mod blacklist;
+mod find_playlist;
 mod found;
 mod folders;
 mod hang;
@@ -206,6 +207,10 @@ pub struct App {
     hunt: Option<crate::torn::Hunt>,
     /// What the search page was made from (see `found`).
     searched: std::collections::HashMap<u64, found::View>,
+    /// The words that narrow the list of playlists, whether they are being typed, and how many of how many show.
+    playlist_find: String,
+    finding: bool,
+    playlist_counts: (usize, usize),
     /// The search page that asked the sources last: they answer that one.
     asked_last: u64,
     /// What that reading found so far. `torn` keeps the groups of the last reading until this one is
@@ -357,6 +362,9 @@ impl App {
             torn: None,
             hunt: None,
             searched: Default::default(),
+            playlist_find: String::new(),
+            finding: false,
+            playlist_counts: (0, 0),
             asked_last: 0,
             fresh: Vec::new(),
             torn_old: false,

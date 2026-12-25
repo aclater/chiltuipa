@@ -28,7 +28,11 @@ impl App {
         };
         Some(match command {
             Command::List => {
-                self.go(Route::of(Screen::PlaylistManager));
+                self.open_playlists("");
+                Ok(())
+            }
+            Command::Find(words) => {
+                self.open_playlists(&words);
                 Ok(())
             }
             Command::New(name) => self.make_playlist(&name).map(|_| ()),

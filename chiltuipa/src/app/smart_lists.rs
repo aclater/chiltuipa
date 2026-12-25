@@ -107,6 +107,9 @@ impl App {
     /// The playlists in the order chosen, then the smart ones, under a line that says the order.
     pub(super) fn playlist_list_rows(&mut self, mut lists: Vec<Playlist>, names: &std::collections::HashMap<String, String>) -> Vec<Item> {
         let order = self.list_order();
+        let (find, total) = (self.playlist_find.clone(), lists.len());
+        let narrowed = !find.is_empty();
+        lists = super::find_playlist::narrow(lists, &find);
         lists.sort_by_key(|p| (p.name.to_lowercase(), p.id));
         let facts = |app: &App, p: &Playlist| app.playlist_facts(p, &Self::origin_of(p, names));
         lists.sort_by(|a, b| order.compare(&facts(self, a), &facts(self, b)));
@@ -119,19 +122,30 @@ impl App {
             }
             items.push(row);
         }
-        let smart = self.smart_rows();
+        let mut smart = self.smart_rows();
+        let total = total + smart.len();
+        if narrowed {
+            smart.retain(|row| matches!(row, Item::Smart { name, .. } if chilpa_rank::name_matches(&find, name)));
+        }
+        self.playlist_counts = (items.len() + smart.len(), total);
         if !items.is_empty() && !smart.is_empty() {
             items.push(Item::Heading(self.api.t("Smart playlists")));
         }
         items.extend(smart);
-        if !items.is_empty() {
+        if !items.is_empty() || narrowed || self.finding {
             items.insert(0, Item::Heading(self.order_line(order)));
+        }
+        if narrowed || self.finding {
+            let (shown, all) = self.playlist_counts;
+            let text = if self.finding { format!("{find}_") } else { find };
+            let said = self.api.tf("{} of {} playlist for \"{}\"; Esc shows all", "{} of {} playlists for \"{}\"; Esc shows all", all as i64, &[&shown.to_string(), &all.to_string(), &text]);
+            items.insert(0, Item::Heading(said));
         }
         items
     }
 
     /// Chilpa's smart playlists as rows of the list: no rule is run for them.
-    fn smart_rows(&mut self) -> Vec<Item> {
+    pub(super) fn smart_rows(&mut self) -> Vec<Item> {
         let lists: Vec<Value> = serde_json::from_str(&self.api.smart_lists_json()).unwrap_or_default();
         let word = self.api.t("smart playlist");
         lists.iter().filter_map(|list| {

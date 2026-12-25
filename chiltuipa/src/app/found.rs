@@ -23,6 +23,8 @@ pub(super) struct View {
     pub opened: HashSet<usize>,
     /// What the sources had found when this page was last made, for when another search page asked them since.
     pub sources: Vec<Item>,
+    /// The playlists whose names hold the words, read when the search began.
+    pub playlists: Vec<Item>,
 }
 
 /// What the search pages that are gone held is freed with them: only the visits in `keep` stay.
@@ -53,6 +55,7 @@ fn candidate(item: &Item, library: bool) -> Option<Candidate> {
         Item::Album(a) => make(Kind::Album, &a.title, &a.artist, "", false),
         Item::Track { row, .. } => make(Kind::Song, &row.title, &row.artist, &row.album, false),
         Item::Hit { title, detail, .. } => make(Kind::Song, title, detail, "", false),
+        Item::Playlist { name, .. } | Item::Smart { name, .. } => make(Kind::Playlist, name, "", "", false),
         Item::Source { row: chilpa_api::FoundRow::Remote(r), title, detail, .. } => {
             let kind = match r.entity.as_str() { "artist" => Kind::Artist, "album" => Kind::Album, "playlist" => Kind::Playlist, _ => Kind::Song };
             let by = r.item.as_ref().and_then(|i| i["artist"].as_str()).unwrap_or(if kind == Kind::Album || kind == Kind::Song { detail.split(" · ").find(|p| *p != "Album").unwrap_or_default() } else { "" });
@@ -113,7 +116,8 @@ pub fn place(items: &[Item], at: usize) -> Option<(String, usize, usize)> {
 impl App {
     /// A new search page: nothing is known of what the library finds yet. Each page keeps its own.
     pub(super) fn begin_search(&mut self, visit: u64, text: &str, library: bool) {
-        self.searched.insert(visit, View { text: text.to_string(), library: (!library).then(Vec::new), opened: HashSet::new(), sources: Vec::new() });
+        let playlists = if library { self.search_playlists(text) } else { Vec::new() };
+        self.searched.insert(visit, View { text: text.to_string(), library: (!library).then(Vec::new), opened: HashSet::new(), sources: Vec::new(), playlists });
         self.asked_last = visit;
     }
 
@@ -145,7 +149,10 @@ impl App {
         }
         let Some(view) = self.searched.get(&visit) else { return };
         let Some(library) = view.library.clone() else { return };
-        let rows: Vec<(Item, bool)> = library.into_iter().map(|i| (i, true)).chain(view.sources.iter().cloned().map(|i| (i, false))).collect();
+        let rows: Vec<(Item, bool)> = library.into_iter().map(|i| (i, true)).chain(view.sources.iter().cloned().map(|i| (i, false)))
+            // Last: of the same worth, a song, a record or a source's row goes before a playlist.
+            .chain(view.playlists.iter().cloned().map(|i| (i, false)))
+            .collect();
         let api = &self.api;
         let items = compose(&view.text, rows, &view.opened, &|label| api.t(label), &|group, count| Self::all_of(api, group, count));
         let Some(page) = self.pages.get_mut(&visit) else { return };
