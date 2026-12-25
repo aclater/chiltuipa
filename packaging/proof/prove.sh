@@ -98,8 +98,10 @@ case $kind in
 esac
 
 say "plugin sandbox (the program uses the system's /usr/bin/bwrap)"
+# /bin, /lib and /lib64 are links into /usr on most systems and real folders on some (openSUSE Leap): the same in the sandbox.
+roots=; for d in bin lib lib64; do [ -e /$d ] || continue; if [ -L /$d ]; then roots="$roots --symlink $(readlink /$d) /$d"; else roots="$roots --ro-bind /$d /$d"; fi; done
 if [ ! -x /usr/bin/bwrap ]; then echo "NOT TRIED: no bubblewrap package here"
-elif /usr/bin/bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib64 /lib64 --symlink usr/lib /lib --proc /proc --dev /dev /usr/bin/bwrap --version 2>/tmp/bwrap.err >/dev/null; then ok "bwrap starts a sandbox (plugins can run)"
+elif /usr/bin/bwrap --unshare-all --die-with-parent --ro-bind /usr /usr $roots --proc /proc --dev /dev /usr/bin/bwrap --version 2>/tmp/bwrap.err >/dev/null; then ok "bwrap starts a sandbox (plugins can run)"
 else echo "NOT TRIED: this container does not let bwrap make a sandbox: $(head -c 200 /tmp/bwrap.err)"; fi
 
 say "version and probe"
