@@ -580,6 +580,13 @@ impl<E: Engine> Core<E> {
                     }
                 }
             }
+            // The answer comes from here, the command loop, in its order: a loop stuck in the engine says nothing, whatever the
+            // reader and writer threads do. Not a command (no rate limit) and not activity: the quiet period is not touched.
+            (true, Message::Ping { n }) => {
+                if self.clients.get_mut(id).is_some_and(|c| c.send(Message::Pong { n }).is_err()) {
+                    self.clients.remove(id);
+                }
+            }
             // From a window that has said `Hello` or not: the player always saves (`save` is kept for old readers).
             (_, Message::Shutdown { .. }) => return Some((EndReason::Requested, true)),
             // A message of a newer version: ignored.

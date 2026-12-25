@@ -552,11 +552,32 @@ fn background() -> Result<chiltuipa::player::RemotePlayer, String> {
             }
             chiltuipa::player::start::replace(&paths()?, &exe, &[], &ours.0, limits)
         }
+        // A player that is there and says nothing (stopped, or stuck in the engine): the same sentence and question as in a window.
+        Outcome::Silent => silent_player(&exe, &ours, limits)?,
         other => other,
     };
     match outcome {
         Outcome::Player(player) => Ok(player),
         other => Err(chiltuipa::overlay::window_error().unwrap_or_else(|| sentence(other))),
+    }
+}
+
+/// A player that takes the connection and says nothing: asked on the plain terminal. N goes on waiting for it and asks again after
+/// a minute; Y ends it (it is given the chance to save) and starts a new one.
+fn silent_player(exe: &std::path::Path, ours: &(String, chilpa_remote::Version), limits: chiltuipa::player::start::Limits) -> Result<chiltuipa::player::start::Outcome, String> {
+    use chiltuipa::player::start::{confirm, paths, replace, start, Limits, Outcome};
+    let mut limits = limits;
+    loop {
+        print!("{} ", chiltuipa::player::start::silent());
+        let _ = stdout().flush();
+        if confirm(&mut stdin().lock()) {
+            return Ok(replace(&paths()?, exe, &[], &ours.0, limits));
+        }
+        limits = Limits { silent: Duration::from_secs(60), total: Duration::from_secs(75), ..limits };
+        match start(&paths()?, exe, &[], &ours.0, limits) {
+            Outcome::Silent => {}
+            other => return Ok(other),
+        }
     }
 }
 
@@ -599,7 +620,7 @@ fn end_player_first() {
         std::process::exit(1);
     }
     match stop(&paths, &chiltuipa::player::identity().0, Duration::from_secs(8)) {
-        Stopped::Nobody | Stopped::Gone | Stopped::Terminated => {}
+        Stopped::Nobody | Stopped::Gone | Stopped::Terminated | Stopped::Killed => {}
         Stopped::Still => {
             println!("{}", chilpa_i18n::t("chiltuipa: the player did not end within 8 seconds; the library was not changed."));
             std::process::exit(1);
@@ -621,7 +642,7 @@ fn stop_player() -> ! {
     let (text, code) = match stop(&paths, &chiltuipa::player::identity().0, Duration::from_secs(5)) {
         Stopped::Nobody => (nothing_playing(), 0),
         Stopped::Gone => (chilpa_i18n::t("The music has stopped."), 0),
-        Stopped::Terminated => (chilpa_i18n::t("The music has stopped (a player of another version was ended)."), 0),
+        Stopped::Terminated | Stopped::Killed => (chilpa_i18n::t("The music has stopped (the player did not answer and was ended)."), 0),
         Stopped::Still => (chilpa_i18n::t("chiltuipa: the player did not end within 5 seconds."), 1),
         Stopped::Failed(why) => (chilpa_i18n::t_args("chiltuipa: {}", &[&why.to_string()]), 1),
     };

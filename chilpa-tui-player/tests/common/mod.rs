@@ -51,6 +51,8 @@ pub struct Fake {
     /// When true the position moves with the clock while playing, as a real engine's does.
     pub run_clock: bool,
     pub clock: Option<(Instant, u64)>,
+    /// A command of the player blocks this long (a stuck engine); the lock is not held meanwhile.
+    pub block_player: Option<Duration>,
 }
 
 #[derive(Clone)]
@@ -86,6 +88,7 @@ impl FakeEngine {
             save_panics: false,
             run_clock: false,
             clock: None,
+            block_player: None,
         })))
     }
 
@@ -145,6 +148,10 @@ impl Engine for FakeEngine {
     }
 
     fn player(&mut self, cmd: PlayerCmd) -> Result<(), EngineError> {
+        let block = self.0.lock().unwrap().block_player;
+        if let Some(d) = block {
+            std::thread::sleep(d);
+        }
         let mut f = self.0.lock().unwrap();
         if f.panic_in == Some("player") {
             drop(f);

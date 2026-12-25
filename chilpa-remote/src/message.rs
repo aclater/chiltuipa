@@ -292,6 +292,12 @@ pub enum Message {
     },
     Refused { reason: RefuseReason, player_protocol: Version, player_build: String },
     Shutdown { save: bool },
+    /// A window asks whether the command loop of the player is alive.
+    /// `n` is the window's own count. Not activity: the quiet period runs on.
+    Ping { n: u64 },
+    /// The answer to `Ping` with the same `n`, written by the player's command loop in its order, never by a reader or writer
+    /// thread: a loop that is stuck in the engine does not answer, though the sockets still live.
+    Pong { n: u64 },
     // State.
     Subscribe { topics: Vec<Topic> },
     SnapshotBegin {

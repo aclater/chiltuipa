@@ -39,6 +39,7 @@ impl App {
     pub fn tick(&mut self) -> bool {
         let before = (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone(), self.outputs_trouble.clone(), self.outputs.as_ref().map(|p| p.notice.clone()));
         self.restarted();
+        self.hang_watch();
         let lyrics_seen = self.lyrics_seen;
         let now = chilpa_api::playback_view::PlaybackView::read(self.api.poll(), lyrics_seen);
         // A window that is a client shows the player's state; the facade's own is idle and ignored.

@@ -30,6 +30,56 @@ const ANSWERS_KEPT: usize = 64;
 const FRAME_SLACK: usize = 1024;
 /// How long [`RemotePlayer`] waits for its threads when it is dropped.
 const JOIN: Duration = Duration::from_secs(1);
+/// How often a connected window asks the player whether it is alive.
+pub const PING_EVERY: Duration = Duration::from_secs(2);
+/// A ping that stands unanswered this long, counted in time the window itself ran, is "The player does not answer".
+pub const SILENT_AFTER: Duration = Duration::from_secs(5);
+/// A step of the pinger that comes later than this after the one before means the window itself was not running (Ctrl+Z, sleep).
+const OWN_GAP: Duration = Duration::from_secs(1);
+/// How often the pinger looks at the clock.
+const PINGER_STEP: Duration = Duration::from_millis(250);
+
+/// What a window knows of the player's pulse: since when a ping has stood unanswered, counted only in time the window ran.
+/// A pure state machine so that it can be tried with the clock given.
+#[derive(Debug, Clone)]
+pub struct Watch {
+    /// When the oldest ping that has no `Pong` yet was sent.
+    asked: Option<Instant>,
+    last_step: Instant,
+    last_ping: Option<Instant>,
+    n: u64,
+}
+
+impl Watch {
+    pub fn new(now: Instant) -> Watch {
+        Watch { asked: None, last_step: now, last_ping: None, n: 0 }
+    }
+
+    /// One look at the clock: the number of a ping to send now, if it is time, and whether the player is silent (a ping
+    /// has stood unanswered for [`SILENT_AFTER`]). After a gap of the window's own (a step far later than the one before)
+    /// the count starts again and a ping goes first, so a player is never blamed for time the window slept through.
+    pub fn step(&mut self, now: Instant) -> (Option<u64>, bool) {
+        if now.saturating_duration_since(self.last_step) > OWN_GAP {
+            self.asked = None;
+            self.last_ping = None;
+        }
+        self.last_step = now;
+        let ping = if self.last_ping.is_none_or(|t| now.saturating_duration_since(t) >= PING_EVERY) {
+            self.last_ping = Some(now);
+            self.asked.get_or_insert(now);
+            self.n += 1;
+            Some(self.n)
+        } else {
+            None
+        };
+        (ping, self.asked.is_some_and(|t| now.saturating_duration_since(t) >= SILENT_AFTER))
+    }
+
+    /// A `Pong` came (any number: the command loop answers in order).
+    pub fn pong(&mut self) {
+        self.asked = None;
+    }
+}
 
 /// Why the player is not there (any more).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,6 +209,9 @@ struct Shared {
     wake: Condvar,
     next_req: AtomicU64,
     stop: AtomicBool,
+    /// The player has not answered a `Ping` for [`SILENT_AFTER`] of the window's own time (not a lost connection).
+    silent: AtomicBool,
+    watch: Mutex<Watch>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -265,6 +318,8 @@ impl RemotePlayer {
             wake: Condvar::new(),
             next_req: AtomicU64::new(1),
             stop: AtomicBool::new(false),
+            silent: AtomicBool::new(false),
+            watch: Mutex::new(Watch::new(Instant::now())),
         });
         stream.set_read_timeout(None).map_err(|_| Why::Closed)?;
         stream.set_write_timeout(Some(Duration::from_secs(10))).map_err(|_| Why::Closed)?;
@@ -279,7 +334,12 @@ impl RemotePlayer {
             std::thread::Builder::new().name("player-write".into()).spawn(move || write_loop(write_half, shared))
         };
         match (reader, writer) {
-            (Ok(r), Ok(w)) => Ok(RemotePlayer { shared, stream, threads: vec![r, w], build: player_build }),
+            (Ok(r), Ok(w)) => {
+                let mut threads = vec![r, w];
+                let shared = Arc::clone(&shared);
+                threads.extend(std::thread::Builder::new().name("player-ping".into()).spawn(move || ping_loop(shared)));
+                Ok(RemotePlayer { shared, stream, threads, build: player_build })
+            }
             (r, w) => {
                 shared.stop.store(true, Ordering::Release);
                 shared.close_out();
@@ -322,6 +382,12 @@ impl RemotePlayer {
             Some(n) if n.duration_ms > 0 => at.min(n.duration_ms),
             _ => at,
         }
+    }
+
+    /// The connection is up but the player has not answered a ping for 5 seconds of the window's own time: its command
+    /// loop is stuck, or the whole process is stopped. A later `Pong` makes this false again by itself.
+    pub fn silent(&self) -> bool {
+        self.shared.silent.load(Ordering::Acquire)
     }
 
     pub fn state(&self) -> State {
@@ -467,6 +533,12 @@ fn read_loop(mut stream: UnixStream, mut mirror: Mirror, run: u64, shared: Arc<S
             Err(_) => return shared.lose(Why::Garbled),
         };
         match msg {
+            Message::Pong { .. } => {
+                lock(&shared.watch).pong();
+                if shared.silent.swap(false, Ordering::AcqRel) {
+                    shared.bump();
+                }
+            }
             Message::Shutdown { save } => return shared.lose(Why::Shutdown { save }),
             Message::Refused { reason, player_protocol, player_build } => return shared.lose(Why::Refused { reason, protocol: player_protocol, build: player_build }),
             Message::Done { req, result } => {
@@ -528,6 +600,30 @@ fn read_loop(mut stream: UnixStream, mut mirror: Mirror, run: u64, shared: Arc<S
                     }
                 }
             }
+        }
+    }
+}
+
+/// Asks the player every 2 seconds and says when it has been silent for 5 seconds of the window's own time.
+fn ping_loop(shared: Arc<Shared>) {
+    while !shared.stop.load(Ordering::Acquire) {
+        std::thread::sleep(PINGER_STEP);
+        if matches!(lock(&shared.inner).state, State::Lost(_)) {
+            return;
+        }
+        let (ping, silent) = lock(&shared.watch).step(Instant::now());
+        if let Some(n) = ping {
+            if let Ok(bytes) = encode_frame(&Message::Ping { n }) {
+                let mut o = lock(&shared.out);
+                // Never more than a few waiting: a player that does not read gets no heap of them.
+                if !o.closed && o.frames.len() < OUTBOX + 4 {
+                    o.frames.push_back((bytes, None));
+                    shared.wake.notify_all();
+                }
+            }
+        }
+        if shared.silent.swap(silent, Ordering::AcqRel) != silent {
+            shared.bump();
         }
     }
 }

@@ -31,6 +31,8 @@ pub fn examples() -> Vec<(&'static str, Message)> {
             Message::Refused { reason: RefuseReason::LibraryNewer, player_protocol: v, player_build: "0.4.0".into() },
         ),
         ("shutdown", Message::Shutdown { save: true }),
+        ("ping", Message::Ping { n: 7 }),
+        ("pong", Message::Pong { n: 7 }),
         ("subscribe", Message::Subscribe { topics: vec![Topic::Playback, Topic::Queue, Topic::Library] }),
         (
             "snapshot_begin",
@@ -221,6 +223,8 @@ pub fn message() -> impl Strategy<Value = Message> {
         )
             .prop_map(|(reason, player_protocol, player_build)| Message::Refused { reason, player_protocol, player_build }),
         any::<bool>().prop_map(|save| Message::Shutdown { save }),
+        any::<u64>().prop_map(|n| Message::Ping { n }),
+        any::<u64>().prop_map(|n| Message::Pong { n }),
     ];
     let state = prop_oneof![
         proptest::collection::vec(prop_oneof![Just(Topic::Playback), Just(Topic::Queue), Just(Topic::Library), Just(Topic::Notices)], 0..5)

@@ -43,9 +43,9 @@ pub struct Remote {
     queue_seen: Option<QueueSeen>,
     said_lost: bool,
     /// A start that is on its way (see `restart_player`).
-    restart: Option<std::sync::mpsc::Receiver<Result<RemotePlayer, String>>>,
+    pub(super) restart: Option<std::sync::mpsc::Receiver<Result<RemotePlayer, String>>>,
     /// The restart was asked while music played: it plays again when the new player is there.
-    resume: bool,
+    pub(super) resume: bool,
     /// How many commands the player has refused since the window opened: a queue edit that waits for its answer
     /// compares it with the number at the time it was sent.
     pub(super) failed: usize,
@@ -53,6 +53,8 @@ pub struct Remote {
     rebuilds: u64,
     /// The output id of the player this window last made its own facade choose, so that the pages show the player's.
     pub(super) output_followed: String,
+    /// The question for a player that does not answer (`hang.rs`).
+    pub(super) hung: super::hang::Hung,
 }
 
 impl Remote {
@@ -62,7 +64,7 @@ impl Remote {
     }
 
     pub fn new(player: RemotePlayer) -> Remote {
-        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: None, said_lost: false, restart: None, resume: false, failed: 0, rebuilds: 0, output_followed: String::new() }
+        Remote { player, current: None, rows: HashMap::new(), seen: u64::MAX, queue_seen: None, said_lost: false, restart: None, resume: false, failed: 0, rebuilds: 0, output_followed: String::new(), hung: Default::default() }
     }
 }
 

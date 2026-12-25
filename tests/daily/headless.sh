@@ -1,7 +1,7 @@
 #!/bin/bash
 # Music without a window (#38), with the real program: play, :detach, close the terminal, come back,
 # control it, leave a hundred times, kill the window, kill the player, two windows, media keys, stop.
-# headless.sh -b PROGRAM [-o OUTDIR] [-n TIMES] [-m MUTANT]; sound goes to a file, the session bus is private.
+# headless.sh -b PROGRAM [-o OUTDIR] [-n TIMES] [-m MUTANT] (section 11 mutants: h11-nostop, h11-nocont, h11-yes); sound goes to a file, the session bus is private.
 # shellcheck disable=SC2155,SC1091
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); export HERE
@@ -206,6 +206,39 @@ u=$(( $(now) + 10000 )); while [ -n "$(players)" ] && [ "$(now)" -lt "$u" ]; do 
 [ -z "$(players)" ]; check "H10 the player ended" $? "$(players)"
 window --output file:capture; seen "H10 the next player has the volume" "volume 20%" 20
 typeline ":qa"; seen "H10 :qa leaves again" "left with 0" 10
+
+note "== 11: a player that hangs (the window asks, a pong takes it away, a window that was stopped itself, yes starts a new player)"
+window --output file:capture; wait_for "Hour" 15; sleep 1; typeline ":detach"; seen "H11 the player runs" "The music plays on" 10
+window; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; check "H11 it plays" $? "$(mp_status)"
+sleep 3  # the queue is written down
+OLDP=$(players); [ -n "$OLDP" ] && [ "$(echo "$OLDP" | wc -l)" = 1 ]; check "H11 one player" $? "$OLDP"
+m h11-nostop || kill -STOP "$OLDP"
+seen "H11 the window says that the player does not answer" "The player does not answer" 8
+seen "H11 and asks" "[y/N]" 2
+key n; sleep 1; screen | grep -qF "[y/N]"; [ $? = 1 ]; check "H11 n takes the question away" $? "$(screen | tail -4)"
+kill -0 "$OLDP" 2>/dev/null; check "H11 and leaves the player alone" $?
+m h11-nocont || kill -CONT "$OLDP"
+sleep 3; screen | grep -qF "Hour"; check "H11 the window goes on when the player does" $? "$(screen | tail -4)"
+# A window that was stopped itself for 10 s does not blame the player.
+WPID=$(ps -o pid= --ppid "$(T display -p -t chilpa '#{pane_pid}')" | head -1 | tr -d ' ')
+if [ -n "$WPID" ]; then kill -STOP "$WPID"; sleep 10; kill -CONT "$WPID"; sleep 1.5; screen | grep -qF "The player does not answer"; [ $? = 1 ]; check "H11 a window that was stopped itself asks nothing" $? "$(screen | tail -4)"; else check "H11 the window process was found" 1 "no pid"; fi
+# Yes: a new player, the old one gone, the queue back, nothing plays by itself.
+kill -STOP "$OLDP"
+seen "H11 asked again" "[y/N]" 12
+key y
+u=$(( $(now) + 20000 )); while kill -0 "$OLDP" 2>/dev/null && [ "$(now)" -lt "$u" ]; do sleep 0.2; done
+! kill -0 "$OLDP" 2>/dev/null; check "H11 y: the old process is gone" $? "$OLDP"
+u=$(( $(now) + 20000 )); while [ -z "$(players)" ] && [ "$(now)" -lt "$u" ]; do sleep 0.2; done
+one_player "H11 a new player runs"; [ "$(players)" != "$OLDP" ]; check "H11 it is another process" $? "$(players)"
+seen "H11 the queue is back" "Hour" 20
+sleep 2; mp_status | grep -q Playing; [ $? = 1 ]; check "H11 nothing plays by itself" $? "$(mp_status)"
+# A new window beside a stopped player: the same question on the plain terminal.
+NEWP=$(players); kill -STOP "$NEWP"; T kill-server 2>/dev/null; sleep 0.3
+window; seen "H11 a new window asks on the plain terminal" "The player does not answer" 12
+if m h11-yes; then typeline "n"; else typeline "y"; fi
+seen "H11 yes: the window opens on a new player" "Hour" 30
+[ "$(players)" != "$NEWP" ]; check "H11 the stopped one was replaced" $? "$(players)"
+in_profile "$BIN" player --stop >/dev/null 2>&1
 
 note "== $PASS good, $FAIL bad"
 [ "$FAIL" = 0 ]

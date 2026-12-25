@@ -640,3 +640,81 @@ fn the_pages_of_a_window_follow_the_output_id_the_player_says() {
         app.api.chosen_output().0 == "file:other"
     });
 }
+
+/// A player that says Welcome and gives its snapshot, then answers a ping only while `answer` is set.
+fn mute_player(answer: Arc<std::sync::atomic::AtomicBool>) -> (Script, App) {
+    let runtime = Runtime::new();
+    let paths = SocketPaths::new(Some(&runtime.0), "test").unwrap();
+    let listener = Listener::bind(&paths, Policy::current(), Lock).unwrap();
+    let script = Script { _runtime: runtime, listener };
+    let c = std::thread::spawn(move || RemotePlayer::connect(&paths, "test", Duration::from_secs(10)));
+    let mut s = script.listener.accept().unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(120))).unwrap();
+    assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Hello { .. })));
+    write_frame(&mut s, &Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1, library: None }).unwrap();
+    assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Subscribe { .. })));
+    let transport = Transport { playing: false, paused: false, position_ms: 0, rate_milli: 1000 };
+    write_frame(&mut s, &Message::SnapshotBegin { seq: 0, now_playing: None, transport, volume: 50, outputs: vec![], library_rev: 1, queue_len: 0, current: None, shuffle: false, repeat: RepeatMode::Off, sound: Default::default() }).unwrap();
+    write_frame(&mut s, &Message::SnapshotEnd).unwrap();
+    let mut out = s.try_clone().unwrap();
+    std::thread::spawn(move || {
+        while let Ok(Some(msg)) = read_frame(&mut s) {
+            if let Message::Ping { n } = msg {
+                if answer.load(Ordering::Relaxed) {
+                    let _ = write_frame(&mut out, &Message::Pong { n });
+                }
+            }
+        }
+    });
+    let app = window(c.join().unwrap().expect("connected"));
+    (script, app)
+}
+
+#[test]
+fn a_player_that_does_not_answer_makes_the_window_ask_and_n_leaves_it_and_a_pong_takes_the_question_away() {
+    let _turn = common::turn();
+    let answer = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let (_script, mut app) = mute_player(answer.clone());
+    let asked = |app: &App| app.notice.contains("The player does not answer");
+    // It answers: no question, however long.
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(7) {
+        app.tick();
+        assert!(!asked(&app), "a player that answers is never asked about");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    // It stops answering: the sentence and the question within 5 to 8 seconds.
+    answer.store(false, Ordering::Relaxed);
+    let t = Instant::now();
+    while !asked(&app) {
+        assert!(t.elapsed() < Duration::from_secs(9), "no question");
+        app.tick();
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let after = t.elapsed();
+    assert!(after >= Duration::from_secs(3) && after <= Duration::from_secs(8), "after {after:?}");
+    assert!(app.notice.contains("[y/N]"), "{}", app.notice);
+    // n leaves it, and the question does not come back at once.
+    press(&mut app, crossterm::event::KeyCode::Char('n'));
+    for _ in 0..30 {
+        app.tick();
+        assert!(!asked(&app), "n goes on waiting");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    // A key some seconds later asks again; a Pong then takes the question away without a key.
+    std::thread::sleep(Duration::from_secs(3));
+    press(&mut app, crossterm::event::KeyCode::Char('x'));
+    let t = Instant::now();
+    while !asked(&app) {
+        assert!(t.elapsed() < Duration::from_secs(3), "no question again after a key");
+        app.tick();
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    answer.store(true, Ordering::Relaxed);
+    let t = Instant::now();
+    while asked(&app) {
+        assert!(t.elapsed() < Duration::from_secs(5), "the question stays after the player answers");
+        app.tick();
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
