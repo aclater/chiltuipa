@@ -81,9 +81,10 @@ pub(super) fn queue(items: &[Item], cursor: usize, skip: bool) -> (Vec<TrackRow>
     (songs, start)
 }
 
-/// Whether a start on this screen leaves filler runs out: only on a record's page, where they are folded.
-pub(super) fn skips_here(setting: bool, screen: Screen) -> bool {
-    setting && screen == Screen::Album
+/// Whether a start on this screen leaves filler runs out: only on a record's page, where they are folded;
+/// the joined page of a compilation (key `comp`) shows every track and so plays every track.
+pub(super) fn skips_here(setting: bool, screen: Screen, key: &str) -> bool {
+    setting && screen == Screen::Album && key != "comp"
 }
 
 /// `:skipsilent` applied to the settings; the caller saves them.
@@ -238,10 +239,11 @@ mod tests {
 
     #[test]
     fn only_a_records_page_skips() {
-        assert!(skips_here(true, Screen::Album));
-        assert!(!skips_here(true, Screen::Search));
-        assert!(!skips_here(true, Screen::Albums));
-        assert!(!skips_here(false, Screen::Album));
+        assert!(skips_here(true, Screen::Album, ""));
+        assert!(!skips_here(true, Screen::Search, ""));
+        assert!(!skips_here(true, Screen::Albums, ""));
+        assert!(!skips_here(false, Screen::Album, ""));
+        assert!(!skips_here(true, Screen::Album, "comp"), "the joined page of a compilation has no fold");
     }
 
     #[test]

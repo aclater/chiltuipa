@@ -175,7 +175,7 @@ spoken "the kinds of server are spoken" '1 Navidrome'
 press 1; record "1 (Navidrome)"
 spoken "the field that waits for text is named" 'Address of the server'
 typeit "http://127.0.0.1:9"; press Return; settle 3; collect; record "Enter on an address nothing answers at"
-spoken "the error is spoken and the field is named again" 'Address of the server'
+spoken "the error is spoken and the field is named again" 'ERRTEXT.*Address of the server'
 no_garbage "no drawing characters on the servers page"
 press Escape; record "leaving the setup"
 spoken "leaving the setup says where one is" 'No servers yet'
@@ -358,6 +358,18 @@ press Prior; record "Page Up in the long list"
 spoken "Page Up speaks the row it went to" 'Record [0-9]+|Stones|Morning Field'
 press End; record "End in the long list"
 spoken "End in the long list speaks its last rows" 'Record 40'
+
+section "The fold of silent tracks"
+albums
+for _ in $(seq 8); do caret_line_text | grep -q 'Record 00' && break; press Down; done
+press Return; press Home; record "Enter on a record with silent tracks"
+press Down; record "Down to the fold"
+cursor_on "the cursor is on the fold" 'silent tracks'
+spoken "the fold says how many silent tracks it holds" '4 silent tracks'
+press Return; record "Enter on the fold"
+cursor_on "Enter opens the fold, the cursor on its first track" 'silence'
+spoken "the first silent track is spoken" 'silence'
+albums
 
 section "Outputs page"
 # Last, because it leaves the output of the bench. The devices in the list are only names here: the container

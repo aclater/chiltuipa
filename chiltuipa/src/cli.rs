@@ -69,7 +69,7 @@ pub fn help() -> String {
         None => format!("--{}", o.long),
     };
     let width = OPTIONS.iter().map(|o| left(o).len()).max().unwrap_or(0) + 2;
-    let mut text = format!("Chilpa in a terminal.\n\n  {WORDS}  {WORDS_HELP}\n{SCREEN_READER}\n\n");
+    let mut text = format!("Chilpa in a terminal.\n\n{SCREEN_READER}\n\n  {WORDS}  {WORDS_HELP}\n");
     for o in OPTIONS {
         text.push_str(&format!("  {:width$}{}\n", left(o), o.help));
     }
