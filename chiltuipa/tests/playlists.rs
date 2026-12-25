@@ -262,3 +262,23 @@ fn a_local_playlist_that_is_deleted_is_gone_and_said_deleted_success_path_only()
     assert_eq!(app.notice, "Deleted the playlist Gone");
     assert!(app.api.cached_playlists().iter().all(|p| p.name != "Gone"));
 }
+
+#[test]
+fn the_picker_with_nothing_to_choose_says_so_and_a_track_added_twice_is_said_to_be_there() {
+    let _turn = turn();
+    let mut app = app(true, false);
+    press(&mut app, "\njP");
+    settle(&mut app, 80, 24);
+    // No playlist, no name typed: Enter has no row to take.
+    press(&mut app, "\n");
+    settle(&mut app, 80, 24);
+    assert_eq!(app.notice, "No playlist matches; type a name to make one");
+    press(&mut app, "Twice\n");
+    settle(&mut app, 80, 24);
+    assert_eq!(app.notice, "Added 1 track to Twice");
+    press(&mut app, "P");
+    settle(&mut app, 80, 24);
+    press(&mut app, "twice\n");
+    settle(&mut app, 80, 24);
+    assert_eq!(app.notice, "1 track is already in Twice");
+}

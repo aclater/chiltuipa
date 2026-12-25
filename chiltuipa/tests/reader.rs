@@ -303,8 +303,9 @@ fn a_window_that_is_too_small_draws_with_the_mode_on_and_off() {
             screen.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
             press(&mut app, KeyCode::Char('j'));
             screen.draw(|frame| chiltuipa::ui::draw(frame, &mut app)).unwrap();
-            if width < 20 || height < 8 {
-                assert!(common::text(screen.backend()).contains("chiltuipa needs 20x8") || width < 20, "{width}x{height}, mode {on}");
+            // From 20 columns on, the message fits and is shown; narrower, it is cut by the window itself.
+            if width >= 20 && height < 8 {
+                assert!(common::text(screen.backend()).contains("chiltuipa needs 20x8"), "{width}x{height}, mode {on}");
             }
         }
     }

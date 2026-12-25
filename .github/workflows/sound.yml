@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ARM64 runs on main, nightly and manual runs, not on pull requests (x86-64 only there).
+        # ARM64 runs on main and manual runs, not on pull requests (x86-64 only there).
         include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"x86-64","os":"ubuntu-24.04"}]' || '[{"name":"x86-64","os":"ubuntu-24.04"},{"name":"arm64","os":"ubuntu-24.04-arm"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
