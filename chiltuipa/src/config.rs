@@ -106,6 +106,7 @@ impl Config {
     }
 
     pub fn write(&self) -> String {
+        let on = |on: bool| if on { "on" } else { "off" };
         format!("keyline = {}\nmouse = {}\ndouble_click = {}\ntheme = {}\nstart = {}\nscreen_reader = {}\nskip_silent = {}\nsource = {}\nui.home.view = {}\nui.home.discover = {}\nbackground_player = {}\nban_strict = {}\n", on(self.keyline), on(self.mouse), self.double_click, self.theme.name(), self.start.name(), self.screen_reader.name(), on(self.skip_silent), self.source.name(), self.home_view.name(), on(self.home_discover), on(self.background_player), on(self.ban_strict))
     }
 

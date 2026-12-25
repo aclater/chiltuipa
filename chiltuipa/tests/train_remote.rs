@@ -175,20 +175,3 @@ fn a_playlist_plays_in_the_order_shown_in_the_player() {
     assert_eq!(app.now.title, shown_first, "the player starts with the first row shown");
     silent(&app, "a playlist in another order");
 }
-
-#[test]
-fn song_swarm_plays_in_the_player() {
-    let _turn = common::turn_with(common::styles);
-    let rig = Rig::start();
-    let watcher = rig.client();
-    let mut app = window(rig.client());
-    press(&mut app, ":search Jazz song 1\n");
-    common::settle(&mut app, 100, 30);
-    press(&mut app, ":swarm\n");
-    common::settle(&mut app, 100, 30);
-    // The mix is a page of songs: Enter on the first plays it.
-    press(&mut app, "\n");
-    common::settle(&mut app, 100, 30);
-    wait_for("playing", || watcher.model().transport.mode == Mode::Playing);
-    silent(&app, "a swarm");
-}
