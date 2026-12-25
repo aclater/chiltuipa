@@ -86,3 +86,14 @@ fn nothing_the_blacklist_hides_is_started_or_queued_by_any_call_we_use() {
     pump(&mut api, 500);
     none_of(&api, &blocked, "infinite play");
 }
+
+/// The control: with nothing blocked the same call does queue those songs, so the test above can fail.
+#[test]
+fn without_the_blacklist_the_same_call_queues_the_songs() {
+    let _turn = turn();
+    let mut api = Chilpa::new();
+    api.use_output("file:capture", false);
+    let (blocked, _) = blocked_paths(&mut api);
+    api.play_from(&blocked, 0);
+    assert!(blocked.iter().all(|p| api.queue_paths().contains(p)), "{:?}", api.queue_paths());
+}
