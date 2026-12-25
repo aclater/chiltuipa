@@ -597,7 +597,7 @@ index aaa40fd..4d5b118 100644
  msgid "Connected now"
  msgstr "Jetzt verbunden"
  
-+msgid "Connected to the player in the background; :q leaves it running, :qa ends it"
++msgid "Connected to the player in the background; :q ends it, :detach leaves it running"
 +msgstr ""
 +
  msgid "Connected to {}"
@@ -4452,7 +4452,7 @@ index a4c439c..ded9580 100644
  msgid "Connected now"
  msgstr ""
  
-+msgid "Connected to the player in the background; :q leaves it running, :qa ends it"
++msgid "Connected to the player in the background; :q ends it, :detach leaves it running"
 +msgstr ""
 +
  msgid "Connected to {}"
@@ -8328,7 +8328,7 @@ index c0a0ccc..19c2741 100644
  msgid "Connected now"
  msgstr "Conectados ahora"
  
-+msgid "Connected to the player in the background; :q leaves it running, :qa ends it"
++msgid "Connected to the player in the background; :q ends it, :detach leaves it running"
 +msgstr ""
 +
  msgid "Connected to {}"
@@ -12179,7 +12179,7 @@ index 12d2b47..904f970 100644
  msgid "Connected now"
  msgstr "Connecté actuellement"
  
-+msgid "Connected to the player in the background; :q leaves it running, :qa ends it"
++msgid "Connected to the player in the background; :q ends it, :detach leaves it running"
 +msgstr ""
 +
  msgid "Connected to {}"
@@ -16023,7 +16023,7 @@ index f2e1169..a0c5020 100644
  msgid "Connected now"
  msgstr "現在接続中"
  
-+msgid "Connected to the player in the background; :q leaves it running, :qa ends it"
++msgid "Connected to the player in the background; :q ends it, :detach leaves it running"
 +msgstr ""
 +
  msgid "Connected to {}"
@@ -19765,7 +19765,7 @@ index fb29878..b684075 100644
  msgid "Connected now"
  msgstr "Nu verbonden"
  
-+msgid "Connected to the player in the background; :q leaves it running, :qa ends it"
++msgid "Connected to the player in the background; :q ends it, :detach leaves it running"
 +msgstr ""
 +
  msgid "Connected to {}"
@@ -23620,7 +23620,7 @@ index 2a72526..64276f6 100644
  msgid "Connected now"
  msgstr "Conectado agora"
  
-+msgid "Connected to the player in the background; :q leaves it running, :qa ends it"
++msgid "Connected to the player in the background; :q ends it, :detach leaves it running"
 +msgstr ""
 +
  msgid "Connected to {}"
@@ -27486,7 +27486,7 @@ index a100af0..65ec139 100644
  msgid "Connected now"
  msgstr "Подключено сейчас"
  
-+msgid "Connected to the player in the background; :q leaves it running, :qa ends it"
++msgid "Connected to the player in the background; :q ends it, :detach leaves it running"
 +msgstr ""
 +
  msgid "Connected to {}"
@@ -31388,7 +31388,7 @@ index b7bf183..5945e13 100644
  msgid "Connected now"
  msgstr "目前已連線"
  
-+msgid "Connected to the player in the background; :q leaves it running, :qa ends it"
++msgid "Connected to the player in the background; :q ends it, :detach leaves it running"
 +msgstr ""
 +
  msgid "Connected to {}"

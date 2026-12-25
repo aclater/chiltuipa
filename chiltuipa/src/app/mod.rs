@@ -182,6 +182,8 @@ pub struct App {
     pub quit: bool,
     /// `:qa`: the player ends too, when there is one.
     pub quit_player: bool,
+    /// `:detach` in a window of the player: only the window goes, whatever else ends the program ends the player too.
+    pub window_only: bool,
     /// `--keep-playing` (or the setting) was given: the player stays when this window ends with nothing playing.
     pub keep_player: bool,
     /// `:detach`: the window goes and the music plays on, if it can.
@@ -366,6 +368,7 @@ impl App {
             filter_text: String::new(),
             quit: false,
             quit_player: false,
+            window_only: false,
             keep_player: false,
             detach: false,
             config,

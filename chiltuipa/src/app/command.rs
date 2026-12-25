@@ -208,6 +208,7 @@ impl App {
                 // The player has the music already: its window just goes.
                 if self.is_client() {
                     self.quit = true;
+                    self.window_only = true;
                 } else {
                     self.ban_leaving();
                     self.detach = true;

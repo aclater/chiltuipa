@@ -36,7 +36,7 @@ said_once "the connection is said once" 'Connected to the player'
 press j; record "j in the window of the player"
 spoken "j speaks a row" 'Morning Field|Stones|End of list'
 cursor_on "the cursor is on the selected row" 'Morning Field|Stones'
-press colon; typeit "q"; press Return; record ":q leaves the music running"
+press colon; typeit "detach"; press Return; record ":detach leaves the music running"
 
 section "B3 a player that does not answer"
 note "see tests/daily/headless.sh section 11 (screen text); the spoken form is not run here"
