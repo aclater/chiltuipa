@@ -166,6 +166,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.chiltuipa.C
 %{_datadir}/fish/vendor_completions.d/chiltuipa.fish
 %{_datadir}/applications/io.github.chiltuipa.Chiltuipa.desktop
 %{_datadir}/icons/hicolor/*/apps/io.github.chiltuipa.Chiltuipa.*
+%dir %{_docdir}/%{name}
 %doc %{_docdir}/%{name}/README.md
 %dir %{_licensedir}/%{name}
 %license %{_licensedir}/%{name}/LICENSE
