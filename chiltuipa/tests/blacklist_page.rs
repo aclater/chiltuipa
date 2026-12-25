@@ -164,3 +164,57 @@ fn manage_in_the_settings_leads_to_the_page() {
     assert!(app.blocklist.is_some() && after.contains("Blacklist ("), "settings said:\n{screen}\nthen:\n{after}");
     assert!(app.settings.is_none(), "the settings page is left");
 }
+
+#[test]
+fn the_same_key_on_a_blocked_row_unblocks_it_and_the_list_is_empty_again() {
+    let _turn = turn();
+    let mut app = app(false, false);
+    on_artists(&mut app);
+    let cursor = app.page().cursor;
+    let name = match app.item(cursor) { Some(chiltuipa::app::Item::Artist(a)) => a.name, other => panic!("no artist under the cursor: {other:?}") };
+    press(&mut app, "B");
+    assert!(app.api.blacklist_artist_blocked(&name));
+    // The row may be gone from the page now (Chilpa hides it); the key on it is asked of the same name.
+    assert_eq!(app.api.blacklist_toggle_artist(&name, ""), Some(false), "the second press takes it off");
+    typed(&mut app, ":blacklist\n");
+    let screen = settle(&mut app, 80, 24);
+    assert!(screen.contains("[Artists 0]") && screen.contains("Nothing is blocked here"), "{screen}");
+}
+
+#[test]
+fn the_status_line_of_the_page_keeps_esc_and_quit_inside_80_columns() {
+    let _turn = turn();
+    let mut app = app(false, false);
+    typed(&mut app, ":blacklist\n");
+    let line = app.hints();
+    assert!(line.chars().count() <= 80 && line.contains("Esc close") && line.contains("quit "), "{line} ({} columns)", line.chars().count());
+    // And the lists name the key that blocks.
+    press(&mut app, "\u{1b}");
+    app.run("nav.go", &serde_json::json!({"argument": "albums"}));
+    settle(&mut app, 100, 30);
+    let line = app.hints();
+    assert!(line.contains("B block") && line.chars().count() <= 80, "{line}");
+}
+
+#[test]
+fn the_page_follows_a_change_made_elsewhere_and_s_turns_what_is_seen() {
+    let _turn = turn();
+    let mut app = app(false, false);
+    typed(&mut app, ":blacklist\n");
+    settle(&mut app, 80, 24);
+    assert!(app.blocklist.as_ref().unwrap().enabled);
+    // Chilpa's list is switched off behind the page's back (the desktop program does the same).
+    assert!(app.api.blacklist_set_enabled(false));
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while app.blocklist.as_ref().unwrap().enabled && std::time::Instant::now() < until {
+        app.tick();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(!app.blocklist.as_ref().unwrap().enabled, "the page shows the list as it is now");
+    // Switched off behind its back once more, before it looked: s turns it on, as the listener sees it.
+    assert!(app.api.blacklist_set_enabled(true));
+    assert!(app.api.blacklist_set_enabled(false));
+    press(&mut app, "s");
+    let doc: serde_json::Value = serde_json::from_str(&app.api.blacklist_json(0, "")).unwrap();
+    assert_eq!(doc["enabled"], true, "s did not undo the change it had not seen");
+}

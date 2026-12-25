@@ -40,6 +40,10 @@ pub struct Blocks {
     pub top: usize,
     pub notice: String,
     clearing: bool,
+    /// The document the rows were read from, to see whether Chilpa holds another now.
+    seen: String,
+    /// When the document was last asked for without a change of ours.
+    looked: Option<std::time::Instant>,
 }
 
 /// What is on the list, for the marks in rows (kept while the list is read on a page, not asked for each row).
@@ -123,6 +127,7 @@ impl App {
         let Some(page) = &mut self.blocklist else { return };
         let doc = self.api.blacklist_json(page.tab as u8, &page.query);
         read(&doc, page.tab, page);
+        (page.seen, page.looked) = (doc, Some(std::time::Instant::now()));
         self.blocked_read();
     }
 
@@ -148,6 +153,23 @@ impl App {
             (true, true) => chilpa_i18n::t("blocked"),
             (true, false) => chilpa_i18n::t("blocked, list off"),
         }
+    }
+
+    /// The page follows the list as Chilpa holds it, also after a change made by the desktop program: looked at when the
+    /// library says it changed, and every two seconds while the page is open. True when the page changed.
+    pub(super) fn blacklist_follow(&mut self, library_changed: bool) -> bool {
+        let Some(page) = &self.blocklist else { return false };
+        if !library_changed && page.looked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(2)) {
+            return false;
+        }
+        let doc = self.api.blacklist_json(page.tab as u8, &page.query);
+        let same = doc == page.seen;
+        if same {
+            if let Some(page) = &mut self.blocklist { page.looked = Some(std::time::Instant::now()); }
+            return false;
+        }
+        self.blacklist_read();
+        true
     }
 
     pub(super) fn blacklist_key(&mut self, event: KeyEvent) {
@@ -200,6 +222,9 @@ impl App {
                 }
             }
             KeyCode::Char('s') => {
+                // What the listener sees now, not what the page showed a while ago.
+                self.blacklist_read();
+                let Some(page) = &self.blocklist else { return };
                 let on = !page.enabled;
                 let done = self.api.blacklist_set_enabled(on);
                 let said = if !done { chilpa_i18n::t("The blacklist could not be switched") } else if on { chilpa_i18n::t("The blacklist is on: what it lists is hidden. s turns it off again, the list stays") } else { chilpa_i18n::t("The blacklist is off: nothing is hidden, the list is kept. s turns it on again") };

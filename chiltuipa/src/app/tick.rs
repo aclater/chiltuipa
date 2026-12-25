@@ -105,10 +105,12 @@ impl App {
                 };
             }
         }
-        if self.api.library_changed() {
+        let library_changed = self.api.library_changed();
+        if library_changed {
             self.reload();
             changed = true;
         }
+        changed |= self.blacklist_follow(library_changed);
         if self.api.artwork_rev() != self.art_revision {
             self.art_revision = self.api.artwork_rev();
             self.gallery.renew(self.terminal.art.clone());
