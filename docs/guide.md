@@ -272,7 +272,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 
 ## Song Swarm
 
-Put the cursor on a song and press `R` (or type `:swarm`): you get 25 songs of your library that fit it, each with the reason in words, for example "Same genre (Jazz), same year (1962)". On a record, an artist or a playlist it starts from the first song there; anywhere else from the song that plays. `:swarm 50` makes a longer list, up to 100 songs.
+Put the cursor on a song and press `R` (or type `:swarm`): you get 25 songs of your library that fit it, each with the reason in words, for example "Same genre (Jazz) · Same year (1962)". On a record, an artist or a playlist it starts from the first song there; anywhere else from the song that plays. `:swarm 50` makes a longer list, up to 100 songs.
 
 | Key on its page | What it does |
 | --- | --- |

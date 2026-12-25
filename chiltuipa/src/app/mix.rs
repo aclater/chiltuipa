@@ -492,7 +492,7 @@ impl App {
             Why::FurtherAway => self.api.t("Further away, nothing closer is left"),
             Why::Rated(stars) => self.api.tf("You rated it {} of 5", "You rated it {} of 5", 1, &[&stars.to_string()]),
         };
-        why.iter().map(one).collect::<Vec<_>>().join(", ")
+        why.iter().map(one).collect::<Vec<_>>().join(" · ")
     }
 
     /// Whether a tab shows a Song Swarm.
