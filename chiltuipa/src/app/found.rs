@@ -38,6 +38,11 @@ pub(super) struct View {
     pub running_seen: bool,
     /// What earlier answers of the sources held, kept when they are asked again.
     pub stash: Vec<Item>,
+    /// Where the cursor and the first row stood when the page was last made: if they still do, the listener has not
+    /// moved, and the page stays at its top while rows arrive (the best hit chosen).
+    pub placed: Option<(usize, usize)>,
+    /// The listener opened a group: from then on the row under the cursor stays under it.
+    pub touched: bool,
     /// The line over the page: what was searched in place of what was typed.
     pub note: String,
     /// What the library's own words mend the line to, written by the library's reader.
@@ -237,10 +242,18 @@ impl App {
         let items = compose(&view.ranked, &view.note, rows, &view.opened, &|label| api.t(label), &|group, count| Self::all_of(api, group, count));
         let Some(page) = self.pages.get_mut(&visit) else { return };
         let Rows::Mixed(old) = &page.rows else { return };
-        (page.cursor, page.top) = keep_cursor(old, page.cursor, page.top, &items);
+        let untouched = !view.touched && view.placed.is_none_or(|placed| placed == (page.cursor, page.top));
+        if untouched {
+            (page.cursor, page.top) = (0, 0);
+        } else {
+            (page.cursor, page.top) = keep_cursor(old, page.cursor, page.top, &items);
+        }
         page.rows = Rows::Mixed(items);
         page.cursor = page.cursor.min(page.rows.len().saturating_sub(1));
+        page.top = page.top.min(page.cursor);
         Page::settle(page, 1);
+        let placed = (page.cursor, page.top);
+        if let Some(view) = self.searched.get_mut(&visit) { view.placed = Some(placed); }
     }
 
     /// "All songs (43)": the row that opens a group, in the user's language.
@@ -257,7 +270,7 @@ impl App {
     /// Enter on "All songs (43)": the group opens where it is, the cursor on its first new row.
     pub(super) fn open_group(&mut self, group: usize) {
         let visit = self.tabs.visit();
-        if let Some(view) = self.searched.get_mut(&visit) { view.opened.insert(group); }
+        if let Some(view) = self.searched.get_mut(&visit) { view.opened.insert(group); view.touched = true; }
         let (cursor, top) = { let page = self.page(); (page.cursor, page.top) };
         self.arrange_search();
         let page = self.page();

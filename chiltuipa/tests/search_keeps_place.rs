@@ -135,3 +135,33 @@ fn a_list_read_again_keeps_the_row_under_the_cursor_when_songs_arrive_above_it()
     assert_eq!(now, 13, "the cursor moved down with its row");
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+/// Before the listener has moved, rows that arrive above the chosen one leave the page at its top with the best
+/// hit chosen; nothing is scrolled off above.
+#[test]
+fn an_untouched_search_stays_at_its_top_when_a_better_hit_arrives() {
+    let _turn = turn_with(songs);
+    let mut app = app(false, false);
+    for c in "/marsh\n".chars() {
+        key(&mut app, if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) });
+    }
+    settle(&mut app, 100, 24);
+    let folder = std::env::temp_dir().join(format!("chiltuipa-best-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    common::tiny_wav(&folder.join("m.wav"), &[("TIT2", "Marsh"), ("TPE1", "Marsh"), ("TALB", "Marsh"), ("TRCK", "1")]);
+    assert!(app.api.start_scan(&folder));
+    while app.api.scan_status().running {
+        app.tick();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let end = Instant::now() + Duration::from_secs(4);
+    while Instant::now() < end {
+        app.tick();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let screen = settle(&mut app, 100, 24);
+    assert_eq!(app.page().top, 0, "the best hit scrolled off above\n{screen}");
+    let first = screen.lines().nth(1).unwrap_or_default().to_string();
+    assert!(first.contains("Top result") || first.contains("Artists") || first.contains("Songs"), "the page does not start at its top\n{screen}");
+    let _ = std::fs::remove_dir_all(&folder);
+}
