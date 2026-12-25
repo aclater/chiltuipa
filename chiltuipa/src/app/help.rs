@@ -109,6 +109,17 @@ impl App {
         ]);
     }
 
+    /// With the vi keys the letters are the arrows, and the way forward in the history has its own keys (#243).
+    fn vi_help(&mut self, lines: &mut Vec<(String, String)>) {
+        if !self.vi_in_use() {
+            return;
+        }
+        let words: Vec<String> = ["Left", "Down", "Up", "Right"].into_iter().map(|word| self.api.t(word)).collect();
+        lines.push((String::new(), self.api.t("Go Back")));
+        lines.push(("h, j, k, l".into(), words.join(", ")));
+        lines.push((format!("Alt + {}, Ctrl + I", self.api.t("Right")), self.api.t("Go Forward")));
+    }
+
     /// The keys as the facade has them now, the listener's own included.
     pub(super) fn show_keys(&mut self) {
         let mut lines = Vec::new();
@@ -133,6 +144,7 @@ impl App {
         }
         self.mix_help(&mut lines);
         self.page_help(&mut lines);
+        self.vi_help(&mut lines);
         self.rating_help(&mut lines);
         self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0, mark: None });
     }

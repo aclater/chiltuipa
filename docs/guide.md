@@ -232,7 +232,7 @@ Navidrome, Jellyfin, Plex and Subsonic servers (and DLNA) are Chilpa sources. Th
 
 ## Keys
 
-chiltuipa uses vi keys unless you chose another keymap; the table is in the README. Press `?` for all keys of the keymap in use, with their command names.
+chiltuipa uses vi keys unless you chose another keymap; the table is in the README. In the vi keymap `h`, `j`, `k` and `l` do exactly what Left, Down, Up and Right do on every page (`l` opens the row or plays the song, `h` goes back); while text is typed they are letters, and a letter you gave to an action in Chilpa's keymap editor keeps that action. Forward in the history is `Alt + Right` or `Ctrl + I`. Press `?` for all keys of the keymap in use, with their command names.
 
 **Another keymap:**
 

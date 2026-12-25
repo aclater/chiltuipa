@@ -51,6 +51,7 @@ impl App {
         if self.command.is_some() {
             return self.type_command(event);
         }
+        let event = if chord || self.rating_waits() || self.playlist_asks() { event } else { self.vi_letter_as_arrow(event) };
         // An open page takes every key: what it has no use for does nothing, and never reaches the list under it.
         if self.page_over() && !self.page_passes(&event) {
             return self.page_press(event);
@@ -119,6 +120,11 @@ impl App {
             KeyCode::Home if plain => list(self, "first"),
             KeyCode::End if plain => list(self, "last"),
             KeyCode::Enter if plain => list(self, "play"),
+            // The vi keymap has no key for the way forward (its `l` is Right now); these three are the ones Chilpa's
+            // other keymaps have. A terminal without a keyboard protocol sends Tab for Ctrl+I.
+            KeyCode::Right if event.modifiers == KeyModifiers::ALT => self.run("nav.forward", &Value::Null),
+            KeyCode::Left if event.modifiers == KeyModifiers::ALT => self.run("nav.back", &Value::Null),
+            KeyCode::Char('i') if event.modifiers == KeyModifiers::CONTROL => self.run("nav.forward", &Value::Null),
             KeyCode::Right if plain => list(self, "play"),
             KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
             KeyCode::Tab if plain && self.sheet.is_none() => self.group(1),
@@ -142,6 +148,29 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// With the vi keys, `h` `j` `k` `l` are Left, Down, Up and Right on every page: one place, so that a letter
+    /// and its arrow cannot drift apart. Not while text is typed, not for a letter the listener bound by hand.
+    fn vi_letter_as_arrow(&mut self, event: KeyEvent) -> KeyEvent {
+        let KeyCode::Char(letter) = event.code else { return event };
+        let arrow = match letter { 'h' => KeyCode::Left, 'j' => KeyCode::Down, 'k' => KeyCode::Up, 'l' => KeyCode::Right, _ => return event };
+        if !event.modifiers.is_empty() || self.types_text() || !self.vi_in_use() || self.bound_by_hand(letter) {
+            return event;
+        }
+        // The kind and state stay: a held letter is a repeat, as its arrow would be.
+        KeyEvent { code: arrow, modifiers: KeyModifiers::NONE, kind: event.kind, state: event.state }
+    }
+
+    /// Whether the vi keymap is the one in use (the one chosen, or none chosen: chiltuipa starts with vi).
+    pub(super) fn vi_in_use(&self) -> bool {
+        self.api.preference(super::KEYMAP).is_none_or(|chosen| chosen.is_empty() || chosen == "vi")
+    }
+
+    /// Whether the listener gave this letter to an action in the keymap editor.
+    fn bound_by_hand(&self, letter: char) -> bool {
+        let own = self.api.preference("ui.keys.own").and_then(|text| serde_json::from_str::<std::collections::HashMap<String, Value>>(&text).ok()).unwrap_or_default();
+        own.values().any(|key| key.as_str() == Some(letter.to_string().as_str()))
     }
 
     /// Closes what is open over the page; with nothing open, goes back one page.

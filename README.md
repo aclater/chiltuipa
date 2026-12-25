@@ -78,8 +78,9 @@ No home directory. Besides Flatpak's defaults, the only session bus name is the 
 | `PageDown` / `PageUp`, `Home` / `End` | a page down / up, to the top / the bottom |
 | `gg` / `G` | to the top / to the bottom |
 | `Ctrl+D` / `Ctrl+U` | half a page down / up |
-| `Enter`, `Right` | open the album or artist, play the track |
-| `h` / `l`, `Esc`, `Backspace`, `Left` | back / forward, as in a browser |
+| `Enter`, `Right`, `l` | open the album or artist, play the track |
+| `h`, `Esc`, `Backspace`, `Left` | back |
+| `Alt+Right`, `Ctrl+I` | forward in the history (Ctrl+I is Tab in a terminal without a keyboard protocol) |
 | `Tab` / `Shift+Tab` | in a search, to the next / previous group |
 | `gt` / `gT` | next / previous tab |
 | `/` | search; `n` and `N` go to the next and previous result |

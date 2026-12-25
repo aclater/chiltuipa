@@ -16,6 +16,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 mod folders;
+pub mod source_label;
 mod playlists;
 
 /// Under this many columns there is no room beside the list.
@@ -230,7 +231,10 @@ fn page(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
     let square = (u32::from(rows) * u32::from(cell_h) / u32::from(cell_w.max(1))) as u16;
     let columns = square.min(body.width / 2 - 2);
     let art = !matches!(app.gallery.kind(), crate::art::Kind::Off);
-    if body.width >= BESIDE_FROM && rows >= 6 && (art || app.lyrics) {
+    // A search names where each row comes from in a column of its own; under 100 cells that column, the title
+    // and the artist need the whole width, so the cover is left out there.
+    let crowded = !app.lyrics && body.width < 100 && app.tabs.current().screen == Screen::Search;
+    if body.width >= BESIDE_FROM && rows >= 6 && (art || app.lyrics) && !crowded {
         list.width = body.width - columns - 2;
         let side = Rect::new(list.right() + 1, body.y, columns, body.height);
         if app.lyrics { lyrics(frame, app, look, side) } else { cover(frame, app, look, side, rows) }
@@ -312,13 +316,24 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
     page.top = top;
     let cursor = page.cursor;
     app.pointer.map.list = Some(chilpa_mouse::List { area: crate::app::area_of(area), first: top, count });
+    // A search says where each row comes from, in a column of its own: the library or the source's name (#244).
+    let library_word = app.api.t("Library").to_lowercase();
+    let names: Vec<String> = match (&app.page().rows, screen) {
+        (Rows::Mixed(items), Screen::Search) => items.iter().filter_map(|item| source_of(item, &library_word)).collect(),
+        _ => Vec::new(),
+    };
+    let (shown, label_width) = self::source_label::column(&names, width);
+    let mut labels = shown.into_iter();
+    let by_name: Vec<(String, String)> = names.iter().cloned().zip(labels.by_ref()).collect();
     for line in 0..height.min(count - top) {
         let at = top + line;
         let Some(item) = app.item(at) else { continue };
+        let label = if label_width > 0 { source_of(&item, &library_word).and_then(|name| by_name.iter().find(|(n, _)| *n == name).map(|(_, s)| s.clone())) } else { None };
         let row = Rect::new(area.x, area.y.saturating_add(line as u16), area.width, 1);
         let left;
         let (mut mark, mut under, mut right) = (" ", String::new(), String::new());
         let mut explained = false;
+        let mut sourced = false;
         let mut style = Style::new();
         match item {
             Item::Heading(name) => {
@@ -368,17 +383,19 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 right = detail;
             }
             Item::Source { title, detail, playable, .. } => {
+                sourced = true;
                 (left, under) = (title, detail);
                 if !playable { style = look.dim; }
             }
             Item::Hit { title, detail, playable, .. } => {
+                sourced = true;
                 (left, under) = (title, detail);
                 if !playable { style = look.dim; }
             }
         }
-        let room = width.saturating_sub(3 + right.width() + 1);
+        let room = width.saturating_sub(3 + right.width() + 1 + label_width);
         // On such a page the artist keeps a third of the room (at least 10 cells) while the title is longer.
-        let kept = if explained && room >= 24 { (under.width() + 2).min(room / 2) } else if several && !under.is_empty() && room >= 24 { (under.width() + 2).min((room / 3).max(10)) } else { 0 };
+        let kept = if explained && room >= 24 { (under.width() + 2).min(room / 2) } else if (several || sourced) && !under.is_empty() && room >= 24 { (under.width() + 2).min((room / 3).max(10)) } else { 0 };
         let name = left.width().min(room - kept);
         let rest = room.saturating_sub(name);
         let under = if rest > 6 && !under.is_empty() { format!("  {}", fit(&under, rest - 2)) } else { " ".repeat(rest) };
@@ -389,6 +406,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
             Span::styled(fit(&left, name), style),
             Span::styled(under, dim),
             Span::styled(format!(" {right} "), dim),
+            Span::styled(if label_width > 0 { fit(&label.unwrap_or_default(), label_width) } else { String::new() }, dim),
         ]), row);
     }
 }
@@ -629,6 +647,15 @@ fn command(frame: &mut Frame, app: &App, look: &Look, area: Rect, over: Rect) {
     }
 }
 
+/// Where a row of a search comes from, as a word: the library's, or the name of the source that found it.
+fn source_of(item: &Item, library: &str) -> Option<String> {
+    match item {
+        Item::Source { source, .. } | Item::Hit { source, .. } if !source.is_empty() => Some(source.clone()),
+        Item::Source { .. } | Item::Hit { .. } | Item::Heading(_) | Item::Silent(_) | Item::Edition { .. } => None,
+        _ => Some(library.to_string()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::fit;
@@ -642,3 +669,4 @@ mod tests {
         assert_eq!(fit("a\u{1b}[31mb", 8), "a[31mb  ", "a tag cannot steer the terminal");
     }
 }
+
