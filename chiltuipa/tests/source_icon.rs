@@ -80,7 +80,7 @@ fn searched(app: &mut chiltuipa::app::App, width: u16) -> Option<Buffer> {
 }
 
 fn redraw(app: &mut chiltuipa::app::App, width: u16) -> Buffer {
-    let mut screen = ratatui::Terminal::new(TestBackend::new(width, 30)).unwrap();
+    let mut screen = ratatui::Terminal::new(TestBackend::new(width, 50)).unwrap();
     app.tick();
     screen.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
     screen.backend().buffer().clone()
@@ -97,6 +97,8 @@ fn rows(buffer: &Buffer) -> Vec<(String, bool, String)> {
         let c = cells(buffer, y);
         let line = c.concat();
         if line.contains(" · WAV") { continue; }
+        // The title under the cover is no row of the list.
+        if c[..c.len() / 2].concat().trim().is_empty() { continue; }
         for title in ["A Very Long", "Streamed Song", "Fixture Record", "Fixture List", "Morning Field"] {
             if line.contains(title) {
                 out.push((format!("{}{}", c[2], c[3]).trim().to_string(), c[4].trim().is_empty() && c[5..].concat().trim_start().starts_with(title) && c[5].trim() != "", line.clone()));
@@ -539,7 +541,7 @@ fn the_real_page_puts_each_picture_in_front_of_its_title_at_80_and_129_columns()
         let (mut with_picture, mut with_letters) = (0, 0);
         for y in 0..screen.area.height {
             let line: String = cells(&screen, y).concat();
-            if !["Streamed Song", "Fixture Record", "Fixture List", "Morning Field"].iter().any(|t| line.contains(t)) || line.contains(" · WAV") { continue; }
+            if !["Streamed Song", "Fixture Record", "Fixture List", "Morning Field"].iter().any(|t| line.contains(t)) || line.contains(" · WAV") || cells(&screen, y)[..usize::from(width) / 2].concat().trim().is_empty() { continue; }
             let (a, b) = (&screen[(2, y)], &screen[(3, y)]);
             let title = cells(&screen, y)[5..].concat();
             assert!(title.trim_start().starts_with(['S', 'F', 'M', 'A']), "the title does not start at the sixth cell at {width}: {line:?}");
