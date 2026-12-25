@@ -6,7 +6,7 @@ The commands that start with `curl` below download a file and need nothing else;
 
 | System | What to run | Tried |
 | --- | --- | --- |
-| Fedora 44, Fedora 45 | `sudo dnf copr enable aclater/chiltuipa` and `sudo dnf install chiltuipa` (the COPR follows every release) | yes, Fedora 44 and 45 containers (rpm, archive and AppImage too) |
+| Fedora 44, Fedora 45 | `sudo dnf copr enable aclater/chiltuipa` and `sudo dnf install chiltuipa` (the COPR follows every release) | yes, Fedora 44 and 45 containers (the archive and the AppImage; the COPR rpm has its own proof) |
 | Debian 12, Debian 13, Ubuntu 24.04 | `curl -fLO https://github.com/chiltuipa/chiltuipa/releases/download/v0.4.0/chiltuipa_0.4.0-1_amd64.deb` then `sudo apt install ./chiltuipa_0.4.0-1_amd64.deb` | yes, containers |
 | Linux Mint 22 | the same deb (Mint 22 is Ubuntu 24.04 underneath) | not tried on Mint itself |
 | Ubuntu 22.04, Linux Mint 21 | the AppImage, see "Any Linux" below. The deb is refused there: Ubuntu 22.04 has PipeWire 0.3.48 and SQLite 3.37, the program needs 0.3.50 and 3.38 | AppImage yes, Ubuntu 22.04 container; deb refusal shown; Mint 21 not tried on Mint itself |
