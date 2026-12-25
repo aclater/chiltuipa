@@ -24745,7 +24745,7 @@ index b7bf18337..778dafca4 100644
 +msgid "↑↓ move · a add · s sync · d turn off or on · x remove · Esc close"
 +msgstr ""
 diff --git a/tools/lint/arquitectura b/tools/lint/arquitectura
-index 3fbbfac03..46e8ed59d 100755
+index 3fbbfac03..75e26857d 100755
 --- a/tools/lint/arquitectura
 +++ b/tools/lint/arquitectura
 @@ -51,6 +51,15 @@ ALLOWED = {
@@ -24785,7 +24785,7 @@ index 3fbbfac03..46e8ed59d 100755
      # The library by period and by instrument: what a title or a credit says
      # a work is for. It reads the library it is handed and nothing else.
      "chilpa-repertoire": {"chilpa-library"},
-@@ -133,6 +156,17 @@ ALLOWED = {
+@@ -133,6 +156,19 @@ ALLOWED = {
      "chilpa-alsa": {"chilpa-audio"},
      # PipeWire se alcanza por el PCM que él mismo instala, así que escribe
      # por donde chilpa-alsa ya sabe escribir. No hay una segunda
@@ -24793,6 +24793,8 @@ index 3fbbfac03..46e8ed59d 100755
 +    "chiltuipa": {"chilpa-api", "chilpa-media", "chilpa-playlists", "chilpa-mouse", "chilpa-ratings", "chilpa-mix", "chilpa-silent", "chilpa-timers", "chilpa-copies", "chilpa-outputs", "chilpa-tui-outputs", "chilpa-settings", "chilpa-tui-settings", "chilpa-lyricview", "chilpa-plugins", "chilpa-tui-plugins", "chilpa-home", "chilpa-open", "chilpa-info", "chilpa-serverlist", "chilpa-tui-serverlist", "chilpa-tui-player", "chilpa-remote"},
 +    # The outputs page: its data on the facade and the catalogs, its drawing on the data.
 +    "chilpa-outputs": {"chilpa-api", "chilpa-i18n"},
++    # The player process: owns sound and queue, windows are clients on a socket; no drawing.
++    "chilpa-tui-player": {"chilpa-remote"},
 +    "chilpa-tui-outputs": {"chilpa-outputs"},
 +    # The settings page: its data on the facade and the catalogs, its drawing on the data.
 +    "chilpa-settings": {"chilpa-api", "chilpa-i18n"},
