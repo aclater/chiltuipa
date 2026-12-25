@@ -23,7 +23,8 @@ press End; press Home   # let Orca settle on the window before the first checked
 press j; record "j on the home page"
 spoken "j speaks a row of the home page" 'Morning Field|Stones|Start of list|End of list'
 press Down; record "Down on the home page"
-spoken "Down on the home page speaks the end of the list" 'End of list'
+press End; press Down; record "Down at the last row of the home page"
+spoken "Down at the last row of the home page speaks the end of the list" 'End of list'
 
 section "Home: Discover and the view key (a screen reader always gets the list, never shelves)"
 # Discover is the first shelf: its rows are read as "Discover. Title, Artist. Reason." The reason is a sentence.
@@ -421,7 +422,8 @@ section "Song Swarm: songs that fit"
 # sentence of a full one and the switch for similar artists with what it does. Nothing is asked of anybody here:
 # the bench has no network, and the switch is put back off at the end.
 ARTISTS='(Blue Harbor Trio|Quiet Lantern Quartet|Velvet Moth|Harbor Light Ensemble)'
-press Escape; albums
+# The section brings its own music (it may be run apart from "Song Swarm"): the folder of generated jazz records.
+command_line "add /styles"; settle 3 30; press Escape; albums
 for _ in $(seq 20); do command_line "search Jazz song 1"; settle 1 5; caret_line_text | grep -q 'Jazz song 1' && break; press Escape; sleep 1; done
 press R; settle 3 30; collect; record "R on a song: a list shorter than asked for"
 said_once "a short list says how many songs fit and that there is little like it" 'Song Swarm: [0-9]+ songs fit; there is little like it in this library'
