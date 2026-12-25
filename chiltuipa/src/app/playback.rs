@@ -360,7 +360,7 @@ impl App {
         if self.is_remote() {
             // The player's settings go to the player, and to this window's own facade too so that the settings page
             // shows them; never `keepQueue` here: switching it off deletes the session files the player keeps.
-            if key.starts_with("audio.") || matches!(key, "playback.gapless" | "playback.normalize" | "playback.keepQueue") {
+            if crate::player::engine::is_player_setting(key) {
                 self.tell(vec![Cmd::Set { key: key.to_string(), value: value.to_string() }]);
                 if key != "playback.keepQueue" {
                     crate::player::engine::apply_setting(&mut self.api, key, value);

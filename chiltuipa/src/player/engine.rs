@@ -75,7 +75,23 @@ pub fn apply_setting(api: &mut Chilpa, key: &str, value: &str) -> bool {
     true
 }
 
+/// The keys of the facade's `adjust` that belong to the sound path and so to the player. A window sends these and
+/// the keys of `apply_setting`; the player takes no other (a peer of the socket must not reach scrobbling, proxies,
+/// folders or the beets program through `Set`).
+const AUDIO_KEYS: &[&str] = &["audio.hwVolume", "audio.hwVolumeControl", "audio.channelMode", "audio.channelFallback", "audio.lockDevice"];
+
+/// Whether `Set` takes this key: the window sends it, the player applies it.
+pub fn is_player_setting(key: &str) -> bool {
+    AUDIO_KEYS.contains(&key)
+        || matches!(
+            key,
+            "audio.backend" | "audio.device" | "audio.alsaPlugin" | "audio.dsdMode" | "audio.exclusive" | "audio.reserve" | "audio.forceRate"
+                | "playback.gapless" | "playback.normalize" | "playback.keepQueue"
+        )
+}
+
 /// One row of the queue as last read.
+
 struct Row {
     /// The facade's key.
     key: String,
@@ -427,8 +443,8 @@ impl Engine for FacadeEngine {
             PlayerCmd::Mute(on) => self.api.set_player_muted(on),
             PlayerCmd::Sleep(minutes) => self.api.sleep_in_minutes(i32::try_from(minutes).unwrap_or(i32::MAX)),
             PlayerCmd::Set { key, value } => {
-                // What `:set` does in a window: the engine's own keys first, then the facade's `adjust`.
-                if !apply_setting(&mut self.api, &key, &value) && !self.api.adjust(&key, &value) {
+                // What `:set` does in a window, for the keys of the sound path only.
+                if !is_player_setting(&key) || !apply_setting(&mut self.api, &key, &value) && !self.api.adjust(&key, &value) {
                     return Err(EngineError::NotFound);
                 }
             }
