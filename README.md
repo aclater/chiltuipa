@@ -19,7 +19,7 @@ chiltuipa is a terminal frontend for [Chilpa](https://github.com/vicrodh/chilpa)
 - **Home** with shelves of covers and Discover; **search** that puts the best result first and shows where each result comes from.
 - **Sources:** your own library, music servers, streaming services through Chilpa's plugins, and radio.
 - **Sound:** a track is sent on unchanged where Chilpa can do that, and the outputs page marks those outputs `bit-perfect`. Real USB converters, exclusive use and native DSD have not been tried yet.
-- **Music goes on without a window:** close the terminal, the music keeps playing; `chiltuipa` brings the window back.
+- **Music without a window:** `:detach` closes the window and the music plays on; `chiltuipa` opens it again.
 - **Blocking artists**, so they are never heard, and **Song Swarm**: 25 songs that fit the one under the cursor, each with the reason.
 - **Playlists, ratings, lyrics, a sleep timer**, and covers in the terminal (kitty, sixel, or coloured blocks).
 - **A screen reader** (tested with Orca) and **the mouse**; everything also works from the keyboard alone and without colour.
@@ -52,8 +52,8 @@ If nothing fits there are an AppImage, a Flatpak file and a plain archive; all o
 1. `chiltuipa --add ~/Music` once (Flatpak: `flatpak run io.github.chiltuipa.Chiltuipa --add ~/Music`), then `chiltuipa`.
 2. `/` and a word to search; `Enter` opens a result, and on a track it plays.
 3. `j` and `k` move, `h` or `Esc` goes back, `Space` pauses.
-4. `R` makes a Song Swarm; `?` shows all keys; `:` is the command line.
-5. `:q` quits (or `Ctrl+Q`).
+4. `o` opens the menu with everything you can do with the row under the cursor; `R` makes a Song Swarm; `?` shows all keys; `:` is the command line.
+5. `:q` quits (or `Ctrl+Q`); `:detach` leaves the music playing.
 
 All keys, the mouse and the options are in the [guide](docs/guide.md#the-keys-all-of-them).
 
