@@ -50,3 +50,10 @@ fn other_songs_do_not_become_the_title_by_the_joining() {
         assert!(score(typed, &song(title, "Band")) < 80, "{typed:?} {title:?}");
     }
 }
+
+#[test]
+fn a_title_only_on_a_remastered_record_is_still_that_title() {
+    assert!(chilpa_rank::is_title("three mcs and one dj", "Three MC's And One DJ (Remastered 2009)"));
+    assert!(chilpa_rank::is_title("daytripper", "Day Tripper - Live"));
+    assert!(!chilpa_rank::is_title("three mcs", "Three MC's And One DJ"));
+}

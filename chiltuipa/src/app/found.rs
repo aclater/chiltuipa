@@ -97,7 +97,11 @@ fn candidate(item: &Item, library: bool) -> Option<Candidate> {
 pub(super) fn compose(line: &Parsed, note: &str, rows: Vec<(Item, bool)>, opened: &HashSet<usize>, name: &dyn Fn(&str) -> String, all: &dyn Fn(usize, usize) -> String) -> Vec<Item> {
     let kept: Vec<(Candidate, Item)> = rows.into_iter().filter_map(|(item, library)| Some((candidate(&item, library)?, item))).collect();
     let found: Vec<Candidate> = kept.iter().map(|(c, _)| c.clone()).collect();
-    let order = arrange_for(&line.ranked(), &found, |c| line.worth(c));
+    // A song whose whole title was typed but which is only there as a live or remastered recording is the best
+    // result all the same, when no other row is.
+    let text = line.ranked();
+    let lift = !found.iter().any(|c| line.worth(c) >= 70);
+    let order = arrange_for(&text, &found, |c| { let w = line.worth(c); if lift && w > 0 && c.kind == Kind::Song && chilpa_rank::is_title(&text, &c.title) { w + 70 } else { w } });
     let mut items = Vec::new();
     if !note.is_empty() {
         items.push(Item::Heading(note.to_string()));
@@ -245,7 +249,7 @@ impl App {
 /// page with nothing of that says "Nothing for", and only then are the sources asked once more.
 fn shown_for(parsed: &Parsed, c: &Candidate) -> bool {
     let worth = parsed.worth(c);
-    worth >= 30 || (c.kind != Kind::Song && (worth > 0 || chilpa_rank::name_matches(&parsed.ranked(), &c.title)))
+    worth >= 30 || (c.kind == Kind::Song && worth > 0 && chilpa_rank::is_title(&parsed.ranked(), &c.title)) || (c.kind != Kind::Song && (worth > 0 || chilpa_rank::name_matches(&parsed.ranked(), &c.title)))
 }
 
 /// What the library finds for the line: for the words without the keywords, and for the whole line when the
@@ -329,13 +333,12 @@ pub(super) fn library_rows(reader: &chilpa_api::Reader, parsed: &Parsed, mended:
 fn loose(reader: &chilpa_api::Reader, words: &[String], items_of: &dyn Fn(chilpa_api::Found) -> Vec<Item>) -> Vec<Item> {
     let count = |f: &chilpa_api::Found| f.artists.len() + f.albums.len() + f.tracks.len();
     let ask = |w: &[String], limit: usize| reader.find(&w.join(" "), limit);
+    // What the plain words find may be only a fragment of the line (an artist called "DJ"): the cuts are tried
+    // all the same, and the plain rows are what is left when they find nothing.
     let plain = ask(words, 100);
-    if count(&plain) > 0 {
-        return items_of(plain);
-    }
     // A pasted text is not a title: more than 8 words or a word of more than 24 letters is searched as it is.
     if words.len() > 8 || words.iter().any(|w| w.chars().count() > 24) {
-        return Vec::new();
+        return if count(&plain) > 0 { items_of(plain) } else { Vec::new() };
     }
     let tails = ["s", "t", "d", "m", "ll", "re", "ve"];
     // The index's own cut first: "lifes" as "life s".
@@ -378,7 +381,7 @@ fn loose(reader: &chilpa_api::Reader, words: &[String], items_of: &dyn Fn(chilpa
             return items_of(found);
         }
     }
-    Vec::new()
+    if count(&plain) > 0 { items_of(plain) } else { Vec::new() }
 }
 
 /// The same row asked twice (the whole line after the words, the answers of a second try) stands once.

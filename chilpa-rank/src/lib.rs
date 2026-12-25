@@ -237,6 +237,14 @@ fn is_variant(c: &Candidate, typed: &[String]) -> bool {
     VARIANTS.iter().any(|v| seen.iter().any(|s| s.starts_with(v)) && !typed.iter().any(|t| t.starts_with(v)))
 }
 
+/// Whether the words typed are the whole title of a song (without what is added in brackets), "ones" for "One's",
+/// "daytripper" for "Day Tripper": a recording that is only on a live or a remastered record is still that title.
+pub fn is_title(query: &str, title: &str) -> bool {
+    let base = words(core(title));
+    let typed = align(&words(query), &[&base[..]]);
+    !base.is_empty() && same(&typed, &base) == 2
+}
+
 /// What a result is worth for the words typed: 0 nothing, 100 a source's best, 120 the artist and the title
 /// typed together.
 pub fn score(query: &str, c: &Candidate) -> i32 {
