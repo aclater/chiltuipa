@@ -585,7 +585,8 @@ fn silent_player(exe: &std::path::Path, ours: &(String, chilpa_remote::Version),
 
 /// The end of a window that is a client: the screen is given back, one line says that the music
 /// goes on, and the program leaves without dropping its facade. `:qa` ends the player first.
-fn leave_client(app: App, restore: Restore, looped: std::io::Result<()>) -> std::io::Result<()> {
+fn leave_client(mut app: App, restore: Restore, looped: std::io::Result<()>) -> std::io::Result<()> {
+    app.ban_leaving();
     let ending = app.quit_player && app.end_player();
     let playing = app.remote_playing();
     let _ = write!(stdout(), "{}", app.gallery.kind().farewell());

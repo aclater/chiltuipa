@@ -30,6 +30,7 @@ chilpa-timers = { path = "../chilpa-timers", version = "0.1.0" }
 chilpa-rank = { path = "../chilpa-rank", version = "0.1.0" }
 # What is one album when a server tore a compilation apart.
 chilpa-copies = { path = "../chilpa-copies", version = "0.1.0" }
+chilpa-ban = { path = "../chilpa-ban", version = "0.1.0" }
 # The outputs page: its data and its drawing.
 chilpa-i18n.workspace = true
 chilpa-outputs = { path = "../chilpa-outputs", version = "0.1.0" }

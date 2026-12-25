@@ -11,7 +11,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 
 /// The command words that are this window's own.
-const OWN_COMMANDS: &[&str] = &["add ", "block genre ", "blacklist", "detach", "discover again", "discover off", "discover on", "folders", "headless", "infinite", "infinite off", "infinite on", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mix", "mix 100", "mix 50", "mix again", "mix save", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "restart", "servers", "unblock genre ", "skipsilent off", "skipsilent on", "source icon", "source off", "source word", "start albums", "start home", "swarm", "swarm 100", "swarm 50", "swarm again", "swarm off", "swarm on", "swarm save", "swarm similar off", "swarm similar on", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
+const OWN_COMMANDS: &[&str] = &["add ", "block genre ", "blacklist", "detach", "discover again", "discover off", "discover on", "folders", "headless", "infinite", "infinite off", "infinite on", "info", "keyline off", "keyline on", "lyrics", "lyrics reject", "lyrics source", "mix", "mix 100", "mix 50", "mix again", "mix save", "mouse off", "mouse on", "open ", "outputs", "playlist add", "playlist delete", "playlist new ", "playlist play", "playlists", "plugins", "q", "qa", "quit", "restart", "servers", "unblock genre ", "skipsilent off", "skipsilent on", "strictban off", "strictban on", "source icon", "source off", "source word", "start albums", "start home", "swarm", "swarm 100", "swarm 50", "swarm again", "swarm off", "swarm on", "swarm save", "swarm similar off", "swarm similar on", "tabclose", "theme dark", "theme high-contrast", "theme light", "theme none", "theme terminal"];
 
 impl App {
     pub(super) fn open_command(&mut self, initial: &str) {
@@ -169,6 +169,7 @@ impl App {
                 (":start home | albums".to_string(), self.api.t("Choose the page the program opens on")),
                 (":discover on | off | again".to_string(), self.api.t("Show or hide Discover on the home page, or make another list")),
                 (":skipsilent on | off".to_string(), chilpa_i18n::t("Leave runs of silent filler tracks out of playback (off by default)")),
+                (":strictban on | off".to_string(), chilpa_i18n::t("A banned artist is never played, not as a guest either (on); off leaves it to Chilpa's blacklist alone")),
             ]);
             self.sheet = Some(Sheet { title: "Command help".into(), lines, top: 0, mark: None });
             return;
@@ -197,6 +198,7 @@ impl App {
                 if self.is_client() {
                     self.quit = true;
                 } else {
+                    self.ban_leaving();
                     self.detach = true;
                 }
                 Some(Ok(()))
@@ -280,6 +282,7 @@ impl App {
             },
             "discover" => Some(self.discover_command(rest)),
             "skipsilent" => Some(self.skip_command(rest)),
+            "strictban" => Some(self.strict_command(rest)),
             _ => None,
         }
     }

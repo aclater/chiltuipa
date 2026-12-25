@@ -440,3 +440,122 @@ pub(super) fn item(entry: TrackEntry, key: String) -> Item {
         TrackEntry::Track(row) => Item::Track { row, key },
     }
 }
+
+/// A queue as the ban looks at it: its songs with their keys, and the key of the one that plays.
+pub(super) struct QueueLook {
+    pub songs: Vec<(String, chilpa_api::TrackRow)>,
+    pub playing: String,
+}
+
+/// How long taking rows out one by one may keep the window waiting.
+const LONGEST: std::time::Duration = std::time::Duration::from_millis(1_000);
+/// Items taken out of a player's queue by one command.
+const REMOVE_AT_ONCE: usize = 1_000;
+
+impl App {
+    /// The queue that plays, or the one that waits (0 in a window of a player: it has one queue).
+    pub(super) fn ban_queue(&self) -> u64 {
+        if self.is_remote() {
+            return 0;
+        }
+        self.api.listen_playing_key().split(':').next().and_then(|id| id.parse().ok()).unwrap_or_else(|| self.api.listen_selected())
+    }
+
+    /// The songs of the queue `id` and the key of the one that plays.
+    pub(super) fn queue_look(&mut self, id: u64) -> QueueLook {
+        if self.is_remote() {
+            return self.remote_look();
+        }
+        let (entries, keys) = self.api.listen_rows(id, "", true);
+        let songs = entries.into_iter().zip(keys).filter_map(|(entry, key)| match entry { TrackEntry::Track(row) => Some((key, row)), _ => None }).collect();
+        QueueLook { songs, playing: self.api.listen_playing_key() }
+    }
+
+    /// How many places the queue that plays has (taken out rows keep theirs in a window's own queue).
+    pub(super) fn queue_length(&self) -> usize {
+        if let Playback::Remote(r) = &self.playback {
+            return r.player.model().queue.len();
+        }
+        self.api.queue_paths().len()
+    }
+
+    /// Whether the next song may be any of the queue.
+    pub(super) fn shuffling(&self) -> bool {
+        if self.is_remote() { self.shuffle } else { self.api.shuffle() }
+    }
+
+    /// Plays a row of a queue by its key.
+    pub(super) fn play_row(&mut self, key: &str) -> bool {
+        if self.is_remote() {
+            return key.parse().is_ok_and(|id| self.ask_player(vec![Cmd::PlayFrom { id }]));
+        }
+        self.api.listen_row_action(key, "play", "")
+    }
+
+    /// Takes rows out of a queue by their keys: those still to come of the queue that plays at once, the rest by
+    /// the row's menu while the time lasts. A player is told once.
+    pub(super) fn drop_many(&mut self, keys: &[&str]) {
+        if self.is_remote() {
+            let ids: Vec<u64> = keys.iter().filter_map(|key| key.parse().ok()).collect();
+            let cmds: Vec<Cmd> = ids.chunks(REMOVE_AT_ONCE).map(|ids| Cmd::Remove { ids: ids.to_vec() }).collect();
+            if !cmds.is_empty() {
+                self.ask_player(cmds);
+            }
+            return;
+        }
+        let began = std::time::Instant::now();
+        for key in keys {
+            if !self.drop_ahead(key) && began.elapsed() < LONGEST {
+                self.api.listen_row_action(key, "remove", "");
+            }
+        }
+    }
+
+    /// Takes one row out of a queue by the row's own menu: the one that plays too.
+    pub(super) fn drop_row(&mut self, key: &str) {
+        if self.is_remote() {
+            if let Ok(id) = key.parse() {
+                self.ask_player(vec![Cmd::Remove { ids: vec![id] }]);
+            }
+            return;
+        }
+        self.api.listen_row_action(key, "remove", "");
+    }
+
+    /// Takes a row that is still to come out of the playing queue, at once. False when it is no such row.
+    fn drop_ahead(&mut self, key: &str) -> bool {
+        let mut parts = key.split(':');
+        let (id, index) = (parts.next(), parts.nth(1).and_then(|index| index.parse().ok()));
+        let playing = self.api.listen_playing_key();
+        // Only the queue that plays is meant by a bare position, and only by the same reading of it.
+        if playing.is_empty() || id != playing.split(':').next() || key.rsplit_once(':').map(|k| k.0) != playing.rsplit_once(':').map(|k| k.0) {
+            return false;
+        }
+        index.is_some_and(|index| self.api.remove_from_queue(index))
+    }
+
+    /// Takes the banned rows of a piece of a queue that was started from ids out: each with its place at the
+    /// start. How many went; none when the queue is no longer what it was started as. A player's rows are found by
+    /// the library number, and what plays stays.
+    pub(super) fn drop_swept(&mut self, gone: &[(usize, &chilpa_api::TrackRow)]) -> Option<usize> {
+        if let Playback::Remote(r) = &self.playback {
+            let model = r.player.model();
+            let bad: std::collections::HashSet<u64> = gone.iter().filter(|(_, row)| row.id > 0).map(|(_, row)| row.id as u64).collect();
+            let ids: Vec<u64> = model.queue.iter().filter(|q| bad.contains(&q.track) && Some(q.id) != model.current).map(|q| q.id.0).collect();
+            let out = ids.len();
+            let cmds: Vec<Cmd> = ids.chunks(REMOVE_AT_ONCE).map(|ids| Cmd::Remove { ids: ids.to_vec() }).collect();
+            if !cmds.is_empty() {
+                self.ask_player(cmds);
+            }
+            return Some(out);
+        }
+        let mut out = 0;
+        for (place, row) in gone {
+            if self.api.queue_paths().get(*place) != Some(&row.path) {
+                return None;
+            }
+            out += usize::from(self.api.remove_from_queue(*place));
+        }
+        Some(out)
+    }
+}
