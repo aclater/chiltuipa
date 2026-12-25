@@ -138,13 +138,11 @@ The rules are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md). The places where th
 
 ## How it is tested
 
-- **Every package is installed and used before it is published:** on a fresh Fedora, Debian or Ubuntu system it starts, plays through Chilpa's engine, and is removed again without leaving anything behind.
-- **The sound is compared bit for bit** with the source file in each of those runs (the first two seconds of a track).
-- **Where something is calculated, the sound is measured, not compared:** where nothing may change, the sound is compared bit for bit; where the engine calculates (DSD to PCM, and the volume below 100 %), it is measured with [audioproof](https://github.com/dsd-toolbox/audioproof) through Chilpa's file output, against [stored limits](tools/sound/limits), and a worse figure stops the change (not a required check yet). The latest figures are on the [workflow's page](https://github.com/chiltuipa/chiltuipa/actions/workflows/audioproof.yml). DSD64 to PCM measured a dynamic range of 126 dB (A-weighted), THD+N of -128 dB (A-weighted) and noise of -147 dBFS (20 Hz to 20 kHz, A-weighted; `noise.a_weighted_dbfs` in the stored result); these are limited by the DSD64 test signal, and the measuring chain itself could show about 25 dB more. This measures the calculation, not a DAC or loudspeakers. The volume is measured at 50 % and 23 % on pull requests and also at 10 % in the full set; the gain follows the volume curve (percent cubed) to within a millionth of a dB ([#113](https://github.com/chiltuipa/chiltuipa/issues/113)).
-- **The interface is tested in a real pseudo-terminal:** keys in all three keymaps, album pages, search, queue, small windows, no colours.
-- **Everything we add is proved to drop into Chilpa:** on every change our crates are copied into a clean Chilpa checkout at the pinned commit, built and tested there with Chilpa's own lints and licence rules, and each crate again on its own.
-- **Every change goes through a pull request.** It merges only when clippy (warnings are errors), the tests on x86-64, the minimum Rust version (1.96), the dependency, licence and advisory check and the workflow linters are green, and two independent review agents, one for security and one for everything else, which see only the code and not the author's opinion, have approved that exact commit.
-- **Next, in progress ([#30](https://github.com/chiltuipa/chiltuipa/issues/30)):** fuzzing of everything that comes from outside, memory and leak checks, and libraries with 100,000 tracks.
+- **Sound:** compared bit for bit with the source file where nothing may change, and measured with [audioproof](https://github.com/dsd-toolbox/audioproof) where the engine calculates (DSD to PCM, the volume below 100 %). A worse figure fails the check (not a required check yet).
+- **Packages:** each is installed, used and removed on a fresh Fedora, Debian and Ubuntu before it is published.
+- **Interface:** tested in a real pseudo-terminal, with a real screen reader (Orca) in a container (run by hand so far), and every crate of ours is built and tested again inside Chilpa's own workspace.
+- **Every change** goes through a pull request and merges only when the required checks are green and two independent review agents have approved that exact commit.
+- What each check proves and what it does not is in [TESTING.md](TESTING.md); the full list per risk is in [docs/test-plan.md](docs/test-plan.md).
 
 Chiltuipa is built with AI agents; [MODELS.md](MODELS.md) lists which model did what.
 
@@ -170,7 +168,7 @@ Inside tmux, `ratatui-image` turns `allow-passthrough` on for the pane.
 
 ## Build
 
-Against Chilpa commit `13cd9b4b`, the one pinned in `setup.sh`:
+Against Chilpa commit `67dfb086`, the one pinned in `setup.sh`:
 
     ./setup.sh /path/to/a/chilpa/clone
     cd /path/to/a/chilpa/clone && cargo build --release -p chiltuipa

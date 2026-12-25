@@ -12,7 +12,7 @@ facade that decides what plays and what each key means. It is not published on c
 is a git dependency in the root `Cargo.toml`, at one commit (`rev`), with its version named as a
 check:
 
-    chilpa-api = { git = "https://github.com/vicrodh/chilpa", rev = "13cd9b4b", version = "0.1.5" }
+    chilpa-api = { git = "https://github.com/vicrodh/chilpa", rev = "67dfb086", version = "0.1.6" }
 
 A commit, not a branch, so that a build is the same tomorrow and a change in Chilpa does not
 reach this project unseen. The commit is the one the packages are built against.

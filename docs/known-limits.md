@@ -39,7 +39,7 @@ What chiltuipa today cannot do or has not been tried on. Each line links the ope
 
 ## Libraries and servers
 
-- Large libraries are tested with 100,000 synthetic tracks; real libraries of that size were not tried ([#28](https://github.com/chiltuipa/chiltuipa/issues/28)).
+- Large libraries are tested with 100,000 synthetic files, measured once on the 0.2.0 release candidate program: the first scan took 139 s, the home page 2.9 s, the albums page 1.5 s and a search 0.06 s. Real libraries of that size were not tried, and scrolling and the queue were not measured ([#28](https://github.com/chiltuipa/chiltuipa/issues/28)).
 - A compilation from a music server can fall apart into several albums for servers that tear it into one album per artist ([#117](https://github.com/chiltuipa/chiltuipa/issues/117)), unless the guide says it is fixed.
 - Beside desktop Chilpa on one library: the media keys go to the program that started last, and if both save the queue the one that saves last wins.
 - When a music server goes away, chiltuipa says so and comes back when it does; what is still known to be wrong with an existing Chilpa setup is in [#10](https://github.com/chiltuipa/chiltuipa/issues/10).

@@ -31,7 +31,7 @@ on:
       - ".github/workflows/audioproof.yml"
       - ".github/scripts/install-deps.sh"
   push:
-    branches: [main]
+    branches: [main, pre-launch]
     tags: ["v*"]
   schedule:
     - cron: "37 3 * * *"
@@ -40,7 +40,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ !contains(fromJSON('["refs/heads/main","refs/heads/pre-launch"]'), github.ref) }}
 
 permissions:
   contents: read
@@ -100,7 +100,7 @@ jobs:
           [ -n "$skipped" ] && echo "::notice title=audioproof::$skipped"
           exit $status
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        if: github.ref == 'refs/heads/main'
+        if: contains(fromJSON('["refs/heads/main","refs/heads/pre-launch"]'), github.ref)
         with:
           path: |
             ~/.cargo/registry

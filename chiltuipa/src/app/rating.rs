@@ -206,7 +206,8 @@ impl App {
 
     /// The favorite key for what plays, with the answer said.
     pub(super) fn like_playing_said(&mut self) {
-        let (_, was) = self.api.playing_favorite();
+        let id = self.api.playing_track_id();
+        let was = id != 0 && self.api.marks().is_some_and(|marks| marks.favorite("track", &id.to_string()));
         if self.api.like_playing() {
             self.marks = None;
             let title = self.now.title.clone();

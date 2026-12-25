@@ -140,19 +140,19 @@ fn main() {
                 std::process::exit(1);
             }
             Gate::TooNew(have) => {
-                println!("chiltuipa: Chilpa's library is from a newer Chilpa (library version {have}; this chiltuipa understands up to {SCHEMA_WE_NEED}). Nothing was changed. Update chiltuipa.");
+                println!("chiltuipa: Chilpa's library is from a newer Chilpa (library version {have}; this chiltuipa understands up to {SCHEMA_WE_NEED}). Nothing was changed.\nUpdate chiltuipa to the newest version (your package manager, or the Flatpak), then start it again.");
                 std::process::exit(1);
             }
             Gate::TooOld(have) => {
                 if !options.upgrade_library {
-                    println!("chiltuipa: Chilpa's library is from an older Chilpa (library version {have}; this chiltuipa needs {SCHEMA_WE_NEED}).\nUpdate Chilpa, or run `chiltuipa --upgrade-library`: it asks first, Chilpa's own upgrade keeps a backup beside the library, and an older Chilpa cannot open the library afterwards.");
+                    println!("chiltuipa: Chilpa's library is from an older Chilpa (library version {have}; this chiltuipa needs {SCHEMA_WE_NEED}). Nothing was changed.\nTo go on, do one of these:\n  1. Start the desktop Chilpa 0.1.6 or newer once: it updates the library itself.\n  2. Run: chiltuipa --upgrade-library\n     It asks first, keeps a copy of the library beside it (library.db.before-upgrade) and ends with \"Start chiltuipa again.\"\nAfterwards an older desktop Chilpa (before 0.1.6) refuses the library and says to update it: it does not write to it.");
                     std::process::exit(1);
                 }
                 if chiltuipa::overlay::chilpa_running() {
                     println!("chiltuipa: Chilpa is running. Close it before the library is upgraded; nothing was changed.");
                     std::process::exit(1);
                 }
-                println!("Chilpa's library is version {have}. chiltuipa will upgrade it to {SCHEMA_WE_NEED}; an older Chilpa cannot open it afterwards. Chilpa's own upgrade keeps a backup of the library beside it (library.db.before-upgrade). Type yes to go on:");
+                println!("Chilpa's library is version {have}. chiltuipa will upgrade it to {SCHEMA_WE_NEED}.\nA copy of the library from before is kept at {}.\nA desktop Chilpa older than 0.1.6 will refuse the upgraded library and ask you to update it; to go back to it, put the copy back in place of library.db (with Chilpa closed).\nType yes to go on:", before_upgrade(&file).display());
                 let mut answer = String::new();
                 let _ = std::io::stdin().read_line(&mut answer);
                 if answer.trim() != "yes" {
@@ -450,4 +450,11 @@ fn given(words: &[String]) -> Result<Option<chilpa_open::Target>, String> {
         format!("{why}: {}", chilpa_open::plain(&seen.join(" "), 200))
     };
     chilpa_open::check_paths(words).map(|paths| Some(chilpa_open::Target::Paths(paths))).map_err(shown)
+}
+
+/// Where Chilpa's own upgrade keeps the copy of a library (`library.db.before-upgrade`, beside it).
+fn before_upgrade(library: &std::path::Path) -> std::path::PathBuf {
+    let mut name = library.file_name().unwrap_or_default().to_os_string();
+    name.push(".before-upgrade");
+    library.with_file_name(name)
 }

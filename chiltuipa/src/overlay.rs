@@ -338,7 +338,7 @@ mod tests {
 }
 
 /// The schema of Chilpa that this program is built for (the pin).
-pub const SCHEMA_WE_NEED: u32 = 60;
+pub const SCHEMA_WE_NEED: u32 = 72;
 
 /// The schema number stored in a library file, read without opening it with
 /// SQLite (so nothing is migrated): the header of the file, then the write

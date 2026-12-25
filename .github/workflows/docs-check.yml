@@ -7,19 +7,20 @@
 #   - test plan rows (docs/test-plan.d/, .github/scripts/test-plan.sh): well formed, the table is assembled
 #   - unused dependencies (cargo-shear, which reads the workspace and also finds unused
 #     [workspace.dependencies] entries)
+#   - TESTING.md and the workflow files name each other (.github/scripts/testing-md-check.sh, with its own test)
 name: docs-check
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, pre-launch]
   schedule:
     - cron: "41 7 * * 1"  # weekly
   workflow_dispatch:
 
 concurrency:
   # On main every commit has its own group, so a newer push never replaces a queued run.
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: ${{ github.workflow }}-${{ contains(fromJSON('["refs/heads/main","refs/heads/pre-launch"]'), github.ref) && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -136,3 +137,18 @@ jobs:
         run: .github/scripts/tests/test-plan-test.sh
       - name: the rows are well formed and the table is assembled from them
         run: .github/scripts/test-plan.sh check
+
+  # Not a required check yet. Fails when a workflow file is not named in TESTING.md, or TESTING.md
+  # names one that does not exist.
+  testing-md:
+    name: TESTING.md names the workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the check passes its own tests
+        run: .github/scripts/tests/testing-md-check-test.sh
+      - name: TESTING.md and .github/workflows agree
+        run: .github/scripts/testing-md-check.sh
