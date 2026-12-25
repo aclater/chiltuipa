@@ -90,6 +90,9 @@ pub struct Page {
     pub(super) raw: Option<RawList>,
     /// The last cover (path, title, artist) a streaming record's page had; it stays while the source has none.
     pub(super) cover: Option<(String, String, String)>,
+    /// Counts the reads made because the library changed underneath: the rows of each keep the row under the cursor. Never for a list the
+    /// listener opened, sorted or narrowed.
+    pub(super) keep_row: u8,
 }
 
 /// The line at the bottom while a command is typed.

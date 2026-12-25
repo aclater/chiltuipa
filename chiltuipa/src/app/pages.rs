@@ -139,7 +139,9 @@ impl App {
         let (rows, various, raw) = self.join_rows(rows);
         let Some(page) = self.pages.get_mut(&visit) else { return };
         // A list read again keeps its row under the cursor, on the same line of the screen, when rows came above it.
-        let kept = row_key(&page.rows, page.cursor).and_then(|key| row_at(&rows, page.cursor, &key)).map(|at| (at, at.saturating_sub(page.cursor.saturating_sub(page.top))));
+        let again = page.keep_row > 0;
+        page.keep_row = page.keep_row.saturating_sub(1);
+        let kept = again.then(|| row_key(&page.rows, page.cursor).and_then(|key| row_at(&rows, page.cursor, &key)).map(|at| (at, at.saturating_sub(page.cursor.saturating_sub(page.top))))).flatten();
         page.rows = rows;
         page.various = various;
         page.raw = raw;
@@ -162,7 +164,7 @@ impl App {
         let active = self.tabs.visit();
         self.pages.retain(|visit, _| *visit == active);
         super::found::forget_closed(&mut self.searched, |visit| visit == active);
-        self.pages.entry(active).or_default();
+        self.pages.entry(active).or_default().keep_row += 1;
         self.read_page_as(active, self.tabs.current(), true);
     }
 
