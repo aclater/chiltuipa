@@ -161,7 +161,9 @@ pub struct App {
     /// The reading that finds `torn` in slices between ticks, until it has met every group.
     hunt: Option<crate::torn::Hunt>,
     /// What the search page was made from (see `found`).
-    searched: found::View,
+    searched: std::collections::HashMap<u64, found::View>,
+    /// The search page that asked the sources last: they answer that one.
+    asked_last: u64,
     /// What that reading found so far. `torn` keeps the groups of the last reading until this one is
     /// done, so a library that changed does not tear every list apart for a while.
     fresh: Vec<Vec<i64>>,
@@ -289,6 +291,7 @@ impl App {
             torn: None,
             hunt: None,
             searched: Default::default(),
+            asked_last: 0,
             fresh: Vec::new(),
             torn_old: false,
             unjoined: false,

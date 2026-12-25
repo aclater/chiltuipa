@@ -38,9 +38,13 @@ pub struct Order {
 
 /// A score from this puts a result first of all.
 const BEST: i32 = 70;
-/// Words that say a recording is not the original, unless they were typed.
-const COVERS: [&str; 6] = ["karaoke", "tribute", "cover", "covers", "lullaby", "quartet"];
-const COVER_PHRASES: [&str; 5] = ["made famous", "originally performed", "in the style of", "backing track", "rendition of"];
+/// Whole phrases of a TITLE that say a recording is not the original, unless they were typed. Words alone
+/// ("cover", "quartet", "lullaby") are not here: Kronos Quartet and "Cover Me" are what they say.
+const COVER_PHRASES: [&str; 9] = ["karaoke", "tribute to", "in the style of", "cover version", "made famous", "originally performed", "backing track", "rendition of", "as made popular"];
+/// What the end of a title adds to the original: the studio recording goes first unless one of these was typed.
+const VARIANTS: [&str; 4] = ["live", "remaster", "demo", "acoustic"];
+/// The most of a text that is looked at; a source can send anything.
+const LONGEST: usize = 512;
 
 /// Words of a text: lower case, letters and digits only.
 pub fn words(text: &str) -> Vec<String> {
@@ -83,11 +87,19 @@ fn same(typed: &[String], name: &[String]) -> u8 {
     if name.is_empty() { 0 } else { all(typed, name).min(all(name, typed)) }
 }
 
+/// The title (and only the title) holds a phrase of a cover that was not typed. A row of the listener's own
+/// library is never held for one.
 fn is_cover(c: &Candidate, typed: &[String]) -> bool {
-    let text = format!("{} {} {}", c.title, c.album, c.by).to_lowercase();
-    let seen = words(&text);
-    COVERS.iter().any(|w| seen.iter().any(|s| s == w) && !typed.iter().any(|t| t == w))
-        || COVER_PHRASES.iter().any(|p| text.contains(p) && !typed.join(" ").contains(p))
+    let title = c.title.to_lowercase();
+    let typed = typed.join(" ");
+    !c.library && COVER_PHRASES.iter().any(|p| title.contains(p) && !typed.contains(p))
+}
+
+/// The end of the title says live, remastered, a demo: below the studio recording.
+fn is_variant(c: &Candidate, typed: &[String]) -> bool {
+    let added = c.title.get(core(&c.title).len()..).unwrap_or_default();
+    let seen = words(added);
+    VARIANTS.iter().any(|v| seen.iter().any(|s| s.starts_with(v)) && !typed.iter().any(|t| t.starts_with(v)))
 }
 
 /// What a result is worth for the words typed: 0 nothing, 100 a source's best, 120 the artist and the title
@@ -122,11 +134,18 @@ pub fn score(query: &str, c: &Candidate) -> i32 {
             worth = if title.starts_with(&typed) { 40 } else if all(&typed, &title) == 2 { 30 } else if all(&typed, &pool) == 2 { 15 } else { 0 };
         }
     }
-    if c.top {
-        worth += 100;
+    // A source's best counts when what was typed is in the title and the artist; a best of another artist
+    // than the one typed does not beat the exact artist and title.
+    let says: Vec<String> = title.iter().chain(&by).cloned().collect();
+    if c.top && worth >= 40 && all(&typed, &says) == 2 {
+        worth += 50;
     }
     if worth > 0 && is_cover(c, &typed) {
         worth -= 70;
+    }
+    if worth > 0 && is_variant(c, &typed) {
+        // More than a source's best is worth, so a "best" that is the live version does not beat the studio one.
+        worth = (worth - 60).max(1);
     }
     if c.library && worth > 0 {
         worth += 3;
@@ -208,6 +227,33 @@ mod tests {
         let order = arrange("mountain", &found);
         assert_eq!(order.best, Some(1));
         assert_eq!((order.groups[1].clone(), order.groups[2].clone()), (vec![2], vec![0]));
+    }
+
+    #[test]
+    fn a_name_that_holds_cover_or_quartet_is_not_a_cover_and_a_library_row_is_never_held_for_one() {
+        let found = [song("Cover Me", "Bruce Springsteen"), make(Kind::Artist, "Kronos Quartet", ""), song("Lullaby", "Billy Joel")];
+        assert_eq!(arrange("cover me", &found).best, Some(0));
+        assert_eq!(arrange("kronos quartet", &found).best, Some(1));
+        assert_eq!(arrange("lullaby", &found).best, Some(2));
+        let mut own = song("Yesterday (Karaoke Version)", "Home Recording");
+        own.library = true;
+        assert!(score("yesterday", &own) > 0 && score("yesterday", &own) >= score("yesterday", &song("Yesterday (Karaoke Version)", "X")) + 70);
+        assert!(score("yesterday", &song("Yesterday - tribute to the Beatles", "X")) < score("yesterday", &song("Yesterday", "X")));
+    }
+
+    #[test]
+    fn the_studio_recording_goes_before_live_and_remastered_unless_live_was_typed() {
+        let found = [song("Hurt (Live)", "Johnny Cash"), song("Hurt [2009 Remaster]", "Johnny Cash"), song("Hurt", "Johnny Cash")];
+        assert_eq!(arrange("hurt", &found).best, Some(2));
+        assert_eq!(arrange("hurt live", &found).best, Some(0));
+    }
+
+    #[test]
+    fn a_wrong_best_of_the_source_does_not_beat_the_exact_artist_and_title() {
+        let mut wrong = song("Mountain Mississippi Queen Blues Part 2", "Hit Factory");
+        wrong.top = true;
+        let found = [wrong, song("Mississippi Queen", "Mountain")];
+        assert_eq!(arrange("mountain mississippi queen", &found).best, Some(1));
     }
 
     #[test]

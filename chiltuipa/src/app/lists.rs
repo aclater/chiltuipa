@@ -124,7 +124,7 @@ impl App {
             Item::Source { row: chilpa_api::FoundRow::Remote(r), source, .. } if r.entity == "artist" => {
                 // Chilpa's page of a source's artist has no console page yet: the songs and records the
                 // source has under that name, by a search in that source alone.
-                self.notice = format!("Songs and records of {} at {source}, found by a search", r.title);
+                self.notice = self.api.tf("Songs and records of {} at {}, found by a search", "Songs and records of {} at {}, found by a search", 1, &[&r.title, &source]);
                 self.go(route(Screen::Search, 0, &format!("{} {}", r.source, r.title)));
             }
             Item::Source { row, playable, .. } => {

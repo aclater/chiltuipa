@@ -126,6 +126,7 @@ impl App {
         while let Ok((visit, rows)) = self.told.try_recv() {
             let rows = self.take_library(visit, rows);
             self.fill(visit, rows);
+            self.arrange_page(visit);
             self.show_hits();
             changed = true;
         }

@@ -67,7 +67,7 @@ impl App {
                 // Asks the plugins too; what they find arrives with a tick.
                 self.api.search_in(&text, 200, &target);
                 let library = target == "all" || target == "local";
-                self.begin_search(&text, library);
+                self.begin_search(visit, &text, library);
                 if library {
                     self.ask(visit, move |reader| {
                         let found = reader.find(&text, 100);

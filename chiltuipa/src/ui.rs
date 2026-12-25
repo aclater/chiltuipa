@@ -401,7 +401,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         if reads && screen == Screen::Search {
             if let Rows::Mixed(items) = &app.page().rows {
                 if let Some((group, place, of)) = crate::app::found_place(items, at) {
-                    right = format!("{group} {place} of {of}  {right}");
+                    right = format!("{}  {right}", app.api.tf("{} {} of {}", "{} {} of {}", 1, &[&group, &place.to_string(), &of.to_string()]));
                 }
             }
         }

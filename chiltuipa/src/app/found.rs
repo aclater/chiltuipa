@@ -21,6 +21,8 @@ pub(super) struct View {
     pub library: Option<Vec<Item>>,
     /// The groups opened in place.
     pub opened: HashSet<usize>,
+    /// What the sources had found when this page was last made, for when another search page asked them since.
+    pub sources: Vec<Item>,
 }
 
 /// What a row is called while the page changes around it.
@@ -38,7 +40,9 @@ fn identity(item: &Item) -> String {
 }
 
 fn candidate(item: &Item, library: bool) -> Option<Candidate> {
-    let make = |kind, title: &str, by: &str, album: &str, top| Some(Candidate { kind, title: title.into(), by: by.into(), album: album.into(), top, library });
+    // A source can send anything: only the first 512 characters of each text are looked at.
+    let cut = |text: &str| -> String { text.chars().take(512).collect() };
+    let make = |kind, title: &str, by: &str, album: &str, top| Some(Candidate { kind, title: cut(title), by: cut(by), album: cut(album), top, library });
     match item {
         Item::Artist(a) => make(Kind::Artist, &a.name, "", "", false),
         Item::Album(a) => make(Kind::Album, &a.title, &a.artist, "", false),
@@ -55,7 +59,7 @@ fn candidate(item: &Item, library: bool) -> Option<Candidate> {
 }
 
 /// The page, from rows of the library and rows of the sources: headings in Chilpa's own words.
-pub(super) fn compose(text: &str, rows: Vec<(Item, bool)>, opened: &HashSet<usize>, name: &dyn Fn(&str) -> String) -> Vec<Item> {
+pub(super) fn compose(text: &str, rows: Vec<(Item, bool)>, opened: &HashSet<usize>, name: &dyn Fn(&str) -> String, all: &dyn Fn(usize, usize) -> String) -> Vec<Item> {
     let kept: Vec<(Candidate, Item)> = rows.into_iter().filter_map(|(item, library)| Some((candidate(&item, library)?, item))).collect();
     let found: Vec<Candidate> = kept.iter().map(|(c, _)| c.clone()).collect();
     let order = arrange(text, &found);
@@ -74,7 +78,7 @@ pub(super) fn compose(text: &str, rows: Vec<(Item, bool)>, opened: &HashSet<usiz
         let limit = if opened.contains(&at) { group.len() } else { SHOWN };
         items.extend(group.iter().take(limit).map(|&i| kept[i].1.clone()));
         if group.len() > limit {
-            items.push(Item::More { group: at, label: format!("All {} ({})", label.to_lowercase(), group.len()), hidden: group.len() - limit });
+            items.push(Item::More { group: at, label: all(at, group.len()), hidden: group.len() - limit });
         }
     }
     items
@@ -102,33 +106,44 @@ pub fn place(items: &[Item], at: usize) -> Option<(String, usize, usize)> {
 }
 
 impl App {
-    /// A new search page: nothing is known of what the library finds yet.
-    pub(super) fn begin_search(&mut self, text: &str, library: bool) {
-        self.searched = View { text: text.to_string(), library: (!library).then(Vec::new), opened: HashSet::new() };
+    /// A new search page: nothing is known of what the library finds yet. Each page keeps its own.
+    pub(super) fn begin_search(&mut self, visit: u64, text: &str, library: bool) {
+        self.searched.insert(visit, View { text: text.to_string(), library: (!library).then(Vec::new), opened: HashSet::new(), sources: Vec::new() });
+        self.asked_last = visit;
     }
 
     /// What the library found, in place of the rows it was asked for: the page is made from it.
     pub(super) fn take_library(&mut self, visit: u64, rows: Rows) -> Rows {
-        match rows {
-            Rows::Mixed(items) if visit == self.tabs.visit() && self.tabs.current().screen == Screen::Search => {
-                self.searched.library = Some(items);
+        match (rows, self.searched.get_mut(&visit)) {
+            (Rows::Mixed(items), Some(view)) => {
+                view.library = Some(items);
                 Rows::Mixed(Vec::new())
             }
-            other => other,
+            (other, _) => other,
         }
     }
 
     /// Makes the page again from the library's rows and the sources', and keeps the cursor on its row.
     pub(super) fn arrange_search(&mut self) {
-        if self.tabs.current().screen != Screen::Search {
-            return;
+        let visit = self.tabs.visit();
+        if self.tabs.current().screen == Screen::Search {
+            self.arrange_page(visit);
         }
-        let Some(library) = self.searched.library.clone() else { return };
-        let sources = self.source_rows();
-        let rows: Vec<(Item, bool)> = library.into_iter().map(|i| (i, true)).chain(sources.into_iter().map(|i| (i, false))).collect();
+    }
+
+    /// The same for the search page of one visit, which need not be the one on screen.
+    pub(super) fn arrange_page(&mut self, visit: u64) {
+        // The sources answer the search asked last; a page asked earlier keeps what it had.
+        if self.asked_last == visit && self.tabs.visit() == visit {
+            let found = self.source_rows();
+            if let Some(view) = self.searched.get_mut(&visit) { view.sources = found; }
+        }
+        let Some(view) = self.searched.get(&visit) else { return };
+        let Some(library) = view.library.clone() else { return };
+        let rows: Vec<(Item, bool)> = library.into_iter().map(|i| (i, true)).chain(view.sources.iter().cloned().map(|i| (i, false))).collect();
         let api = &self.api;
-        let items = compose(&self.searched.text.clone(), rows, &self.searched.opened, &|label| api.t(label));
-        let Some(page) = self.pages.get_mut(&self.tabs.visit()) else { return };
+        let items = compose(&view.text, rows, &view.opened, &|label| api.t(label), &|group, count| Self::all_of(api, group, count));
+        let Some(page) = self.pages.get_mut(&visit) else { return };
         let Rows::Mixed(old) = &page.rows else { return };
         (page.cursor, page.top) = keep_cursor(old, page.cursor, page.top, &items);
         page.rows = Rows::Mixed(items);
@@ -136,9 +151,21 @@ impl App {
         Page::settle(page, 1);
     }
 
+    /// "All songs (43)": the row that opens a group, in the user's language.
+    fn all_of(api: &chilpa_api::Chilpa, group: usize, count: usize) -> String {
+        let n = count.to_string();
+        match group {
+            0 => api.tf("All artists ({})", "All artists ({})", 1, &[&n]),
+            1 => api.tf("All songs ({})", "All songs ({})", 1, &[&n]),
+            2 => api.tf("All albums ({})", "All albums ({})", 1, &[&n]),
+            _ => api.tf("All playlists ({})", "All playlists ({})", 1, &[&n]),
+        }
+    }
+
     /// Enter on "All songs (43)": the group opens where it is, the cursor on its first new row.
     pub(super) fn open_group(&mut self, group: usize) {
-        self.searched.opened.insert(group);
+        let visit = self.tabs.visit();
+        if let Some(view) = self.searched.get_mut(&visit) { view.opened.insert(group); }
         let (cursor, top) = { let page = self.page(); (page.cursor, page.top) };
         self.arrange_search();
         let page = self.page();
@@ -178,9 +205,16 @@ mod tests {
     #[test]
     fn five_of_a_group_show_and_the_rest_are_counted() {
         let rows: Vec<(Item, bool)> = (0..8).map(|n| (artist(&format!("Blue {n}")), true)).collect();
-        let shown = compose("blue", rows.clone(), &HashSet::new(), &|s| s.to_string());
+        let shown = compose("blue", rows.clone(), &HashSet::new(), &|s| s.to_string(), &|_, n| format!("All artists ({n})"));
         assert_eq!(shown.len(), 1 + 5 + 1);
         assert!(matches!(shown.last(), Some(Item::More { hidden: 3, label, .. }) if label == "All artists (8)"));
-        assert_eq!(compose("blue", rows, &HashSet::from([0]), &|s| s.to_string()).len(), 9);
+        assert_eq!(compose("blue", rows, &HashSet::from([0]), &|s| s.to_string(), &|_, n| format!("All artists ({n})")).len(), 9);
+    }
+
+    #[test]
+    fn a_source_cannot_make_the_ranking_slow_with_a_long_text() {
+        let long = "a".repeat(100_000);
+        let found = candidate(&artist(&long), false).unwrap();
+        assert_eq!(found.title.chars().count(), 512);
     }
 }

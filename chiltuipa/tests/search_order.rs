@@ -89,3 +89,30 @@ fn five_records_show_and_the_rest_open_in_place_with_the_cursor_where_it_was() {
     assert!(!after.contains("All albums"), "{after}");
     assert_eq!(after.lines().filter(|l| l.contains("Mississippi Queen") && !l.contains("Karaoke Version")).count(), 9, "all eight records and the song\n{after}");
 }
+
+fn body(screen: &str) -> String {
+    screen.lines().skip(1).filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join("\n")
+}
+
+#[test]
+fn two_search_tabs_open_at_once_each_keep_their_own_rows() {
+    let _turn = turn();
+    plugin();
+    let mut app = app(false, false);
+    let Some(first) = search(&mut app, "mountain mississippi queen") else { return };
+    for c in "gt".chars() {
+        app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+    }
+    let second = search(&mut app, "karaoke").expect("the plugin was there a moment ago");
+    assert_ne!(body(&first), body(&second), "the two searches must look different for this test to mean something\n{first}\n{second}");
+    for c in "gT".chars() {
+        app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+    }
+    let end = Instant::now() + Duration::from_secs(3);
+    let mut back = settle(&mut app, 100, 40);
+    while Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(100));
+        back = settle(&mut app, 100, 40);
+    }
+    assert_eq!(body(&back), body(&first), "the first tab shows its own search again\n{back}");
+}
