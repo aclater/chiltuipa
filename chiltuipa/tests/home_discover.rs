@@ -410,3 +410,30 @@ fn a_place_that_waits_for_ever_says_so_after_a_few_seconds_and_goes_when_the_wor
     app.discover_stall(0);
     assert!(rows(&mut app).is_empty(), "the place is taken away when the work has ended");
 }
+
+#[test]
+fn the_label_of_the_chosen_tile_is_in_one_style_in_every_theme_that_has_colours() {
+    use chiltuipa::ui::theme::Theme;
+    let _turn = turn_with(more);
+    config("ui.home.discover = off\n");
+    let mut app = settled(100, 40);
+    for theme in [Theme::Dark, Theme::Light, Theme::HighContrast, Theme::Red, Theme::Terminal] {
+        app.config.theme = theme;
+        let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 40)).unwrap();
+        for _ in 0..3 { step(&mut app, &mut screen); }
+        let buffer = screen.backend().buffer().clone();
+        let (mut at, mut found) = ((0, 0), false);
+        for y in 0..buffer.area.height {
+            for x in 1..buffer.area.width {
+                if buffer[(x - 1, y)].symbol() == "▸" && !found {
+                    at = (x, y);
+                    found = true;
+                }
+            }
+        }
+        assert!(found, "{theme:?}: no chosen tile");
+        // The first cell of the title and of the artist line under it: the same colours and the same reversal.
+        let (title, artist) = (&buffer[(at.0, at.1)], &buffer[(at.0, at.1 + 1)]);
+        assert_eq!((title.fg, title.bg, title.modifier.contains(ratatui::style::Modifier::REVERSED)), (artist.fg, artist.bg, artist.modifier.contains(ratatui::style::Modifier::REVERSED)), "{theme:?}: the title and the artist of the chosen tile differ in style");
+    }
+}

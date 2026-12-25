@@ -10,7 +10,7 @@ Runs on its own; Chilpa doesn't have to be installed. If you have it, your setup
 
 Chiltuipa is an independent project, not part of Chilpa. Found a problem? [Open an issue here](https://github.com/chiltuipa/chiltuipa/issues).
 
-![The home page of chiltuipa in kitty with the lists of recently played albums, recently added albums and most played tracks on the left and the Elephant cover on the right, and the player bar at the bottom.](docs/chiltuipa-kitty-home.png)
+![The home page of chiltuipa in the kitty terminal: shelves of covers one under the other, Discover, Recently played and Recently added, each tile with the title and the artist of the record, and the player bar with the playing track and its cover below](docs/chiltuipa-kitty-home.png)
 
 ![The album page of Elephant by The White Stripes in chiltuipa running in kitty: the track list with format and length on the left, the large cover on the right, and the player bar below showing "Ball and Biscuit" about a minute in with its format and the sound path.](docs/chiltuipa-kitty.png)
 
