@@ -19,7 +19,7 @@ while IFS= read -r line; do
  method=$(printf '%s' "$line" | sed -E 's/.*"method":"([^"]*)".*/\1/')
  case "$method" in
  initialize) result='{{"protocol":1,"capabilities":{{"search":true,"pages":true,"audio":true}},"name":"Search fixture"}}' ;;
- search) result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Song","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}}],"albums":[{{"kind":"album","ref":"album:one","title":"Fixture Record","artist":"Fixture Band"}}],"playlists":[{{"kind":"playlist","ref":"playlist:one","title":"Fixture List"}}]}}' ;;
+ search) result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Song","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}},{{"kind":"track","ref":"track:long","title":"A Very Long Streamed Song Title That Goes On And On Past Any Sensible Width","artist":"Fixture Band With A Long Name Too","album":"Fixture Record","duration_ms":30000}}],"albums":[{{"kind":"album","ref":"album:one","title":"Fixture Record","artist":"Fixture Band"}}],"playlists":[{{"kind":"playlist","ref":"playlist:one","title":"Fixture List"}}]}}' ;;
  track.resolve) result='{{"url":"{url}","format":{{"codec":"flac"}}}}' ;;
  *) result='{{}}' ;;
  esac
@@ -66,5 +66,24 @@ fn every_row_of_a_search_names_its_source_at_the_right_also_in_a_narrow_window()
         }
         let line = screen.lines().find(|l| l.contains("Morning Field")).unwrap_or_else(|| panic!("no library row\n{screen}"));
         assert!(line.trim_end().ends_with("library"), "{line:?}");
+    }
+}
+
+/// With the cover on (the usual terminal), the source word is whole at 80 and 120 columns and a long
+/// title keeps at least 10 cells and its artist at least 8 (#251).
+#[test]
+fn with_the_cover_on_the_word_is_whole_and_title_and_artist_keep_a_part() {
+    let _turn = turn();
+    plugin("http://127.0.0.1:9/none");
+    for width in [80, 120] {
+        let mut app = app(false, true);
+        let screen = search(&mut app, "morning", width);
+        if screen.is_empty() { return; }
+        for title in ["Streamed Song", "Fixture Record", "Fixture List", "A Very Long"] {
+            let line = screen.lines().find(|l| l.contains(title)).unwrap_or_else(|| panic!("{title} is missing\n{screen}"));
+            assert_eq!(line.matches("Search fixture").count(), 1, "the word is cut or doubled at {width}: {line:?}\n{screen}");
+        }
+        let line = screen.lines().find(|l| l.contains("A Very Long")).unwrap();
+        assert!(line.contains("A Very Lon") && line.contains("Fixture B"), "title or artist gone at {width}: {line:?}\n{screen}");
     }
 }

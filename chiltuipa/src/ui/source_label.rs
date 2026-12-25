@@ -1,15 +1,16 @@
 //! The word that says where a row of a search comes from, in a column of its own at the right (#244).
 //!
-//! Invariants: the column is as wide as the longest word and never wider than a fifth of the window (at most
-//! 16 cells, at least 6); a word that is longer is shortened with "…"; two different names never come out
+//! Invariants: the column is as wide as the longest word and never wider than 16 cells (in a list under 48
+//! cells a quarter of it, at least 6); a word that is longer is shortened with "…"; two different names never come out
 //! alike (the shortened ones are numbered); the word of the library is the first one of the list.
 
 use super::fit;
 use unicode_width::UnicodeWidthStr;
 
-/// The most cells the column takes in a window `width` wide.
+/// The most cells the column takes in a list `width` wide: 16 whatever the width (a service name is a few
+/// words at most), less only where the list is too narrow to leave a title and an artist their part.
 pub fn most(width: usize) -> usize {
-    (width / 5).clamp(6, 16)
+    if width >= 48 { 16 } else { (width / 4).clamp(6, 16) }
 }
 
 /// The words of `names` as they stand in the column, in the same order, and the column's width. Equal names
@@ -68,5 +69,16 @@ mod tests {
         let (shown, _) = words(&["Navidrome at home", "Navidrome at work", "Navidrome at home"], 60);
         assert_ne!(shown[0], shown[1], "{shown:?}");
         assert_eq!(shown[0], shown[2], "the same name stays the same");
+    }
+}
+
+#[cfg(test)]
+mod room_tests {
+    use super::*;
+
+    #[test]
+    fn a_name_of_fourteen_cells_is_whole_in_a_list_of_fifty_five() {
+        let (shown, wide) = column(&["Search fixture".to_string(), "library".to_string()], 55);
+        assert_eq!((shown[0].as_str(), wide), ("Search fixture", 14));
     }
 }

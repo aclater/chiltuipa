@@ -231,7 +231,10 @@ fn page(frame: &mut Frame, app: &mut App, look: &Look, body: Rect) {
     let square = (u32::from(rows) * u32::from(cell_h) / u32::from(cell_w.max(1))) as u16;
     let columns = square.min(body.width / 2 - 2);
     let art = !matches!(app.gallery.kind(), crate::art::Kind::Off);
-    if body.width >= BESIDE_FROM && rows >= 6 && (art || app.lyrics) {
+    // A search names where each row comes from in a column of its own; under 100 cells that column, the title
+    // and the artist need the whole width, so the cover is left out there.
+    let crowded = !app.lyrics && body.width < 100 && app.tabs.current().screen == Screen::Search;
+    if body.width >= BESIDE_FROM && rows >= 6 && (art || app.lyrics) && !crowded {
         list.width = body.width - columns - 2;
         let side = Rect::new(list.right() + 1, body.y, columns, body.height);
         if app.lyrics { lyrics(frame, app, look, side) } else { cover(frame, app, look, side, rows) }
@@ -330,6 +333,7 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
         let left;
         let (mut mark, mut under, mut right) = (" ", String::new(), String::new());
         let mut explained = false;
+        let mut sourced = false;
         let mut style = Style::new();
         match item {
             Item::Heading(name) => {
@@ -379,17 +383,19 @@ fn rows_of(frame: &mut Frame, app: &mut App, look: &Look, area: Rect) {
                 right = detail;
             }
             Item::Source { title, detail, playable, .. } => {
+                sourced = true;
                 (left, under) = (title, detail);
                 if !playable { style = look.dim; }
             }
             Item::Hit { title, detail, playable, .. } => {
+                sourced = true;
                 (left, under) = (title, detail);
                 if !playable { style = look.dim; }
             }
         }
         let room = width.saturating_sub(3 + right.width() + 1 + label_width);
         // On such a page the artist keeps a third of the room (at least 10 cells) while the title is longer.
-        let kept = if explained && room >= 24 { (under.width() + 2).min(room / 2) } else if several && !under.is_empty() && room >= 24 { (under.width() + 2).min((room / 3).max(10)) } else { 0 };
+        let kept = if explained && room >= 24 { (under.width() + 2).min(room / 2) } else if (several || sourced) && !under.is_empty() && room >= 24 { (under.width() + 2).min((room / 3).max(10)) } else { 0 };
         let name = left.width().min(room - kept);
         let rest = room.saturating_sub(name);
         let under = if rest > 6 && !under.is_empty() { format!("  {}", fit(&under, rest - 2)) } else { " ".repeat(rest) };
