@@ -110,7 +110,7 @@ fn op(by: &mut Bytes, model: &Model) -> Op {
         }),
         _ => {
             if sel.is_multiple_of(3) {
-                Op::Sound(Sound { muted: sel.is_multiple_of(2), locked: if sel % 5 == 0 { "why".into() } else { String::new() }, ..Sound::default() })
+                Op::Sound(Sound { muted: sel.is_multiple_of(2), locked: if sel.is_multiple_of(5) { "why".into() } else { String::new() }, ..Sound::default() })
             } else if sel.is_multiple_of(2) {
                 Op::LibraryChanged {
                     rev: u64::from(sel % 40),

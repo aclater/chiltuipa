@@ -444,7 +444,7 @@ fn shuffling_fifty_thousand_entries_is_one_step_not_fifty_thousand_moves() {
     // The queue is in the new order, the ids stayed with their entries, and seq went up once for the queue.
     let tracks: Vec<u64> = s.model().queue.iter().map(|m| m.track).collect();
     assert_eq!(tracks, shuffled.iter().map(|i| i.track).collect::<Vec<_>>());
-    assert!(s.model().seq >= seq + 1 && s.model().seq <= seq + 6);
+    assert!(s.model().seq > seq && s.model().seq <= seq + 6);
     // A window that asks for a snapshot now gets the new order and then follows on.
     let mut m = start(&s);
     assert_eq!(m.model().unwrap().queue.iter().map(|m| m.track).collect::<Vec<_>>(), tracks);

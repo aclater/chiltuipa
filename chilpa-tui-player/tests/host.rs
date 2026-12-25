@@ -86,7 +86,6 @@ fn stale_unsupported_and_bad_requests_change_nothing() {
         Cmd::Query { what: What::Albums, order: Order::Name, offset: 0, limit: 10 },
         Cmd::Cover { of: CoverOf::Item { id } },
         Cmd::AddLocal { path: "x".into() },
-        Cmd::SetOutput { id: "x".into() },
         Cmd::Unknown,
     ] {
         assert_eq!(w.call(cmd), CmdResult::Err { code: Code::Unsupported, args: vec![] });

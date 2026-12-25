@@ -163,7 +163,7 @@ impl std::io::Read for Until<'_> {
     }
 }
 
-/// Reads frames and passes them on. The first must be `Hello` and come within [`HELLO_TIMEOUT`].
+/// Reads frames and passes them on. The first must be `Hello` (or `Shutdown`, which ends the player from any version) and come within [`HELLO_TIMEOUT`].
 fn read_loop(id: u64, mut stream: UnixStream, tx: &SyncSender<Event>) {
     let by = Instant::now() + HELLO_TIMEOUT;
     let mut greeted = false;
@@ -172,7 +172,7 @@ fn read_loop(id: u64, mut stream: UnixStream, tx: &SyncSender<Event>) {
         match read {
             Ok(Some(msg)) => {
                 if !greeted {
-                    if !matches!(msg, Message::Hello { .. }) {
+                    if !matches!(msg, Message::Hello { .. } | Message::Shutdown { .. }) {
                         break Gone::Rubbish;
                     }
                     greeted = true;

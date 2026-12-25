@@ -37,6 +37,20 @@ pub struct Fake {
     /// Paths given a number by `intern`, the number being `1 << 63` and the place.
     pub paths: Vec<String>,
     pub ticks: u32,
+    /// How long the track is (ms).
+    pub dur: u64,
+    pub muted: bool,
+    pub sleeps: Vec<u32>,
+    pub sets: Vec<(String, String)>,
+    pub outputs: Vec<String>,
+    pub saved_as: Vec<String>,
+    /// Panic in this call: "observe", "player", "queue" or "tick".
+    pub panic_in: Option<&'static str>,
+    /// `save` panics too.
+    pub save_panics: bool,
+    /// When true the position moves with the clock while playing, as a real engine's does.
+    pub run_clock: bool,
+    pub clock: Option<(Instant, u64)>,
 }
 
 #[derive(Clone)]
@@ -62,6 +76,16 @@ impl FakeEngine {
             lag: 0,
             paths: Vec::new(),
             ticks: 0,
+            dur: 1000,
+            muted: false,
+            sleeps: Vec::new(),
+            sets: Vec::new(),
+            outputs: Vec::new(),
+            saved_as: Vec::new(),
+            panic_in: None,
+            save_panics: false,
+            run_clock: false,
+            clock: None,
         })))
     }
 
@@ -87,6 +111,17 @@ impl Engine for FakeEngine {
     fn observe(&mut self) -> Observed {
         let mut f = self.0.lock().unwrap();
         f.observes += 1;
+        if f.panic_in == Some("observe") {
+            drop(f);
+            panic!("the fake engine fails in observe");
+        }
+        if f.run_clock && f.mode == Mode::Playing {
+            let pos = f.pos;
+            let (at, base) = *f.clock.get_or_insert((Instant::now(), pos));
+            f.pos = base + u64::try_from(at.elapsed().as_millis()).unwrap_or(0);
+        } else {
+            f.clock = None;
+        }
         let lagging = f.lag > 0;
         f.lag = f.lag.saturating_sub(1);
         if let Some(n) = f.advance_every {
@@ -103,13 +138,18 @@ impl Engine for FakeEngine {
             volume: f.vol,
             shuffle: f.shuffle,
             repeat: f.repeat,
-            now_playing: f.cur.map(|i| ObservedText { title: format!("track {}", f.queue[i].0), artist: "a".into(), album: "b".into(), duration_ms: 1000 }),
+            now_playing: f.cur.map(|i| ObservedText { title: format!("track {}", f.queue[i].0), artist: "a".into(), album: "b".into(), duration_ms: f.dur }),
             texts: Default::default(),
+            sound: Default::default(),
         }
     }
 
     fn player(&mut self, cmd: PlayerCmd) -> Result<(), EngineError> {
         let mut f = self.0.lock().unwrap();
+        if f.panic_in == Some("player") {
+            drop(f);
+            panic!("the fake engine fails in a command");
+        }
         match cmd {
             PlayerCmd::Play => {
                 f.mode = Mode::Playing;
@@ -133,6 +173,15 @@ impl Engine for FakeEngine {
             PlayerCmd::Repeat(RepeatMode::All) => f.repeat = chilpa_remote::state::Repeat::All,
             PlayerCmd::Repeat(RepeatMode::One) => f.repeat = chilpa_remote::state::Repeat::One,
             PlayerCmd::Repeat(_) => f.repeat = chilpa_remote::state::Repeat::Off,
+            PlayerCmd::Mute(on) => f.muted = on,
+            PlayerCmd::Sleep(m) => f.sleeps.push(m),
+            PlayerCmd::Set { key, value } => {
+                if key == "nope.nope" {
+                    return Err(EngineError::NotFound);
+                }
+                f.sets.push((key, value));
+            }
+            PlayerCmd::SetOutput(id) => f.outputs.push(id),
         }
         Ok(())
     }
@@ -201,11 +250,15 @@ impl Engine for FakeEngine {
                 f.cur = None;
                 f.mode = Mode::Stopped;
             }
+            QueueCmd::SaveAs(name) => f.saved_as.push(name),
         }
         Ok(())
     }
 
     fn save(&mut self) -> Result<(), EngineError> {
+        if self.0.lock().unwrap().save_panics {
+            panic!("the fake engine fails in save");
+        }
         self.0.lock().unwrap().saved += 1;
         Ok(())
     }
@@ -233,7 +286,12 @@ impl Engine for FakeEngine {
     }
 
     fn tick(&mut self) {
-        self.0.lock().unwrap().ticks += 1;
+        let mut f = self.0.lock().unwrap();
+        f.ticks += 1;
+        if f.panic_in == Some("tick") {
+            drop(f);
+            panic!("the fake engine fails in tick");
+        }
     }
 }
 
