@@ -311,6 +311,18 @@ fn without_end_it_ends_by_itself_when_something_else_is_played() {
     start(&mut app, 3);
     press(&mut app, ":swarm on\n");
     until(&mut app, "more songs", |app| queue(app) > 3);
+    // E on another list leaves the queue alone, and says what to do.
+    press(&mut app, ":swarm off\n");
+    press(&mut app, "X");
+    settle(&mut app, 100, 24);
+    let before = queue(&app);
+    press(&mut app, "E");
+    shows(&settle(&mut app, 100, 24), &["Something else plays"]);
+    assert_eq!((queue(&app), app.mix_is_on()), (before, false));
+    press(&mut app, "\n");
+    settle(&mut app, 100, 24);
+    press(&mut app, "E");
+    until(&mut app, "more songs", |app| app.mix_is_on() && queue(app) > 3);
     // A record takes the place of the queue.
     go(&mut app, "albums");
     press(&mut app, "g");
@@ -335,4 +347,25 @@ fn without_end_it_never_starts_the_music_by_itself() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     assert!(!app.now.playing && queue(&app) == 0 && !app.mix_is_on());
+}
+
+#[test]
+fn on_the_queue_page_it_starts_from_the_song_under_the_cursor() {
+    let _turn = turn_with(common::styles);
+    let mut app = app(true, false);
+    start(&mut app, 4);
+    let list = titles(&mut app);
+    press(&mut app, "\n");
+    wait(&mut app, "the list plays", |app| app.now.playing && !app.now.title.is_empty());
+    press(&mut app, "q");
+    settle(&mut app, 100, 24);
+    press(&mut app, "g");
+    let mut steps = 0;
+    while !matches!({ let at = app.page().cursor; app.item(at) }, Some(Item::Track { row, .. }) if row.title == list[2]) {
+        press(&mut app, "j");
+        steps += 1;
+        assert!(steps < 12, "{} is not on the queue page", list[2]);
+    }
+    press(&mut app, "R");
+    shows(&settle(&mut app, 100, 24), &[&format!("Songs that fit {}", list[2])]);
 }

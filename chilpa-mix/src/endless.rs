@@ -85,8 +85,10 @@ impl Endless {
         // when that one has nothing left.
         let mut leads: Vec<&Row> = start.into_iter().collect();
         leads.extend(self.heard.iter().rev().filter_map(row));
-        if self.step.is_multiple_of(2) && leads.len() > 1 {
-            leads.swap(0, 1);
+        // Every other time one of those heard, the newest first, each in its turn.
+        let others = leads.len().saturating_sub(1);
+        if self.step.is_multiple_of(2) && others > 0 {
+            leads.swap(0, 1 + (self.step / 2 - 1) as usize % others);
         }
         let skips: Vec<Seed> = self.skipped.iter().filter_map(row).map(|r| Seed::new(lib, r, ctx)).collect();
 

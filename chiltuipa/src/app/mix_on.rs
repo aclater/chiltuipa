@@ -63,6 +63,12 @@ fn end_of(automix: bool, own_queue: bool, rows: usize) -> Option<End> {
     }
 }
 
+/// Whether a song left at second `at` of `total` was listened to or skipped. `None` when its length
+/// was not known yet: that says nothing.
+fn was_heard(at: f64, total: f64) -> Option<bool> {
+    (total > 0.0).then(|| at >= total * HEARD || at + LEFT_SECONDS >= total)
+}
+
 impl App {
     /// The key `E` on the page: goes on without end, or no longer.
     pub(super) fn mix_on_key(&mut self) {
@@ -85,7 +91,8 @@ impl App {
         Ok(())
     }
 
-    /// Goes on from the open page: from what plays when that is this list, else it plays from the cursor.
+    /// Goes on from the open page: with the queue when that is this list, and playing from the cursor when
+    /// nothing plays. Another queue is left alone: nobody asked to lose it.
     pub(super) fn mix_goes_on(&mut self) -> Result<(), String> {
         let Some((seed, list)) = self.mix_list() else {
             return Err(self.api.t("Open a Song Swarm first: R on a song"));
@@ -93,16 +100,21 @@ impl App {
         let first = list.first().map_or(0, |(at, _, _)| *at);
         // Songs that may not play are not in the queue, so it may be shorter than the list.
         let listed: HashSet<&String> = list.iter().map(|(_, path, _)| path).collect();
-        if !self.now.playing || !self.api.queue_paths().iter().all(|path| listed.contains(path)) {
+        if self.now.playing && !self.api.queue_paths().iter().all(|path| listed.contains(path)) {
+            return Err(self.api.t("Something else plays: press Enter on a song of this list first, then E"));
+        }
+        if !self.now.playing {
             let cursor = self.page().cursor.max(first);
             self.play_mix_from(cursor);
         }
         let paths = self.api.queue_paths();
-        let Some(last) = paths.last() else {
+        // The queue is another one still when nothing of the list could be played.
+        let Some(last) = paths.last().filter(|last| list.iter().any(|(_, path, _)| path == *last)) else {
             return Err(self.api.t("Nothing of this list can be played now"));
         };
         let tail = (paths.len() - 1, last.clone());
-        if self.api.automix_on() {
+        let automix = self.api.automix_on();
+        if automix {
             self.api.set_automix(false);
         }
         let ids: Vec<i64> = list.iter().map(|(_, _, id)| *id).collect();
@@ -117,6 +129,9 @@ impl App {
             tries: 0,
         });
         self.notice = self.api.t("Song Swarm goes on without end; E on its page, or :swarm off, ends that");
+        if automix {
+            self.notice = format!("{}. {}", self.notice, self.api.t("AutoMix is off now, because both order the queue"));
+        }
         Ok(())
     }
 
@@ -141,11 +156,12 @@ impl App {
         if on.played.0 != self.now.path {
             let (path, at, total) = std::mem::take(&mut on.played);
             if let Some((_, id)) = on.ids.iter().find(|(known, _)| !path.is_empty() && *known == path) {
-                let heard = total <= 0.0 || at >= total * HEARD || at + LEFT_SECONDS >= total;
-                if on.job.is_some() {
-                    on.meanwhile.push((*id, heard));
+                if let Some(heard) = was_heard(at, total) {
+                    if on.job.is_some() {
+                        on.meanwhile.push((*id, heard));
+                    }
+                    if heard { on.endless.heard(*id) } else { on.endless.skipped(*id) }
                 }
-                if heard { on.endless.heard(*id) } else { on.endless.skipped(*id) }
             }
             on.played.0.clone_from(&self.now.path);
             on.look = true;
@@ -159,10 +175,13 @@ impl App {
                         if heard { on.endless.heard(id) } else { on.endless.skipped(id) }
                     }
                     on.job = None;
-                    return self.mix_add(&ids);
+                    return self.mix_add(Some(ids));
                 }
                 Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => on.job = None,
+                Err(TryRecvError::Disconnected) => {
+                    on.job = None;
+                    return self.mix_add(None);
+                }
             }
             return false;
         }
@@ -192,13 +211,14 @@ impl App {
         }
     }
 
-    /// Puts the songs at the end of the queue.
-    fn mix_add(&mut self, ids: &[i64]) -> bool {
-        let rows: Vec<_> = self.api.track_rows(ids).into_iter().flatten().filter(|row| row.available).collect();
+    /// Puts the songs at the end of the queue. `None` when choosing them failed.
+    fn mix_add(&mut self, ids: Option<Vec<i64>>) -> bool {
+        let none = ids.as_ref().is_some_and(Vec::is_empty);
+        let rows: Vec<_> = self.api.track_rows(&ids.unwrap_or_default()).into_iter().flatten().filter(|row| row.available).collect();
         let Some(on) = &mut self.mix_on else { return false };
         on.tries = if rows.is_empty() { on.tries + 1 } else { 0 };
         on.look = true;
-        if ids.is_empty() || on.tries >= TRIES {
+        if none || on.tries >= TRIES {
             let why = self.api.t("nothing more of the library can come, so the queue plays to its end");
             return self.mix_ends(why);
         }
@@ -230,6 +250,15 @@ fn next(endless: &mut Endless, library: &Arc<Library>) -> Vec<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_song_is_heard_at_four_fifths_or_near_its_end_and_says_nothing_without_a_length() {
+        assert_eq!(was_heard(159.0, 200.0), Some(false));
+        assert_eq!(was_heard(160.0, 200.0), Some(true));
+        assert_eq!(was_heard(20.0, 30.0), Some(true));
+        assert_eq!(was_heard(19.0, 30.0), Some(false));
+        assert_eq!(was_heard(0.0, 0.0), None);
+    }
 
     #[test]
     fn it_ends_for_automix_for_another_queue_and_at_the_longest_queue() {

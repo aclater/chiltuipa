@@ -277,15 +277,15 @@ Put the cursor on a song and press `R` (or type `:swarm`): you get 25 songs of y
 | Key on its page | What it does |
 | --- | --- |
 | Enter | play from this song, the list as the queue |
-| `X` or `:swarm again` | another list from the same song; songs of the lists before are left out until too few are left |
-| `E` or `:swarm on` | go on without end: when ten songs are left, more are added quietly. `E` again, or `:swarm off` anywhere, ends that; the queue plays to its end |
+| `X` or `:swarm again` | another list from the same song; songs of the lists before are left out until too few are left; going back shows the list before |
+| `E` or `:swarm on` | go on without end (when nothing plays, it starts from this row): when ten songs are left, more are added quietly. `E` again, or `:swarm off` anywhere, ends that; the queue plays to its end |
 | `W` or `:swarm save` | save it as a playlist: a name is typed already, change it or press Enter |
 
 The other keys work as on every list: `P` adds the song to a playlist, `o` opens its menu, `*` and a digit rate it. `:mix` is the same command.
 
 The first list reads the whole library, which takes a moment on a big one; the keys work meanwhile. Nothing leaves your computer: genres, years, records shared by artists, composers, your favorites and your ratings decide. The rules are in [more-like-this.md](more-like-this.md).
 
-Without end, it goes on from the first song and from what you listened to since; a song you skip holds back what is like it. No song comes twice within 500 (in a library too small for that: within three quarters of its songs), no artist twice within ten. When nothing close is left, the row says "Further away". It never starts the music by itself. It ends when you play something else, when AutoMix is switched on, at 5,000 songs in the queue, and when you leave the program.
+Without end, it goes on from the first song and from what you listened to since; a song you skip holds back what is like it. No song comes twice within 500 (in a library too small for that: within three quarters of its songs), no artist twice within ten (sooner only when the library has no other left). When nothing close is left, the row says "Further away". It never starts the music by itself. It ends when you play something else, when AutoMix is switched on (starting it switches AutoMix off, because both order the queue), when nothing of the library can come any more, at 5,000 songs in the queue, and when you leave the program.
 
 What it cannot do yet: songs you heard in the last hours are not left out, because Chilpa does not tell chiltuipa when a song was played. What you played together, similar artists and the label are not used. It takes songs from your library only, servers included, not from streaming services. A library with few genre tags gives short lists.
 

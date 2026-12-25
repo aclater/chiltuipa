@@ -36,6 +36,12 @@ const BUDGET: std::time::Duration = std::time::Duration::from_millis(6);
 const KEY: &str = "mix:";
 /// What the listener reads on the page. A name, the same in every language.
 pub(super) const NAME: &str = "Song Swarm";
+/// Of so many songs, and so many lists of each, it is remembered what was in them.
+const SEEDS: usize = 50;
+const LISTS: u64 = 20;
+/// More genres than this are not asked for one by one, and no more of a name is kept than `chilpa-mix` reads.
+const MOST_GENRES: usize = 2_000;
+const GENRE_CHARS: usize = 256;
 const DEFAULT_LEN: usize = 25;
 const MOST: usize = 100;
 
@@ -66,11 +72,13 @@ pub(super) struct MixState {
     seen: HashMap<i64, HashMap<u64, Vec<i64>>>,
     /// The first lists, made on the thread that built the index.
     pre: Pre,
+    /// The library changed since it was read, in a scan that still ran.
+    stale: bool,
 }
 
 impl Default for MixState {
     fn default() -> Self {
-        MixState { phase: Phase::Idle, waiting: Vec::new(), seen: HashMap::new(), pre: HashMap::new() }
+        MixState { phase: Phase::Idle, waiting: Vec::new(), seen: HashMap::new(), pre: HashMap::new(), stale: false }
     }
 }
 
@@ -172,6 +180,9 @@ impl App {
         let Some((seed, len, variation)) = self.is_mix_page().then(|| parse_key(&at.key)).flatten() else {
             return Err(self.api.t("Open a Song Swarm first: R on a song"));
         };
+        if self.mix_list().is_none() {
+            return Err(self.api.t("The list is not there yet"));
+        }
         self.go(route(Screen::Source, 0, &format!("{KEY}{seed}:{len}:{}", variation + 1)));
         self.notice = self.api.t("Another list from the same song");
         Ok(())
@@ -179,13 +190,13 @@ impl App {
 
     /// The name the open mix is saved under, and what is saved.
     pub(super) fn mix_save(&mut self) -> Result<(), String> {
-        let Rows::Mixed(items) = &self.page().rows else {
+        if !self.is_mix_page() {
             return Err(self.api.t("Open a Song Swarm first: R on a song"));
-        };
-        let picks: Vec<(i64, String)> = items.iter().filter_map(|i| if let Item::Pick { row, .. } = i { Some((row.id, row.title.clone())) } else { None }).collect();
-        let Some((_, title)) = picks.first() else { return Err(self.api.t("There is no Song Swarm to save")) };
-        let name = self.api.tf("Like {}", "Like {}", 1, &[&clean(title)]);
-        let ids = picks.iter().map(|(id, _)| *id).collect();
+        }
+        let Some((seed, list)) = self.mix_list() else { return Err(self.api.t("There is no Song Swarm to save")) };
+        let ids: Vec<i64> = list.iter().map(|(_, _, id)| *id).collect();
+        let title = self.api.track_rows(&[seed, ids[0]]).into_iter().flatten().next().map(|row| row.title).unwrap_or_default();
+        let name = self.api.tf("Like {}", "Like {}", 1, &[&clean(&title)]);
         self.pick_playlist_for(ids, &name);
         Ok(())
     }
@@ -204,6 +215,12 @@ impl App {
 
     /// The library changed underneath: what was read is out of date.
     pub(super) fn mix_forget(&mut self) {
+        // A scan says so again and again; what was read is good enough until it is through.
+        if !matches!(self.mix.phase, Phase::Idle | Phase::Failed(_)) && self.api.scan_status().running {
+            self.mix.stale = true;
+            return;
+        }
+        self.mix.stale = false;
         self.mix.phase = Phase::Idle;
         self.mix.waiting.clear();
         self.mix.pre.clear();
@@ -219,11 +236,8 @@ impl App {
                 let rows = self.mix_rows(seed, len, variation);
                 self.fill(visit, rows);
             }
-            Phase::Failed(why) => {
-                let why = why.clone();
-                self.fill(visit, Rows::Failed(why));
-            }
-            Phase::Idle => {
+            // A reading that failed is tried again when the page is opened again.
+            Phase::Idle | Phase::Failed(_) => {
                 self.mix.waiting.push((visit, at));
                 if let Err(why) = self.mix_start() {
                     self.mix.waiting.clear();
@@ -298,6 +312,9 @@ impl App {
     /// Takes what the query thread brought and reads the songs a chunk at a
     /// time. True when the page changed.
     pub(super) fn mix_tick(&mut self) -> bool {
+        if self.mix.stale && matches!(self.mix.phase, Phase::Ready(_)) && !self.api.scan_status().running {
+            self.mix_forget();
+        }
         match std::mem::replace(&mut self.mix.phase, Phase::Idle) {
             Phase::Reading(told) => match told.try_recv() {
                 Ok(Ok(bulk)) => {
@@ -412,7 +429,11 @@ impl App {
         let Phase::Ready(library) = &self.mix.phase else { return Rows::Loading };
         // Lists of earlier variations of this song are left out; when too few
         // are left, it starts over.
+        if self.mix.seen.len() > SEEDS && !self.mix.seen.contains_key(&seed) {
+            self.mix.seen.clear();
+        }
         let seen = self.mix.seen.entry(seed).or_default();
+        seen.retain(|v, _| v.saturating_add(LISTS) > variation);
         let skip: Vec<i64> = seen.iter().filter(|(v, _)| **v < variation).flat_map(|(_, ids)| ids.iter().copied()).filter(|id| *id != seed).collect();
         let options = |skip: Vec<i64>| Options { len, variation, skip, ..Options::default() };
         let mut mix = match self.mix.pre.remove(&(seed, len)) {
@@ -439,7 +460,8 @@ impl App {
         let Some(Item::Pick { row, .. }) = items.first() else {
             return Rows::Failed(self.api.t("Nothing in the library fits this song"));
         };
-        let title = row.title.clone();
+        // Named after the song it started from, also when that one cannot play and is not in the list.
+        let title = self.api.track_rows(&[seed]).into_iter().flatten().next().map_or_else(|| row.title.clone(), |row| row.title);
         let heading = format!("{NAME} · {} · {}", self.api.tf("Songs that fit {}", "Songs that fit {}", 1, &[&title]), self.api.tf("{} song", "{} songs", items.len() as i64, &[&items.len().to_string()]));
         // The name of the page and what it holds, in the line of messages, which is what a screen reader says.
         if variation == 0 {
@@ -491,10 +513,11 @@ fn read_bulk(reader: &chilpa_api::Reader) -> Bulk {
     let ids = reader.snapshot(&all, TrackOrder::Title).ids;
     let facets = reader.facets(&all);
     let mut genres: HashMap<i64, Vec<String>> = HashMap::new();
-    for genre in facets.genres.iter().filter(|g| !g.key.trim().is_empty()) {
+    for genre in facets.genres.iter().filter(|g| !g.key.trim().is_empty()).take(MOST_GENRES) {
         let found = reader.snapshot(&Filter { genres: vec![genre.key.clone()], ..Filter::default() }, TrackOrder::Title).ids;
+        let name: String = genre.key.chars().take(GENRE_CHARS).collect();
         for id in found {
-            genres.entry(id).or_default().push(genre.key.clone());
+            genres.entry(id).or_default().push(name.clone());
         }
     }
     let mut years: HashMap<i64, u16> = HashMap::new();

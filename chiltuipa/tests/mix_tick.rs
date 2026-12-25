@@ -63,6 +63,7 @@ fn a_tick_while_reading_a_big_library_stays_short() {
     ticks.sort();
     let rows: usize = 32 * copies as usize + 32;
     println!("rows={rows} ticks={} median={:?} p95={:?} max={:?} total={:?}", ticks.len(), ticks[ticks.len() / 2], ticks[ticks.len() * 95 / 100], ticks[ticks.len() - 1], began.elapsed());
+    assert!(ticks[ticks.len() - 1] < Duration::from_millis(100), "a tick took {:?}", ticks[ticks.len() - 1]);
     assert!(keys_worked, "no key was answered while reading");
     // Longer and shorter lists on the big library: the length asked for is the length given.
     for want in [25usize, 50] {

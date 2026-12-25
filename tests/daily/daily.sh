@@ -355,7 +355,7 @@ part_d() {
     key X; seen "D3 X makes another one" "Another list from the same song" 10
     key W; seen "D4 W proposes a name" "Like Harbor" 10
     key Enter; seen "D4 and saves the list" "tracks to Like Harbor" 10
-    typeline ":swarm on"; seen "D5 without end, said in a line" "goes on without end" 10
+    key Home j Enter; sleep 1; typeline ":swarm on"; seen "D5 without end, said in a line" "goes on without end" 10
     # More are on the queue page than the list has.
     key q; sleep 1; i=$(screen | grep -cE "Harbor [1-8]|Anvil [1-8]")
     [ "$i" -gt 4 ]; check "D5 more songs wait than the list has" $? "$(screen | head -20)"
