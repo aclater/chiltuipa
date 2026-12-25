@@ -49,10 +49,11 @@ for round in 1 2 3; do
 done
 press Down; press Down; record "Down at the end of the list"
 spoken "Down at the end of the list speaks the end of the list" 'End of list'
-spoken "Down at the end of the list says that it is the end" 'End of list'
+said_once "Down at the end of the list says it once" 'End of list' BUG=#210
 press Down; spoken "a second Down at the end says it again" 'End of list'
 press j; record "j at the end of the list"
 spoken "j at the end of the list says that it is the end" 'End of list'
+said_once "and j says it once" 'End of list'
 press k; spoken "k after the end speaks the album" 'Morning Field'
 press k; spoken "k at the start says that it is the start" 'Start of list'
 
@@ -254,8 +255,10 @@ spoken "playing again is said in words" "playing"
 command_line "vol 50"; record ":vol 50"
 spoken "the new volume is said in words" 'Volume 50 %'
 command_line "lyrics"; record ":lyrics"
-# Not said_once: the terminal can hand Orca a new page in two pieces, and then its end is read twice (#210).
 spoken "our sentence for the lyrics page is spoken" 'Lyrics, (The search failed|Searching)'
+# Observed only, because it comes and goes: the terminal can hand Orca a new page in two pieces, and then its end is
+# read twice (#210). A plain marker would turn the runs red in which it is right.
+said_once "our sentence for the lyrics page is spoken exactly once" 'Lyrics, (The search failed|Searching)' BUG=~#210
 no_garbage "no drawing characters on the lyrics page"
 press j; record "j on the lyrics page"
 something_spoken "j on the lyrics page says something"
