@@ -179,13 +179,15 @@ mod linux {
 
     fn release_prints_one_line(dir: &Dir) {
         let mut front = start("release", dir);
+        // One line, not all of it: the child has the same stdout, so the end comes only when it is gone.
         let mut said = String::new();
-        std::io::Read::read_to_string(front.stdout.as_mut().unwrap(), &mut said).unwrap();
+        std::io::BufRead::read_line(&mut std::io::BufReader::new(front.stdout.as_mut().unwrap()), &mut said).unwrap();
         let raw = wait_status(front.id(), 0);
         assert!(libc::WIFEXITED(raw) && libc::WEXITSTATUS(raw) == 0, "raw status {raw}");
         assert_eq!(said, "plays on\n");
         let child = dir.child().unwrap();
         assert!(alive(child), "the child ended with its front");
+        assert!(!dir.path.join("alone").exists(), "looked too late to say that the child was still there");
         assert!(dir.wait_for("alone"), "the child did not play on by itself");
     }
 
