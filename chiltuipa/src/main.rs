@@ -510,7 +510,9 @@ fn background() -> Result<chiltuipa::player::RemotePlayer, String> {
     chiltuipa::overlay::check_library(false)?;
     let exe = std::env::current_exe().map_err(|why| format!("chiltuipa: {why}"))?;
     let ours = chiltuipa::player::identity();
-    let outcome = match start(&paths()?, &exe, &[], &ours.0, Limits::DEFAULT) {
+    // The window's own profile is made inside the start, after the player's welcome and before the first thread.
+    let limits = Limits { before_threads: chiltuipa::overlay::enter_window_once, ..Limits::DEFAULT };
+    let outcome = match start(&paths()?, &exe, &[], &ours.0, limits) {
         // A player of another major version: say which, ask, and leave the music alone unless the answer is yes.
         Outcome::Refused(refusal) if refusal.reason == chilpa_remote::RefuseReason::Protocol => {
             print!("{}", chiltuipa::player::start::refusal_words(&refusal, &ours));
@@ -518,16 +520,13 @@ fn background() -> Result<chiltuipa::player::RemotePlayer, String> {
             if !chiltuipa::player::start::confirm(&mut stdin().lock()) {
                 return Err("The music was left alone.".into());
             }
-            chiltuipa::player::start::replace(&paths()?, &exe, &[], &ours.0, Limits::DEFAULT)
+            chiltuipa::player::start::replace(&paths()?, &exe, &[], &ours.0, limits)
         }
         other => other,
     };
     match outcome {
-        Outcome::Player(player) => {
-            chiltuipa::overlay::enter_window()?;
-            Ok(player)
-        }
-        other => Err(sentence(other)),
+        Outcome::Player(player) => Ok(player),
+        other => Err(chiltuipa::overlay::window_error().unwrap_or_else(|| sentence(other))),
     }
 }
 

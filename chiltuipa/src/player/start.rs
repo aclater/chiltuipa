@@ -17,10 +17,17 @@ pub struct Limits {
     pub total: Duration,
     /// How long a held profile may stay held, with nobody answering, before it is a one-process window.
     pub held: Duration,
+    /// Called once the player has welcomed this window, before any thread of the window's own runs (see
+    /// [`RemotePlayer::connect_with`]); the window makes its own profile there.
+    pub before_threads: fn() -> Result<(), String>,
+}
+
+fn nothing() -> Result<(), String> {
+    Ok(())
 }
 
 impl Limits {
-    pub const DEFAULT: Limits = Limits { total: Duration::from_secs(15), held: Duration::from_secs(6) };
+    pub const DEFAULT: Limits = Limits { total: Duration::from_secs(15), held: Duration::from_secs(6), before_threads: nothing };
 }
 
 /// How a start ended.
@@ -58,7 +65,7 @@ pub fn start(paths: &SocketPaths, exe: &Path, env: &[(&str, &Path)], build: &str
     let mut child: Option<Child> = None;
     let mut held_since: Option<Instant> = None;
     loop {
-        match RemotePlayer::connect(paths, build, ATTEMPT.max(Duration::from_secs(2))) {
+        match RemotePlayer::connect_with(paths, build, ATTEMPT.max(Duration::from_secs(2)), limits.before_threads) {
             Ok(player) => {
                 reap(child);
                 return Outcome::Player(player);

@@ -109,7 +109,7 @@ fn a_profile_held_by_a_window_of_one_process_is_held_after_six_seconds() {
     let root = h.0.join("data/chiltuipa/profile");
     let _held = lock_at(&root).unwrap();
     let began = std::time::Instant::now();
-    let outcome = h.start(Limits { total: Duration::from_secs(15), held: Duration::from_secs(1) });
+    let outcome = h.start(Limits { total: Duration::from_secs(15), held: Duration::from_secs(1), ..Limits::DEFAULT });
     assert!(matches!(outcome, Outcome::Held));
     assert!(began.elapsed() < Duration::from_secs(10), "it did not wait for the whole total");
 }

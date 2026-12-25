@@ -201,6 +201,13 @@ impl RemotePlayer {
     /// Connects to the player of this profile, says `Hello` and takes the first complete snapshot,
     /// all within `wait`. The one call that may block.
     pub fn connect(paths: &SocketPaths, build: &str, wait: Duration) -> Result<RemotePlayer, Why> {
+        RemotePlayer::connect_with(paths, build, wait, || Ok(()))
+    }
+
+    /// [`RemotePlayer::connect`], with `before_threads` called once the player has welcomed this window and the first
+    /// snapshot is in, and before the reader and the writer thread exist: the one moment to change the process's
+    /// environment while no other thread of ours runs. An error closes the connection (`Why::Closed`).
+    pub fn connect_with(paths: &SocketPaths, build: &str, wait: Duration, before_threads: fn() -> Result<(), String>) -> Result<RemotePlayer, Why> {
         let end = Instant::now() + wait;
         let mut stream = connect_retry(paths, Policy::current(), wait, || {}).map_err(|e| match e {
             TransportError::NoPlayer => Why::NoPlayer,
@@ -233,6 +240,10 @@ impl RemotePlayer {
             }
         }
         let model = mirror.model().map(|m| Arc::new(m.clone())).ok_or(Why::Garbled)?;
+        if before_threads().is_err() {
+            let _ = stream.shutdown(std::net::Shutdown::Both);
+            return Err(Why::Closed);
+        }
         let shared = Arc::new(Shared {
             inner: Mutex::new(Inner { model, anchor: Instant::now(), state: State::Connected, pending: HashSet::new(), answers: VecDeque::new() }),
             rev: AtomicU64::new(1),

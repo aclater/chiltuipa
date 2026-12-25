@@ -491,3 +491,39 @@ fn stop_sends_shutdown_as_the_first_message_without_a_hello() {
     drop(script);
     assert_eq!(t.join().unwrap(), Stopped::Gone);
 }
+
+#[test]
+fn the_window_is_set_up_after_the_welcome_and_before_its_threads_and_a_failure_closes_the_line() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static RAN: AtomicUsize = AtomicUsize::new(0);
+    fn fine() -> std::result::Result<(), String> {
+        RAN.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+    fn broken() -> std::result::Result<(), String> {
+        RAN.fetch_add(10, Ordering::SeqCst);
+        Err("no folder".into())
+    }
+    let _turn = common::turn();
+    for (hook, ok) in [(fine as fn() -> std::result::Result<(), String>, true), (broken, false)] {
+        RAN.store(0, Ordering::SeqCst);
+        let script = Script::new();
+        let paths = script.paths.clone();
+        let c = std::thread::spawn(move || RemotePlayer::connect_with(&paths, "test", Duration::from_secs(10), hook));
+        let mut s = script.listener.accept().unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Hello { .. })));
+        assert_eq!(RAN.load(Ordering::SeqCst), 0, "not before the player has said anything");
+        write_frame(&mut s, &Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1 }).unwrap();
+        assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Subscribe { .. })));
+        snapshot(&mut s, 0);
+        let got = c.join().unwrap();
+        assert_eq!(RAN.load(Ordering::SeqCst), if ok { 1 } else { 10 }, "the setup ran once");
+        if ok {
+            assert!(got.is_ok());
+        } else {
+            assert_eq!(got.err(), Some(Why::Closed));
+            assert!(matches!(read_frame(&mut s), Ok(None) | Err(_)), "the line is closed");
+        }
+    }
+}

@@ -66,6 +66,28 @@ pub fn enter() -> Result<ProfileLock, String> {
     Ok(lock)
 }
 
+/// What went wrong in [`enter_window_once`], for the sentence the window ends with.
+static WINDOW_ERROR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub fn window_error() -> Option<String> {
+    WINDOW_ERROR.lock().map_or(None, |e| e.clone())
+}
+
+/// [`enter_window`] once: the setup the window of a player makes while it has no other thread. A second call
+/// (a restart of the player from the window) does nothing.
+pub fn enter_window_once() -> Result<(), String> {
+    static ENTERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if ENTERED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Ok(());
+    }
+    enter_window().inspect_err(|why| {
+        ENTERED.store(false, std::sync::atomic::Ordering::SeqCst);
+        if let Ok(mut e) = WINDOW_ERROR.lock() {
+            *e = Some(why.clone());
+        }
+    })
+}
+
 /// The window of a player: it works on a configuration folder of its own, `<data>/chiltuipa/profile/window/config`,
 /// made from Chilpa's and the player's settings under a short lock (two windows may start at once), with
 /// `playback.keepQueue = false` forced. With that its facade neither restores nor writes the session, so the
