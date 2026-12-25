@@ -135,6 +135,7 @@ impl App {
             self.show_hits();
             changed = true;
         }
+        changed |= self.follow_search();
         let queue_changed = self.remote_queue_changed();
         if (moved || queue_changed) && self.queue.is_some() {
             self.read_queue();

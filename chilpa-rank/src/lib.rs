@@ -190,6 +190,13 @@ pub fn recording(c: &Candidate) -> String {
     format!("{}|{}", words(&c.by).join(" "), words(core(&c.title)).join(" "))
 }
 
+/// The order for a worth of each row that the caller gives (a line with keywords in it); the rows that say
+/// together who holds the title count as in `arrange`, for the words `crowd_for`.
+pub fn arrange_for(crowd_for: &str, found: &[Candidate], worth_of: impl Fn(&Candidate) -> i32) -> Order {
+    let more = crowd(crowd_for, found);
+    arrange_by(found, |i| { let s = worth_of(&found[i]); if s >= 72 { s + more[i] } else { s } })
+}
+
 /// The best result and the groups, each by worth; what is worth the same keeps its place.
 pub fn arrange(query: &str, found: &[Candidate]) -> Order {
     let more = crowd(query, found);

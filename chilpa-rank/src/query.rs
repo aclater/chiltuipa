@@ -332,7 +332,7 @@ mod tests {
         let make = |kind, title: &str, by: &str| Candidate { kind, title: title.into(), by: by.into(), album: String::new(), top: false, library: false };
         let parsed = p("artist mountain");
         let (a, goats, song, other) = (make(Kind::Artist, "Mountain", ""), make(Kind::Artist, "The Mountain Goats", ""), make(Kind::Song, "Nantucket Sleighride", "Mountain"), make(Kind::Song, "Mountain", "Somebody"));
-        assert!(parsed.worth(&a) > parsed.worth(&goats) && parsed.worth(&goats) > 0);
+        assert!(parsed.worth(&a) >= 100 && parsed.worth(&a) > parsed.worth(&goats));
         assert!(parsed.worth(&song) > 0 && parsed.worth(&other) == 0);
         assert!(parsed.worth(&a) > parsed.worth(&song));
     }
