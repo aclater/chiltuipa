@@ -253,6 +253,18 @@ impl App {
         self.api.listen_menu(key)
     }
 
+    /// The favorite key for what plays: whether the mark was kept, and whether the song was a favorite before.
+    /// In a window of a player the song is the player's, found by its library id: the window's own facade plays nothing.
+    pub fn like_playing_now(&mut self) -> (bool, bool) {
+        if self.is_remote() {
+            let Some(id) = self.playing_id("") else { return (false, false) };
+            let was = self.api.marks().is_some_and(|marks| marks.favorite("track", &id.to_string()));
+            return (self.api.set_favorite("track", &id.to_string(), !was), was);
+        }
+        let (_, was) = self.api.playing_favorite();
+        (self.api.like_playing(), was)
+    }
+
     /// The library id of the track that plays, when the library has it.
     pub fn playing_id(&mut self, path: &str) -> Option<i64> {
         if self.is_remote() {

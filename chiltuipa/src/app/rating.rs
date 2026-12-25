@@ -207,8 +207,12 @@ impl App {
 
     /// The favorite key for what plays, with the answer said.
     pub(super) fn like_playing_said(&mut self) {
-        let (_, was) = self.api.playing_favorite();
-        if self.api.like_playing() {
+        if self.is_remote() && self.playing_id("").is_none() {
+            self.notice = self.api.t("Only tracks in the library can be marked");
+            return;
+        }
+        let (done, was) = self.like_playing_now();
+        if done {
             self.marks = None;
             let title = self.now.title.clone();
             self.say_favorite(&title, !was);

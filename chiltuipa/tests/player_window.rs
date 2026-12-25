@@ -313,3 +313,29 @@ fn a_player_of_another_build_is_joined_and_the_window_says_so_and_names_restart(
     let app = window(rig.client());
     assert_eq!(app.connected_words(), chilpa_i18n::t(chiltuipa::player::start::CONNECTED));
 }
+
+/// The favorite key in a window marks the song that plays in the player, in the library, and says so.
+#[test]
+fn the_favorite_key_marks_the_song_the_player_plays() {
+    let _turn = common::turn();
+    let rig = Rig::start();
+    let watcher = rig.client();
+    let mut app = window(rig.client());
+    app.run("list.play", &Value::Null);
+    common::settle(&mut app, 80, 24);
+    app.run("list.play", &Value::Null);
+    wait_for("shown", || {
+        app.tick();
+        app.now.playing && !app.now.title.is_empty() && watcher.model().current.is_some()
+    });
+    let id = app.playing_id("").expect("the library id of the song");
+    let favorite = |app: &mut App| app.api.marks().expect("marks").favorite("track", &id.to_string());
+    assert!(!favorite(&mut app));
+    app.run("playback.favorite", &Value::Null);
+    assert!(app.notice.starts_with("Favorite: "), "{}", app.notice);
+    assert!(favorite(&mut app), "the library does not hold the favorite");
+    app.run("playback.favorite", &Value::Null);
+    assert!(app.notice.starts_with("Not a favorite: "), "{}", app.notice);
+    assert!(!favorite(&mut app), "the favorite is still there");
+    silent(&app, "the favorite key");
+}
