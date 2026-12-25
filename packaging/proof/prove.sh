@@ -104,6 +104,24 @@ if [ ! -x /usr/bin/bwrap ]; then echo "NOT TRIED: no bubblewrap package here"
 elif /usr/bin/bwrap --unshare-all --die-with-parent --ro-bind /usr /usr $roots --proc /proc --dev /dev /usr/bin/bwrap --version 2>/tmp/bwrap.err >/dev/null; then ok "bwrap starts a sandbox (plugins can run)"
 else echo "NOT TRIED: this container does not let bwrap make a sandbox: $(head -c 200 /tmp/bwrap.err)"; fi
 
+
+# The guards of the AppImage start (AppRun): the sentence for a missing library, and no use of a planted folder.
+if [ $kind = appimage ]; then
+  say "AppImage: a missing library gives a clear sentence; a folder planted in /tmp is never used"
+  lib=$(ldconfig -p | sed -n 's/.*libasound\.so\.2 .*=> //p' | head -1); lib=$(readlink -f "$lib")
+  mv "$lib" "$lib.hidden"
+  out=$(env -u XDG_RUNTIME_DIR APPIMAGE_EXTRACT_AND_RUN=1 "$run" --version 2>&1); rc=$?
+  [ $rc = 127 ] && echo "$out" | grep -q "chiltuipa cannot start: this system lacks libasound.so.2" && echo "$out" | grep -q "^Install them: " && ok "missing libasound: exit 127 and the sentence: $(echo "$out" | head -1 | cut -c1-90)" || { bad "missing library: status $rc, text: $out"; }
+  # planted: the folder the old AppRun used, world writable, with a library of the same name in it
+  pl=/tmp/chiltuipa-appimage-$(id -u); mkdir -p $pl; chmod 777 $pl; cp "$lib.hidden" $pl/libasound.so.2
+  out=$(env -u XDG_RUNTIME_DIR APPIMAGE_EXTRACT_AND_RUN=1 "$run" --version 2>&1); rc=$?
+  [ $rc = 127 ] && ok "planted folder $pl not used (still exit 127)" || bad "planted library was used: status $rc: $out"
+  ls -d /tmp/chiltuipa-appimage.* 2>/dev/null && bad "a private folder was left behind" || ok "no private folder left behind"
+  out=$(env -u XDG_RUNTIME_DIR TMPDIR=/proc/nowhere APPIMAGE_EXTRACT_AND_RUN=1 "$run" --version 2>&1); rc=$?
+  [ $rc = 126 ] && echo "$out" | grep -q "could not make a private folder" && ok "no safe folder: exit 126 and a sentence" || bad "unsafe folder case: status $rc: $out"
+  rm -rf $pl; mv "$lib.hidden" "$lib"
+  ldd "$run" >/dev/null 2>&1; true
+fi
 say "version and probe"
 echo "PipeWire client library on this system: $(readlink -f $(ldconfig -p 2>/dev/null | sed -n "s/.*libpipewire-0.3.so.0 .*=> //p" | head -1) 2>/dev/null)"
 case $kind in flatpak) flatpak run io.github.chiltuipa.Chiltuipa --version ;; *) ${run:-chiltuipa} --version ;; esac | tee "$root/version.out"
