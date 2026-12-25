@@ -154,7 +154,11 @@ impl App {
         if !self.mouse_on() {
             return false;
         }
-        let pointer = pointer_of(&event);
+        // Sideways along a shelf, when shelves are shown; a press on a tile is a press on its row.
+        if self.shelf_sideways(&event) {
+            return true;
+        }
+        let pointer = self.shelf_pointer(pointer_of(&event));
         self.pointer.mouse.double_ms = self.config.double_click;
         let now = self.pointer.started.elapsed().as_millis() as u64;
         let act = self.pointer.mouse.handle(&self.pointer.map, pointer, now);
@@ -209,6 +213,9 @@ impl App {
         self.pointer.still = false;
         if self.page_over() {
             self.page_wheel(rows);
+            return true;
+        }
+        if self.shelf_wheel(rows) {
             return true;
         }
         for _ in 0..rows.unsigned_abs() {

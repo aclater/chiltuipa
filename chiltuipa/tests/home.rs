@@ -20,7 +20,8 @@ fn press(app: &mut App, keys: &str) {
 /// Opens with the home page, which is what a profile with no setting gets.
 fn home(color: bool) -> App {
     let config = chiltuipa::config::Config::path().expect("a config folder");
-    std::fs::write(config, "").unwrap();
+    // What these tests count is the library's own sections; Discover has tests/home_discover.rs.
+    std::fs::write(config, "ui.home.discover = off\n").unwrap();
     app(color, false)
 }
 
@@ -117,7 +118,7 @@ fn the_choice_of_chilpa_decides_the_sections_and_their_size() {
     assert_eq!(lines(&mut app), EXPECT_ONE, "one heading and one row of size 1");
     assert_eq!(app.api.preference(chilpa_home::PREFERENCE).as_deref(), Some(kept), "the choice was not written to");
     // Everything off: the page says so, in words.
-    let off = r#"[{"id":"library.recentlyAdded","enabled":false,"size":0,"mode":""},{"id":"library.recentlyPlayed","enabled":false,"size":0,"mode":""},{"id":"library.mostPlayed","enabled":false,"size":0,"mode":""}]"#;
+    let off = r#"[{"id":"library.recentlyAdded","enabled":false,"size":0,"mode":""},{"id":"library.recentlyPlayed","enabled":false,"size":0,"mode":""},{"id":"library.mostPlayed","enabled":false,"size":0,"mode":""},{"id":"library.recentPlaylists","enabled":false,"size":0,"mode":""}]"#;
     app.api.remember_preference(chilpa_home::PREFERENCE, off);
     drop(app);
     let mut app = app_again();

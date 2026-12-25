@@ -1,0 +1,179 @@
+//! The home page as shelves of covers.
+//!
+//! The rows are the page's own flat list; `chilpa-home` decides where each tile
+//! goes (plain arithmetic, tested there) and this draws it: a cover, the title
+//! and the artist under it, a heading over each shelf. A cover that is not
+//! ready, or that does not exist, is a frame of plain characters with the first
+//! letter of the title, so the layout never shifts while covers come in.
+//!
+//! The cursor tile is drawn bold in reverse video with a marker, and framed by bars in the
+//! blank cells around its cover, so it is not told by colour alone. The heading of a shelf
+//! that goes on says where the window is ("‹ 3-10 of 24 ›"); on sixel and iTerm2 the shelves
+//! move by whole pages. "Columns" is drawn as "lines" for now: the text is the
+//! lines view's, and covers with text in columns are a later step.
+//!
+//! Invariants: only tiles whole inside the body are drawn (the layout
+//! guarantees it; sixel and iTerm2 pictures lie over the text and must not
+//! reach under the player); nothing is drawn in screen reader mode or with
+//! no art, where the page is the list of lines.
+
+use super::{fit, focus, picture, Look};
+use crate::app::{App, Item, Rows};
+use chilpa_api::navigation::Screen;
+use chilpa_home::{Tile, View};
+use ratatui::{
+    layout::Rect,
+    style::Modifier,
+    text::{Line, Span},
+    widgets::Paragraph,
+    Frame,
+};
+
+/// The tile size if the page is to be drawn as shelves in `body`.
+pub(super) fn wanted(app: &App, body: Rect) -> Option<Tile> {
+    if app.tabs.current().screen != Screen::Home || app.lyrics || app.queue.is_some() || app.reader.on || app.home_view() != View::Shelves {
+        return None;
+    }
+    if matches!(app.gallery.kind(), crate::art::Kind::Off) {
+        return None;
+    }
+    let rows = app.pages.get(&app.tabs.visit())?;
+    if !matches!(&rows.rows, Rows::Mixed(items) if items.iter().any(|i| !matches!(i, Item::Heading(_)))) {
+        return None;
+    }
+    chilpa_home::tile_for(body.width, body.height, app.gallery.kind().cell())
+}
+
+/// The reason of a Discover tile: a third small line under it.
+fn note_of(item: &Item) -> &str {
+    match item {
+        Item::Found { why, .. } => why,
+        _ => "",
+    }
+}
+
+/// What a tile shows: the cover's file, the title and the line under it.
+fn words(item: &Item) -> (String, String, String) {
+    match item {
+        Item::Album(album) | Item::Found { album, .. } => (album.artwork_path.clone(), album.title.clone(), album.artist.clone()),
+        Item::Track { row, .. } | Item::Pick { row, .. } => (row.artwork_path.clone(), row.title.clone(), row.artist.clone()),
+        Item::Artist(artist) => (artist.artwork_path.clone(), artist.name.clone(), String::new()),
+        Item::Playlist { name, detail, .. } => (String::new(), name.clone(), detail.clone()),
+        Item::Heading(name) => (String::new(), name.clone(), String::new()),
+        Item::Source { title, detail, .. } | Item::Hit { title, detail, .. } => (String::new(), title.clone(), detail.clone()),
+        Item::Silent(_) | Item::Edition { .. } => (String::new(), String::new(), String::new()),
+    }
+}
+
+/// The frame for a cover that is not there: plain characters, the first letter in the middle.
+fn frame_of(title: &str, columns: u16, rows: u16) -> Vec<Line<'static>> {
+    let letter = title.chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().collect::<String>()).unwrap_or_else(|| "?".into());
+    let inner = usize::from(columns.saturating_sub(2));
+    let edge = format!("+{}+", "-".repeat(inner));
+    (0..rows).map(|line| {
+        if line == 0 || line + 1 == rows {
+            return Line::raw(edge.clone());
+        }
+        let middle = line == rows / 2;
+        let body = if middle { format!("{letter:^inner$}") } else { " ".repeat(inner) };
+        Line::raw(format!("|{body}|"))
+    }).collect()
+}
+
+/// The right end of a heading: where the window of the shelf is, "‹ 3-10 of 24 ›". The arrows tell
+/// that more is on that side; the numbers do it without them (and without colour). Nothing when the
+/// whole shelf is shown.
+fn where_in(app: &App, shelf: &chilpa_home::Shelf, offset: usize, across: usize) -> String {
+    let at = chilpa_home::position(shelf, offset, across);
+    if !at.more_left && !at.more_right {
+        return String::new();
+    }
+    let of = app.api.t("of");
+    let range = if at.first == at.last { at.first.to_string() } else { format!("{}-{}", at.first, at.last) };
+    format!("{} {range} {of} {} {}", if at.more_left { "‹" } else { " " }, at.total, if at.more_right { "›" } else { " " })
+}
+
+/// Marks the cursor's tile with shapes in the cells around its cover, which belong to the tile and hold
+/// nothing else: a bar along each side (in the gap columns) and one above (in the blank line, when there
+/// is one). Nothing is drawn over the cover, so pictures stay whole and the layout does not move.
+fn mark(frame: &mut Frame, look: &Look, body: Rect, tile: Tile, at: (u16, u16), spacer: u16) {
+    let style = look.accent.add_modifier(Modifier::BOLD);
+    let (x, y) = at;
+    let bar = |frame: &mut Frame, x: u16, glyph: &str| {
+        for row in 0..tile.cover_rows {
+            frame.render_widget(Line::styled(glyph.to_string(), style), Rect::new(x, y + row, 1, 1));
+        }
+    };
+    if x + tile.cover_cols < body.right() {
+        bar(frame, x + tile.cover_cols, "▌");
+    }
+    if x > body.x {
+        bar(frame, x - 1, "▐");
+    }
+    if spacer > 0 && y > body.y {
+        frame.render_widget(Line::styled("▄".repeat(usize::from(tile.cover_cols)), style), Rect::new(x, y - 1, tile.cover_cols, 1));
+    }
+}
+
+pub(super) fn draw(frame: &mut Frame, app: &mut App, look: &Look, body: Rect, tile: Tile) {
+    let items: Vec<Item> = match app.pages.get(&app.tabs.visit()).map(|page| &page.rows) {
+        Some(Rows::Mixed(items)) => items.clone(),
+        _ => return,
+    };
+    let cursor = app.page().cursor;
+    let kinds: Vec<chilpa_home::RowKind> = items.iter().map(|i| if matches!(i, Item::Heading(_)) { chilpa_home::RowKind::Heading } else { chilpa_home::RowKind::Tile }).collect();
+    let shelves = chilpa_home::shelves(&kinds);
+    // Sixel and iTerm2 pictures are sent again whenever the page moves: those move by whole pages.
+    let paged = app.gallery.kind().lingers();
+    let placed = chilpa_home::layout(&shelves, &tile, cursor, body.width, body.height, paged, &mut app.shelf.scroll);
+    let spacer = chilpa_home::spacer_for(&tile, body.height);
+    let across = usize::from(body.width / tile.width());
+    app.room = ((usize::from(body.height) + 1) / chilpa_home::band_for(&tile, body.height)).max(1);
+    app.shelf.tile = Some(tile);
+    app.shelf.placed = placed.clone();
+    app.shelf.area = body;
+    // The mouse map knows lists of lines; tiles are reached through a virtual one (see `shelf_pointer`).
+    let count = items.len().min(usize::from(u16::MAX));
+    app.pointer.map.list = Some(chilpa_mouse::List { area: chilpa_mouse::Area::new(crate::app::VIRTUAL_X, 0, 1, count as u16), first: 0, count });
+    // The text under a cover stops one column short of it, so it never touches the text of the next tile.
+    let short = tile.cover_cols.saturating_sub(1).max(1);
+    let width = usize::from(short);
+    for p in &placed {
+        let Some(item) = items.get(p.row) else { continue };
+        let (x, y) = (body.x + p.x, body.y + p.y);
+        if p.heading {
+            if let Item::Heading(name) = item {
+                let place = shelves.iter().position(|s| s.heading == p.row).map(|n| where_in(app, &shelves[n], app.shelf.scroll.offsets.get(n).copied().unwrap_or(0), across)).unwrap_or_default();
+                let room = usize::from(body.width).saturating_sub(Span::raw(place.as_str()).width() + usize::from(!place.is_empty()));
+                let line = Line::from(vec![
+                    Span::styled(fit(&format!(" {name}"), room), look.accent.add_modifier(Modifier::BOLD)),
+                    Span::styled(if place.is_empty() { String::new() } else { format!(" {place}") }, look.dim),
+                ]);
+                frame.render_widget(line, Rect::new(body.x, y, body.width, 1));
+            }
+            continue;
+        }
+        let (path, title, under) = words(item);
+        let cover = Rect::new(x, y, tile.cover_cols, tile.cover_rows);
+        if picture(frame, app, &path, cover).is_none() {
+            frame.render_widget(Paragraph::new(frame_of(&title, tile.cover_cols, tile.cover_rows)).style(look.dim), cover);
+        }
+        let chosen = p.row == cursor;
+        let text = |line: u16| Rect::new(x, y + tile.cover_rows + line, short, 1);
+        let (head, sub) = if chosen {
+            let style = look.chosen.add_modifier(Modifier::BOLD | Modifier::REVERSED);
+            (Line::from(Span::styled(fit(&format!("▸{title}"), width), style)), Line::from(Span::styled(fit(&under, width), look.chosen)))
+        } else {
+            (Line::styled(fit(&title, width), Modifier::BOLD), Line::styled(fit(&under, width), look.dim))
+        };
+        frame.render_widget(head, text(0));
+        frame.render_widget(sub, text(1));
+        if !note_of(item).is_empty() {
+            frame.render_widget(Line::styled(fit(note_of(item), width), look.dim), text(2));
+        }
+        if chosen {
+            mark(frame, look, body, tile, (x, y), spacer);
+            focus(frame, text(0));
+        }
+    }
+}

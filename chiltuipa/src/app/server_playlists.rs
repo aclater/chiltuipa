@@ -22,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 
 impl App {
     /// The names the listener gave their servers, by the key their playlists carry.
-    fn origin_names(&mut self) -> HashMap<String, String> {
+    pub(super) fn origin_names(&mut self) -> HashMap<String, String> {
         let said: HashMap<String, serde_json::Value> = serde_json::from_str(&self.api.playlist_servers_json()).unwrap_or_default();
         said.into_iter().filter_map(|(key, server)| Some((key, plain(server["name"].as_str()?, MAX_ORIGIN)))).collect()
     }

@@ -33,3 +33,9 @@ The choice is Chilpa's: chiltuipa starts from the line `ui.home.sections` in Chi
 ## How it is tested
 
 `cargo test -p chilpa-home`: tables for the order of sections, parse and bad input, the requests asked, and the first page.
+
+## Shelves, views and rows
+
+- `shelves.rs`: the page stays one flat list of rows (headings and tiles). `shelves` cuts it into shelves, `step` moves the cursor (sideways, between shelves, ends), `tile_for` picks the cover size from the window and the cell shape (covers square in pixels, lines view when nothing fits), `layout` says where each tile goes and keeps the cursor in view with as little movement as possible, `tile_at` maps a cell to a row for the mouse. Plain numbers in cells; no drawing.
+- `view.rs`: the view chosen per page (shelves, columns, lines), cycled by one key, written and read as `view.<page> = <view>` lines.
+- `rows.rs`: albums, tracks and playlists as plain cards, `playlists` reads the facade's JSON, `compose` keeps the enabled non-empty sections in order.

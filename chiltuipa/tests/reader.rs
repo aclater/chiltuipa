@@ -5,7 +5,7 @@ mod common;
 
 use chiltuipa::app::App;
 use chiltuipa::reader::{Reader, Wanted};
-use common::{app, settle, turn, wait};
+use common::{app, settle, turn};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::backend::TestBackend;
 

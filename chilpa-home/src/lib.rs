@@ -12,7 +12,13 @@
 //! What it does not cover: see the README.
 
 mod choice;
+mod rows;
+mod shelves;
 mod start;
+mod view;
 
 pub use choice::{order, parse, Choice, Kind, Request, Section, Spec, AVAILABLE, PREFERENCE};
+pub use rows::{compose, playlists, AlbumCard, PlaylistCard, Rows, SectionRows, TrackCard};
+pub use shelves::{band_for, layout, position, shelves, spacer_for, step, tile_at, tile_for, Move, Placed, Position, RowKind, Scroll, Shelf, Tile, TEXT_LINES};
 pub use start::Start;
+pub use view::{View, Views};

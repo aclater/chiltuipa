@@ -129,6 +129,7 @@ impl App {
             changed = true;
         }
         changed |= self.follow_marks();
+        changed |= self.discover_tick();
         changed |= self.home_tick();
         changed |= self.mix_tick();
         changed |= self.hunt_tick();
@@ -147,6 +148,6 @@ impl App {
 
     /// Whether something is on its way that should not wait for a slow tick.
     pub fn busy(&self) -> bool {
-        self.gallery.waiting() || self.mix_busy() || self.hunt.is_some() || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
+        self.gallery.waiting() || self.mix_busy() || self.hunt.is_some() || self.discover.busy() || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
     }
 }

@@ -33,6 +33,8 @@ pub enum Rows {
 pub enum Item {
     Heading(String),
     Album(Album),
+    /// A record of Discover and why it is there (already in the listener's words).
+    Found { album: Album, why: String },
     Artist(Artist),
     /// One of the listener's playlists, on the list of playlists.
     Playlist { id: i64, name: String, detail: String },

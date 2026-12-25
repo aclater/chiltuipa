@@ -13,8 +13,18 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 
-/// How many covers are kept ready. The largest take a few megabytes.
-const KEPT: usize = 32;
+/// How many bytes of covers are kept ready, about: a page of shelves holds dozens of them, and a cover's
+/// weight depends on the size it is drawn at, so a count would be too much for large ones and too little for small.
+const KEPT_BYTES: usize = 24 << 20;
+
+/// The most wishes the thread takes up from one frame; the older ones are passed over.
+const ASKED: usize = 64;
+
+/// About what a made cover takes in memory: its pixels as 32 bits, and a margin for the encoding.
+pub fn weight(wish: &Wish, cell: (u16, u16)) -> usize {
+    let pixels = usize::from(wish.columns) * usize::from(cell.0.max(1)) * usize::from(wish.rows) * usize::from(cell.1.max(1));
+    pixels * 4 * 7 / 5
+}
 
 #[derive(Clone)]
 pub enum Kind {
@@ -176,6 +186,8 @@ pub struct Gallery {
     made: Receiver<(Wish, Made)>,
     ready: HashMap<Wish, Option<Picture>>,
     order: VecDeque<Wish>,
+    /// About the bytes of what is in `ready`.
+    held: usize,
     /// What was asked for in the last frame and is not made yet.
     waiting: Vec<Wish>,
 }
@@ -191,9 +203,9 @@ impl Gallery {
                 give_way();
                 while let Ok(first) = asked.recv() {
                     // Scrolling asks for more covers than it stops at. Only
-                    // the last few are still on screen.
+                    // those of the last frame are still on screen: all of them, up to a cap.
                     let mut wishes: VecDeque<Wish> = std::iter::once(first).chain(asked.try_iter()).collect();
-                    while wishes.len() > 3 {
+                    while wishes.len() > ASKED {
                         if let Some(old) = wishes.pop_front() {
                             if made.send((old, Made::Passed)).is_err() { return; }
                         }
@@ -206,7 +218,7 @@ impl Gallery {
                 }
             })
             .expect("the art thread starts");
-        Gallery { kind, ask, made: taken, ready: HashMap::new(), order: VecDeque::new(), waiting: Vec::new() }
+        Gallery { kind, ask, made: taken, ready: HashMap::new(), order: VecDeque::new(), held: 0, waiting: Vec::new() }
     }
 
     pub fn kind(&self) -> &Kind {
@@ -239,15 +251,31 @@ impl Gallery {
             new = true;
             if let Made::Done(picture) = picture {
                 self.order.push_back(wish.clone());
-                self.ready.insert(wish, picture);
+                self.held += weight(&wish, self.kind.cell());
+                // A cover made twice (asked again after a renewal) is held once.
+                if let Some(_before) = self.ready.insert(wish.clone(), picture) {
+                    self.held = self.held.saturating_sub(weight(&wish, self.kind.cell()));
+                }
             }
         }
-        while self.order.len() > KEPT {
-            if let Some(old) = self.order.pop_front() {
-                self.ready.remove(&old);
-            }
-        }
+        self.trim(KEPT_BYTES);
         new
+    }
+
+    /// Lets the least recently drawn covers go until about `limit` bytes are held; the newest always stays.
+    fn trim(&mut self, limit: usize) {
+        let cell = self.kind.cell();
+        while self.held > limit && self.order.len() > 1 {
+            let Some(old) = self.order.pop_front() else { break };
+            if self.ready.remove(&old).is_some() {
+                self.held = self.held.saturating_sub(weight(&old, cell));
+            }
+        }
+    }
+
+    /// How many covers are ready.
+    pub fn ready(&self) -> usize {
+        self.ready.len()
     }
 
     pub fn waiting(&self) -> bool {
@@ -272,6 +300,40 @@ fn give_way() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn held(gallery: &mut Gallery, wish: &Wish) {
+        gallery.order.push_back(wish.clone());
+        gallery.held += weight(wish, gallery.kind.cell());
+        gallery.ready.insert(wish.clone(), None);
+    }
+
+    #[test]
+    fn the_covers_kept_are_bounded_by_their_bytes_and_the_least_recent_go_first() {
+        let wish = |n: usize, columns: u16, rows: u16| Wish { path: format!("/c/{n}"), columns, rows };
+        // 16x8 cells of 10x20 pixels: 160x160 pixels, 102 KB each.
+        assert_eq!(weight(&wish(0, 16, 8), (10, 20)), 160 * 160 * 4 * 7 / 5);
+        let mut gallery = Gallery::new(Kind::Off);
+        for n in 0..300 {
+            held(&mut gallery, &wish(n, 16, 8));
+        }
+        gallery.trim(KEPT_BYTES);
+        let one = weight(&wish(0, 16, 8), (10, 20));
+        assert!(gallery.held <= KEPT_BYTES && gallery.held + one > KEPT_BYTES, "{} bytes held", gallery.held);
+        assert_eq!(gallery.ready.len(), KEPT_BYTES / one, "about 230 small covers fit, not 32");
+        assert!(gallery.ready.contains_key(&wish(299, 16, 8)) && !gallery.ready.contains_key(&wish(0, 16, 8)));
+        // A page of 30 large tiles (20x10 cells) is well inside the bound.
+        let mut page = Gallery::new(Kind::Off);
+        for n in 0..30 {
+            held(&mut page, &wish(n, 20, 10));
+        }
+        page.trim(KEPT_BYTES);
+        assert_eq!(page.ready.len(), 30);
+        // One cover heavier than the whole bound still stays: the newest is never dropped.
+        let mut huge = Gallery::new(Kind::Off);
+        held(&mut huge, &wish(1, 2000, 1000));
+        huge.trim(KEPT_BYTES);
+        assert_eq!(huge.ready.len(), 1);
+    }
 
     #[test]
     fn a_picture_keeps_its_shape_in_any_cell() {

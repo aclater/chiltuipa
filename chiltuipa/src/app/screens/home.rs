@@ -13,12 +13,13 @@
 //! idle page is not redrawn; the cursor stays on the row it was on by
 //! identity, or on the nearest row; a section with no rows has no heading.
 //! This slice shows the library's own sections (recently played, recently
-//! added, most played); playlists and sections of a source are later slices.
+//! added, most played, recently played playlists); sections of a source are a later slice.
+//! Discover (`discover.rs`) is ours, not one of Chilpa's sections: it comes first.
 
 use super::super::{App, Item, Page, Rows};
 use chilpa_api::navigation::Screen;
 use chilpa_api::HomeRows;
-use chilpa_home::{Kind, Request, Section};
+use chilpa_home::{Request, Section};
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 /// Rows of a section when the choice names no size.
@@ -34,7 +35,7 @@ pub struct Home {
     revision: i32,
     seen: i32,
     /// Answers arrived that the page does not show yet.
-    dirty: bool,
+    pub(in crate::app) dirty: bool,
     tell: Sender<(u64, usize, HomeRows)>,
     told: Receiver<(u64, usize, HomeRows)>,
 }
@@ -49,7 +50,7 @@ impl Default for Home {
 /// The sections this slice draws, from the choice as it is kept.
 pub fn shown(kept: &str) -> Vec<Section> {
     chilpa_home::order(&chilpa_home::parse(kept)).into_iter()
-        .filter(|s| s.enabled && s.spec.id.starts_with("library.") && s.spec.kind != Kind::Playlists)
+        .filter(|s| s.enabled && s.spec.id.starts_with("library."))
         .collect()
 }
 
@@ -69,7 +70,7 @@ pub fn items(title: &str, rows: &HomeRows) -> Vec<Item> {
 /// Which row is the same row: a record by its id, a track by its id.
 fn same(a: &Item, b: &Item) -> bool {
     match (a, b) {
-        (Item::Album(a), Item::Album(b)) => a.id == b.id,
+        (Item::Album(a), Item::Album(b)) | (Item::Found { album: a, .. }, Item::Found { album: b, .. }) => a.id == b.id,
         (Item::Track { row: a, .. }, Item::Track { row: b, .. }) => a.id == b.id,
         _ => false,
     }
@@ -91,6 +92,12 @@ impl App {
                 Request::Tracks { limit } => (section.spec.source, limit),
                 Request::Playlists { .. } => ("", 0),
             };
+            if matches!(section.request(ROWS), Request::Playlists { .. }) {
+                // The facade answers at once from its own list; there is no second answer to wait for.
+                let limit = section.limit(ROWS);
+                shelves.push(Some(HomeRows::Json(self.api.recently_listened_playlists(false, limit))));
+                continue;
+            }
             let tell = self.home.tell.clone();
             shelves.push(self.api.home_section(kind, limit, revision, move |rows| {
                 let _ = tell.send((round, at, rows));
@@ -98,6 +105,7 @@ impl App {
         }
         self.home.sections = sections;
         self.home.shelves = shelves;
+        self.discover_want(false);
         self.build_home(visit);
     }
 
@@ -130,13 +138,24 @@ impl App {
             "library.recentlyPlayed" => self.api.t("Recently played albums in the library"),
             "library.recentlyAdded" => self.api.t("Recently added albums"),
             "library.mostPlayed" => self.api.t("Most played tracks"),
+            "library.recentPlaylists" => self.api.t("Recently played playlists"),
             _ => String::new(),
         }
     }
 
     /// True when every section is turned off, so an empty page is the choice and not an empty library.
     pub fn home_all_off(&self) -> bool {
-        self.home.sections.is_empty()
+        self.home.sections.is_empty() && !self.config.home_discover
+    }
+
+    /// The playlists of a shelf as the list of playlists draws them (the count under the name).
+    fn playlist_tiles(&mut self, text: &str) -> Vec<Item> {
+        let names = self.origin_names();
+        let lists = self.api.cached_playlists();
+        chilpa_home::playlists(text).iter().filter_map(|card| {
+            let id: i64 = card.id.parse().ok()?;
+            lists.iter().find(|p| p.id == id).cloned()
+        }).collect::<Vec<_>>().into_iter().map(|p| self.playlist_row(p, &names)).collect()
     }
 
     /// The page's rows from the shelves as they are now.
@@ -145,10 +164,21 @@ impl App {
         if !self.home.shelves.is_empty() && self.home.shelves.iter().all(Option::is_none) {
             return;
         }
-        let mut rows: Vec<Item> = Vec::new();
-        for (section, shelf) in self.home.sections.iter().zip(&self.home.shelves) {
-            if let Some(shelf) = shelf {
-                rows.extend(items(&self.title(section), shelf));
+        // Ours, and first (owner, 25 Dec): Discover is not one of the sections Chilpa's choice names.
+        let mut rows: Vec<Item> = self.discover_items();
+        let shown: Vec<(Section, Option<HomeRows>)> = self.home.sections.iter().cloned().zip(self.home.shelves.iter().cloned()).collect();
+        for (section, shelf) in &shown {
+            match shelf {
+                Some(HomeRows::Json(text)) => {
+                    let title = self.title(section);
+                    let found = self.playlist_tiles(text);
+                    if !found.is_empty() {
+                        rows.push(Item::Heading(title));
+                        rows.extend(found);
+                    }
+                }
+                Some(shelf) => rows.extend(items(&self.title(section), shelf)),
+                None => {}
             }
         }
         let Some(page) = self.pages.get_mut(&visit) else { return };
@@ -185,9 +215,9 @@ mod tests {
     }
 
     #[test]
-    fn a_new_profile_shows_the_three_library_sections_in_order() {
+    fn a_new_profile_shows_the_library_sections_in_order() {
         let ids: Vec<&str> = shown("").iter().map(|s| s.spec.id).collect();
-        assert_eq!(ids, ["library.recentlyPlayed", "library.recentlyAdded", "library.mostPlayed"]);
+        assert_eq!(ids, ["library.recentlyPlayed", "library.recentPlaylists", "library.recentlyAdded", "library.mostPlayed"]);
     }
 
     #[test]
@@ -195,10 +225,10 @@ mod tests {
         let kept = r#"[{"id":"library.mostPlayed","enabled":true,"size":3,"mode":""},{"id":"library.recentlyPlayed","enabled":false,"size":0,"mode":""}]"#;
         let sections = shown(kept);
         let ids: Vec<&str> = sections.iter().map(|s| s.spec.id).collect();
-        assert_eq!(ids, ["library.mostPlayed", "library.recentlyAdded"]);
+        assert_eq!(ids, ["library.mostPlayed", "library.recentPlaylists", "library.recentlyAdded"]);
         assert_eq!(sections[0].limit(ROWS), 3);
-        assert_eq!(sections[1].limit(ROWS), ROWS);
-        assert!(shown("not json").len() == 3, "a broken choice is a new profile");
+        assert_eq!(sections[2].limit(ROWS), ROWS);
+        assert!(shown("not json").len() == 4, "a broken choice is a new profile");
     }
 
     #[test]

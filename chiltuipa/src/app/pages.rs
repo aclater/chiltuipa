@@ -232,7 +232,7 @@ impl App {
         }
         let cursor = self.page().cursor;
         match self.item(cursor) {
-            Some(Item::Album(album)) => (album.artwork_path, album.title, album.artist),
+            Some(Item::Album(album) | Item::Found { album, .. }) => (album.artwork_path, album.title, album.artist),
             Some(Item::Artist(artist)) => (artist.artwork_path, artist.name, String::new()),
             Some(Item::Track { row, .. } | Item::Pick { row, .. }) => (row.artwork_path, row.album, row.artist),
             _ => Default::default(),
