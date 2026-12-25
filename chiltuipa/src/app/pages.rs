@@ -84,6 +84,7 @@ impl App {
                 let (target, line) = at.key.split_once(' ').unwrap_or(("all", &at.key));
                 // Words before the text (`artist mountain`, `song: mississippi queen`) narrow the search; what is sent
                 // to the sources is the text without them (#266).
+                let waiting = self.sources_not_running();
                 let names: Vec<(String, String)> = self.api.source_panels().into_iter().filter(|p| !p.name.is_empty()).map(|p| (p.name.split_whitespace().next().unwrap_or_default().to_lowercase(), p.id)).collect();
                 let known: Vec<String> = names.iter().map(|(name, _)| name.clone()).collect();
                 let parsed = chilpa_rank::parse(line, &known);
@@ -93,6 +94,7 @@ impl App {
                 let library = target == "all" || target == "local";
                 let mended = std::sync::Arc::new(std::sync::Mutex::new(None));
                 self.begin_search(visit, parsed.clone(), &target, mended.clone(), library);
+                if let Some(view) = self.searched.get_mut(&visit) { view.waiting = waiting; }
                 if library {
                     // Without headings: the page puts them where its order says (`found.rs`).
                     self.ask(visit, move |reader| super::found::library_rows(reader, &parsed, &mended));

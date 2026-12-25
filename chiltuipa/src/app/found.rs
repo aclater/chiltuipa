@@ -48,6 +48,10 @@ pub(super) struct View {
     /// What the library's own words mend the line to, written by the library's reader.
     pub mended: Arc<Mutex<Option<String>>>,
     pub mend_tried: bool,
+    /// The sources that did not run yet when the search was asked: each is asked once when it does.
+    pub waiting: HashSet<String>,
+    /// What was asked of them last.
+    pub last_text: String,
 }
 
 /// What the search pages that are gone held is freed with them: only the visits in `keep` stay.
@@ -193,7 +197,7 @@ impl App {
     pub(super) fn begin_search(&mut self, visit: u64, parsed: Parsed, target: &str, mended: Arc<Mutex<Option<String>>>, library: bool) {
         let sent = parsed.text();
         let playlists = if library && parsed.wants_playlists() { self.search_playlists(&parsed.ranked()) } else { Vec::new() };
-        self.searched.insert(visit, View { library: (!library).then(Vec::new), parsed: parsed.clone(), ranked: parsed, target: target.to_string(), sent, asked_at: Some(Instant::now()), mended, playlists, ..Default::default() });
+        self.searched.insert(visit, View { library: (!library).then(Vec::new), parsed: parsed.clone(), ranked: parsed, target: target.to_string(), last_text: sent.clone(), sent, asked_at: Some(Instant::now()), mended, playlists, ..Default::default() });
         self.asked_last = visit;
     }
 
@@ -440,6 +444,52 @@ impl App {
 }
 
 impl App {
+    /// Whether a process source runs yet (it answered `initialize`): until then it cannot be asked, and a search typed
+    /// meanwhile gets nothing from it. The call is cut short at once when it is not running.
+    fn source_runs(&self, id: &str) -> bool {
+        match self.api.native_call(id, "ready", serde_json::json!({}), Duration::from_millis(50)) {
+            Err(why) => why != chilpa_i18n::t("the plugin is not running"),
+            Ok(_) => true,
+        }
+    }
+
+    /// The sources a search asks that do not run yet: a search page waits for them.
+    pub(super) fn sources_not_running(&mut self) -> HashSet<String> {
+        let ids: Vec<String> = self.api.source_panels().into_iter().filter(|p| p.searches).map(|p| p.id).collect();
+        ids.into_iter().filter(|id| !self.source_runs(id)).collect()
+    }
+
+    /// A source that began to run after the search was asked is asked once; a change of the library never asks
+    /// the sources again. What the others answered is kept, the place of the listener stays (the page is made
+    /// again from its old rows).
+    pub(super) fn ask_late_sources(&mut self) -> bool {
+        let visit = self.asked_last;
+        if self.tabs.visit() != visit || self.tabs.current().screen != Screen::Search || self.api.search_running() {
+            return false;
+        }
+        let waiting: Vec<String> = match self.searched.get(&visit) {
+            Some(view) if !view.waiting.is_empty() => view.waiting.iter().cloned().collect(),
+            _ => return false,
+        };
+        let running: Vec<String> = waiting.into_iter().filter(|id| self.source_runs(id)).collect();
+        if running.is_empty() {
+            return false;
+        }
+        let live = self.source_rows();
+        let Some(view) = self.searched.get_mut(&visit) else { return false };
+        for id in &running {
+            view.waiting.remove(id);
+        }
+        view.stash.extend(live.into_iter().filter(|i| matches!(i, Item::Source { .. })));
+        view.asked_at = Some(Instant::now());
+        view.running_seen = false;
+        let (text, target) = (view.last_text.clone(), view.target.clone());
+        self.api.search_in(&text, 200, &target);
+        true
+    }
+}
+
+impl App {
     /// The sources have answered the line: when it was a guess the whole line is asked as well, and when
     /// nothing near what was typed came back the line is mended and asked once more (a slip: "Missippi
     /// Queen"). Each source is asked at most twice more, never silently: the page says what it showed.
@@ -471,6 +521,7 @@ impl App {
         fn ask(api: &mut chilpa_api::Chilpa, view: &mut View, native: &[Item], text: &str) {
             view.stash.extend(native.iter().cloned());
             api.search_in(text, 200, &view.target);
+            view.last_text = text.to_string();
             view.asked_at = Some(Instant::now());
             view.running_seen = false;
         }

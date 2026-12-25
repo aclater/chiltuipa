@@ -153,6 +153,7 @@ impl App {
             changed = true;
         }
         changed |= self.follow_search();
+        changed |= self.ask_late_sources();
         let queue_changed = self.remote_queue_changed();
         if (moved || queue_changed) && self.queue.is_some() {
             self.read_queue();

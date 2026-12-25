@@ -19,22 +19,23 @@ fn songs(root: &Path) {
     }
 }
 
-fn plugin(counter: &Path) {
+fn plugin() {
     let folder = chilpa_api::Chilpa::plugins_dir().join(ID);
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("manifest.json"), format!(r#"{{"id":"{ID}","name":"Place fixture","version":"0.1.0","api_version":1,"kind":"source","runtime":"process","capabilities":[{{"type":"register_source"}},{{"type":"register_panel"}}]}}"#)).unwrap();
     let script = format!(r##"#!/usr/bin/bash
+n=0
 while IFS= read -r line; do
  id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
  method=$(printf '%s' "$line" | sed -E 's/.*"method":"([^"]*)".*/\1/')
  case "$method" in
  initialize) result='{{"protocol":1,"capabilities":{{"search":true,"pages":true,"audio":true}},"name":"Place fixture"}}' ;;
- search) echo asked >> {counter}; result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Marsh","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}}]}}' ;;
+ search) n=$((n+1)); result='{{"tracks":[{{"kind":"track","ref":"track:one","title":"Streamed Marsh '$n'","artist":"Fixture Band","album":"Fixture Record","duration_ms":30000}}]}}' ;;
  *) result='{{}}' ;;
  esac
  printf '{{"jsonrpc":"2.0","id":%s,"result":%s}}\n' "$id" "$result"
 done
-"##, counter = counter.display());
+"##);
     std::fs::write(folder.join("plugin"), script).unwrap();
     std::fs::set_permissions(folder.join("plugin"), std::fs::Permissions::from_mode(0o755)).unwrap();
 }
@@ -46,9 +47,7 @@ fn key(app: &mut chiltuipa::app::App, code: KeyCode) {
 #[test]
 fn a_search_keeps_its_place_when_the_library_changes_and_the_sources_are_not_asked_again() {
     let turn = turn_with(songs);
-    let counter = turn.join("asked.txt");
-    let _ = std::fs::remove_file(&counter);
-    plugin(&counter);
+    plugin();
     let mut app = app(false, false);
     app.api.load_plugins();
     app.api.approve_plugin(ID);
@@ -59,7 +58,8 @@ fn a_search_keeps_its_place_when_the_library_changes_and_the_sources_are_not_ask
         key(&mut app, if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) });
     }
     let end = Instant::now() + Duration::from_secs(60);
-    while !settle(&mut app, 100, 24).contains(if with_source { "Streamed Marsh" } else { "Marsh Song" }) {
+    // The source's row is one of the songs behind "All songs": its answer is what is waited for.
+    while !(settle(&mut app, 100, 24).contains("Marsh Song") && (!with_source || !app.api.source_found_rows("all").is_empty())) {
         assert!(Instant::now() < end, "no result");
         std::thread::sleep(Duration::from_millis(30));
     }
@@ -79,7 +79,7 @@ fn a_search_keeps_its_place_when_the_library_changes_and_the_sources_are_not_ask
     let (cursor, top) = (app.page().cursor, app.page().top);
     let row = format!("{:?}", app.item(cursor));
     let rows = app.page().rows.len();
-    let asked = std::fs::read_to_string(&counter).unwrap_or_default().lines().count();
+    let asked = answered(&mut app);
     assert!(!with_source || asked == 1, "the source was asked once at the start, not {asked}");
 
     app.api.mark_library_changed();
@@ -95,7 +95,8 @@ fn a_search_keeps_its_place_when_the_library_changes_and_the_sources_are_not_ask
     assert_eq!(format!("{:?}", app.item(now)), row, "another row under the cursor\n{after}");
     assert!(!after.contains("All songs ("), "the opened group closed\n{after}");
     assert!(app.page().rows.len() == rows, "the rows are not the same");
-    assert_eq!(std::fs::read_to_string(&counter).unwrap_or_default().lines().count(), asked, "the sources were asked again");
+    let again = answered(&mut app);
+    assert_eq!(again, asked, "the sources were asked again");
 }
 
 /// The same for the lists of the library: rows that arrive above the cursor move the list, not the cursor's row.
@@ -164,4 +165,12 @@ fn an_untouched_search_stays_at_its_top_when_a_better_hit_arrives() {
     let first = screen.lines().nth(1).unwrap_or_default().to_string();
     assert!(first.contains("Top result") || first.contains("Artists") || first.contains("Songs"), "the page does not start at its top\n{screen}");
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// How many times the source answered a search: it counts in the title of its row.
+fn answered(app: &mut chiltuipa::app::App) -> usize {
+    app.api.source_found_rows("all").iter().filter_map(|row| match row {
+        chilpa_api::FoundRow::Remote(r) => r.title.strip_prefix("Streamed Marsh ").and_then(|n| n.parse::<usize>().ok()),
+        _ => None,
+    }).max().unwrap_or(0)
 }
