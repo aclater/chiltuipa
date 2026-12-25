@@ -260,7 +260,7 @@ Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one.
 | `:playlist add` | choose a playlist for the track or record under the cursor (`P`, or "Add to playlist" in the track menu); type to narrow the list, or type a new name to make one |
 | `:playlist play`, `:playlist delete` | play the open or selected playlist (a server that does not answer is named and nothing changes; the queue stays); delete one of your own after one question (`D`, then `y`; on the page of an open playlist `D` deletes that playlist, never the track under the cursor). A server's or plugin's playlist is not deleted from here |
 | `:info` | a page about the track under the cursor (or the one that plays) and its album; opening it may ask MusicBrainz and other text sources over the network, in the background |
-| `:swarm`, `:swarm 50`, `:swarm again`, `:swarm save` | [Song Swarm](#song-swarm): songs that fit the one under the cursor, 25 or the number you give (`R`); another list; save it as a playlist. `:mix` is the same command |
+| `:swarm`, `:swarm 50`, `:swarm again`, `:swarm on`, `:swarm off`, `:swarm save` | [Song Swarm](#song-swarm): songs that fit the one under the cursor, 25 or the number you give (`R`); another list; go on without end, or no longer; save it as a playlist. `:mix` is the same command |
 | `:set KEY VALUE` | change a setting |
 | `:keyline off` | hide the line with the keys |
 | `:mouse off` | leave the mouse to the terminal, to select text |
@@ -278,11 +278,14 @@ Put the cursor on a song and press `R` (or type `:swarm`): you get 25 songs of y
 | --- | --- |
 | Enter | play from this song, the list as the queue |
 | `X` or `:swarm again` | another list from the same song; songs of the lists before are left out until too few are left |
+| `E` or `:swarm on` | go on without end: when ten songs are left, more are added quietly. `E` again, or `:swarm off` anywhere, ends that; the queue plays to its end |
 | `W` or `:swarm save` | save it as a playlist: a name is typed already, change it or press Enter |
 
 The other keys work as on every list: `P` adds the song to a playlist, `o` opens its menu, `*` and a digit rate it. `:mix` is the same command.
 
 The first list reads the whole library, which takes a moment on a big one; the keys work meanwhile. Nothing leaves your computer: genres, years, records shared by artists, composers, your favorites and your ratings decide. The rules are in [more-like-this.md](more-like-this.md).
+
+Without end, it goes on from the first song and from what you listened to since; a song you skip holds back what is like it. No song comes twice within 500 (in a library too small for that: within three quarters of its songs), no artist twice within ten. When nothing close is left, the row says "Further away". It never starts the music by itself. It ends when you play something else, when AutoMix is switched on, at 5,000 songs in the queue, and when you leave the program.
 
 What it cannot do yet: songs you heard in the last hours are not left out, because Chilpa does not tell chiltuipa when a song was played. What you played together, similar artists and the label are not used. It takes songs from your library only, servers included, not from streaming services. A library with few genre tags gives short lists.
 

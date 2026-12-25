@@ -23,6 +23,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
+/// A song of the open list: its place on the page, its path and its id.
+type Listed = (usize, String, i64);
+
 /// The first lists, by seed and length.
 type Pre = HashMap<(i64, usize), Result<chilpa_mix::Mix, chilpa_mix::MixError>>;
 
@@ -270,8 +273,8 @@ impl App {
         }
     }
 
-    /// The song the open list started from, and its songs: place on the page, path, id.
-    pub(super) fn mix_list(&mut self) -> Option<(i64, Vec<(usize, String, i64)>)> {
+    /// The song the open list started from, and its songs.
+    pub(super) fn mix_list(&mut self) -> Option<(i64, Vec<Listed>)> {
         if !self.is_mix_page() {
             return None;
         }

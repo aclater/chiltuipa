@@ -44,6 +44,24 @@ pub(super) struct On {
     tries: u8,
 }
 
+/// Why it ends without being asked to.
+#[derive(Debug, PartialEq, Eq)]
+enum End {
+    AutoMix,
+    OtherQueue,
+    Full,
+}
+
+fn end_of(automix: bool, own_queue: bool, rows: usize) -> Option<End> {
+    if automix {
+        Some(End::AutoMix)
+    } else if !own_queue {
+        Some(End::OtherQueue)
+    } else {
+        (rows + EACH_TIME > MOST_ROWS).then_some(End::Full)
+    }
+}
+
 impl App {
     /// The key `E` on the page: goes on without end, or no longer.
     pub(super) fn mix_on_key(&mut self) {
@@ -109,12 +127,13 @@ impl App {
     /// Looks at what plays, on each tick. True when the window has something new to say.
     pub(super) fn mix_on_tick(&mut self) -> bool {
         let Some(on) = &mut self.mix_on else { return false };
-        if self.api.automix_on() {
-            let why = self.api.t("AutoMix orders the queue now, so no more songs are added");
-            return self.mix_ends(why);
-        }
-        if self.api.queue_paths().get(on.tail.0) != Some(&on.tail.1) {
-            let why = self.api.t("another queue plays now, so no more songs are added");
+        let paths = self.api.queue_paths();
+        if let Some(end) = end_of(self.api.automix_on(), paths.get(on.tail.0) == Some(&on.tail.1), paths.len()) {
+            let why = match end {
+                End::AutoMix => self.api.t("AutoMix orders the queue now, so no more songs are added"),
+                End::OtherQueue => self.api.t("another queue plays now, so no more songs are added"),
+                End::Full => self.api.t("the queue is as long as it can be, so no more songs are added"),
+            };
             return self.mix_ends(why);
         }
         if on.played.0 != self.now.path {
@@ -152,10 +171,6 @@ impl App {
         if rows > FEW + 1 {
             on.look = false;
             return false;
-        }
-        if self.api.queue_paths().len() + EACH_TIME > MOST_ROWS {
-            let why = self.api.t("the queue is as long as it can be, so no more songs are added");
-            return self.mix_ends(why);
         }
         match self.mix_library() {
             Ok(Some(library)) => {
@@ -205,4 +220,18 @@ impl App {
 
 fn next(endless: &mut Endless, library: &Arc<Library>) -> Vec<i64> {
     endless.next(library, &Context::default(), EACH_TIME, &Everything).into_iter().map(|pick| pick.id).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_ends_for_automix_for_another_queue_and_at_the_longest_queue() {
+        assert_eq!(end_of(false, true, 30), None);
+        assert_eq!(end_of(true, true, 30), Some(End::AutoMix));
+        assert_eq!(end_of(false, false, 30), Some(End::OtherQueue));
+        assert_eq!(end_of(false, true, MOST_ROWS - EACH_TIME), None);
+        assert_eq!(end_of(false, true, MOST_ROWS), Some(End::Full));
+    }
 }

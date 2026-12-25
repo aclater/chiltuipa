@@ -302,7 +302,7 @@ fn without_end_it_adds_songs_while_few_are_left_and_stops_with_the_same_key() {
 }
 
 #[test]
-fn without_end_it_ends_by_itself_when_something_else_is_played_or_automix_comes_on() {
+fn without_end_it_ends_by_itself_when_something_else_is_played() {
     let _turn = turn_with(common::styles);
     let mut app = app(true, false);
     press(&mut app, ":swarm off\n");

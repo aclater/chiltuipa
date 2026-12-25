@@ -38,6 +38,10 @@ A song needs at least 150 points from these. Then come small additions for songs
 5. When too few songs fit, up to three times these two limits are allowed rather than a short list (can be switched off). Songs that share only the year with a seed whose genre is known come after that.
 6. The list ends at the length asked for (25 by default, 1000 at most) or when nothing more fits.
 
+## A list that goes on
+
+`Endless` gives some songs at a time. They fit the song it started with and, in turns, the last songs that were listened to (four at most), so it drifts slowly. What is like one of the last 16 skipped songs loses half the points it has with that song. No song, and no other edition of it, comes twice within 500 chosen ones, or within three quarters of the songs that may come when the library has fewer; no artist comes twice within ten. When nothing near is left, songs from further away come, with that as the reason; only when even those are used up may an artist come sooner. What it keeps is bounded: 500 songs, 4 heard, 16 skipped.
+
 ## What was measured
 
 The tables here are measurements made once, on a private library and with answers of ListenBrainz; they cannot be repeated from this repository. What can be repeated is `tests/quality.rs`, at the end of the first part.
