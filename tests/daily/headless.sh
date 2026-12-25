@@ -152,7 +152,8 @@ in_profile "$BIN" player --stop | grep -qF "Nothing is playing"; check "H8 --sto
 window --output file:capture; wait_for "Hour" 15; sleep 1; key Space; mp_wait_status Playing 10; if m h8-q2; then typeline ":q"; else typeline ":headless"; fi; seen "H8 :headless is the same" "The music plays on" 10
 if m h8-nostop; then true; else in_profile "$BIN" player --stop; fi | grep -qF "The music has stopped"; check "H8 --stop ends it" $?; [ -z "$(players)" ]; check "H8 nobody is left" $? "$(players)"
 [ ! -e "$P/run/chiltuipa/default/player.sock" ]; check "H8 no socket is left" $?
-m h8-damage && head -c 4096 /dev/urandom >"$P/data/chilpa/library.db.bad" && cp "$P/data/chilpa/library.db" "$P/data/chilpa/library.db.good" && head -c 20000 /dev/urandom | dd of="$P/data/chilpa/library.db" bs=1 seek=8192 conv=notrunc 2>/dev/null\n[ "$(sqlite3 "file:$P/data/chilpa/library.db?mode=ro" 'pragma integrity_check' 2>&1)" = ok ]; check "H8 the library is whole" $?; m h8-damage && cp "$P/data/chilpa/library.db.good" "$P/data/chilpa/library.db"
+m h8-damage && head -c 4096 /dev/urandom >"$P/data/chilpa/library.db.bad" && cp "$P/data/chilpa/library.db" "$P/data/chilpa/library.db.good" && head -c 20000 /dev/urandom | dd of="$P/data/chilpa/library.db" bs=1 seek=8192 conv=notrunc 2>/dev/null
+[ "$(sqlite3 "file:$P/data/chilpa/library.db?mode=ro" 'pragma integrity_check' 2>&1)" = ok ]; check "H8 the library is whole" $?; m h8-damage && cp "$P/data/chilpa/library.db.good" "$P/data/chilpa/library.db"
 note "== 9: a player of another build or another major version"
 # A player that says it is of another build (CHILPA_DEV=1 allows the pair, as in_profile sets it).
 m h9-same || export CHILTUIPA_TEST_BUILD=0.0.1-old
