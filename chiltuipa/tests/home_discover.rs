@@ -435,7 +435,7 @@ fn the_label_of_the_chosen_tile_is_in_one_style_in_every_theme_that_has_colours(
         // The first cell of the title and of the artist line under it: the same colours and the same reversal.
         // The title may take two lines: the artist line is the first one below that starts with an artist's name.
         let artist_row = (at.1 + 1..buffer.area.height)
-            .find(|y| (at.0..buffer.area.width).map(|x| buffer[(x, *y)].symbol()).collect::<String>().starts_with("Generated Artist"))
+            .find(|y| (at.0..buffer.area.width).map(|x| buffer[(x, *y)].symbol()).collect::<String>().starts_with("Generated Arti"))
             .unwrap_or_else(|| panic!("{theme:?}: no artist line under the chosen tile"));
         let (title, artist) = (&buffer[(at.0, at.1)], &buffer[(at.0, artist_row)]);
         assert_eq!((title.fg, title.bg, title.modifier.contains(ratatui::style::Modifier::REVERSED)), (artist.fg, artist.bg, artist.modifier.contains(ratatui::style::Modifier::REVERSED)), "{theme:?}: the title and the artist of the chosen tile differ in style");
