@@ -231,12 +231,15 @@ fn a_setting_of_a_window_of_the_player_and_at_once_q_is_not_lost() {
     for round in 0..4 {
         let h = home();
         let Outcome::Player(_) = h.start(&[], Limits::DEFAULT) else { panic!("no player") };
-        let pane = Pane::run(&h, "", "");
+        let slow = common::SlowDisk::new(&h.0.join("slow-disk"));
+        let pane = Pane::run(&h, &format!("LD_PRELOAD={} SLOW_FSYNC_FLAG={}", slow.so.display(), slow.flag.display()), "");
         pane.wait("Connected to the player");
+        slow.on();
         pane.type_line(":set appearance.density rich");
         pane.type_line(":q");
         pane.wait("left with 0");
         let mut found = Vec::new();
+        slow.off();
         files_saying(&h.0.join("data/chiltuipa/profile"), "appearance.density", &mut found);
         assert!(!found.is_empty(), "round {round}: the setting of the window is nowhere on the disk\n{}", pane.screen());
     }

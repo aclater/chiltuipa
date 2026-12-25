@@ -198,5 +198,14 @@ typeline ":qa"; seen "H9 :qa leaves" "left with 0" 10
 [ -z "$(players)" ]; check "H9 nobody is left" $? "$(players)"
 [ "$(sqlite3 "file:$P/data/chilpa/library.db?mode=ro" 'pragma integrity_check')" = ok ]; check "H9 the library is whole" $?
 
+note "== 10: the last setting before the end of the player is on the disk"
+# A volume set in a window of the player and :qa at once: the new player has it (the player waits for the writer of the settings).
+window --output file:capture; wait_for "Hour" 15; sleep 1; typeline ":detach"; seen "H10 the player runs" "The music plays on" 10
+window; wait_for "Hour" 15; sleep 1; typeline ":vol 20"; typeline ":qa"; seen "H10 :qa leaves" "left with 0" 10
+u=$(( $(now) + 10000 )); while [ -n "$(players)" ] && [ "$(now)" -lt "$u" ]; do sleep 0.2; done
+[ -z "$(players)" ]; check "H10 the player ended" $? "$(players)"
+window --output file:capture; seen "H10 the next player has the volume" "volume 20%" 20
+typeline ":qa"; seen "H10 :qa leaves again" "left with 0" 10
+
 note "== $PASS good, $FAIL bad"
 [ "$FAIL" = 0 ]

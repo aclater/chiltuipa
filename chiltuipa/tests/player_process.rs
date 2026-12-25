@@ -459,13 +459,18 @@ fn sigterm_during_a_start_that_hangs_ends_it_within_a_few_seconds() {
 /// The last setting before an end: the volume set over the socket, then the end at once, by `how`; a new
 /// player on the same folders has that volume. Chilpa writes settings from a thread of its own, and the end waits for it.
 fn the_volume_set_just_before_the_end_is_there_after_it(how: &str) {
-    for round in 0..8u16 {
+    for round in 0..3u16 {
         let home = home();
-        let mut p = home.start();
+        let slow = common::SlowDisk::new(&home.dir.join("slow-disk"));
+        let mut c = home.command(None);
+        slow.for_command(&mut c);
+        let mut p = Proc(Some(c.spawn().unwrap()));
         let mut w = home.window();
+        slow.on();
         let volume = 20 + 6 * round;
         // Not waiting for the answer: the end follows the command at once.
         write_frame(&mut w.stream, &Message::Command { req: 99, cmd: Cmd::SetVolume { volume: volume * 10 } }).unwrap();
+        let began = Instant::now();
         match how {
             "sigterm" => p.signal(libc::SIGTERM),
             "stop" => {
@@ -475,6 +480,9 @@ fn the_volume_set_just_before_the_end_is_there_after_it(how: &str) {
             _ => write_frame(&mut w.stream, &Message::Shutdown { save: true }).unwrap(),
         }
         assert_eq!(p.wait_within(Duration::from_secs(6)).and_then(|s| s.code()), Some(0), "gone in time ({how}, round {round})");
+        // The save and the wait for the settings together stay inside the hard limit of 4.5 s.
+        assert!(began.elapsed() < Duration::from_millis(4800), "the end took {:?} ({how}, round {round})", began.elapsed());
+        slow.off();
         let _again = home.start();
         let w = home.window();
         assert_eq!(u16::from(w.mirror.model().unwrap().volume), volume, "the volume set just before the end ({how}, round {round})");

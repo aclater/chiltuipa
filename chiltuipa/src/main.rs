@@ -1,7 +1,3 @@
-    settle_settings();
-    let ended = window(api, Plays { remote, lock, front }, &options, reader, started);
-    settle_settings();
-    if let Err(why) = ended {
 //! `chiltuipa`: Chilpa in a terminal.
 
 use chilpa_api::Chilpa;
