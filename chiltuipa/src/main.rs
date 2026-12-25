@@ -1,3 +1,7 @@
+    settle_settings();
+    let ended = window(api, Plays { remote, lock, front }, &options, reader, started);
+    settle_settings();
+    if let Err(why) = ended {
 //! `chiltuipa`: Chilpa in a terminal.
 
 use chilpa_api::Chilpa;
@@ -199,7 +203,9 @@ fn main() {
     if let Some(output) = &options.output {
         api.use_output(output, false);
     }
-    if let Err(why) = window(api, Plays { remote, lock, front }, &options, reader, started) {
+    let ended = window(api, Plays { remote, lock, front }, &options, reader, started);
+    settle_settings();
+    if let Err(why) = ended {
         let _ = writeln!(stdout(), "chiltuipa: {why}");
         std::process::exit(1);
     }
@@ -364,6 +370,7 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
     if let (Some(ready), Some(front)) = (alone, plays.front) {
         chiltuipa::player::process::go_on(ready, app.into_api(), media, front, &LEAVE);
     }
+    settle_settings();
     // Closing waits for the player and the card; past three seconds the
     // process leaves anyway, as the desktop does.
     std::thread::spawn(|| {
@@ -372,6 +379,13 @@ fn window(api: Chilpa, plays: Plays, options: &Options, reader: Reader, started:
     });
     drop(app);
     Ok(())
+}
+
+/// Chilpa keeps a setting in memory at once and writes the file from a thread of its own; a process that ends
+/// first loses the last change (a volume set and `:q` at once). Every way out of the window waits for that
+/// thread, as Chilpa's own window does, but for no longer than two seconds.
+fn settle_settings() {
+    chilpa_api::settle_preferences(Duration::from_secs(2));
 }
 
 /// Waits for the terminal to say something. False when it is gone.
