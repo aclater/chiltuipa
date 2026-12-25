@@ -289,7 +289,7 @@ part_c() {
     typeline ":open $M/Stone Garden/Stones"; seen "C2 a folder opens with its tracks" "Opened Stones, 3 tracks" 10
     # --- silent tracks ---
     typeline ":add $M/Hidden"; seen "C3 the folder is read" "Finished reading" 30
-    key "/"; typeline "Long Wait"; sleep 1; key Down Enter
+    key "/"; typeline "Long Wait"; sleep 1; key Enter
     seen "C3 four silent tracks are one line" "4 silent tracks" 10
     typeline ":skipsilent on"; seen "C3 leaving them out is said" "Runs of silent tracks are left out of playback" 5
     key Home Enter; seen "C3 the first track plays" "▶ Door" 15
