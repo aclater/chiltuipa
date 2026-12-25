@@ -165,6 +165,7 @@ impl App {
                 (":open file, folder or link".to_string(), "Play files or a folder without adding them to the library, or open a music link".to_string()),
                 (":folders".to_string(), self.api.t("Open the folders of the library: look through them, add, read again, take out (T)")),
                 (":info".to_string(), self.api.t("Show everything about the track and its album; may ask MusicBrainz over the network")),
+                (":enter play | open".to_string(), self.api.t("Enter plays a playlist or a record from its first song, or opens it (the default)")),
                 (":keyline on | off".to_string(), "Show or hide the line with the keys at the bottom".to_string()),
                 (":playlists [words]".to_string(), self.api.t("Open the list of playlists, or only those with these words in the name")),
                 (":playlist new name".to_string(), "Make an empty playlist (c on the list of playlists)".to_string()),

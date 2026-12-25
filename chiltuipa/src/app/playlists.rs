@@ -54,19 +54,20 @@ impl App {
                 self.config.save()?;
             }
             "" => {}
-            _ => return Err("enter play or enter open".into()),
+            _ => return Err(self.api.t("Use :enter play or :enter open")),
         }
         self.notice = if self.config.enter_plays {
-            "Enter plays a playlist or a record from its first song; Right opens it".into()
+            self.api.t("Enter plays a playlist or a record from its first song; Right opens it")
         } else {
-            "Enter opens a playlist or a record; Right opens it too".into()
+            self.api.t("Enter opens a playlist or a record; Right opens it too")
         };
         Ok(())
     }
 
     /// Enter on a playlist row: plays it from its first song. False when the row is not a playlist.
     pub(super) fn play_playlist_row(&mut self, item: &Item) -> bool {
-        if !self.config.enter_plays {
+        // On the shelves of the home page Right moves along the shelf, so Enter is the only way in there: it opens.
+        if !self.config.enter_plays || self.shelf.tile.is_some() {
             return false;
         }
         let said = match item {
@@ -74,11 +75,11 @@ impl App {
             Item::Smart { id, name, .. } | Item::Weekly { id, name, .. } => self.play_smart_of(*id, name),
             Item::Source { row: chilpa_api::FoundRow::Remote(r), playable, .. } if r.collection && r.entity == "playlist" => {
                 if !*playable {
-                    self.notice = "That source does not deliver audio".into();
+                    self.notice = self.api.t("That source does not deliver audio");
                     return true;
                 }
                 // The service sends its songs when asked: the line says so, and the songs start when they are in.
-                self.notice = format!("Loading {}", r.title);
+                self.notice = self.api.tf("Loading {}", "Loading {}", 1, &[&r.title]);
                 self.act_on_found(chilpa_api::FoundRow::Remote(r.clone()), "play");
                 Ok(())
             }
@@ -86,9 +87,9 @@ impl App {
                 let rows = self.chosen_rows();
                 let went = self.start_all(&rows);
                 if went.songs == 0 {
-                    self.notice = format!("{} has nothing to play", album.title);
+                    self.notice = self.api.tf("{} has nothing to play", "{} has nothing to play", 1, &[&album.title]);
                 } else {
-                    self.notice = format!("Playing {}", album.title);
+                    self.notice = self.api.tf("Playing {}", "Playing {}", 1, &[&album.title]);
                 }
                 return true;
             }
@@ -102,7 +103,7 @@ impl App {
 
     /// Whether Enter plays here (the setting is on) and the cursor is on a playlist or a record: Right opens it.
     pub fn on_playlist_row(&mut self) -> bool {
-        if !self.config.enter_plays {
+        if !self.config.enter_plays || self.shelf.tile.is_some() {
             return false;
         }
         let cursor = self.page().cursor;

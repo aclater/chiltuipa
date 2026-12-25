@@ -74,7 +74,7 @@ impl App {
             return self.api.tf("Type words to narrow the list · Enter keeps them · Esc shows all · {}", "Type words to narrow the list · Enter keeps them · Esc shows all · {}", 1, &[&quit]);
         }
         let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
-        let enter = if self.config.enter_plays { "Enter play · → open" } else { "Enter open" };
+        let enter = if self.config.enter_plays { self.api.t("Enter play · → open") } else { self.api.t("Enter open") };
         match self.tabs.current().screen {
             Screen::PlaylistManager if self.smart_here() => format!("↑↓ move · {enter} · A queue it · W keep · D delete · O order · Esc back · ? keys · {quit}"),
             Screen::PlaylistManager => format!("↑↓ move · {enter} · O order · F find · c new · D delete · Esc back · ? keys · {quit}"),
@@ -85,7 +85,6 @@ impl App {
             Screen::Search => format!("↑↓ move · Enter open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
             // Covers side by side: Left and Right move too.
             Screen::Home if self.shelf.tile.is_none() && self.on_playlist_row() => format!("↑↓ move · Enter play · → open · {search} search · ? keys · {quit}"),
-            Screen::Home if self.shelf.tile.is_some() && self.on_playlist_row() => format!("←→↑↓ hjkl move · Enter play · v lines · {search} search · ? keys · {quit}"),
             Screen::Home if self.shelf.tile.is_some() => format!("←→↑↓ hjkl move · Enter open · v lines · {search} search · ? keys · {quit}"),
             Screen::Home => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
             Screen::Albums if self.config.enter_plays => format!("↑↓ move · Enter play · → open · {search} search · B block · ? keys · {quit}"),
