@@ -200,7 +200,7 @@ typeline ":qa"; seen "H9 :qa leaves" "left with 0" 10
 
 note "== 10: the last setting before the end of the player is on the disk"
 # A volume set in a window of the player and :qa at once: the new player has it (the player waits for the writer of the settings).
-window --output file:capture; wait_for "Hour" 15; sleep 1; typeline ":detach"; seen "H10 the player runs" "The music plays on" 10
+window --output file:capture; wait_for "Hour" 15; sleep 1; typeline ":detach"; seen "H10 the player runs" "in the background" 10
 window; wait_for "Hour" 15; sleep 1; typeline ":vol 20"; typeline ":qa"; seen "H10 :qa leaves" "left with 0" 10
 u=$(( $(now) + 10000 )); while [ -n "$(players)" ] && [ "$(now)" -lt "$u" ]; do sleep 0.2; done
 [ -z "$(players)" ]; check "H10 the player ended" $? "$(players)"
