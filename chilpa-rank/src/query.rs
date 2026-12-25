@@ -350,18 +350,18 @@ mod tests {
 
     #[test]
     fn the_exact_title_that_begins_like_a_keyword_goes_before_what_the_guess_finds() {
-        let song = |t: &str, by: &str| Candidate { kind: Kind::Song, title: t.into(), by: by.into(), album: String::new(), top: false, library: false };
+        let song = |t: &str, by: &str| Candidate { kind: Kind::Song, title: t.into(), by: by.into(), album: String::new(), top: false, library: false, ..Default::default() };
         let (blur, other) = (song("Song 2", "Blur"), song("Two", "Somebody"));
         let parsed = p("Song 2");
         assert!(parsed.worth(&blur) > parsed.worth(&other));
         let year = p("Album of the Year");
-        let album = Candidate { kind: Kind::Album, title: "Album of the Year".into(), by: "Faith No More".into(), album: String::new(), top: false, library: false };
+        let album = Candidate { kind: Kind::Album, title: "Album of the Year".into(), by: "Faith No More".into(), album: String::new(), top: false, library: false, ..Default::default() };
         assert!(year.worth(&album) >= 70, "{}", year.worth(&album));
     }
 
     #[test]
     fn an_artist_alone_gives_the_artist_first_and_then_their_songs_not_the_namesakes() {
-        let make = |kind, title: &str, by: &str| Candidate { kind, title: title.into(), by: by.into(), album: String::new(), top: false, library: false };
+        let make = |kind, title: &str, by: &str| Candidate { kind, title: title.into(), by: by.into(), album: String::new(), top: false, library: false, ..Default::default() };
         let parsed = p("artist mountain");
         let (a, goats, song, other) = (make(Kind::Artist, "Mountain", ""), make(Kind::Artist, "The Mountain Goats", ""), make(Kind::Song, "Nantucket Sleighride", "Mountain"), make(Kind::Song, "Mountain", "Somebody"));
         assert!(parsed.worth(&a) >= 100 && parsed.worth(&a) > parsed.worth(&goats));
@@ -380,8 +380,8 @@ mod tests {
 
     #[test]
     fn the_word_playlist_narrows_to_playlists_with_or_without_a_colon() {
-        let list = Candidate { kind: Kind::Playlist, title: "Lo-Fi Hip-Hop Beats".into(), by: String::new(), album: String::new(), top: false, library: false };
-        let song = Candidate { kind: Kind::Song, title: "Lo Fi".into(), by: "X".into(), album: String::new(), top: false, library: true };
+        let list = Candidate { kind: Kind::Playlist, title: "Lo-Fi Hip-Hop Beats".into(), by: String::new(), album: String::new(), top: false, library: false, ..Default::default() };
+        let song = Candidate { kind: Kind::Song, title: "Lo Fi".into(), by: "X".into(), album: String::new(), top: false, library: true, ..Default::default() };
         for line in ["playlist lo fi", "playlist:lo fi", "Playlists : lo fi"] {
             let parsed = p(line);
             assert!(parsed.has(&Field::Playlist) && parsed.wants_playlists(), "{line}");
