@@ -62,3 +62,8 @@ libc = "0.2"
 proptest = { version = "1", default-features = false, features = ["std"] }
 # Library safety tests: the files' checksums (the database is checked with the sqlite3 program).
 sha2 = "0.10"
+
+# fork needs a single thread: the test starts itself again for every case.
+[[test]]
+name = "front"
+harness = false
