@@ -79,6 +79,16 @@ impl App {
     /// too. The other way round, such a song would play in the background hours later.
     pub fn leave_with_music(&mut self) -> Option<String> {
         let left = self.play_leave();
+        // The player tells its window what it holds a moment after it was asked to hold it: the sweep waits until the
+        // queue it sees has stopped growing (two seconds at most), or it would look at the queue as it was before.
+        let (mut last, mut still) = (usize::MAX, 0);
+        let end = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < end && still < 4 {
+            std::thread::sleep(Duration::from_millis(40));
+            let now = self.queue_length();
+            still = if now == last { still + 1 } else { 0 };
+            last = now;
+        }
         self.ban_leaving();
         left
     }

@@ -27,6 +27,13 @@ fn songs(root: &Path) {
     for n in 1..=25 {
         put("Jazz Quintet", "Blue Room", &format!("Blue {n:03}"), "Jazz", false);
     }
+    // One more song of the jazz, by a guest of an artist that one test bans (the deck of the others skips it when it counts rounds).
+    {
+        let place = root.join("Jazz Quintet feat. Ghost Singer").join("Blue Room");
+        std::fs::create_dir_all(&place).unwrap();
+        let tags = [("TIT2", "Blue Guest"), ("TPE1", "Jazz Quintet feat. Ghost Singer"), ("TPE2", "Jazz Quintet"), ("TALB", "Blue Room"), ("TRCK", "1"), ("TCON", "Jazz")];
+        playable_wav(&place.join("Blue Guest.wav"), &tags);
+    }
     // A song that no word of the tests names, and a blocked-by-nothing genre: the theme stays on the jazz.
     put("Folk Duo", "Fields", "Hay", "Folk", false);
     for n in 1..=5 {
@@ -35,15 +42,6 @@ fn songs(root: &Path) {
     for n in 1..=70 {
         put(&format!("Glow Artist {n}"), "Glows", &format!("Glow {n:03}"), "Soul", true);
     }
-}
-
-/// The jazz of `songs`, and one more song of it whose artist is a guest of a banned one.
-fn songs_with_a_guest(root: &Path) {
-    songs(root);
-    let place = root.join("Jazz Quintet feat. Ghost Singer").join("Blue Room");
-    std::fs::create_dir_all(&place).unwrap();
-    let tags = [("TIT2", "Blue Guest"), ("TPE1", "Jazz Quintet feat. Ghost Singer"), ("TPE2", "Jazz Quintet"), ("TALB", "Blue Room"), ("TRCK", "1"), ("TCON", "Jazz")];
-    playable_wav(&place.join("Blue Guest.wav"), &tags);
 }
 
 struct Runtime(PathBuf);
@@ -158,7 +156,7 @@ fn leaving_queues_a_day_of_the_theme_and_a_window_that_comes_back_goes_on_withou
     assert!(queue.len() <= 500, "{}", queue.len());
     assert!(queue.iter().all(|p| p.contains("Jazz Quintet")), "off the theme");
     // No song comes twice before all 25 were played, round after round.
-    for round in queue.chunks(25).filter(|c| c.len() == 25).take(10) {
+    for round in queue.iter().filter(|p| !p.contains("Ghost Singer")).cloned().collect::<Vec<_>>().chunks(25).filter(|c| c.len() == 25).take(10) {
         let mut once: Vec<&String> = round.iter().collect();
         once.sort();
         once.dedup();
@@ -177,7 +175,7 @@ fn leaving_queues_a_day_of_the_theme_and_a_window_that_comes_back_goes_on_withou
 
 #[test]
 fn a_banned_artist_as_a_guest_is_not_in_the_deck_the_window_leaves_behind() {
-    let _turn = turn_with(songs_with_a_guest);
+    let _turn = turn_with(songs);
     std::fs::write(chiltuipa::config::Config::path().expect("a config folder"), "ban_strict = on\n").unwrap();
     let rig = Rig::start();
     let watcher = rig.client();
@@ -186,11 +184,24 @@ fn a_banned_artist_as_a_guest_is_not_in_the_deck_the_window_leaves_behind() {
     // At once, with no tick of the window between: the sweep of a window that stays has not looked yet.
     app.leave_with_music().expect("the line that says how long the music plays on");
     until(&mut app, "the player holds a day of songs", |_| watcher.model().queue.len() >= 300);
-    until(&mut app, "no banned guest in the player's queue", |app| {
+    // The window is gone: no tick of it follows, so what the player holds now is what stays. (The queue is read
+    // from the player's model, not through the window's own loop.)
+    let end = Instant::now() + Duration::from_secs(30);
+    while watcher.model().queue.len() < 100 {
+        assert!(Instant::now() < end, "the player never held the deck");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // What the sweep takes out leaves the player's queue by its own orders, which take a moment.
+    let end = Instant::now() + Duration::from_secs(5);
+    let guests = loop {
         let ids: Vec<i64> = watcher.model().queue.iter().map(|q| q.track as i64).collect();
-        let rows = app.api.track_rows(&ids);
-        watcher.model().queue.len() >= 100 && rows.into_iter().flatten().all(|row: TrackRow| !row.artist.contains("Ghost Singer"))
-    });
+        let guests = app.api.track_rows(&ids).into_iter().flatten().filter(|row: &TrackRow| row.artist.contains("Ghost Singer")).count();
+        if guests == 0 || Instant::now() > end {
+            break guests;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(guests, 0, "a banned guest is in the deck the window leaves behind");
 }
 
 #[test]
