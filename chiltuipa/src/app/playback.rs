@@ -289,25 +289,7 @@ impl App {
                 return true;
             }
         }
-        let (api, on) = (&mut self.api, value == "true");
-        match key {
-            "audio.backend" => {
-                if let Some(first) = api.stack_outputs(value).into_iter().next() {
-                    api.use_output_as_chosen(&first.id);
-                }
-            }
-            "audio.device" => api.use_output_as_chosen(value),
-            "audio.alsaPlugin" => api.set_alsa_plugin(value),
-            "audio.dsdMode" => api.set_dsd_mode(value),
-            "audio.exclusive" => api.set_exclusive(on),
-            "audio.reserve" => api.set_reserving(on),
-            "audio.forceRate" => api.set_forcing_rate(on),
-            "playback.gapless" => api.set_gapless(on),
-            "playback.normalize" => api.set_normalize(on),
-            "playback.keepQueue" => api.set_keep_queue(on),
-            _ => return false,
-        }
-        true
+        crate::player::engine::apply_setting(&mut self.api, key, value)
     }
 
     /// Reads the queue page.

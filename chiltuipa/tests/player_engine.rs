@@ -273,3 +273,53 @@ fn play_on_a_restored_queue_starts_it_from_the_saved_place() {
         until(&mut e, "stopped", |o| o.mode == Mode::Stopped);
     }
 }
+
+#[test]
+fn the_sound_is_filled_in_from_the_facade_and_read_at_most_every_250_ms() {
+    let _turn = common::turn();
+    let mut e = engine();
+    let ids = ids(&mut e);
+    e.queue(QueueCmd::PlayTracks { tracks: ids, start: 0 }).unwrap();
+    let o = until(&mut e, "a source and an output", |o| o.mode == Mode::Playing && !o.sound.source.is_empty());
+    assert!(!o.sound.output.is_empty() || !o.sound.route.is_empty(), "{:?}", o.sound);
+    assert!(!o.sound.status.is_empty(), "{:?}", o.sound);
+    assert!(!o.sound.muted);
+    // Fifty looks at once cost one or two reads of the facade.
+    let before = e.sound_reads();
+    for _ in 0..50 {
+        e.observe();
+    }
+    assert!(e.sound_reads() - before <= 2, "{} reads", e.sound_reads() - before);
+}
+
+#[test]
+fn mute_sleep_set_and_save_as_do_what_a_window_of_its_own_does() {
+    let _turn = common::turn();
+    let mut e = engine();
+    let ids = ids(&mut e);
+    e.queue(QueueCmd::PlayTracks { tracks: ids, start: 0 }).unwrap();
+    playing(&mut e);
+    e.player(PlayerCmd::Mute(true)).unwrap();
+    until(&mut e, "muted", |o| o.sound.muted);
+    e.player(PlayerCmd::Mute(false)).unwrap();
+    until(&mut e, "unmuted", |o| !o.sound.muted);
+    e.player(PlayerCmd::Sleep(5)).unwrap();
+    e.player(PlayerCmd::Sleep(0)).unwrap();
+    // The engine's own key, the facade's `adjust`, and a key nobody knows.
+    e.player(PlayerCmd::Set { key: "playback.gapless".into(), value: "true".into() }).unwrap();
+    assert_eq!(e.player(PlayerCmd::Set { key: "no.such.key".into(), value: "x".into() }), Err(EngineError::NotFound));
+    e.queue(QueueCmd::SaveAs("Evening".into())).unwrap();
+    // Back goes through the setting like the key of a window: it answers and the track goes on.
+    e.player(PlayerCmd::Previous).unwrap();
+    playing(&mut e);
+}
+
+#[test]
+fn apply_setting_knows_the_players_keys_and_no_others() {
+    let _turn = common::turn();
+    let mut api = Chilpa::new();
+    api.use_output("file:capture", false);
+    assert!(chiltuipa::player::engine::apply_setting(&mut api, "playback.normalize", "false"));
+    assert!(!chiltuipa::player::engine::apply_setting(&mut api, "appearance.theme", "dark"));
+    assert!(!chiltuipa::player::engine::apply_setting(&mut api, "", ""));
+}

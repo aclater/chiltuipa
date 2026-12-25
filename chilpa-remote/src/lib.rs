@@ -7,20 +7,25 @@
 //! `script` is the shared scaffolding of the tests and the fuzz targets (bytes into operations),
 //! public so that `fuzz/` can use it; it is not part of the protocol.
 //!
-//! # Provisional envelope
+//! # The envelope
 //!
-//! The envelope (`Hello`, `Welcome`, `Refused`, `Shutdown`), the version rule and the framing are
-//! **provisional** until the player process (PR 4 of the design) ships in a release or a COPR
-//! build: only then can a player and a window be of different versions. A second opinion on the
-//! envelope is pending and may change it before that. Nothing in the docs or the tests says it
-//! can never change; the golden files under `tests/fixtures/v1` are the current shape, and a
-//! change to the envelope changes them in the same pull request.
+//! 1. Frozen from the first release: the frame (4-byte little-endian length, one JSON object with
+//!    `type`), `Hello`, `Welcome`, `Refused` and `Shutdown`.
+//! 2. `protocol: [major, minor]` in `Hello` and `Welcome` is the only version that decides; `build` is
+//!    for people. The same major always works, at the lower minor. Additions (fields, commands,
+//!    changes, messages) raise the minor only. Another major: `Refused` with the player's version and build.
+//! 3. An unknown field is ignored, an unknown message is ignored, an unknown command is answered
+//!    `unsupported`, and an unknown change counts: its `seq` is used and nothing else happens, so a
+//!    mirror stays in step.
+//! 4. `Shutdown` is also accepted as the first message of a connection, without `Hello`, so any
+//!    version can end any other one. The player always saves: `save: false` no longer means "do not
+//!    save" (the field is kept for the old readers).
 //!
 //! # Wire
 //!
 //! A frame is a 4-byte little-endian length and then one UTF-8 JSON message (`frame`). Every
 //! message is a JSON object with a `type` field. A reader ignores fields it does not know, answers
-//! a command it does not know with `unsupported` and skips a change it does not know (the
+//! a command it does not know with `unsupported` and counts a change it does not know (the
 //! `Unknown` variants), so a 1.x peer can add fields, commands and changes without a new major.
 //!
 //! # Limits

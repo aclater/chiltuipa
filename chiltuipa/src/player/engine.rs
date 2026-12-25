@@ -29,16 +29,51 @@ use std::time::{Duration, Instant};
 
 use chilpa_api::{Chilpa, Repeat as FacadeRepeat, TrackEntry};
 use chilpa_remote::observe::{Observed, ObservedItem, ObservedText};
-use chilpa_remote::state::{Mode, Repeat, INTERNED_FROM};
+use chilpa_remote::state::{Mode, Repeat, Sound, INTERNED_FROM, MAX_TEXT};
 use chilpa_remote::RepeatMode;
 use chilpa_tui_player::{Engine, EngineError, EnqueueAt, PlayerCmd, QueueCmd};
 
+/// The sound texts are read again at most this often while playing (the host asks every 250 ms).
+const SOUND_EVERY: Duration = Duration::from_millis(250);
 /// The facade is run (`poll`) at most this often, however often the loop turns.
 const POLL_EVERY: Duration = Duration::from_millis(100);
 /// How long the revision of the facade's queue is trusted without looking, when nothing cheap moved.
 const REVISION_EVERY: Duration = Duration::from_secs(2);
 /// Longest path kept for an entry (bytes), as the host allows.
 const MAX_PATH: usize = 4096;
+
+/// A text within [`MAX_TEXT`], cut at a character.
+fn cut(s: &str) -> String {
+    let mut end = s.len().min(MAX_TEXT);
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    s[..end].to_owned()
+}
+
+/// A setting of the player and its output, by its key; false when the key is not one of those. The one place
+/// that knows which key is which, for a window of its own (`:set`) and for the player process.
+pub fn apply_setting(api: &mut Chilpa, key: &str, value: &str) -> bool {
+    let on = value == "true";
+    match key {
+        "audio.backend" => {
+            if let Some(first) = api.stack_outputs(value).into_iter().next() {
+                api.use_output_as_chosen(&first.id);
+            }
+        }
+        "audio.device" => api.use_output_as_chosen(value),
+        "audio.alsaPlugin" => api.set_alsa_plugin(value),
+        "audio.dsdMode" => api.set_dsd_mode(value),
+        "audio.exclusive" => api.set_exclusive(on),
+        "audio.reserve" => api.set_reserving(on),
+        "audio.forceRate" => api.set_forcing_rate(on),
+        "playback.gapless" => api.set_gapless(on),
+        "playback.normalize" => api.set_normalize(on),
+        "playback.keepQueue" => api.set_keep_queue(on),
+        _ => return false,
+    }
+    true
+}
 
 /// One row of the queue as last read.
 struct Row {
@@ -79,6 +114,12 @@ pub struct FacadeEngine {
     cursor_text: Option<(usize, ObservedText)>,
     volume: (u64, u8),
     last_poll: Option<Instant>,
+    /// The sound as last read, when, and the volume and outputs revisions it was read at: the output,
+    /// volume and signal-path calls are not made on every look.
+    sound: Sound,
+    sound_at: Option<Instant>,
+    sound_seen: (u64, u64),
+    sound_reads: u64,
 }
 
 impl FacadeEngine {
@@ -103,12 +144,54 @@ impl FacadeEngine {
             cursor_text: None,
             volume: (u64::MAX, 100),
             last_poll: None,
+            sound: Sound::default(),
+            sound_at: None,
+            sound_seen: (u64::MAX, u64::MAX),
+            sound_reads: 0,
         }
     }
 
     /// The facade, for what the engine does not cover (and for tests).
     pub fn api(&mut self) -> &mut Chilpa {
         &mut self.api
+    }
+
+    /// What a window shows about the sound, as `app/tick.rs` collects it for a window of its own: the
+    /// source, the device and its route, the verdict on the signal path, whether the volume is muted or
+    /// fixed, and the trouble the player reports. Read at most every 250 ms, and at once when the volume
+    /// or the outputs changed.
+    fn read_sound(&mut self) -> Sound {
+        let seen = (self.api.volume_revision(), self.api.outputs_revision());
+        if seen == self.sound_seen && self.sound_at.is_some_and(|t| t.elapsed() < SOUND_EVERY) {
+            return self.sound.clone();
+        }
+        let (source, error) = {
+            let now = self.api.now_playing();
+            (now.quality.long(), now.error.clone())
+        };
+        self.sound_reads += 1;
+        let view = self.api.player_volume();
+        let (output, route) = self.api.output_route();
+        let path: serde_json::Value = serde_json::from_str(&self.api.audio_signal_path()).unwrap_or_default();
+        let text = |v: &serde_json::Value| cut(v.as_str().unwrap_or_default());
+        let sound = Sound {
+            muted: view.muted,
+            locked: if view.locked { cut(&if view.why.is_empty() { "fixed".to_string() } else { view.why }) } else { String::new() },
+            source: cut(&source),
+            output: cut(&output),
+            route: cut(&route),
+            status: text(&path["status"]),
+            summary: text(&path["summary"]),
+            processing: text(&path["stages"][1]["value"]),
+            trouble: cut(&error),
+        };
+        (self.sound, self.sound_at, self.sound_seen) = (sound.clone(), Some(Instant::now()), seen);
+        sound
+    }
+
+    /// How many times the sound was read from the facade: at most one in 250 ms while nothing changes.
+    pub fn sound_reads(&self) -> u64 {
+        self.sound_reads
     }
 
     /// How many times the whole list of rows was read. It must not go up while nothing changes.
@@ -250,6 +333,10 @@ impl FacadeEngine {
                 self.api.clear_queue();
                 Ok(())
             }
+            QueueCmd::SaveAs(name) => {
+                self.api.listen_command("saveNamed", "", &name);
+                Ok(())
+            }
         }
     }
 
@@ -304,6 +391,7 @@ impl Engine for FacadeEngine {
             repeat,
             now_playing: current.and_then(|_| live.or_else(|| self.cursor_text.as_ref().map(|(_, t)| t.clone()))),
             texts: HashMap::new(),
+            sound: self.read_sound(),
         }
     }
 
@@ -320,9 +408,10 @@ impl Engine for FacadeEngine {
             PlayerCmd::Toggle => self.api.set_paused(playing && !paused),
             PlayerCmd::Stop => self.api.stop(),
             PlayerCmd::Next => self.api.next_track(),
+            // The same key as a window of its own (`App::previous`): it restarts the track or goes back, as the setting says.
             PlayerCmd::Previous => {
                 let (device, exact) = self.api.chosen_output();
-                self.api.previous_track(&device, exact);
+                self.api.back_pressed(&device, exact);
             }
             PlayerCmd::Seek { to_ms } => self.api.seek(to_ms as f64 / 1000.0),
             PlayerCmd::SeekBy { by_ms } => {
@@ -335,6 +424,15 @@ impl Engine for FacadeEngine {
                 }
                 self.api.set_player_volume(v);
             }
+            PlayerCmd::Mute(on) => self.api.set_player_muted(on),
+            PlayerCmd::Sleep(minutes) => self.api.sleep_in_minutes(i32::try_from(minutes).unwrap_or(i32::MAX)),
+            PlayerCmd::Set { key, value } => {
+                // What `:set` does in a window: the engine's own keys first, then the facade's `adjust`.
+                if !apply_setting(&mut self.api, &key, &value) && !self.api.adjust(&key, &value) {
+                    return Err(EngineError::NotFound);
+                }
+            }
+            PlayerCmd::SetOutput(id) => self.api.use_output_as_chosen(&id),
             PlayerCmd::Shuffle(on) => self.api.set_shuffle(on),
             PlayerCmd::Repeat(mode) => self.api.set_repeat(match mode {
                 RepeatMode::All => FacadeRepeat::All,

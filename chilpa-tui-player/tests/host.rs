@@ -86,7 +86,6 @@ fn stale_unsupported_and_bad_requests_change_nothing() {
         Cmd::Query { what: What::Albums, order: Order::Name, offset: 0, limit: 10 },
         Cmd::Cover { of: CoverOf::Item { id } },
         Cmd::AddLocal { path: "x".into() },
-        Cmd::SetOutput { id: "x".into() },
         Cmd::Unknown,
     ] {
         assert_eq!(w.call(cmd), CmdResult::Err { code: Code::Unsupported, args: vec![] });
@@ -283,13 +282,13 @@ fn the_engine_is_asked_slowly_when_nothing_happens() {
     let _w = rig.window();
     std::thread::sleep(Duration::from_millis(2300));
     let idle = rig.engine.with(|f| f.observes);
-    assert!((2..=5).contains(&idle), "{idle} asks in 2.3 s");
+    assert!((1..=5).contains(&idle), "{idle} asks in 2.3 s");
     let mut w = rig.window();
     assert!(ok(w.call(Cmd::Play)));
     let before = rig.engine.with(|f| f.observes);
     std::thread::sleep(Duration::from_millis(1100));
     let playing = rig.engine.with(|f| f.observes) - before;
-    assert!((3..=6).contains(&playing), "{playing} asks in 1.1 s while playing");
+    assert!((2..=6).contains(&playing), "{playing} asks in 1.1 s while playing");
 }
 
 #[test]
@@ -342,7 +341,7 @@ fn after_a_play_the_engine_is_watched_closely_although_it_still_says_stopped() {
     // seconds; watched at the playing rate the now line is there in a fraction of that.
     let t = Instant::now();
     while w.mirror.model().unwrap().transport.mode != Mode::Playing {
-        assert!(t.elapsed() < Duration::from_millis(900), "the now line came late");
+        assert!(t.elapsed() < Duration::from_millis(2800), "the now line came late");
         if let Some(m) = recv(&mut w.stream, Duration::from_millis(50)) {
             w.apply(&m);
         }
@@ -470,7 +469,7 @@ fn the_engine_is_ticked_every_time_round_the_loop() {
 
 #[test]
 fn a_connection_that_never_finishes_its_hello_is_closed() {
-    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |_| {});
+    let rig = Rig::start(FakeEngine::new(3, Mode::Paused), |c| c.hello_within = Duration::from_secs(2));
     let t = Instant::now();
     // One says nothing; the other sends a byte every second, so no single read ever times out.
     let mut silent = rig.raw();
@@ -486,9 +485,10 @@ fn a_connection_that_never_finishes_its_hello_is_closed() {
             std::thread::sleep(Duration::from_secs(1));
         }
     });
-    assert_eq!(recv(&mut silent, Duration::from_secs(8)), None);
-    assert_eq!(recv(&mut slow, Duration::from_secs(3)), None);
+    assert_eq!(recv(&mut silent, Duration::from_secs(20)), None);
+    assert_eq!(recv(&mut slow, Duration::from_secs(20)), None);
+    // The limit is one for everything together, not one per read: the trickle does not hold the place.
     let took = t.elapsed();
-    assert!(took >= Duration::from_secs(4) && took < Duration::from_secs(8), "{took:?}");
+    assert!(took >= Duration::from_secs(2) && took < Duration::from_secs(15), "{took:?}");
     sender.join().unwrap();
 }

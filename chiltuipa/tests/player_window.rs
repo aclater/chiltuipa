@@ -215,7 +215,7 @@ impl Script {
         assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Subscribe { .. })));
         let item = QueueItem { id: 1, track: (1u64 << 63).to_string(), title: title.into(), artist: format!("{title}!"), album: title.into(), duration_ms: Some(200_000) };
         let transport = Transport { playing: true, paused: false, position_ms: 1_000, rate_milli: 1000 };
-        write_frame(&mut s, &Message::SnapshotBegin { seq: 0, now_playing: Some(item.clone()), transport, volume: 50, outputs: vec![], library_rev: 1, queue_len: 1, current: Some(1), shuffle: false, repeat: RepeatMode::Off }).unwrap();
+        write_frame(&mut s, &Message::SnapshotBegin { seq: 0, now_playing: Some(item.clone()), transport, volume: 50, outputs: vec![], library_rev: 1, queue_len: 1, current: Some(1), shuffle: false, repeat: RepeatMode::Off, sound: Default::default() }).unwrap();
         write_frame(&mut s, &Message::QueueChunk { items: vec![item] }).unwrap();
         write_frame(&mut s, &Message::SnapshotEnd).unwrap();
         let app = window(c.join().unwrap().expect("connected"));

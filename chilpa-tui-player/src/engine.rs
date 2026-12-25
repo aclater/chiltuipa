@@ -30,6 +30,14 @@ pub enum PlayerCmd {
     SetVolume(u8),
     Shuffle(bool),
     Repeat(RepeatMode),
+    /// Mute or unmute; the volume it was at is kept.
+    Mute(bool),
+    /// Stop after this many minutes (0 cancels).
+    Sleep(u32),
+    /// A setting by its key, as `:set` knows it. `NotFound` is for a key the engine does not know.
+    Set { key: String, value: String },
+    /// Use the output with this id.
+    SetOutput(String),
 }
 
 /// Where an enqueued track goes. `After` is an index in the queue as it is when the engine is called.
@@ -55,6 +63,8 @@ pub enum QueueCmd {
     /// Move the entry at `from` to just after the one at `after` (`None`: to the front).
     Move { from: usize, after: Option<usize> },
     Clear,
+    /// Save the queue under this name.
+    SaveAs(String),
 }
 
 /// Why the engine did not do a command.
@@ -62,6 +72,8 @@ pub enum QueueCmd {
 pub enum EngineError {
     /// This engine does not do that (answered `unsupported`).
     Unsupported,
+    /// The thing named (a setting, an output) is not known (answered `not_found`).
+    NotFound,
     /// It tried and failed (answered `internal`).
     Failed,
 }
@@ -70,6 +82,7 @@ impl std::fmt::Display for EngineError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             EngineError::Unsupported => f.write_str("the engine does not do that"),
+            EngineError::NotFound => f.write_str("the engine does not know that"),
             EngineError::Failed => f.write_str("the engine failed"),
         }
     }
@@ -97,7 +110,10 @@ impl<E: Engine> IntoEngine for Result<E, EngineError> {
     }
 }
 
-/// The engine behind the player. It is made on the host's loop thread by the factory given to
+/// The engine behind the player. After a call to [`Engine::player`] or [`Engine::queue`] that returned
+/// `Ok`, [`Engine::observe`] must already show the result (a new queue entry, a new volume): the host
+/// observes right after the call and answers the window from that, so a result that shows a moment later is
+/// seen as a second change and a window that asks twice may see an old state. It is made on the host's loop thread by the factory given to
 /// [`crate::Host::start`] and never leaves it, so it need not be `Send` (Chilpa's facade is not).
 pub trait Engine: 'static {
     /// The engine's state now. Called every 250 ms while something plays, at most once a second

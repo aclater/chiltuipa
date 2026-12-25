@@ -24,6 +24,7 @@ fn observed(queue: &[ObservedItem], current: Option<usize>, mode: Mode, position
         repeat: chilpa_remote::state::Repeat::Off,
         now_playing: current.map(|i| ObservedText { title: format!("t{}", queue[i].track), artist: "a".into(), album: "b".into(), duration_ms: 1000 }),
         texts: Default::default(),
+        sound: Default::default(),
     }
 }
 
@@ -95,11 +96,11 @@ fn a_shuffle_keeps_every_id_and_equal_tracks_are_told_apart_by_key() {
     let t = Instant::now();
     let q = vec![item(7, 1), item(7, 2), item(8, 3), item(7, 4)];
     s.observe(&observed(&q, Some(0), Mode::Playing, 0), t);
-    let by_key: HashMap<u64, _> = q.iter().zip(&s.model().queue).map(|(o, m)| (o.key.unwrap(), m.id)).collect();
+    let by_key: HashMap<u64, _> = q.iter().zip(s.model().queue.iter()).map(|(o, m)| (o.key.unwrap(), m.id)).collect();
     let shuffled = vec![q[3], q[0], q[2], q[1]];
     let ev = s.observe(&observed(&shuffled, Some(2), Mode::Playing, 0), t);
     assert!(ev.iter().all(|e| !matches!(e.change, Change::QueueInsert { .. } | Change::QueueRemove { .. })));
-    for (o, m) in shuffled.iter().zip(&s.model().queue) {
+    for (o, m) in shuffled.iter().zip(s.model().queue.iter()) {
         assert_eq!(by_key[&o.key.unwrap()], m.id);
     }
 }
@@ -248,11 +249,11 @@ proptest! {
             let expected = m.transport.position_ms + if mode == Mode::Playing { now.duration_since(anchor_at).as_millis() as u64 } else { 0 };
             prop_assert!(expected.abs_diff(pos) <= 1000, "anchor {} expected {} observed {}", m.transport.position_ms, expected, pos);
             if keyed {
-                for (it, mi) in q.iter().zip(&m.queue) {
+                for (it, mi) in q.iter().zip(m.queue.iter()) {
                     let key = it.key.unwrap();
                     if let Some(old) = ids.get(&key) { prop_assert_eq!(*old, mi.id.0); }
                 }
-                ids = q.iter().zip(&m.queue).map(|(it, mi)| (it.key.unwrap(), mi.id.0)).collect();
+                ids = q.iter().zip(m.queue.iter()).map(|(it, mi)| (it.key.unwrap(), mi.id.0)).collect();
             }
         }
     }
@@ -390,4 +391,118 @@ fn an_entry_that_is_not_a_library_track_carries_its_text_through_changes_and_a_s
     // The window that was there for the change and one that joins later see the same.
     assert_eq!(m.model(), Some(s.model()));
     assert_eq!(start(&s).model(), Some(s.model()));
+}
+
+// ---- the places a window that joins later sees, a shuffle of a large queue, the sound ----
+
+#[test]
+fn a_window_that_joins_later_is_told_where_the_track_is_now() {
+    let mut s = State::new(1);
+    let t = Instant::now();
+    let q = [item(1, 1), item(2, 2)];
+    let long = |mut o: Observed| { o.now_playing.as_mut().unwrap().duration_ms = 10_000; o };
+    s.observe(&long(observed(&q, Some(0), Mode::Playing, 0)), t);
+    // Playing along, no change: the model still holds the anchor at 0.
+    assert!(s.observe(&long(observed(&q, Some(0), Mode::Playing, 700)), t + Duration::from_millis(700)).is_empty());
+    let snap = Arc::new(s.snapshot());
+    let begin = |at: Instant| match SnapshotMessages::at(Arc::clone(&snap), at).next() {
+        Some(chilpa_remote::Message::SnapshotBegin { transport, .. }) => transport.position_ms,
+        other => panic!("{other:?}"),
+    };
+    let at = begin(t + Duration::from_millis(1500));
+    assert!((1490..=1510).contains(&at), "{at}");
+    // Never past the duration of 10 s.
+    assert_eq!(begin(t + Duration::from_secs(60)), 10_000);
+    // Paused: the anchor as it is.
+    let mut p = State::new(2);
+    p.observe(&observed(&q, Some(0), Mode::Paused, 400), t);
+    let snap = Arc::new(p.snapshot());
+    assert_eq!(match SnapshotMessages::at(snap, t + Duration::from_secs(5)).next() {
+        Some(chilpa_remote::Message::SnapshotBegin { transport, .. }) => transport.position_ms,
+        other => panic!("{other:?}"),
+    }, 400);
+}
+
+fn shuffled_of(n: u64) -> (Vec<ObservedItem>, Vec<ObservedItem>) {
+    let q: Vec<_> = (0..n).map(|i| item(i + 1, i)).collect();
+    // A fixed pseudo-random order (a multiplier coprime to n).
+    let s: Vec<_> = (0..n).map(|i| q[((i * 7919 + 13) % n) as usize]).collect();
+    (q, s)
+}
+
+#[test]
+fn shuffling_fifty_thousand_entries_is_one_step_not_fifty_thousand_moves() {
+    let (q, shuffled) = shuffled_of(50_000);
+    let mut s = State::new(1);
+    let t = Instant::now();
+    s.observe(&observed(&q, Some(0), Mode::Stopped, 0), t);
+    let seq = s.model().seq;
+    let started = Instant::now();
+    let changes = s.observe_or_whole(&observed(&shuffled, Some(0), Mode::Stopped, 0), t, 200);
+    assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
+    assert!(changes.whole);
+    // The queue is in the new order, the ids stayed with their entries, and seq went up once for the queue.
+    let tracks: Vec<u64> = s.model().queue.iter().map(|m| m.track).collect();
+    assert_eq!(tracks, shuffled.iter().map(|i| i.track).collect::<Vec<_>>());
+    assert!(s.model().seq > seq && s.model().seq <= seq + 6);
+    // A window that asks for a snapshot now gets the new order and then follows on.
+    let mut m = start(&s);
+    assert_eq!(m.model().unwrap().queue.iter().map(|m| m.track).collect::<Vec<_>>(), tracks);
+    let after = s.observe_or_whole(&observed(&shuffled, Some(0), Mode::Stopped, 0), t, 200);
+    assert!(!after.whole && after.events.is_empty());
+    feed(&mut m, after.events);
+}
+
+#[test]
+fn a_few_moves_stay_events_and_many_events_are_whole() {
+    let (q, _) = shuffled_of(1000);
+    let mut s = State::new(1);
+    let t = Instant::now();
+    s.observe(&observed(&q, Some(0), Mode::Stopped, 0), t);
+    let mut one = q.clone();
+    let moved = one.remove(500);
+    one.insert(3, moved);
+    let c = s.observe_or_whole(&observed(&one, Some(0), Mode::Stopped, 0), t, 200);
+    assert!(!c.whole);
+    assert!(matches!(c.events.as_slice(), [e] if matches!(e.change, Change::QueueMove { .. })));
+    // More than the limit of events in one observation: also whole (200 single inserts apart).
+    let mut many = one.clone();
+    for k in 0..250u64 {
+        many.insert((k as usize) * 3, item(10_000 + k, 10_000 + k));
+    }
+    let c = s.observe_or_whole(&observed(&many, Some(0), Mode::Stopped, 0), t, 200);
+    assert!(c.whole);
+    assert_eq!(s.model().queue.len(), 1250);
+}
+
+#[test]
+fn the_sound_is_a_change_cut_to_the_limit_and_a_mirror_follows() {
+    use chilpa_remote::state::Sound;
+    let mut s = State::new(1);
+    let t = Instant::now();
+    let q = [item(1, 1)];
+    s.observe(&observed(&q, Some(0), Mode::Stopped, 0), t);
+    let mut m = start(&s);
+    let mut o = observed(&q, Some(0), Mode::Stopped, 0);
+    o.sound = Sound { muted: true, locked: "x".repeat(10_000), source: "FLAC".into(), ..Sound::default() };
+    let ev = s.observe(&o, t);
+    assert!(matches!(ev.as_slice(), [e] if matches!(e.change, Change::Sound(_))));
+    assert_eq!(s.model().sound.locked.len(), chilpa_remote::state::MAX_TEXT);
+    feed(&mut m, ev);
+    assert_eq!(m.model().unwrap(), s.model());
+    // The same again: nothing.
+    assert!(s.observe(&o, t).is_empty());
+}
+
+#[test]
+fn publishing_after_a_volume_change_copies_no_queue() {
+    let (q, _) = shuffled_of(1000);
+    let mut s = State::new(1);
+    let t = Instant::now();
+    s.observe(&observed(&q, Some(0), Mode::Stopped, 0), t);
+    let before = s.snapshot();
+    let mut o = observed(&q, Some(0), Mode::Stopped, 0);
+    o.volume = 20;
+    s.observe(&o, t);
+    assert!(Arc::ptr_eq(&before.model().queue, &s.model().queue));
 }

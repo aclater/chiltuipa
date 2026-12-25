@@ -52,10 +52,10 @@ use std::time::{Duration, Instant};
 
 use chilpa_remote::convert::{self, SnapshotMessages};
 use chilpa_remote::observe::{Observed, ObservedText};
-use chilpa_remote::state::{ItemId, Mode, Model, Op, Snapshot, State, INTERNED_FROM, MAX_ENQUEUE};
+use chilpa_remote::state::{ItemId, Mode, Model, Op, Snapshot, State, INTERNED_FROM, MAX_ENQUEUE, MAX_POSITION_MS};
 use chilpa_remote::unix::{Listener, TransportError};
 use chilpa_remote::writer::{ClientWriter, SnapshotFn};
-use chilpa_remote::{write_frame, Cmd, CmdResult, Code, Message, RefuseReason, CURRENT};
+use chilpa_remote::{write_frame, Cmd, CmdResult, Code, Message, RefuseReason, CURRENT, MAX_SLEEP_MINUTES};
 
 use crate::clients::{Client, Clients, Event, Gone, Phase};
 use crate::engine::{Engine, EngineError, EnqueueAt, IntoEngine, PlayerCmd, QueueCmd};
@@ -69,6 +69,8 @@ pub const COMMANDS_PER_SECOND: u32 = 200;
 pub const POLL_PLAYING: Duration = Duration::from_millis(250);
 /// How often the engine is asked at most otherwise.
 pub const POLL_IDLE: Duration = Duration::from_secs(1);
+/// More entries moved, or more changes in one look at the engine, than this are sent as a snapshot.
+const MANY: usize = chilpa_remote::observe::MANY;
 /// Frames waiting for the command loop.
 const INBOX: usize = 1024;
 
@@ -85,6 +87,8 @@ pub struct Config {
     pub commands_per_second: u32,
     pub poll_playing: Duration,
     pub poll_idle: Duration,
+    /// How long a connection may be silent before it says `Hello` (tests shorten it).
+    pub hello_within: Duration,
 }
 
 impl Config {
@@ -97,6 +101,7 @@ impl Config {
             commands_per_second: COMMANDS_PER_SECOND,
             poll_playing: POLL_PLAYING,
             poll_idle: POLL_IDLE,
+            hello_within: crate::clients::HELLO_TIMEOUT,
         }
     }
 }
@@ -108,7 +113,7 @@ pub enum EndReason {
     Requested,
     /// The quiet period ran out.
     Quiet,
-    /// The loop thread died by a panic (a bug); nothing was saved.
+    /// The loop panicked (a bug): the engine was asked to save, the windows were told, the socket is gone.
     LoopFailed,
     /// The factory could not make the engine (it returned an error or panicked); nothing was played.
     EngineFailed,
@@ -195,19 +200,25 @@ impl Host {
         let state = State::new(config.player_run);
         let published: Published = Arc::new(Mutex::new(Arc::new(state.snapshot())));
         let waker = source.waker();
+        let accept_waker = source.waker();
         let accept_tx = tx.clone();
         let stopping = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let accept_stop = Arc::clone(&stopping);
+        let accept_stopping = Arc::clone(&stopping);
         let accept = std::thread::Builder::new()
             .name("player-accept".into())
             .spawn(move || accept_loop(source, &accept_tx, &accept_stop))
             .map_err(|e| HostError::Thread(e.kind()))?;
+        // The loop thread takes the handle from here; if it cannot be started, the accept thread is stopped here.
+        let accept = Arc::new(Mutex::new(Some(accept)));
+        let loop_accept = Arc::clone(&accept);
         let (loop_tx, loop_published) = (tx.clone(), Arc::clone(&published));
         let thread = std::thread::Builder::new()
             .name("player-loop".into())
             .spawn(move || {
                 // The engine is made here, on the thread that uses it for good.
                 let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| factory().into_engine()));
+                let Some(accept) = lock(&loop_accept).take() else { return HostEnd { reason: EndReason::LoopFailed, save_failed: false } };
                 let Ok(Ok(engine)) = made else {
                     let end = HostEnd { reason: EndReason::EngineFailed, save_failed: false };
                     return finish(accept, &stopping, &*waker, Vec::new(), end, false);
@@ -227,7 +238,13 @@ impl Host {
                 };
                 core.run(accept, &stopping, &*waker)
             })
-            .map_err(|e| HostError::Thread(e.kind()))?;
+            .map_err(|e| {
+                // Nobody will end the accept thread otherwise: wake it, and wait for it (bounded).
+                if let Some(accept) = lock(&accept).take() {
+                    stop_accept(accept, &accept_stopping, &*accept_waker);
+                }
+                HostError::Thread(e.kind())
+            })?;
         Ok(Host { handle: HostHandle { tx, published }, thread })
     }
 
@@ -324,6 +341,19 @@ fn accept_loop<A: AcceptSource>(mut source: A, tx: &SyncSender<Event>, stopping:
     }
 }
 
+/// Wakes the accept thread and waits for it, up to [`ACCEPT_JOIN`]; it takes the socket with it.
+fn stop_accept(accept: JoinHandle<()>, stopping: &std::sync::atomic::AtomicBool, wake: &(dyn Fn() + Send + Sync)) {
+    stopping.store(true, std::sync::atomic::Ordering::Release);
+    wake();
+    let until = Instant::now() + ACCEPT_JOIN;
+    while !accept.is_finished() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    if accept.is_finished() {
+        let _ = accept.join();
+    }
+}
+
 /// The end, after the engine saved. No new window from here: the accept thread is woken (not
 /// through the socket path, which may be gone), ends and takes the socket with it; the wait has a
 /// bound. Then every window is told and closed.
@@ -335,15 +365,7 @@ fn finish(
     end: HostEnd,
     save: bool,
 ) -> HostEnd {
-    stopping.store(true, std::sync::atomic::Ordering::Release);
-    wake();
-    let until = Instant::now() + ACCEPT_JOIN;
-    while !accept.is_finished() && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    if accept.is_finished() {
-        let _ = accept.join();
-    }
+    stop_accept(accept, stopping, wake);
     // One bound for all windows together, so sixteen that do not read cannot add up; each
     // still gets a moment, or the first one stuck would cost the others their farewell.
     let until = Instant::now() + FAREWELL;
@@ -375,7 +397,24 @@ struct Core<E> {
 }
 
 impl<E: Engine> Core<E> {
+    /// The loop, run so that a panic of the engine (or of this code) ends the host in order: the engine is asked
+    /// to save (that too is caught), no new window is accepted, every window is told `Shutdown`, and the socket
+    /// goes, with [`EndReason::LoopFailed`].
     fn run(mut self, accept: JoinHandle<()>, stopping: &std::sync::atomic::AtomicBool, wake: &(dyn Fn() + Send + Sync)) -> HostEnd {
+        use std::panic::{catch_unwind, AssertUnwindSafe};
+        let (reason, save) = catch_unwind(AssertUnwindSafe(|| self.main_loop())).unwrap_or((EndReason::LoopFailed, true));
+        // Save first: nothing below may keep the player from writing the queue down.
+        let saved = catch_unwind(AssertUnwindSafe(|| !save || self.engine.save().is_ok())).unwrap_or(false);
+        let clients = self.clients.drain();
+        // The engine is dropped on this thread: a panic in its drop must not stop the end either.
+        let end = HostEnd { reason, save_failed: !saved };
+        let told = save && saved;
+        let end = finish(accept, stopping, wake, clients, end, told);
+        let _ = catch_unwind(AssertUnwindSafe(move || drop(self)));
+        end
+    }
+
+    fn main_loop(&mut self) -> (EndReason, bool) {
         self.sync();
         let (reason, save) = loop {
             let now = Instant::now();
@@ -402,9 +441,7 @@ impl<E: Engine> Core<E> {
                 break (EndReason::Quiet, true);
             }
         };
-        // Save first: nothing below may keep the player from writing the queue down.
-        let save_failed = save && self.engine.save().is_err();
-        finish(accept, stopping, wake, self.clients.drain(), HostEnd { reason, save_failed }, save)
+        (reason, save)
     }
 
     /// Puts the text of the queue's entries that are not library tracks into `observed`: the engine is
@@ -413,7 +450,7 @@ impl<E: Engine> Core<E> {
         // Texts only matter for entries that are new to the model; if the queue is the same tracks in the
         // same places nothing can be new, and the usual observation costs nothing here.
         let model = self.state.model();
-        if observed.queue.len() == model.queue.len() && observed.queue.iter().zip(&model.queue).all(|(o, m)| o.track == m.track) {
+        if observed.queue.len() == model.queue.len() && observed.queue.iter().zip(model.queue.iter()).all(|(o, m)| o.track == m.track) {
             return;
         }
         for it in &observed.queue {
@@ -445,10 +482,13 @@ impl<E: Engine> Core<E> {
         self.last_sync = now;
         let mut observed = self.engine.observe();
         self.fill_texts(&mut observed);
-        let mut events = self.state.observe(&observed, now);
+        let changes = self.state.observe_or_whole(&observed, now, MANY);
+        let (mut events, mut whole) = (changes.events, changes.whole);
         let rev = self.engine.library_rev();
-        events.extend(self.state.apply(Op::LibraryChanged { rev }).events);
-        if events.is_empty() {
+        let library = self.state.apply(Op::LibraryChanged { rev }).events;
+        whole |= events.len() + library.len() > MANY;
+        events.extend(library);
+        if events.is_empty() && !whole {
             return;
         }
         // The copy a snapshot is cut from is updated first, so a snapshot built after a dropped
@@ -456,7 +496,8 @@ impl<E: Engine> Core<E> {
         *lock(&self.published) = Arc::new(self.state.snapshot());
         // A change that cannot be put on the wire is never skipped (that would leave a gap in
         // `seq`): every window gets a fresh snapshot, cut from the copy updated above, instead.
-        let msgs = events_to_wire(&events, self.state.model());
+        // A change too large for events (a shuffled queue) is told as one fresh snapshot.
+        let msgs = if whole { None } else { events_to_wire(&events, self.state.model()) };
         let mut dead = Vec::new();
         for (id, c) in self.clients.iter() {
             if !c.subscribed() {
@@ -491,7 +532,7 @@ impl<E: Engine> Core<E> {
     }
 
     fn accept(&mut self, stream: UnixStream) {
-        if let Err(stream) = self.clients.add(stream, self.cfg.commands_per_second, self.tx.clone()) {
+        if let Err(stream) = self.clients.add(stream, self.cfg.commands_per_second, self.cfg.hello_within, self.tx.clone()) {
             self.refuse(stream, RefuseReason::Other);
         }
     }
@@ -510,6 +551,11 @@ impl<E: Engine> Core<E> {
         match (welcomed, msg) {
             (false, Message::Hello { protocol, .. }) => self.hello(id, protocol),
             (true, Message::Subscribe { .. }) => {
+                // A snapshot is costly: it counts for the rate limit like a command.
+                if !self.clients.get_mut(id).is_some_and(|c| c.limit.allow(Instant::now())) {
+                    self.clients.remove(id);
+                    return None;
+                }
                 if let Some(Client { phase: Phase::Welcomed { writer, subscribed }, .. }) = self.clients.get_mut(id) {
                     *subscribed = true;
                     if writer.request_snapshot().is_err() {
@@ -526,7 +572,8 @@ impl<E: Engine> Core<E> {
                     }
                 }
             }
-            (true, Message::Shutdown { save }) => return Some((EndReason::Requested, save)),
+            // From a window that has said `Hello` or not: the player always saves (`save` is kept for old readers).
+            (_, Message::Shutdown { .. }) => return Some((EndReason::Requested, true)),
             // A message of a newer version: ignored.
             (_, Message::Unknown) => {}
             // Anything else is not what a window says at this point.
@@ -589,6 +636,9 @@ impl<E: Engine> Core<E> {
             Cmd::Pause => player(&mut self.engine, PlayerCmd::Pause),
             Cmd::Toggle => player(&mut self.engine, PlayerCmd::Toggle),
             Cmd::Stop => player(&mut self.engine, PlayerCmd::Stop),
+            // A place nobody can mean is a bad request whoever asks.
+            Cmd::Seek { to_ms, .. } if to_ms > MAX_POSITION_MS => bad(),
+            Cmd::SeekBy { by_ms, .. } if by_ms.unsigned_abs() > MAX_POSITION_MS => bad(),
             Cmd::Next { from } if !current_is(from) => CmdResult::Stale,
             Cmd::Next { .. } => player(&mut self.engine, PlayerCmd::Next),
             Cmd::Previous { from } if !current_is(from) => CmdResult::Stale,
@@ -637,7 +687,9 @@ impl<E: Engine> Core<E> {
                 None => CmdResult::Stale,
             },
             Cmd::Remove { ids } => {
-                let mut at: Vec<usize> = ids.iter().filter_map(|id| index(*id)).collect();
+                // One map for all the ids, not a search of the queue for each.
+                let places: HashMap<ItemId, usize> = m.queue.iter().enumerate().map(|(i, q)| (q.id, i)).collect();
+                let mut at: Vec<usize> = ids.iter().filter_map(|id| places.get(&ItemId(*id)).copied()).collect();
                 at.sort_unstable();
                 at.dedup();
                 if at.is_empty() {
@@ -656,8 +708,17 @@ impl<E: Engine> Core<E> {
                 answer(self.engine.queue(QueueCmd::Move { from, after: after.flatten() }))
             }
             Cmd::Clear => answer(self.engine.queue(QueueCmd::Clear)),
+            Cmd::Mute { on } => player(&mut self.engine, PlayerCmd::Mute(on)),
+            Cmd::Sleep { minutes } if minutes > MAX_SLEEP_MINUTES => bad(),
+            Cmd::Sleep { minutes } => player(&mut self.engine, PlayerCmd::Sleep(minutes)),
+            Cmd::Set { key, .. } if key.is_empty() => bad(),
+            Cmd::Set { key, value } => player(&mut self.engine, PlayerCmd::Set { key, value }),
+            Cmd::SetOutput { id } if id.is_empty() => bad(),
+            Cmd::SetOutput { id } => player(&mut self.engine, PlayerCmd::SetOutput(id)),
+            Cmd::SaveQueue { name } if name.is_empty() => bad(),
+            Cmd::SaveQueue { name } => answer(self.engine.queue(QueueCmd::SaveAs(name))),
             // Not in the first version.
-            Cmd::Query { .. } | Cmd::Cover { .. } | Cmd::AddLocal { .. } | Cmd::SetOutput { .. } | Cmd::Unknown => unsupported(),
+            Cmd::Query { .. } | Cmd::Cover { .. } | Cmd::AddLocal { .. } | Cmd::Unknown => unsupported(),
         }
     }
 }
@@ -688,6 +749,7 @@ fn answer(r: Result<(), EngineError>) -> CmdResult {
     match r {
         Ok(()) => CmdResult::Ok,
         Err(EngineError::Unsupported) => unsupported(),
+        Err(EngineError::NotFound) => CmdResult::Err { code: Code::NotFound, args: Vec::new() },
         Err(EngineError::Failed) => CmdResult::Err { code: Code::Internal, args: Vec::new() },
     }
 }

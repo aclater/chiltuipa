@@ -52,6 +52,15 @@ pub fn repeat_from_wire(r: w::RepeatMode) -> Option<m::Repeat> {
     }
 }
 
+pub fn sound_to_wire(s: &m::Sound) -> w::Sound {
+    w::Sound { muted: s.muted, locked: s.locked.clone(), source: s.source.clone(), output: s.output.clone(), route: s.route.clone(), status: s.status.clone(), summary: s.summary.clone(), processing: s.processing.clone(), trouble: s.trouble.clone() }
+}
+
+pub fn sound_from_wire(s: &w::Sound) -> Result<m::Sound, Invalid> {
+    let sound = m::Sound { muted: s.muted, locked: s.locked.clone(), source: s.source.clone(), output: s.output.clone(), route: s.route.clone(), status: s.status.clone(), summary: s.summary.clone(), processing: s.processing.clone(), trouble: s.trouble.clone() };
+    if sound.ok() { Ok(sound) } else { Err(Invalid("sound")) }
+}
+
 pub fn volume_to_wire(v: u8) -> u16 {
     u16::from(v.min(100)) * 10
 }
@@ -138,13 +147,17 @@ pub fn change_to_wire(c: &m::Change, model: &Model) -> Result<w::Change, Invalid
         m::Change::QueueCurrent { id: i } => w::Change::QueueCurrent { id: i.as_ref().map(id) },
         m::Change::LibraryChanged { rev } => w::Change::LibraryChanged { rev: *rev },
         m::Change::Notice { code, args } => w::Change::Notice { code: code.clone(), args: args.clone() },
+        m::Change::Sound(s) => w::Change::Sound(sound_to_wire(s)),
+        // Only a mirror holds one; the state never makes it.
+        m::Change::Unknown => return Err(Invalid("change")),
     })
 }
 
-/// A change from the wire; `None` for one this build does not know (skipped, never an error).
-pub fn change_from_wire(c: &w::Change) -> Result<Option<m::Change>, Invalid> {
+/// A change from the wire. One this build does not know is `Change::Unknown`: it is not applied,
+/// but its `seq` counts, so a mirror stays in step and never asks for a snapshot because of it.
+pub fn change_from_wire(c: &w::Change) -> Result<m::Change, Invalid> {
     let id = |i: &u64| ItemId(*i);
-    Ok(Some(match c {
+    Ok(match c {
         w::Change::NowPlaying { item } => m::Change::NowPlaying(item.as_ref().map(now_playing_from_wire).transpose()?),
         w::Change::Transport(t) => m::Change::Transport(transport_from_wire(t)?),
         w::Change::Volume { volume } => m::Change::Volume(volume_from_wire(*volume)?),
@@ -152,7 +165,7 @@ pub fn change_from_wire(c: &w::Change) -> Result<Option<m::Change>, Invalid> {
         // A mode this build does not know is skipped like a change it does not know.
         w::Change::Repeat { mode } => match repeat_from_wire(*mode) {
             Some(r) => m::Change::Repeat(r),
-            None => return Ok(None),
+            None => m::Change::Unknown,
         },
         w::Change::QueueInsert { after, items } => m::Change::QueueInsert {
             after: after.as_ref().map(id),
@@ -163,8 +176,9 @@ pub fn change_from_wire(c: &w::Change) -> Result<Option<m::Change>, Invalid> {
         w::Change::QueueCurrent { id: i } => m::Change::QueueCurrent { id: i.as_ref().map(id) },
         w::Change::LibraryChanged { rev } => m::Change::LibraryChanged { rev: *rev },
         w::Change::Notice { code, args } => m::Change::Notice { code: code.clone(), args: args.clone() },
-        w::Change::Unknown => return Ok(None),
-    }))
+        w::Change::Sound(s) => m::Change::Sound(sound_from_wire(s)?),
+        w::Change::Unknown => m::Change::Unknown,
+    })
 }
 
 /// A change with its `seq` as the message that carries it.
@@ -178,11 +192,18 @@ pub fn event_to_wire(e: &Event, model: &Model) -> Result<w::Message, Invalid> {
 pub struct SnapshotMessages {
     snap: Arc<Snapshot>,
     next: usize,
+    /// The time the begin says the place of the track for.
+    now: std::time::Instant,
 }
 
 impl SnapshotMessages {
+    /// The messages of a snapshot for a window that joins at `now` (tests; [`SnapshotMessages::new`] takes the clock).
+    pub fn at(snap: Arc<Snapshot>, now: std::time::Instant) -> Self {
+        SnapshotMessages { snap, next: 0, now }
+    }
+
     pub fn new(snap: Arc<Snapshot>) -> Self {
-        SnapshotMessages { snap, next: 0 }
+        SnapshotMessages { snap, next: 0, now: std::time::Instant::now() }
     }
 }
 
@@ -197,7 +218,7 @@ impl Iterator for SnapshotMessages {
             return Some(w::Message::SnapshotBegin {
                 seq: model.seq,
                 now_playing: model.now_playing.as_ref().and_then(|n| now_playing_to_wire(n, model).ok()),
-                transport: transport_to_wire(&model.transport),
+                transport: transport_to_wire(&m::Transport { position_ms: self.snap.position_at(self.now), ..model.transport }),
                 volume: volume_to_wire(model.volume),
                 shuffle: model.shuffle,
                 repeat: repeat_to_wire(model.repeat),
@@ -205,6 +226,7 @@ impl Iterator for SnapshotMessages {
                 library_rev: model.library_rev,
                 queue_len: model.queue.len() as u64,
                 current: model.current.map(|c| c.0),
+                sound: sound_to_wire(&model.sound),
             });
         }
         let chunks = model.queue.len().div_ceil(w::QUEUE_CHUNK);
@@ -221,7 +243,7 @@ impl Iterator for SnapshotMessages {
 /// from `Welcome`. Other messages (and a change this build does not know) give `None`.
 pub fn update_from_wire(msg: &w::Message, run: u64) -> Result<Option<Update>, Invalid> {
     Ok(Some(match msg {
-        w::Message::SnapshotBegin { seq, now_playing, transport, volume, library_rev, queue_len, current, shuffle, repeat, .. } => {
+        w::Message::SnapshotBegin { seq, now_playing, transport, volume, library_rev, queue_len, current, shuffle, repeat, sound, .. } => {
             let now = now_playing.as_ref().map(now_playing_from_wire).transpose()?;
             // A player without the field: the entry that plays is the current one.
             let current = current.or(now_playing.as_ref().map(|n| n.id)).map(ItemId);
@@ -235,16 +257,14 @@ pub fn update_from_wire(msg: &w::Message, run: u64) -> Result<Option<Update>, In
                 // A mode this build does not know is shown as off.
                 repeat: repeat_from_wire(*repeat).unwrap_or_default(),
                 library_rev: *library_rev,
+                sound: sound_from_wire(sound)?,
                 current,
                 queue_len: usize::try_from(*queue_len).map_err(|_| Invalid("queue length"))?,
             })
         }
         w::Message::QueueChunk { items } => Update::Chunk(items.iter().map(item_from_wire).collect::<Result<_, _>>()?),
         w::Message::SnapshotEnd => Update::End,
-        w::Message::Change { seq, change } => match change_from_wire(change)? {
-            Some(change) => Update::Change(Event { seq: *seq, change }),
-            None => return Ok(None),
-        },
+        w::Message::Change { seq, change } => Update::Change(Event { seq: *seq, change: change_from_wire(change)? }),
         _ => return Ok(None),
     }))
 }
@@ -399,7 +419,7 @@ mod tests {
                 mirror.apply(u).unwrap();
             }
         }
-        assert_eq!(update_from_wire(&w::Message::Change { seq: 1, change: w::Change::Unknown }, 1), Ok(None));
+        assert_eq!(update_from_wire(&w::Message::Change { seq: 1, change: w::Change::Unknown }, 1), Ok(Some(Update::Change(Event { seq: 1, change: m::Change::Unknown }))));
         assert_eq!(update_from_wire(&w::Message::SnapshotEnd, 1).map(|u| u.is_some()), Ok(true));
         assert_eq!(update_from_wire(&w::Message::Shutdown { save: true }, 1), Ok(None));
     }
@@ -418,6 +438,7 @@ mod tests {
 #[cfg(test)]
 mod shuffle_repeat_tests {
     use super::*;
+    use crate::mirror::Mirror;
 
     #[test]
     fn an_older_snapshot_without_the_fields_is_off_and_an_unknown_mode_is_skipped() {
@@ -429,6 +450,27 @@ mod shuffle_repeat_tests {
         assert_eq!(b.repeat, m::Repeat::Off);
         let newer = r#"{"type":"change","seq":2,"change":{"kind":"repeat","mode":"a_new_mode"}}"#;
         let msg = crate::decode_message(newer.as_bytes()).unwrap();
-        assert_eq!(update_from_wire(&msg, 1).unwrap(), None);
+        assert_eq!(update_from_wire(&msg, 1).unwrap(), Some(Update::Change(Event { seq: 2, change: m::Change::Unknown })));
+    }
+
+    /// A change of a newer minor counts: the mirror stays in step and never asks for a snapshot.
+    #[test]
+    fn a_mirror_stays_in_step_over_changes_it_does_not_know() {
+        let mut s = crate::state::State::new(1);
+        s.apply(crate::state::Op::Enqueue { tracks: vec![1, 2], at: crate::state::At::Later });
+        let mut mirror = Mirror::new();
+        for msg in SnapshotMessages::new(Arc::new(s.snapshot())) {
+            mirror.apply(update_from_wire(&msg, 1).unwrap().unwrap()).unwrap();
+        }
+        let base = s.model().seq;
+        let unknown = |seq| w::Message::Change { seq, change: w::Change::Unknown };
+        let newer = r#"{"type":"change","seq":SEQ,"change":{"kind":"something_new","x":1}}"#.replace("SEQ", &(base + 2).to_string());
+        let msgs = [unknown(base + 1), crate::decode_message(newer.as_bytes()).unwrap(), w::Message::Change { seq: base + 3, change: w::Change::Volume { volume: 300 } }];
+        for msg in &msgs {
+            mirror.apply(update_from_wire(msg, 1).unwrap().unwrap()).unwrap();
+            assert!(!mirror.needs_snapshot());
+        }
+        assert_eq!(mirror.model().unwrap().volume, 30);
+        assert_eq!(mirror.model().unwrap().seq, base + 3);
     }
 }

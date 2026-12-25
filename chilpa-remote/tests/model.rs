@@ -538,6 +538,7 @@ fn head() -> SnapshotBegin {
         repeat: Repeat::Off,
         library_rev: 0,
         current: None,
+        sound: Default::default(),
         queue_len: 0,
     }
 }

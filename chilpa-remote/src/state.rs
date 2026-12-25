@@ -31,6 +31,7 @@
 //! the player stops.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 /// Most entries in the queue.
 pub const MAX_QUEUE: usize = 100_000;
@@ -133,6 +134,28 @@ impl Default for Transport {
     }
 }
 
+/// What a window shows about the sound: every text is cut to [`MAX_TEXT`] and may be empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Sound {
+    pub muted: bool,
+    /// Why the volume is fixed; empty when it is not.
+    pub locked: String,
+    pub source: String,
+    pub output: String,
+    pub route: String,
+    pub status: String,
+    pub summary: String,
+    pub processing: String,
+    pub trouble: String,
+}
+
+impl Sound {
+    /// Every text within the limit.
+    pub(crate) fn ok(&self) -> bool {
+        [&self.locked, &self.source, &self.output, &self.route, &self.status, &self.summary, &self.processing, &self.trouble].iter().all(|s| s.len() <= MAX_TEXT)
+    }
+}
+
 /// Whether and how the queue repeats.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Repeat {
@@ -159,8 +182,10 @@ pub struct Model {
     pub shuffle: bool,
     pub repeat: Repeat,
     pub library_rev: u64,
-    pub queue: Vec<QueueItem>,
+    pub queue: std::sync::Arc<Vec<QueueItem>>,
     pub current: Option<ItemId>,
+    /// Sound, output and why the volume is fixed (see [`Sound`]).
+    pub sound: Sound,
 }
 
 impl Model {
@@ -174,8 +199,9 @@ impl Model {
             shuffle: false,
             repeat: Repeat::Off,
             library_rev: 0,
-            queue: Vec::new(),
+            queue: Default::default(),
             current: None,
+            sound: Sound::default(),
         }
     }
 
@@ -243,6 +269,8 @@ pub enum Op {
         code: String,
         args: Vec<String>,
     },
+    /// The player reports the sound and its output.
+    Sound(Sound),
 }
 
 /// One change, as every watcher gets it.
@@ -269,6 +297,9 @@ pub enum Change {
     QueueCurrent {
         id: Option<ItemId>,
     },
+    Sound(Sound),
+    /// A change of a newer minor version: its `seq` counts and nothing else happens.
+    Unknown,
     LibraryChanged {
         rev: u64,
     },
@@ -349,6 +380,7 @@ impl State {
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
             model: self.model.clone(),
+            anchor_at: self.anchor_at,
         }
     }
 
@@ -453,6 +485,17 @@ impl State {
                     CmdResult::Ok
                 }
             }
+            Op::Sound(s) => {
+                if !s.ok() {
+                    CmdResult::Err(ErrCode::TooLong)
+                } else {
+                    if b.model.sound != s {
+                        b.model.sound = s.clone();
+                        b.emit(Change::Sound(s));
+                    }
+                    CmdResult::Ok
+                }
+            }
             Op::Notice { code, args } => {
                 if !notice_ok(&code, &args) {
                     CmdResult::Err(ErrCode::TooLong)
@@ -476,11 +519,27 @@ impl State {
 #[derive(Clone, Debug)]
 pub struct Snapshot {
     model: Model,
+    /// When the transport anchor was set: a window that joins later is told where the track is now.
+    pub(crate) anchor_at: Option<std::time::Instant>,
 }
 
 impl Snapshot {
     pub fn model(&self) -> &Model {
         &self.model
+    }
+
+    /// The place in the track at `now`: the anchor plus the time since it was set, at the rate,
+    /// while playing, never past the duration (when it is known).
+    pub fn position_at(&self, now: std::time::Instant) -> u64 {
+        let m = &self.model;
+        let t = &m.transport;
+        let (Mode::Playing, Some(at)) = (t.mode, self.anchor_at) else { return t.position_ms };
+        let ms = u64::try_from(now.saturating_duration_since(at).as_millis()).unwrap_or(u64::MAX);
+        let mut pos = t.position_ms.saturating_add(ms.saturating_mul(u64::from(t.rate_milli)) / 1000).min(MAX_POSITION_MS);
+        if let Some(d) = m.now_playing.as_ref().map(|n| n.duration_ms).filter(|d| *d > 0) {
+            pos = pos.min(d.max(t.position_ms));
+        }
+        pos
     }
 
     /// The updates that make a mirror: `chunk` entries per chunk (at least 1, at most
@@ -499,6 +558,7 @@ impl Snapshot {
             library_rev: m.library_rev,
             current: m.current,
             queue_len: m.queue.len(),
+            sound: m.sound.clone(),
         });
         std::iter::once(begin)
             .chain(
@@ -580,7 +640,7 @@ fn enqueue(b: &mut Batch, next_id: &mut u64, tracks: Vec<u64>, at: At) -> CmdRes
             QueueItem { id, track, text: None }
         })
         .collect();
-    b.model.queue.splice(pos..pos, items.iter().cloned());
+    Arc::make_mut(&mut b.model.queue).splice(pos..pos, items.iter().cloned());
     b.emit(Change::QueueInsert { after, items });
     CmdResult::Ok
 }
@@ -606,7 +666,7 @@ fn remove(b: &mut Batch, ids: &[ItemId]) -> CmdResult {
             .map(|q| q.id)
             .find(|id| !gone_set.contains(id))
     });
-    b.model.queue.retain(|q| !gone_set.contains(&q.id));
+    Arc::make_mut(&mut b.model.queue).retain(|q| !gone_set.contains(&q.id));
     // A change holds at most MAX_ENQUEUE ids (the wire list limit): a long list is several changes.
     for part in gone.chunks(MAX_ENQUEUE) {
         b.emit(Change::QueueRemove { ids: part.to_vec() });
@@ -645,12 +705,13 @@ fn move_item(b: &mut Batch, id: ItemId, after: Option<ItemId>) -> CmdResult {
     if already {
         return CmdResult::Ok;
     }
-    let item = b.model.queue.remove(from);
+    let q = Arc::make_mut(&mut b.model.queue);
+    let item = q.remove(from);
     let to = match after {
         None => 0,
         Some(a) => b.model.index_of(a).map_or(0, |i| i + 1),
     };
-    b.model.queue.insert(to, item);
+    Arc::make_mut(&mut b.model.queue).insert(to, item);
     b.emit(Change::QueueMove { id, after });
     CmdResult::Ok
 }
