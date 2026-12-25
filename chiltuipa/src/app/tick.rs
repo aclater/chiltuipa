@@ -104,6 +104,7 @@ impl App {
         }
         changed |= self.follow_marks();
         changed |= self.home_tick();
+        changed |= self.hunt_tick();
         changed |= self.reach_tick();
         changed |= self.lyrics_tick();
         changed |= self.plugins_refresh();
@@ -116,6 +117,6 @@ impl App {
 
     /// Whether something is on its way that should not wait for a slow tick.
     pub fn busy(&self) -> bool {
-        self.gallery.waiting() || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
+        self.gallery.waiting() || self.hunt.is_some() || matches!(self.pages.get(&self.tabs.visit()).map(|p| &p.rows), Some(Rows::Loading))
     }
 }

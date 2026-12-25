@@ -137,10 +137,11 @@ impl App {
     }
 
     pub(super) fn fill(&mut self, visit: u64, rows: Rows) {
-        let (rows, various) = self.join_rows(rows);
+        let (rows, various, raw) = self.join_rows(rows);
         let Some(page) = self.pages.get_mut(&visit) else { return };
         page.rows = rows;
         page.various = various;
+        page.raw = raw;
         page.albums.clear();
         page.tracks.clear();
         page.cursor = page.cursor.min(page.rows.len().saturating_sub(1));
@@ -150,7 +151,8 @@ impl App {
     /// The library changed underneath: every page is read again, in place.
     pub(super) fn reload(&mut self) {
         self.every_album = None;
-        self.torn = None;
+        self.torn_old = true;
+        self.hunt = None;
         self.marks = None;
         let active = self.tabs.visit();
         self.pages.retain(|visit, _| *visit == active);
