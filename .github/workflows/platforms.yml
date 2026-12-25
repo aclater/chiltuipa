@@ -156,6 +156,7 @@ jobs:
       matrix:
         include:
           - { name: macos-arm64, os: macos-15 }
+          - { name: macos-x86_64, os: macos-15-intel }
           - { name: linux-x86_64, os: ubuntu-24.04 }
     defaults:
       run:
@@ -184,6 +185,12 @@ jobs:
           brew bottle --json --no-rebuild --root-url=https://example.invalid chiltuipa/tap/chiltuipa
           ls -l ./*.bottle.*; cat ./*.json
           brew linkage chiltuipa/tap/chiltuipa
+      - name: installed from the bottle
+        if: "!cancelled()"
+        run: |
+          brew uninstall chiltuipa
+          time brew install ./chiltuipa--*.bottle.tar.gz
+          brew test --verbose chiltuipa/tap/chiltuipa
 
   build:
     name: ${{ matrix.name }}
