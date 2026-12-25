@@ -196,7 +196,7 @@ impl App {
             "infinite" => Some(match rest {
                 "" | "on" | "off" => {
                     let on = if rest.is_empty() { !self.api.infinite() } else { rest == "on" };
-                    self.api.set_infinite(on);
+                    self.set_infinite(on);
                     self.notice = if on { self.api.t("Infinite play is on: more like the end of the queue comes in when it runs out") } else { format!("{}: {}", self.api.t("Infinite play"), self.api.t("Off")) };
                     Ok(())
                 }
