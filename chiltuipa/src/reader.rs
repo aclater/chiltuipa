@@ -451,7 +451,7 @@ pub fn state(app: &App) -> String {
 /// What is spoken is text from outside (tags, names, errors): control characters and the invisible ones that
 /// reorder or hide text must not reach the terminal (a control becomes a space).
 pub fn clean(text: &str) -> String {
-    text.chars().filter(|c| !crate::ui::is_format(*c)).map(|c| if c.is_control() { ' ' } else { c }).collect()
+    text.chars().filter(|c| !crate::ui::is_format(*c) && *c != crate::ui::PLACEHOLDER).map(|c| if c.is_control() { ' ' } else { c }).collect()
 }
 
 /// Signs in a line of keys, as words.
@@ -544,6 +544,11 @@ fn wrap(text: &str, width: usize, most: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spoken_text_from_outside_has_no_picture_cell() {
+        assert_eq!(clean("a\u{10EEEE}b\u{1b}c"), "ab c");
+    }
 
     fn text(cells: &[String]) -> String {
         // Without spaces: the second cell of a wide character is one.

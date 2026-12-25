@@ -59,6 +59,11 @@ pub(crate) fn is_format(c: char) -> bool {
     chilpa_playlists::is_invisible(c) && !matches!(c, '\u{200c}' | '\u{200d}')
 }
 
+/// The character a picture's cell is made of (kitty's placeholder). Text from outside never carries it: drawn
+/// by itself in a cell that no picture was sent for, it would show nothing, and next to a sign it would count
+/// as part of the picture.
+pub(crate) const PLACEHOLDER: char = '\u{10EEEE}';
+
 /// `text` in exactly `width` columns, cut with an ellipsis. Columns are counted for each grapheme, as ratatui's buffer
 /// and the terminals do: an emoji with a variation selector or joined from several is two columns, whatever its parts add up to.
 pub fn fit(text: &str, width: usize) -> String {
@@ -85,7 +90,7 @@ pub fn fit(text: &str, width: usize) -> String {
 /// The graphemes of `text` without what must not reach the terminal, each with the columns it takes there.
 /// A joiner at the end of one joins nothing here, but a terminal could join the next one to it and shift the row.
 pub(crate) fn pieces(text: &str) -> Vec<(String, usize)> {
-    let text: String = text.chars().filter(|c| !c.is_control() && !is_format(*c)).collect();
+    let text: String = text.chars().filter(|c| !c.is_control() && !is_format(*c) && *c != PLACEHOLDER).collect();
     let span = Span::raw(text);
     let pieces = span
         .styled_graphemes(Style::default())
@@ -750,7 +755,13 @@ pub(crate) fn signs_can(app: &App) -> crate::source_sign::Can { signs::can(app) 
 
 #[cfg(test)]
 mod tests {
-    use super::fit;
+    use super::{fit, pieces};
+
+    #[test]
+    fn the_placeholder_of_a_picture_is_not_text_from_outside() {
+        assert_eq!(fit("a\u{10EEEE}b", 4), "ab  ", "a title cannot carry a picture's cell");
+        assert_eq!(pieces("\u{10EEEE}\u{10EEEE}").len(), 0);
+    }
 
     #[test]
     fn text_fills_its_columns_whatever_its_width() {

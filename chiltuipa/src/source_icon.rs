@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 use std::path::PathBuf;
 
-const PLACEHOLDER: char = '\u{10EEEE}';
+const PLACEHOLDER: char = crate::ui::PLACEHOLDER;
 
 /// Most bytes of an icon file that are read.
 pub const MOST_BYTES: u64 = 256 * 1024;
