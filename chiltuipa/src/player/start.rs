@@ -20,6 +20,9 @@ pub struct Limits {
     /// Called once the player has welcomed this window, before any thread of the window's own runs (see
     /// [`RemotePlayer::connect_with`]); the window makes its own profile there.
     pub before_threads: fn() -> Result<(), String>,
+    /// The version of Chilpa's library this window works with; a player that says another one, or none, is left alone
+    /// (`Outcome::Library`) and the window's library is not opened. `None`: no check (the player's own start).
+    pub library: Option<u32>,
 }
 
 fn nothing() -> Result<(), String> {
@@ -27,7 +30,7 @@ fn nothing() -> Result<(), String> {
 }
 
 impl Limits {
-    pub const DEFAULT: Limits = Limits { total: Duration::from_secs(15), held: Duration::from_secs(6), before_threads: nothing };
+    pub const DEFAULT: Limits = Limits { total: Duration::from_secs(15), held: Duration::from_secs(6), before_threads: nothing, library: None };
 }
 
 /// How a start ended.
@@ -40,6 +43,8 @@ pub enum Outcome {
     Text(String),
     /// A player of another protocol version holds the socket.
     Refused(Refusal),
+    /// A player that works with another version of the library holds the socket, or one that does not say.
+    Library(OtherLibrary),
     /// Anything else, as a sentence.
     Failed(String),
 }
@@ -54,6 +59,14 @@ pub struct Refusal {
     pub build: String,
 }
 
+/// A player that works with another library version than this window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OtherLibrary {
+    /// The library version the player said; `None`: it said none (a player from before it was said).
+    pub player: Option<u32>,
+    pub build: String,
+}
+
 /// The most of a child's words that are kept.
 const TEXT_MAX: u64 = 4096;
 /// One attempt to connect: short, so that a child that ended is noticed.
@@ -65,12 +78,13 @@ pub fn start(paths: &SocketPaths, exe: &Path, env: &[(&str, &Path)], build: &str
     let mut child: Option<Child> = None;
     let mut held_since: Option<Instant> = None;
     loop {
-        match RemotePlayer::connect_with(paths, build, ATTEMPT.max(Duration::from_secs(2)), limits.before_threads) {
+        match RemotePlayer::connect_checked(paths, build, ATTEMPT.max(Duration::from_secs(2)), limits.before_threads, limits.library) {
             Ok(player) => {
                 reap(child);
                 return Outcome::Player(player);
             }
             Err(Why::Refused { reason, protocol, build }) => return finish(child, Outcome::Refused(Refusal { reason, protocol, build })),
+            Err(Why::Library { player, build }) => return finish(child, Outcome::Library(OtherLibrary { player, build })),
             // Nobody yet, a slow start, or an old player that is just ending: go on.
             Err(Why::NoPlayer | Why::Slow | Why::Closed | Why::Shutdown { .. }) => {}
             Err(other) => return finish(child, Outcome::Failed(other.msgid().to_string())),
@@ -265,6 +279,7 @@ pub fn sentence(outcome: Outcome) -> String {
         // Full is no fault of a version: the player is fine and says so.
         Outcome::Refused(Refusal { reason: RefuseReason::Busy, .. }) => chilpa_i18n::t("The player has no place for another window now; close one or try again in a moment"),
         Outcome::Refused(_) => REFUSED.to_string(),
+        Outcome::Library(_) => chilpa_i18n::t("A player that works with another version of Chilpa's library is running. chiltuipa player --stop ends it."),
         Outcome::Failed(why) => format!("chiltuipa: {why}"),
     }
 }
@@ -289,6 +304,23 @@ pub fn refusal_words(refusal: &Refusal, ours: &(String, chilpa_remote::Version))
          End it and start this one? [y/N] ",
         refusal.build, refusal.protocol.major, refusal.protocol.minor, ours.0, ours.1.major, ours.1.minor
     )
+}
+
+/// What the plain terminal says before it asks about a player that works with another version of the library.
+pub fn library_words(other: &OtherLibrary, own: u32) -> String {
+    let theirs = match other.player {
+        Some(number) => chilpa_i18n::t_args("works with version {} of Chilpa's library", &[&number.to_string()]),
+        None => chilpa_i18n::t("does not say which version of Chilpa's library it works with"),
+    };
+    chilpa_i18n::t_args(
+        "A player of build {} is running; it {}. This program works with version {}. Two programs of different library versions must not use one library, so the library is left alone while that player runs.\nEnding the player saves its queue and its place; the music stops, and the new player has them when you start it.\nEnd it and go on? [y/N] ",
+        &[&other.build, &theirs, &own.to_string()],
+    )
+}
+
+/// What `chiltuipa --upgrade-library` says when a player runs: the library is not upgraded under it.
+pub fn upgrade_words() -> String {
+    chilpa_i18n::t("A player is running in the background and has the library open. The library is not upgraded beside it.\nEnding the player saves its queue and its place; the music stops.\nEnd it and go on? [y/N] ")
 }
 
 /// Reads the answer: only a line that begins with y or Y is yes. Nothing, an error or end of input is no.

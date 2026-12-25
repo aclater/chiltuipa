@@ -25,7 +25,7 @@ pub fn examples() -> Vec<(&'static str, Message)> {
     let v = Version { major: 1, minor: 0 };
     vec![
         ("hello", Message::Hello { protocol: v, build: "0.4.0+abc123".into(), client: ClientKind::Window }),
-        ("welcome", Message::Welcome { protocol: v, build: "0.4.0+abc123".into(), player_run: u64::MAX }),
+        ("welcome", Message::Welcome { protocol: v, build: "0.4.0+abc123".into(), player_run: u64::MAX, library: None }),
         (
             "refused",
             Message::Refused { reason: RefuseReason::LibraryNewer, player_protocol: v, player_build: "0.4.0".into() },
@@ -213,7 +213,7 @@ pub fn message() -> impl Strategy<Value = Message> {
     let envelope = prop_oneof![
         (version(), text(), prop_oneof![Just(ClientKind::Window), Just(ClientKind::Cli)])
             .prop_map(|(protocol, build, client)| Message::Hello { protocol, build, client }),
-        (version(), text(), any::<u64>()).prop_map(|(protocol, build, player_run)| Message::Welcome { protocol, build, player_run }),
+        (version(), text(), any::<u64>(), proptest::option::of(any::<u32>())).prop_map(|(protocol, build, player_run, library)| Message::Welcome { protocol, build, player_run, library }),
         (
             prop_oneof![Just(RefuseReason::Protocol), Just(RefuseReason::LibraryNewer), Just(RefuseReason::LibraryUnreadable)],
             version(),

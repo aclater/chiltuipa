@@ -142,6 +142,10 @@ fn main() {
     // Chilpa itself may be open, in a window or in the tray: it is not asked
     // for anything. Two of these programs on one profile are one too many, so
     // the profile is locked first. A player holds it for as long as it runs, and its windows do not take it.
+    // The library is not upgraded beside a player that has it open: it is asked to end first, and "no" changes nothing.
+    if options.upgrade_library {
+        end_player_first();
+    }
     let mut remote = None;
     let mut lock = None;
     if client {
@@ -517,7 +521,8 @@ fn background() -> Result<chiltuipa::player::RemotePlayer, String> {
     let exe = std::env::current_exe().map_err(|why| format!("chiltuipa: {why}"))?;
     let ours = chiltuipa::player::identity();
     // The window's own profile is made inside the start, after the player's welcome and before the first thread.
-    let limits = Limits { before_threads: chiltuipa::overlay::enter_window_once, ..Limits::DEFAULT };
+    let own = chiltuipa::player::library_version().unwrap_or(chiltuipa::overlay::SCHEMA_WE_NEED);
+    let limits = Limits { before_threads: chiltuipa::overlay::enter_window_once, library: Some(own), ..Limits::DEFAULT };
     let outcome = match start(&paths()?, &exe, &[], &ours.0, limits) {
         // A player of another major version: say which, ask, and leave the music alone unless the answer is yes.
         Outcome::Refused(refusal) if refusal.reason == chilpa_remote::RefuseReason::Protocol => {
@@ -525,6 +530,15 @@ fn background() -> Result<chiltuipa::player::RemotePlayer, String> {
             let _ = stdout().flush();
             if !chiltuipa::player::start::confirm(&mut stdin().lock()) {
                 return Err("The music was left alone.".into());
+            }
+            chiltuipa::player::start::replace(&paths()?, &exe, &[], &ours.0, limits)
+        }
+        // A player of another library version, or one that does not say: the library stays closed to this window.
+        Outcome::Library(other) => {
+            print!("{}", chiltuipa::player::start::library_words(&other, own));
+            let _ = stdout().flush();
+            if !chiltuipa::player::start::confirm(&mut stdin().lock()) {
+                return Err(chilpa_i18n::t("The music was left alone; the library was not opened.").to_string());
             }
             chiltuipa::player::start::replace(&paths()?, &exe, &[], &ours.0, limits)
         }
@@ -559,6 +573,32 @@ fn leave_client(app: App, restore: Restore, looped: std::io::Result<()>) -> std:
     }
     let _ = stdout().flush();
     chiltuipa::overlay::leave_window(app.into_api(), code)
+}
+
+/// `--upgrade-library` with a player running: ask, end it when the answer is yes, leave everything as it is when not.
+fn end_player_first() {
+    use chiltuipa::player::start::{confirm, paths, player_runs, stop, upgrade_words, Stopped};
+    let Ok(paths) = paths() else { return };
+    if !player_runs(&paths) {
+        return;
+    }
+    print!("{}", upgrade_words());
+    let _ = stdout().flush();
+    if !confirm(&mut stdin().lock()) {
+        println!("{}", chilpa_i18n::t("The music was left alone; the library was not changed."));
+        std::process::exit(1);
+    }
+    match stop(&paths, &chiltuipa::player::identity().0, Duration::from_secs(8)) {
+        Stopped::Nobody | Stopped::Gone | Stopped::Terminated => {}
+        Stopped::Still => {
+            println!("chiltuipa: the player did not end within 8 seconds; the library was not changed.");
+            std::process::exit(1);
+        }
+        Stopped::Failed(why) => {
+            println!("chiltuipa: {why}");
+            std::process::exit(1);
+        }
+    }
 }
 
 /// `chiltuipa player --stop`: the same end as `:qa`, without a window.

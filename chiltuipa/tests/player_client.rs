@@ -271,7 +271,7 @@ impl Script {
         let mut s = self.listener.accept().unwrap();
         s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
         assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Hello { .. })));
-        write_frame(&mut s, &Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1 }).unwrap();
+        write_frame(&mut s, &Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1, library: None }).unwrap();
         assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Subscribe { .. })));
         snapshot(&mut s, 0);
         (c.join().unwrap().expect("connected"), s)
@@ -514,7 +514,7 @@ fn the_window_is_set_up_after_the_welcome_and_before_its_threads_and_a_failure_c
         s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
         assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Hello { .. })));
         assert_eq!(RAN.load(Ordering::SeqCst), 0, "not before the player has said anything");
-        write_frame(&mut s, &Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1 }).unwrap();
+        write_frame(&mut s, &Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1, library: None }).unwrap();
         assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Subscribe { .. })));
         snapshot(&mut s, 0);
         let got = c.join().unwrap();

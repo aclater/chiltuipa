@@ -213,7 +213,7 @@ impl Script {
         let mut s = script.listener.accept().unwrap();
         s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
         assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Hello { .. })));
-        write_frame(&mut s, &Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1 }).unwrap();
+        write_frame(&mut s, &Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1, library: None }).unwrap();
         assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Subscribe { .. })));
         let item = QueueItem { id: 1, track: (1u64 << 63).to_string(), title: title.into(), artist: format!("{title}!"), album: title.into(), duration_ms: Some(200_000) };
         let transport = Transport { playing: true, paused: false, position_ms: 1_000, rate_milli: 1000 };
@@ -375,7 +375,7 @@ fn slow_player(delay: Duration, refuse: Arc<std::sync::atomic::AtomicBool>) -> (
     let mut s = script.listener.accept().unwrap();
     s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
     assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Hello { .. })));
-    write_frame(&mut s, &Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1 }).unwrap();
+    write_frame(&mut s, &Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1, library: None }).unwrap();
     assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Subscribe { .. })));
     let items: Vec<QueueItem> = (1..=5).map(library_item).collect();
     let transport = Transport { playing: true, paused: false, position_ms: 1_000, rate_milli: 1000 };

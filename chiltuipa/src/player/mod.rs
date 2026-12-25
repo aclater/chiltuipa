@@ -36,6 +36,30 @@ pub fn identity_from(var: impl Fn(&str) -> Option<String>) -> (String, chilpa_re
     (build, protocol)
 }
 
+/// The version of Chilpa's library this program works with: what a player says in `Welcome` and what a window
+/// compares it with. With `CHILPA_DEV=1` the environment can make another one (`CHILTUIPA_TEST_LIBRARY` as a
+/// number, or `none` for a player that does not say), so that the rule can be tried with two real processes;
+/// without it the variable is not looked at.
+pub fn library_version() -> Option<u32> {
+    library_version_from(|name| std::env::var(name).ok())
+}
+
+/// [`library_version`] with the environment given.
+pub fn library_version_from(var: impl Fn(&str) -> Option<String>) -> Option<u32> {
+    if var("CHILPA_DEV").as_deref() == Some("1") {
+        match var("CHILTUIPA_TEST_LIBRARY").as_deref() {
+            Some("none") => return None,
+            Some(number) => {
+                if let Ok(number) = number.parse() {
+                    return Some(number);
+                }
+            }
+            None => {}
+        }
+    }
+    Some(crate::overlay::SCHEMA_WE_NEED)
+}
+
 #[cfg(test)]
 mod tests {
     use super::identity_from;
@@ -59,6 +83,17 @@ mod tests {
         let got = identity_from(with(on));
         assert_eq!(got.0, "9.9.9");
         assert_eq!((got.1.major, got.1.minor), (7, 3));
+    }
+
+    #[test]
+    fn the_library_version_can_be_made_up_only_with_chilpa_dev_1() {
+        use super::library_version_from;
+        let own = Some(crate::overlay::SCHEMA_WE_NEED);
+        assert_eq!(library_version_from(with(&[])), own);
+        assert_eq!(library_version_from(with(&[("CHILTUIPA_TEST_LIBRARY", "60")])), own, "without CHILPA_DEV nothing changes");
+        assert_eq!(library_version_from(with(&[("CHILPA_DEV", "1"), ("CHILTUIPA_TEST_LIBRARY", "60")])), Some(60));
+        assert_eq!(library_version_from(with(&[("CHILPA_DEV", "1"), ("CHILTUIPA_TEST_LIBRARY", "none")])), None);
+        assert_eq!(library_version_from(with(&[("CHILPA_DEV", "1"), ("CHILTUIPA_TEST_LIBRARY", "sixty")])), own);
     }
 
     #[test]

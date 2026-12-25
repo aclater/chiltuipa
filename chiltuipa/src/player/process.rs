@@ -130,6 +130,7 @@ pub fn main() -> ! {
     let mut config = Config::new(super::identity().0, run_number());
     config.protocol = super::identity().1;
     config.quiet = quiet();
+    config.library = super::library_version();
     let (ready_tx, ready) = channel::<()>();
     let host = Host::start(listener, move || {
         // On the loop thread for good: Chilpa's facade is not made to move.
@@ -236,6 +237,7 @@ pub fn go_on(ready: Ready, api: Chilpa, media: Option<Media>, front: super::fron
     let mut config = Config::new(super::identity().0, run_number());
     config.protocol = super::identity().1;
     config.quiet = quiet();
+    config.library = super::library_version();
     let host = Host::start(ready.listener, move || ProcessEngine::with(FacadeEngine::new(api), media), config);
     // "The music plays on" is said only once the host runs. If it did not start, the terminal is still the
     // user's: the facade went with the closure (its Drop wrote the queue), and the words say so.

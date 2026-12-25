@@ -83,6 +83,8 @@ pub struct Config {
     pub protocol: chilpa_remote::Version,
     /// A number that is different for each run of the player (`Welcome.player_run`).
     pub player_run: u64,
+    /// The version of Chilpa's library the player works with, told in `Welcome` (None: not said).
+    pub library: Option<u32>,
     /// The host ends after this long with no window and nothing playing; zero is never.
     pub quiet: Duration,
     pub max_clients: usize,
@@ -99,6 +101,7 @@ impl Config {
             build: build.into(),
             protocol: CURRENT,
             player_run,
+            library: None,
             quiet: Duration::ZERO,
             max_clients: MAX_CLIENTS,
             commands_per_second: COMMANDS_PER_SECOND,
@@ -603,7 +606,7 @@ impl<E: Engine> Core<E> {
                     let snap = lock(&published).clone();
                     Box::new(SnapshotMessages::new(snap))
                 });
-                let welcome = Message::Welcome { protocol: version, build: self.cfg.build.clone(), player_run: self.cfg.player_run };
+                let welcome = Message::Welcome { protocol: version, build: self.cfg.build.clone(), player_run: self.cfg.player_run, library: self.cfg.library };
                 let Some(c) = self.clients.get_mut(id) else { return };
                 let writer = c.stream.try_clone().and_then(|s| ClientWriter::spawn(s, snapshot));
                 match writer {

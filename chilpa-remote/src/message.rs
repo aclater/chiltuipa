@@ -278,7 +278,15 @@ pub struct Row {
 pub enum Message {
     // The envelope (provisional, see the crate docs).
     Hello { protocol: Version, build: String, client: ClientKind },
-    Welcome { protocol: Version, build: String, player_run: u64 },
+    /// `library`: the version of Chilpa's library the player works with (a 1.x addition, only for information: a
+    /// player without it is read as `None`, one that has none says nothing).
+    Welcome {
+        protocol: Version,
+        build: String,
+        player_run: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        library: Option<u32>,
+    },
     Refused { reason: RefuseReason, player_protocol: Version, player_build: String },
     Shutdown { save: bool },
     // State.

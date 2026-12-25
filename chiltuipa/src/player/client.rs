@@ -42,6 +42,9 @@ pub enum Why {
     Refused { reason: RefuseReason, protocol: chilpa_remote::Version, build: String },
     /// The player said `Shutdown` (`save`: it saved the queue first).
     Shutdown { save: bool },
+    /// The player works with another version of Chilpa's library than this window (or does not say which): the window does not
+    /// open the library beside it.
+    Library { player: Option<u32>, build: String },
     /// The line was cut.
     Closed,
     /// The player sent something that is not the protocol.
@@ -59,6 +62,7 @@ impl Why {
             Why::Refused { .. } => "The player does not accept this window",
             Why::Shutdown { .. } => "The player has stopped",
             Why::Closed => "The connection to the player was lost",
+            Why::Library { .. } => "The player works with another version of the library",
             Why::Garbled => "The player sent something this window does not understand",
             Why::Slow => "The player does not answer",
         }
@@ -208,6 +212,12 @@ impl RemotePlayer {
     /// snapshot is in, and before the reader and the writer thread exist: the one moment to change the process's
     /// environment while no other thread of ours runs. An error closes the connection (`Why::Closed`).
     pub fn connect_with(paths: &SocketPaths, build: &str, wait: Duration, before_threads: fn() -> Result<(), String>) -> Result<RemotePlayer, Why> {
+        RemotePlayer::connect_checked(paths, build, wait, before_threads, None)
+    }
+
+    /// [`RemotePlayer::connect_with`], and with `library` the version of Chilpa's library this window works with: a player that
+    /// says another one, or none, is left (`Why::Library`) before the snapshot is read and before `before_threads`.
+    pub fn connect_checked(paths: &SocketPaths, build: &str, wait: Duration, before_threads: fn() -> Result<(), String>, library: Option<u32>) -> Result<RemotePlayer, Why> {
         let end = Instant::now() + wait;
         let mut stream = connect_retry(paths, Policy::current(), wait, || {}).map_err(|e| match e {
             TransportError::NoPlayer => Why::NoPlayer,
@@ -219,6 +229,10 @@ impl RemotePlayer {
         send_now(&mut stream, &hello)?;
         let (run, player_build) = loop {
             match next(&mut stream, left(), end)? {
+                Message::Welcome { library: theirs, build, .. } if library.is_some() && theirs != library => {
+                    let _ = stream.shutdown(std::net::Shutdown::Both);
+                    return Err(Why::Library { player: theirs, build });
+                }
                 Message::Welcome { player_run, build, .. } => break (player_run, build),
                 Message::Refused { reason, player_protocol, player_build } => return Err(Why::Refused { reason, protocol: player_protocol, build: player_build }),
                 Message::Shutdown { save } => return Err(Why::Shutdown { save }),

@@ -80,3 +80,14 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_welcome_of_a_player_that_says_no_library_version_reads_as_none_and_says_nothing_when_written() {
+    let old = br#"{"type":"welcome","protocol":[1,0],"build":"0.2.0","player_run":7}"#;
+    let Message::Welcome { library, .. } = decode_message(old).unwrap() else { panic!("not a welcome") };
+    assert_eq!(library, None);
+    let none = Message::Welcome { protocol: CURRENT, build: "x".into(), player_run: 1, library: None };
+    assert!(!String::from_utf8(encode_message(&none).unwrap()).unwrap().contains("library"), "an unsaid version is not written");
+    let said = Message::Welcome { protocol: CURRENT, build: "x".into(), player_run: 1, library: Some(72) };
+    assert_eq!(decode_message(&encode_message(&said).unwrap()).unwrap(), said);
+}
