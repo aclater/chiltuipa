@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use crate::mirror::{Mirror, SnapshotBegin, Update};
 use crate::state::{
-    At, Change, CmdResult, Event, ItemId, Mode, Model, NowPlaying, Op, QueueItem, Repeat, State, Transport,
+    At, Change, CmdResult, Event, ItemId, Mode, Model, NowPlaying, Op, QueueItem, Repeat, Sound, State, Transport,
 };
 
 struct Bytes<'a> {
@@ -109,7 +109,9 @@ fn op(by: &mut Bytes, model: &Model) -> Op {
             })
         }),
         _ => {
-            if sel.is_multiple_of(2) {
+            if sel.is_multiple_of(3) {
+                Op::Sound(Sound { muted: sel.is_multiple_of(2), locked: if sel % 5 == 0 { "why".into() } else { String::new() }, ..Sound::default() })
+            } else if sel.is_multiple_of(2) {
                 Op::LibraryChanged {
                     rev: u64::from(sel % 40),
                 }
@@ -255,6 +257,7 @@ pub fn run_updates(data: &[u8]) -> Result<(), String> {
                 library_rev: 0,
                 current: opt_id(&mut by),
                 queue_len: usize::from(by.u8() % 6),
+                sound: Sound { muted: by.u8().is_multiple_of(2), ..Sound::default() },
             }),
             1 | 2 => Update::Chunk((0..by.u8() % 4).map(|_| item(&mut by)).collect()),
             3 => Update::End,
@@ -282,9 +285,11 @@ pub fn run_updates(data: &[u8]) -> Result<(), String> {
                     7 => Change::QueueCurrent {
                         id: opt_id(&mut by),
                     },
-                    8 => match by.u8() % 3 {
+                    8 => match by.u8() % 5 {
                         0 => Change::Shuffle(by.u8().is_multiple_of(2)),
                         1 => Change::Repeat([Repeat::Off, Repeat::All, Repeat::One][usize::from(by.u8() % 3)]),
+                        2 => Change::Sound(Sound { muted: by.u8().is_multiple_of(2), trouble: "x".repeat(usize::from(by.u8() % 4)), ..Sound::default() }),
+                        3 => Change::Unknown,
                         _ => Change::Volume(by.u8() % 130),
                     },
                     9 => Change::Transport(Transport {

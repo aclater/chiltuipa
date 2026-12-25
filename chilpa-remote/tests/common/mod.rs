@@ -45,6 +45,7 @@ pub fn examples() -> Vec<(&'static str, Message)> {
                 current: Some(41),
                 shuffle: true,
                 repeat: RepeatMode::All,
+                sound: sound(),
             },
         ),
         ("queue_chunk", Message::QueueChunk { items: vec![item(41), item(42)] }),
@@ -53,6 +54,11 @@ pub fn examples() -> Vec<(&'static str, Message)> {
         ("change_shuffle", Message::Change { seq: 9, change: Change::Shuffle { on: true } }),
         ("change_repeat", Message::Change { seq: 10, change: Change::Repeat { mode: RepeatMode::One } }),
         ("change_queue_insert", Message::Change { seq: 9, change: Change::QueueInsert { after: Some(41), items: vec![item(43)] } }),
+        ("change_sound", Message::Change { seq: 11, change: Change::Sound(sound()) }),
+        ("command_mute", Message::Command { req: 5, cmd: Cmd::Mute { on: true } }),
+        ("command_sleep", Message::Command { req: 6, cmd: Cmd::Sleep { minutes: 30 } }),
+        ("command_set", Message::Command { req: 7, cmd: Cmd::Set { key: "playback.gapless".into(), value: "true".into() } }),
+        ("command_save_queue", Message::Command { req: 8, cmd: Cmd::SaveQueue { name: "Evening".into() } }),
         ("change_notice", Message::Change { seq: 10, change: Change::Notice { code: "output-lost".into(), args: vec!["x".into()] } }),
         ("command_next", Message::Command { req: 1, cmd: Cmd::Next { from: 41 } }),
         (
@@ -84,6 +90,14 @@ pub fn examples() -> Vec<(&'static str, Message)> {
 }
 
 // ---- generators ----
+
+pub fn sound() -> Sound {
+    Sound { muted: true, locked: "The device has its own volume knob".into(), source: "FLAC 24/96".into(), output: "Built-in".into(), route: "ALSA (plughw) · direct".into(), status: "unchanged".into(), summary: "Unchanged samples".into(), processing: "Unchanged".into(), trouble: String::new() }
+}
+
+fn sound_s() -> impl Strategy<Value = Sound> {
+    (any::<bool>(), text(), text(), text(), text(), text()).prop_map(|(muted, locked, source, output, route, trouble)| Sound { muted, locked, source, output, route, trouble, ..Sound::default() })
+}
 
 fn text() -> impl Strategy<Value = String> {
     prop_oneof![
@@ -133,6 +147,7 @@ pub fn change() -> impl Strategy<Value = Change> {
         proptest::option::of(any::<u64>()).prop_map(|id| Change::QueueCurrent { id }),
         any::<u64>().prop_map(|rev| Change::LibraryChanged { rev }),
         (text(), args()).prop_map(|(code, args)| Change::Notice { code, args }),
+        sound_s().prop_map(Change::Sound),
     ]
 }
 
@@ -174,6 +189,10 @@ fn cmd() -> impl Strategy<Value = Cmd> {
         prop_oneof![text().prop_map(|id| CoverOf::Album { id }), any::<u64>().prop_map(|id| CoverOf::Item { id })]
             .prop_map(|of| Cmd::Cover { of }),
         text().prop_map(|path| Cmd::AddLocal { path }),
+        any::<bool>().prop_map(|on| Cmd::Mute { on }),
+        (0u32..=MAX_SLEEP_MINUTES).prop_map(|minutes| Cmd::Sleep { minutes }),
+        (text(), text()).prop_map(|(key, value)| Cmd::Set { key, value }),
+        text().prop_map(|name| Cmd::SaveQueue { name }),
     ];
     prop_oneof![simple, transport, queue, library]
 }
@@ -217,8 +236,9 @@ pub fn message() -> impl Strategy<Value = Message> {
             proptest::option::of(any::<u64>()),
             any::<bool>(),
             prop_oneof![Just(RepeatMode::Off), Just(RepeatMode::All), Just(RepeatMode::One)],
+            sound_s(),
         )
-            .prop_map(|(seq, now_playing, transport, volume, outputs, library_rev, queue_len, current, shuffle, repeat)| Message::SnapshotBegin {
+            .prop_map(|(seq, now_playing, transport, volume, outputs, library_rev, queue_len, current, shuffle, repeat, sound)| Message::SnapshotBegin {
                 seq,
                 now_playing,
                 transport,
@@ -228,7 +248,8 @@ pub fn message() -> impl Strategy<Value = Message> {
                 queue_len,
                 current,
                 shuffle,
-                repeat
+                repeat,
+                sound,
             }),
         items(8).prop_map(|items| Message::QueueChunk { items }),
         Just(Message::SnapshotEnd),

@@ -16,10 +16,14 @@ terminal and no Chilpa; the Unix socket transport and the per-client writer thre
   is refused before anything is allocated. `FrameDecoder::push` has no cap of its own: push small
   pieces and drain with `next_message` after each. After an error the caller closes that connection.
 - **Versions:** `[major, minor]`. The same major works at the lower minor; another major is
-  `Refused`. A reader ignores unknown fields, answers an unknown command with `unsupported` and
-  skips an unknown change.
-- **Provisional:** the envelope (`Hello`, `Welcome`, `Refused`, `Shutdown`), the version rule and
-  the framing may still change until the player process ships in a release; see the crate docs.
+  `Refused`, with the player's version and build. Only `protocol` decides; `build` is for people.
+  A reader ignores unknown fields and unknown messages, answers an unknown command with
+  `unsupported`, and counts an unknown change (its `seq` is used, nothing else happens), so a 1.x
+  peer can add fields, commands, changes and messages with a higher minor only.
+- **Frozen from the first release:** the frame, `Hello`, `Welcome`, `Refused` and `Shutdown`, so
+  that any version can end any other one. `Shutdown` is also accepted as the first message of a
+  connection, without `Hello`. The player always saves; `save: false` no longer means "do not
+  save" (the field stays). See the crate docs.
 - **No paths, no secrets:** nothing the player sends holds a path. `AddLocal` carries one from a
   window and is honoured on the local socket only.
 - **Tests:** `tests/roundtrip.rs` (every message round-trips, any cutting of the bytes gives the same
@@ -75,7 +79,9 @@ conversion (later, in the player host and the window's connection) is:
 | `At::{Next, Later, After { id }}` | the same three; `Unknown` is answered `unsupported` before the model sees it |
 | `Message::SnapshotBegin { seq, now_playing, transport, volume, outputs, library_rev, queue_len, current, shuffle, repeat }`, `QueueChunk`, `SnapshotEnd`, `Change { seq, change }` | `mirror::Update::{Begin, Chunk, End, Change}`. `SnapshotBegin` in the model also has `run` (from `Welcome.player_run`) and `current`. `run` comes from `Welcome.player_run`. `shuffle` and `repeat` are 1.x additions like `current`: a player without them is read as off (a repeat mode of a newer version too). `current` is the optional wire field `current` (a 1.x addition, since something can be current while stopped and `now_playing` is then empty); a player without it is read as "the entry that plays is the current one". `queue_len` is `u64` on the wire and `usize` here: use `usize::try_from`, and refuse what does not fit. The wire `outputs` the mirror does not hold yet |
 | `NowPlaying { item: Option<QueueItem> }` (change and snapshot) | `NowPlaying { item, title, artist, album, duration_ms }` in `Option`: `duration_ms: Option<u64>` on the wire becomes `u64` (unknown is 0) |
-| `Change::Unknown` | skipped by the window, never given to the mirror |
+| `Change::Unknown` | `Change::Unknown`: the mirror takes it, counts its `seq` and changes nothing, so it stays in step. A state never makes one |
+| `Sound { muted, locked, source, output, route, status, summary, processing, trouble }` (every field has a default; also in `SnapshotBegin` as `sound` and as `Change::Sound`) | the same, texts cut to 4 KiB |
+| `Mute { on }`, `Sleep { minutes }`, `Set { key, value }`, `SaveQueue { name }`, `SetOutput { id }` | commands the player's engine does; an engine that does not answers `unsupported` |
 | `CmdResult::{Ok, Stale}`, `Err { code, args }` | `state::CmdResult`; `ErrCode::{Empty, Invalid, TooMany, TooLong}` become `Code::BadRequest`, `QueueFull` becomes `Code::Busy` |
 
 Tests: `tests/model.rs` (the stale-id cases; generated runs where a mirror started from a snapshot

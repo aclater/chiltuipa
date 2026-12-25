@@ -89,6 +89,34 @@ pub struct Output {
     pub current: bool,
 }
 
+/// What a window shows about the sound. Every field has a default, so a window of a newer minor that
+/// adds one still reads an older player, and the other way round.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sound {
+    #[serde(default)]
+    pub muted: bool,
+    /// Why the volume is fixed; empty when it is not.
+    #[serde(default)]
+    pub locked: String,
+    #[serde(default)]
+    pub source: String,
+    #[serde(default)]
+    pub output: String,
+    #[serde(default)]
+    pub route: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub processing: String,
+    #[serde(default)]
+    pub trouble: String,
+}
+
+/// Most minutes a sleep timer may be set to (a day).
+pub const MAX_SLEEP_MINUTES: u32 = 24 * 60;
+
 /// A change after a snapshot. Each travels in a `Message::Change` with the next `seq`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -104,6 +132,7 @@ pub enum Change {
     QueueCurrent { id: Option<u64> },
     LibraryChanged { rev: u64 },
     Notice { code: String, #[serde(default)] args: Vec<String> },
+    Sound(Sound),
     /// A change of a newer minor version: skipped by the reader.
     #[serde(other)]
     Unknown,
@@ -194,6 +223,14 @@ pub enum Cmd {
     Cover { of: CoverOf },
     /// A loose file or folder from the window; honoured on the local Unix socket only.
     AddLocal { path: String },
+    /// Mute or unmute; the volume is kept.
+    Mute { on: bool },
+    /// Stop playing after this many minutes (0 cancels), at most [`MAX_SLEEP_MINUTES`].
+    Sleep { minutes: u32 },
+    /// A setting of the player by its key, as `:set` knows it.
+    Set { key: String, value: String },
+    /// Save the queue under a name.
+    SaveQueue { name: String },
     /// A command of a newer minor version: answered with `unsupported`.
     #[serde(other)]
     Unknown,
@@ -261,6 +298,9 @@ pub enum Message {
         shuffle: bool,
         #[serde(default)]
         repeat: RepeatMode,
+        /// Sound and output (1.0, a missing one is empty).
+        #[serde(default)]
+        sound: Sound,
     },
     QueueChunk { items: Vec<QueueItem> },
     SnapshotEnd,
