@@ -140,6 +140,7 @@ impl App {
             albums: doc["albums"]["rows"].as_array().into_iter().flatten().map(|r| (name(&r["name"]), name(&r["artist"]))).collect(),
             on: doc["enabled"].as_bool().unwrap_or(true),
         };
+        self.ban_read(&doc);
     }
 
     /// The word a row carries when the list holds it and Chilpa shows it all the same (the list is off, or the page is older).

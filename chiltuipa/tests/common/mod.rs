@@ -129,6 +129,16 @@ fn wav_as(path: &Path, seconds: u32, rate: u32, bits: u16, tags: &[(&str, &str)]
             if bits == 24 { sound.extend(&(i32::from(v) << 8).to_le_bytes()[..3]); } else { sound.extend(v.to_le_bytes()); }
         }
     }
+    wav_of(path, rate, bits, &sound, tags);
+}
+
+/// A stereo song of one level from start to end, 16 bit at 44.1 kHz: whoever reads the output knows it again.
+pub fn level(path: &Path, tenths: u32, value: i16, tags: &[(&str, &str)]) {
+    let sound: Vec<u8> = (0..44_100 * tenths / 10 * 2).flat_map(|_| value.to_le_bytes()).collect();
+    wav_of(path, 44_100, 16, &sound, tags);
+}
+
+fn wav_of(path: &Path, rate: u32, bits: u16, sound: &[u8], tags: &[(&str, &str)]) {
     let mut frames = Vec::new();
     for (id, text) in tags {
         let mut body = vec![1u8, 0xff, 0xfe];
@@ -157,7 +167,7 @@ fn wav_as(path: &Path, seconds: u32, rate: u32, bits: u16, tags: &[(&str, &str)]
     format.extend((bits / 4).to_le_bytes());
     format.extend(bits.to_le_bytes());
     chunk(b"fmt ", &format);
-    chunk(b"data", &sound);
+    chunk(b"data", sound);
     chunk(b"id3 ", &id3);
     let mut out = b"RIFF".to_vec();
     out.extend((file.len() as u32 + 4).to_le_bytes());

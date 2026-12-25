@@ -20,6 +20,7 @@
 | `pagemouse.rs` | the settings, outputs, plugins and music servers pages as one kind of thing: never two open, which keys pass an open page (every other key is the page's), when a page is closed because what lies under it changes, and what a click and the wheel do to them | lane 2 |
 | `outputs.rs` | opens the outputs page, hands it the keys, carries out its choice through the facade, and watches the devices only while it is open | lane D |
 | `folders.rs` | the folders page: looks through the folders of the library, adds one, reads again, takes one out after a question; the words when a reading stops | lane D |
+| `ban.rs` | a banned artist is never heard: asks `chilpa-ban` about the rows `start.rs` is given, takes the songs out that came in some other way (a queue made before, infinite play) in the tick, looks at a long queue a piece at a time, `:strictban` | lane A |
 | `blacklist.rs` | the blacklist page and the keys that block: lists Chilpa's blocked artists, records and genres, takes them off, clears a list after a question, switches the blacklist; B and b block or unblock the artist or record under the cursor or on the open page | lane A (0.4.0) |
 | `timers.rs` | the sleep timer and the A-B loop in words, and the listener's own timer kept while queues change (`chilpa-timers`) | lane D |
 | `plugins.rs` | opens the plugins page, hands it the keys, carries out its steps through the facade's plugin centre | lane D |

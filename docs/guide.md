@@ -261,7 +261,7 @@ Chilpa keeps a list of artists, records and genres it never shows or plays, the 
 - `:block genre NAME` and `:unblock genre NAME` do it for a genre (there is no genre list here yet).
 - `:blacklist`, or Enter on **Manage** in the settings, opens the page: Left and Right change between artists, records and genres, `/` searches, `u` takes the entry off, `C` takes the whole list off after a question (`y` yes, `n` no), `s` turns the blacklist off and on again without losing what is on it, Esc closes.
 - A row that is on the list but that Chilpa still shows (the blacklist is off) says "blocked" or "blocked, list off" in words.
-- What is already in the queue stays there; Chilpa keeps it.
+- **A banned artist is never heard** (`:strictban on`, the default). Chilpa itself leaves out only the songs it lists as the artist's; chiltuipa also leaves out a song that names a banned artist as a guest ("feat.", "ft.", a second name after a semicolon, a guest in the title), one that spells the name another way (case, accents, "The"), what waits in a queue made before the ban, what infinite play adds, and the result of a plugin or server. What plays when the ban falls is left, and the next allowed song starts in its place. You are told once, for example "3 songs by a banned artist left out"; a song that is the only one named says so too. `:strictban off` gives it back to Chilpa alone (a plugin's result is asked in both cases). The question is asked of the names a row already carries: no file is read. "A & B" is one name unless Chilpa knows it is two, the album artist and a composer do not count, and a file put into a queue from outside with no artist in its row plays. Records and genres are left to Chilpa as before.
 
 ## The command line
 
