@@ -82,4 +82,4 @@ So sound helps where a song has no genre, and adds nothing where it has one. In 
 
 It does not know what other listeners like, and cannot tell a genre the tags do not name. It does not listen to the sound, and it reads no files and asks no server or database. Nothing is stored. It keeps no list of songs or artists that must never come, but asks one, if the caller has it (`Allow`).
 
-What the crate can use and the page does not give it yet, because the interface of Chilpa does not pass it on: when a song was last played (so songs of the last 6 hours are **not** left out), what was played in the same session, the label and the album artist. Similar artists need a plug-in that does not exist yet.
+What the crate can use and the page does not give it yet: when a song was last played (the interface of Chilpa does not pass it on, so songs of the last 6 hours are **not** left out), what was played in the same session, the label and the album artist. Similar artists need a plug-in that does not exist yet.
