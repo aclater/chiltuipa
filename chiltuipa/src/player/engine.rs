@@ -43,6 +43,33 @@ const REVISION_EVERY: Duration = Duration::from_secs(2);
 const MAX_PATH: usize = 4096;
 
 /// A text within [`MAX_TEXT`], cut at a character.
+/// Every address in `text` cut to its host: `https://user:pw@host:8443/path?token=x` becomes `https://host`.
+/// The player's trouble may quote the address of a stream, and that carries a user, a password or a token.
+pub fn hide_addresses(text: &str) -> String {
+    // Where an address ends: a space, a quote, a bracket that closes or opens a text around it.
+    let ends = |c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | ')' | '`');
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("://") {
+        out.push_str(&rest[..at + 3]);
+        let after = &rest[at + 3..];
+        let end = after.find(ends).unwrap_or(after.len());
+        let (address, tail) = after.split_at(end);
+        // The host: after the last `@` (user and password go), before the path, the query and the port.
+        let authority = address.split(['/', '?', '#']).next().unwrap_or_default();
+        let host = authority.rsplit('@').next().unwrap_or_default();
+        let host = if host.starts_with('[') {
+            host.find(']').map_or(host, |i| &host[..=i])
+        } else {
+            host.split(':').next().unwrap_or_default()
+        };
+        out.push_str(host);
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
+}
+
 fn cut(s: &str) -> String {
     let mut end = s.len().min(MAX_TEXT);
     while !s.is_char_boundary(end) {
@@ -183,8 +210,12 @@ impl FacadeEngine {
             status: text(&path["status"]),
             summary: text(&path["summary"]),
             processing: text(&path["stages"][1]["value"]),
-            trouble: cut(&error),
+            trouble: cut(&hide_addresses(&error)),
         };
+        if !sound.trouble.is_empty() && sound.trouble != self.sound.trouble {
+            // The log gets the text a window gets: addresses cut to their host.
+            eprintln!("chiltuipa player: trouble with the sound: {}", sound.trouble);
+        }
         (self.sound, self.sound_at, self.sound_seen) = (sound.clone(), Some(Instant::now()), seen);
         sound
     }
@@ -493,5 +524,33 @@ impl Engine for FacadeEngine {
             self.library_rev += 1;
             self.dirty = true;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::hide_addresses;
+
+    const TOKEN: &str = "SECRET-TOKEN-4711";
+
+    #[test]
+    fn an_address_in_the_trouble_is_cut_to_its_host_before_it_leaves_the_player() {
+        let said = [
+            format!("could not open https://alice:hunter2@media.example:8443/rest/stream?id=7&t={TOKEN}&s=abc (403)"),
+            format!("http://[::1]:4533/stream?token={TOKEN} refused"),
+            format!("two: \"ftp://u:{TOKEN}@one.example/x\" and <https://two.example/y?k={TOKEN}>."),
+            format!("no address here, token={TOKEN} stays (it is no address)"),
+        ];
+        let want = [
+            "could not open https://media.example (403)",
+            "http://[::1] refused",
+            "two: \"ftp://one.example\" and <https://two.example>.",
+            "no address here, token=SECRET-TOKEN-4711 stays (it is no address)",
+        ];
+        for (text, want) in said.iter().zip(want) {
+            assert_eq!(hide_addresses(text), want);
+        }
+        // What goes into the log is the same text.
+        assert!(!hide_addresses(&said[0]).contains(TOKEN));
     }
 }
