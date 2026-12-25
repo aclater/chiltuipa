@@ -15,7 +15,7 @@ plain() {
 }
 while IFS= read -r order; do
     case $order in
-        INIT) say "299-speech goes to $log" "299 OK LOADED SUCCESSFULLY" ;;
+        INIT) echo $$ > /run/bench/module.pid; say "299-speech goes to $log" "299 OK LOADED SUCCESSFULLY" ;;
         AUDIO) say "207 OK RECEIVING AUDIO SETTINGS"; body; say "203 OK AUDIO INITIALIZED" ;;
         LOGLEVEL) say "207 OK RECEIVING LOGLEVEL SETTINGS"; body; say "203 OK LOG LEVEL SET" ;;
         SET) say "203 OK RECEIVING SETTINGS"; body; say "203 OK SETTINGS RECEIVED" ;;
@@ -26,7 +26,7 @@ while IFS= read -r order; do
             say "200 OK SPEAKING" "701 BEGIN" "702 END" ;;
         STOP | PAUSE) ;;
         DEBUG*) say "200 OK DEBUGGING SET" ;;
-        QUIT) say "210 OK QUIT"; exit 0 ;;
+        QUIT) : > /run/bench/module.quit; say "210 OK QUIT"; exit 0 ;;
         *) say "300 ERR UNKNOWN COMMAND" ;;
     esac
 done
