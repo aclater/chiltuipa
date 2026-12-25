@@ -36,8 +36,8 @@ fn lines(app: &mut App) -> Vec<String> {
     }).collect()
 }
 
-const EXPECT_FIRST: [&str; 6] = ["# Recently added albums", "album Morning Field", "album Stones", "# Playlists of the week", "other", "other"];
-const EXPECT_ONE: [&str; 5] = ["# Recently added albums", "album Morning Field", "# Playlists of the week", "other", "other"];
+const EXPECT_FIRST: [&str; 6] = ["# Recently added", "album Morning Field", "album Stones", "# Playlists of the week", "other", "other"];
+const EXPECT_ONE: [&str; 5] = ["# Recently added", "album Morning Field", "# Playlists of the week", "other", "other"];
 
 fn shows(screen: &str, words: &[&str]) {
     for word in words {
@@ -52,7 +52,7 @@ fn the_program_opens_on_the_home_page_with_what_came_in() {
     assert_eq!(app.tabs.current().screen, Screen::Home);
     let screen = settle(&mut app, 80, 24);
     // Nothing was played in this library, so there is no section of plays and no empty heading.
-    shows(&screen, &["Home", "Albums", "Recently added albums", "Morning Field", "Stones", "Anna Bell"]);
+    shows(&screen, &["Home", "Albums", "Recently added", "Morning Field", "Stones", "Anna Bell"]);
     assert!(!screen.contains("Recently played") && !screen.contains("Most played"), "{screen}");
     // The cursor is on the first album, not on the heading.
     assert_eq!(app.page().cursor, 1);
@@ -164,7 +164,7 @@ fn the_home_page_is_not_the_first_page_when_the_albums_were_chosen() {
     assert_eq!(app.tabs.current().screen, Screen::Albums);
     press(&mut app, "gT");
     assert_eq!(app.tabs.current().screen, Screen::Home, "the home page is still a tab");
-    shows(&settle(&mut app, 80, 24), &["Recently added albums"]);
+    shows(&settle(&mut app, 80, 24), &["Recently added"]);
 }
 
 #[test]

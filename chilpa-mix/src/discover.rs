@@ -69,7 +69,7 @@ fn worn(r: &Record, day: i64) -> bool {
     r.plays >= MANY_PLAYS || r.last_played_day.is_some_and(|d| day - d < FRESH_DAYS)
 }
 
-/// Up to `limit` records, best first, at most [`PER_ARTIST`] of one artist.
+/// Up to `limit` records, best first, at most `PER_ARTIST` (two) of one artist.
 /// `taste` are the ids of the records played lately, newest first; they never
 /// come back. Banned records never come, nor do they shape the taste.
 pub fn discover(

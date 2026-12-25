@@ -150,8 +150,8 @@ impl App {
     /// The heading of a section, from the catalog; literals, so that the extractor sees them.
     fn title(&self, section: &Section) -> String {
         match section.spec.id {
-            "library.recentlyPlayed" => self.api.t("Recently played albums in the library"),
-            "library.recentlyAdded" => self.api.t("Recently added albums"),
+            "library.recentlyPlayed" => self.api.t("Recently played"),
+            "library.recentlyAdded" => self.api.t("Recently added"),
             "library.mostPlayed" => self.api.t("Most played tracks"),
             "library.weekly" => self.api.t("Playlists of the week"),
             "library.recentPlaylists" => self.api.t("Recently played playlists"),

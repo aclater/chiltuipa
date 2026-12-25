@@ -46,7 +46,7 @@ fn shelves_show_headings_and_titles_at_two_sizes() {
     for (width, height) in [(80, 24), (120, 40)] {
         let mut app = shelves();
         let screen = settle(&mut app, width, height);
-        for word in ["Recently added albums", "Morning", "Stones", "Anna Bell"] {
+        for word in ["Recently added", "Morning", "Stones", "Anna Bell"] {
             assert!(screen.contains(word), "{word:?} is not on {width}x{height}\n{screen}");
         }
         assert!(screen.contains("▸Morning"), "the cursor tile has a marker\n{screen}");

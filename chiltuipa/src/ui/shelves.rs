@@ -16,7 +16,7 @@
 //! reach under the player); nothing is drawn in screen reader mode or with
 //! no art, where the page is the list of lines.
 
-use super::{fit, focus, picture, Look};
+use super::{fit, picture, Look};
 use crate::app::{App, Item, Rows};
 use chilpa_api::navigation::Screen;
 use crate::shelf_layout::Tile;
@@ -68,6 +68,16 @@ fn sentence_of(heading: &str, item: &Item) -> String {
     out
 }
 
+/// A title cut into two lines of `width` columns: at a space when there is one in the first line.
+fn split_title(title: &str, width: usize) -> (String, String) {
+    let chars: Vec<char> = title.chars().collect();
+    if chars.len() <= width {
+        return (title.to_string(), String::new());
+    }
+    let cut = chars[..width].iter().rposition(|c| *c == ' ').filter(|at| *at > 0).unwrap_or(width);
+    (chars[..cut].iter().collect(), chars[cut..].iter().collect::<String>().trim_start().to_string())
+}
+
 /// What a tile shows: the cover's file, the title and the line under it.
 fn words(item: &Item) -> (String, String, String) {
     match item {
@@ -100,7 +110,7 @@ fn frame_of(title: &str, columns: u16, rows: u16) -> Vec<Line<'static>> {
 /// The right end of a heading: where the window of the shelf is, "‹ 3-10 of 24 ›". The arrows tell
 /// that more is on that side; the numbers do it without them (and without colour). Nothing when the
 /// whole shelf is shown.
-fn where_in(app: &App, shelf: &crate::shelf_layout::Shelf, offset: usize, across: usize) -> String {
+fn where_in(shelf: &crate::shelf_layout::Shelf, offset: usize, across: usize) -> String {
     let at = crate::shelf_layout::position(shelf, offset, across);
     if !at.more_left && !at.more_right {
         return String::new();
@@ -166,7 +176,7 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, look: &Look, body: Rect, ti
         let (x, y) = (body.x + p.x, body.y + p.y);
         if p.heading {
             if let Item::Heading(name) = item {
-                let place = shelves.iter().position(|s| s.heading == p.row).map(|n| where_in(app, &shelves[n], app.shelf.scroll.offsets.get(n).copied().unwrap_or(0), across)).unwrap_or_default();
+                let place = shelves.iter().position(|s| s.heading == p.row).map(|n| where_in(&shelves[n], app.shelf.scroll.offsets.get(n).copied().unwrap_or(0), across)).unwrap_or_default();
                 let room = usize::from(body.width).saturating_sub(Span::raw(place.as_str()).width() + usize::from(!place.is_empty()));
                 let line = Line::from(vec![
                     Span::styled(fit(&format!(" {name}"), room), look.accent.add_modifier(Modifier::BOLD)),
@@ -183,17 +193,17 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, look: &Look, body: Rect, ti
         }
         let chosen = p.row == cursor;
         let text = |line: u16| Rect::new(x, y + tile.cover_rows + line, short, 1);
-        let (head, sub) = if chosen {
+        // The title takes two lines, the artist the third; the reason is in the line at the bottom.
+        let (first, rest) = split_title(&title, width);
+        let (head, more, sub) = if chosen {
             let style = look.chosen.add_modifier(Modifier::BOLD | Modifier::REVERSED);
-            (Line::from(Span::styled(fit(&format!("▸{title}"), width), style)), Line::from(Span::styled(fit(&under, width), look.chosen)))
+            (Line::from(Span::styled(fit(&format!("▸{first}"), width), style)), Line::from(Span::styled(fit(&rest, width), style)), Line::from(Span::styled(fit(&under, width), look.chosen)))
         } else {
-            (Line::styled(fit(&title, width), Modifier::BOLD), Line::styled(fit(&under, width), look.dim))
+            (Line::styled(fit(&first, width), Modifier::BOLD), Line::styled(fit(&rest, width), Modifier::BOLD), Line::styled(fit(&under, width), look.dim))
         };
         frame.render_widget(head, text(0));
-        frame.render_widget(sub, text(1));
-        if !note_of(item).is_empty() {
-            frame.render_widget(Line::styled(fit(note_of(item), width), look.dim), text(2));
-        }
+        frame.render_widget(more, text(1));
+        frame.render_widget(sub, text(2));
         if chosen {
             mark(frame, look, body, tile, (x, y), spacer);
         }
@@ -202,6 +212,8 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, look: &Look, body: Rect, ti
         let heading = shelves.iter().find(|s| cursor >= s.heading && cursor < s.first + s.count).and_then(|s| match items.get(s.heading) { Some(Item::Heading(name)) => Some(name.clone()), _ => None }).unwrap_or_default();
         let line = Rect::new(body.x, note_at, body.width, 1);
         frame.render_widget(Line::styled(fit(&sentence_of(&heading, item), usize::from(body.width)), Modifier::BOLD), line);
-        focus(frame, line);
+        // The cursor stands after the last letter: a screen reader finds the line, no letter is under a block.
+        let end = u16::try_from(Span::raw(sentence_of(&heading, item)).width()).unwrap_or(u16::MAX).min(body.width.saturating_sub(1));
+        frame.set_cursor_position((body.x + end, note_at));
     }
 }
