@@ -609,7 +609,9 @@ impl App {
         let Some(context) = self.mix_context(seed) else { return Ok(None) };
         let Some(mix) = self.mix_make(seed, len, variation, &context) else { return Err(self.api.t("That song is not in the library any more")) };
         let ids: Vec<i64> = mix.picks.iter().map(|p| p.id).collect();
-        Ok(Some(self.api.track_rows(&ids).into_iter().flatten().filter(|row| row.available).map(|row| (row.path, row.id)).collect()))
+        let rows: Vec<chilpa_api::TrackRow> = self.api.track_rows(&ids).into_iter().flatten().filter(|row| row.available).collect();
+        self.ban_note(rows.iter().map(|row| (row.path.clone(), (row.artist.clone(), row.title.clone()))));
+        Ok(Some(rows.into_iter().map(|row| (row.path, row.id)).collect()))
     }
 
     /// Whether the library is being read for a mix.
