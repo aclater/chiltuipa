@@ -122,7 +122,7 @@ albums
 section "Command line"
 press colon; record ": (command line)"
 something_spoken "opening the command line says something"
-spoken "the command line prompt shows what to type" ':|command'
+spoken "the command line prompt shows what to type" 'Command line'
 typeit "bogus"; press Return; record "an unknown command"
 said_once "an unknown command is spoken as an error exactly once" 'Unknown command'
 spoken "the error is a whole sentence ending with a full stop" 'Unknown command; enter :help\.'

@@ -111,9 +111,14 @@ spoken() { # spoken NAME REGEX [BUG=]
   local bug; bug=$(_bug "$@")
   grep -qiE -- "$2" <<<"$SAID_FLAT" && OURS=1; grep -qiE -- "$2" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "expected /$2/ in: $(cut -c1-200 <<<"$SAID_FLAT")"
 }
+# Whether more was spoken than the keys themselves: a terminal that only echoes them makes Orca say "j", "return"
+# or "escape", and that proves nothing about a program.
+heard() {
+  awk '{ for (i = 1; i <= NF; i++) if (length($i) > 1 && $i !~ /^(\^\[.*|\033.*|return|escape|left|right|shift|control|tab|space|backspace|page|up|down|home|end|blank)$/) found = 1 } END { exit !found }' <<<"$SAID_FLAT"
+}
 not_spoken() { # not_spoken NAME REGEX [BUG=]: fails when nothing was spoken at all, since silence proves nothing
   local bug; bug=$(_bug "$@")
-  [ -n "$SAID_FLAT" ] && ! grep -qiE -- "$2" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "nothing spoken, or unexpected /$2/ in: $(cut -c1-200 <<<"$SAID_FLAT")"
+  heard && ! grep -qiE -- "$2" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "nothing spoken, or unexpected /$2/ in: $(cut -c1-200 <<<"$SAID_FLAT")"
 }
 said_once() { # said_once NAME REGEX [BUG=]: exactly one match in what was spoken
   local bug n; bug=$(_bug "$@")
@@ -126,14 +131,14 @@ silent() { # silent NAME: nothing at all was spoken, after a sentence of ours wa
 }
 something_spoken() { # no silent state change
   local bug; bug=$(_bug "$@")
-  [ -n "$SAID_FLAT" ]; _result "$1" $? "$bug" "nothing was spoken"
+  heard; _result "$1" $? "$bug" "nothing was spoken"
 }
 # Box drawing, block elements, braille, private use, and the words a reader says for them.
 # For grep -P, all by number: private use characters are invisible written out, and were once lost that way.
 GARBAGE='[\x{2500}-\x{25FF}\x{2800}-\x{28FF}\x{E000}-\x{F8FF}\x{1CC00}-\x{1CEBF}\x{1FB00}-\x{1FBFF}]|\bescape\b|\bbox(es)?\b|characters? ?$|[0-9]+ [^ ]{1,2} characters'
 no_garbage() { # fails when nothing was spoken at all
   local bug; bug=$(_bug "$@")
-  [ -n "$SAID_FLAT" ] && ! grep -qP -- "$GARBAGE" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "nothing spoken, or garbage in: $(grep -oP -- ".{0,20}($GARBAGE).{0,20}" <<<"$SAID_FLAT" | head -3 | tr '\n' '|')"
+  heard && ! grep -qP -- "$GARBAGE" <<<"$SAID_FLAT"; _result "$1" $? "$bug" "nothing spoken, or garbage in: $(grep -oP -- ".{0,20}($GARBAGE).{0,20}" <<<"$SAID_FLAT" | head -3 | tr '\n' '|')"
 }
 cursor_on() { # cursor_on NAME TEXT [BUG=]: the terminal caret is on the line holding TEXT
   local bug line; bug=$(_bug "$@")
