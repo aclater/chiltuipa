@@ -383,7 +383,7 @@ press Escape
 command_line "add /styles"; press Escape
 for _ in $(seq 20); do command_line "search Jazz song 1"; settle 1 5; caret_line_text | grep -q 'Jazz song 1' && break; press Escape; sleep 1; done
 press R; wait_said 'songs that fit' 60; collect; record "R on a song"
-said_once "the name of the page and what it holds are one sentence" 'Song Swarm: [0-9]+ songs that fit Jazz song 1'
+said_once "the name of the page and what it holds are one sentence (eight songs, fewer than the 25 asked for: it says so)" 'Song Swarm: [0-9]+ songs fit; there is little like it in this library'
 spoken "and the row it stands on, the song it started from" 'Jazz song 1, [A-Z][a-z]+ .*The song you started from'
 for key in j Down; do
   press "$key"; record "$key on a Song Swarm"
@@ -405,6 +405,33 @@ press E; record "E (infinite play)"
 spoken "E says that infinite play is on, and what it does" 'Infinite play is on: Chilpa adds songs like the last one'
 press E; record "E again"
 spoken "E again says that it is off" 'Infinite play is off'
+press Escape; albums
+
+section "Song Swarm: songs that fit"
+# From a song, the rows are read once each: title, artist and reason, then the sentence of a short list, the
+# sentence of a full one and the switch for similar artists with what it does. Nothing is asked of anybody here:
+# the bench has no network, and the switch is put back off at the end.
+ARTISTS='(Blue Harbor Trio|Quiet Lantern Quartet|Velvet Moth|Harbor Light Ensemble)'
+press Escape; albums
+for _ in $(seq 20); do command_line "search Jazz song 1"; settle 1 5; caret_line_text | grep -q 'Jazz song 1' && break; press Escape; sleep 1; done
+press R; settle 3 30; collect; record "R on a song: a list shorter than asked for"
+said_once "a short list says how many songs fit and that there is little like it" 'Song Swarm: [0-9]+ songs fit; there is little like it in this library'
+for key in j Down k Up; do
+  press "$key"; record "$key on a list of songs that fit"
+  said_once "$key speaks the title once" 'Jazz song [1-8]'
+  said_once "$key speaks the artist once" "$ARTISTS"
+  said_once "$key speaks the reason once" 'Same genre|The song you started from'
+done
+no_garbage "no drawing characters on the list of songs that fit"
+press Escape
+command_line "swarm 5"; settle 3 30; collect; record ":swarm 5 (a list as long as asked for)"
+said_once "a list as long as asked for gives the plain sentence, without the remark about little" 'Song Swarm: 5 songs that fit Jazz song 1'
+not_spoken "and says nothing of little" 'little like it'
+press Escape
+command_line "swarm similar on"; record ":swarm similar on"
+said_once "the switch says what it does, once" "Similar artists are (asked for: the names of the song.s artist and of up to five like it go to your music server, MusicBrainz and Last.fm|switched on, but Chilpa.s settings let nobody be asked)"
+command_line "swarm similar off"; record ":swarm similar off"
+said_once "and that it is off again, once" 'Similar artists are not asked for; what Chilpa keeps from its artist pages is used'
 press Escape; albums
 
 section "Outputs page"
