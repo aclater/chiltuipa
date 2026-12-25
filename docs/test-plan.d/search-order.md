@@ -1,0 +1,5 @@
+order: 353
+risk: The song people mean is lost among covers and namesakes (the first rows are records by cover bands, the best result is not first), rows that arrive late move the row under the cursor and the wrong song plays, or a group hides rows with no way to open them
+test: `chilpa-rank` unit tests (whole title, artist and title in any order, covers and karaoke, a source's top, one wrong letter, nothing lost) and `chilpa-rank/tests/measure.rs` (40 well-known songs typed as people type them, against a library and a source's answers with cover bands and namesakes: the right recording in the first three rows for at least 36 of 40); `tests/search_order.rs` against the real facade with a plugin that answers records of cover bands first; unit tests of the cursor, the place and the groups in `app/found.rs`
+where: `cargo test --locked`
+state: partial; the fixture of the measure is made up in the shape of a service's answers, not recorded from one; the plugin tests skip outside CI where the sandbox is missing; the same song from several places is not yet one row

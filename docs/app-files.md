@@ -21,6 +21,7 @@
 | `outputs.rs` | opens the outputs page, hands it the keys, carries out its choice through the facade, and watches the devices only while it is open | lane D |
 | `folders.rs` | the folders page: looks through the folders of the library, adds one, reads again, takes one out after a question; the words when a reading stops | lane D |
 | `timers.rs` | the sleep timer and the A-B loop in words, and the listener's own timer kept while queues change (`chilpa-timers`) | lane D |
+| `found.rs` | the order of the search page: reads what the library and the sources found, asks `chilpa-rank` for the order, lays out the best result and a few of each kind, keeps the cursor on its row | lane G |
 | `plugins.rs` | opens the plugins page, hands it the keys, carries out its steps through the facade's plugin centre | lane D |
 | `lyricpage.rs` | the lyrics page as a sheet that follows the music, `:lyrics reject` and `:lyrics source` | lane D |
 | `queue_edit.rs` | the edits of the queue page (move, remove, play next, undo) and their keys | lane 2 |

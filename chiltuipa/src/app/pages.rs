@@ -8,7 +8,6 @@
 //! hold ids and read their rows `PAGE` at a time.
 
 use super::{App, Item, Page, Rows, PAGE};
-use crate::editions;
 use chilpa_api::navigation::{Route, Screen};
 use chilpa_api::TrackEntry;
 
@@ -67,37 +66,15 @@ impl App {
                 let (target, text) = (target.to_string(), text.to_string());
                 // Asks the plugins too; what they find arrives with a tick.
                 self.api.search_in(&text, 200, &target);
-                if target == "all" || target == "local" {
+                let library = target == "all" || target == "local";
+                self.begin_search(&text, library);
+                if library {
                     self.ask(visit, move |reader| {
                         let found = reader.find(&text, 100);
-                        let mut items = Vec::new();
-                        let mut part = |name: &str, rows: Vec<Item>| {
-                            if !rows.is_empty() {
-                                items.push(Item::Heading(name.to_string()));
-                                items.extend(rows);
-                            }
-                        };
-                        part("Artists", found.artists.into_iter().map(Item::Artist).collect());
-                        part("Albums", crate::copies::collapse(found.albums).into_iter().map(Item::Album).collect());
-                        // By record, in the record's order, so that a song which is on
-                        // several records says which one each is.
-                        if !found.tracks.is_empty() {
-                            items.push(Item::Heading("Tracks".to_string()));
-                            let mut records: Vec<(i64, Vec<chilpa_api::TrackRow>)> = Vec::new();
-                            for row in found.tracks {
-                                match records.iter_mut().find(|(id, _)| *id == row.album_id && row.album_id != 0) {
-                                    Some((_, rows)) => rows.push(row),
-                                    None => records.push((row.album_id, vec![row])),
-                                }
-                            }
-                            for (_, mut rows) in records {
-                                rows.sort_by_key(|row| (row.disc, row.number));
-                                let first = &rows[0];
-                                let by = [first.album.clone(), first.artist.clone(), first.quality.brief(), editions::folder(&first.path)];
-                                items.push(Item::Heading(format!("  {}", by.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "))));
-                                items.extend(rows.into_iter().map(|row| Item::Track { row, key: String::new() }));
-                            }
-                        }
+                        // Without headings: the page puts them where its order says (`found.rs`).
+                        let mut items: Vec<Item> = found.artists.into_iter().map(Item::Artist).collect();
+                        items.extend(crate::copies::collapse(found.albums).into_iter().map(Item::Album));
+                        items.extend(found.tracks.into_iter().map(|row| Item::Track { row, key: String::new() }));
                         Rows::Mixed(items)
                     });
                 } else {

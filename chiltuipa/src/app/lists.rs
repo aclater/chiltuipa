@@ -111,6 +111,7 @@ impl App {
         }
         match item {
             Item::Heading(_) => {}
+            Item::More { group, .. } => self.open_group(group),
             Item::Pick { .. } => self.play_mix_from(cursor),
             Item::Silent(_) => self.open_silent(),
             Item::Album(album) => {
@@ -120,6 +121,12 @@ impl App {
             Item::Edition { album_id, part, .. } => self.go(route(Screen::Album, album_id, &format!("ed:{album_id}:{part}"))),
             Item::Artist(artist) => self.go(route(Screen::Artist, 0, &artist.name)),
             Item::Playlist { id, .. } => self.go(route(Screen::Playlist, id, "")),
+            Item::Source { row: chilpa_api::FoundRow::Remote(r), source, .. } if r.entity == "artist" => {
+                // Chilpa's page of a source's artist has no console page yet: the songs and records the
+                // source has under that name, by a search in that source alone.
+                self.notice = format!("Songs and records of {} at {source}, found by a search", r.title);
+                self.go(route(Screen::Search, 0, &format!("{} {}", r.source, r.title)));
+            }
             Item::Source { row, playable, .. } => {
                 if !playable {
                     self.notice = "That source does not deliver audio".into();

@@ -1,27 +1,31 @@
-//! The page of a search: what the plugins and native sources found, kept
-//! under what the library found.
+//! The page of a search: what the plugins and native sources found, laid out
+//! with what the library found by `app/found.rs`.
 //!
-//! Invariants: only the "Sources" heading and the rows under it are replaced
-//! when results arrive; the library's rows above are never touched, and
-//! nothing is done unless the current page is a search.
+//! Invariants: nothing is done unless the current page is a search; the
+//! rows of the sources are read again from the facade each time, never kept.
 
-use super::super::{App, Item, Page, Rows};
+use super::super::{App, Item};
 use chilpa_api::navigation::Screen;
 
 impl App {
-    /// What the plugins found, under what the library did.
+    /// What the plugins found, the page made again around it.
     pub(in crate::app) fn show_hits(&mut self) {
+        self.arrange_search();
+    }
+
+    /// The rows the sources found: songs, records, playlists and artists.
+    pub(in crate::app) fn source_rows(&mut self) -> Vec<Item> {
         if self.tabs.current().screen != Screen::Search {
-            return;
+            return Vec::new();
         }
         // A native source's results are the rows Chilpa's window reads; the
         // older kinds (radio, worker and wasm plugins) are the hits.
         let native: Vec<Item> = self.api.source_found_rows("all").into_iter().filter_map(|row| {
             let chilpa_api::FoundRow::Remote(r) = &row else { return None };
-            if r.item.is_none() || !matches!(r.entity.as_str(), "track" | "album" | "playlist") {
+            if r.item.is_none() || !matches!(r.entity.as_str(), "track" | "album" | "playlist" | "artist") {
                 return None;
             }
-            let kind = match r.entity.as_str() { "album" => "Album", "playlist" => "Playlist", _ => "" };
+            let kind = match r.entity.as_str() { "album" => "Album", "playlist" => "Playlist", "artist" => "Artist", _ => "" };
             let detail = [kind, r.detail.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
             let (title, playable, source) = (r.title.clone(), !r.no_audio, r.name.clone());
             Some(Item::Source { title, detail, source, playable, row })
@@ -31,12 +35,6 @@ impl App {
             .map(|(at, hit)| Item::Hit { at, title: hit.title.clone(), detail: hit.artist.clone(), source: hit.source_name.clone(), playable: hit.playable })
             .collect();
         hits.extend(native);
-        if let Some(Page { rows: Rows::Mixed(items), .. }) = self.pages.get_mut(&self.tabs.visit()) {
-            items.retain(|item| !matches!(item, Item::Hit { .. } | Item::Source { .. }) && !matches!(item, Item::Heading(name) if name == "Sources"));
-            if !hits.is_empty() {
-                items.push(Item::Heading("Sources".into()));
-                items.extend(hits);
-            }
-        }
+        hits
     }
 }

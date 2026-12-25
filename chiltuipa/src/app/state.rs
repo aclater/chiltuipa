@@ -44,6 +44,8 @@ pub enum Item {
     /// A result of a source that speaks the native protocol, as the window of
     /// Chilpa takes it: by its found row, and acted on through that.
     Source { row: chilpa_api::FoundRow, title: String, detail: String, source: String, playable: bool },
+    /// "All songs (43)": opens the rest of a group of a search in place (`group` counts artists, songs, records, playlists from 0).
+    More { group: usize, label: String, hidden: usize },
     /// A row of silent filler tracks before a hidden song, folded into one line.
     Silent(Vec<TrackRow>),
     /// One edition of a record, when it has several: opens that edition alone.

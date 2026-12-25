@@ -2,7 +2,7 @@ diff --git a/Cargo.toml b/Cargo.toml
 index cae5d4e03..f5b677ca3 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -57,6 +57,28 @@ members = [
+@@ -57,6 +57,29 @@ members = [
      "crates/chilpa-winshell",
      "crates/chilpa-core",
      "crates/chilpa-api",
@@ -11,6 +11,7 @@ index cae5d4e03..f5b677ca3 100644
 +    "crates/chilpa-silent",
 +    "crates/chilpa-tui-serverlist",
 +    "crates/chilpa-timers",
++    "crates/chilpa-rank",
 +    "crates/chilpa-serverlist",
 +    "crates/chilpa-open",
 +    "crates/chilpa-mix",
@@ -21858,7 +21859,7 @@ diff --git a/tools/lint/arquitectura b/tools/lint/arquitectura
 index 3fbbfac03..0d163a6be 100755
 --- a/tools/lint/arquitectura
 +++ b/tools/lint/arquitectura
-@@ -51,6 +51,15 @@ ALLOWED = {
+@@ -51,6 +51,16 @@ ALLOWED = {
      "chilpa-output-routing": set(),
      "chilpa-audio": {"chilpa-models"},
      "chilpa-tags": {"chilpa-models"},
@@ -21867,6 +21868,7 @@ index 3fbbfac03..0d163a6be 100755
 +    "chilpa-silent": set(),
 +    "chilpa-tui-serverlist": {"chilpa-i18n", "chilpa-serverlist"},
 +    "chilpa-timers": set(),
++    "chilpa-rank": set(),
 +    "chilpa-serverlist": {"chilpa-api", "chilpa-i18n"},
 +    "chilpa-open": set(),
 +    "chilpa-mix": set(),
@@ -21900,7 +21902,7 @@ index 3fbbfac03..0d163a6be 100755
      # PipeWire se alcanza por el PCM que él mismo instala, así que escribe
      # por donde chilpa-alsa ya sabe escribir. No hay una segunda
 +    # The terminal frontend: on the facade and the media crate (ADR-001).
-+    "chiltuipa": {"chilpa-api", "chilpa-media", "chilpa-playlists", "chilpa-mouse", "chilpa-ratings", "chilpa-mix", "chilpa-silent", "chilpa-timers", "chilpa-copies", "chilpa-outputs", "chilpa-tui-outputs", "chilpa-settings", "chilpa-tui-settings", "chilpa-lyricview", "chilpa-plugins", "chilpa-tui-plugins", "chilpa-home", "chilpa-open", "chilpa-info", "chilpa-serverlist", "chilpa-tui-serverlist"},
++    "chiltuipa": {"chilpa-api", "chilpa-media", "chilpa-playlists", "chilpa-mouse", "chilpa-ratings", "chilpa-mix", "chilpa-silent", "chilpa-timers", "chilpa-rank", "chilpa-copies", "chilpa-outputs", "chilpa-tui-outputs", "chilpa-settings", "chilpa-tui-settings", "chilpa-lyricview", "chilpa-plugins", "chilpa-tui-plugins", "chilpa-home", "chilpa-open", "chilpa-info", "chilpa-serverlist", "chilpa-tui-serverlist"},
 +    # The outputs page: its data on the facade and the catalogs, its drawing on the data.
 +    "chilpa-outputs": {"chilpa-api", "chilpa-i18n"},
 +    "chilpa-tui-outputs": {"chilpa-outputs"},

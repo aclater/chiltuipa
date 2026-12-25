@@ -1,0 +1,186 @@
+//! The order of the search page: the best result, then a few of each kind, library and sources in the same
+//! groups (`chilpa-rank` decides the order; this reads what was found and lays it out).
+//!
+//! Invariants: the library's rows and the sources' rows are kept whole and the page is made from them again
+//! each time something arrives; the row under the cursor stays the row under the cursor, on the same line of
+//! the screen, whatever arrives; nothing found is dropped, a group shows five and says how many are behind.
+
+use super::{App, Item, Page, Rows};
+use chilpa_api::navigation::Screen;
+use chilpa_rank::{arrange, Candidate, Kind};
+use std::collections::HashSet;
+
+/// Rows of a group before "All songs (43)".
+const SHOWN: usize = 5;
+
+/// What the page was made from.
+#[derive(Default)]
+pub(super) struct View {
+    pub text: String,
+    /// What the library found, as rows without headings; none until it answered.
+    pub library: Option<Vec<Item>>,
+    /// The groups opened in place.
+    pub opened: HashSet<usize>,
+}
+
+/// What a row is called while the page changes around it.
+fn identity(item: &Item) -> String {
+    match item {
+        Item::Heading(name) => format!("h:{name}"),
+        Item::Artist(a) => format!("artist:{}", a.name),
+        Item::Album(a) => format!("album:{}", a.id),
+        Item::Track { row, .. } => format!("track:{}", row.id),
+        Item::Hit { source, title, detail, .. } => format!("hit:{source}:{title}:{detail}"),
+        Item::Source { row: chilpa_api::FoundRow::Remote(r), .. } => format!("source:{}:{}:{}", r.source, r.entity, r.id),
+        Item::More { group, .. } => format!("more:{group}"),
+        other => format!("{other:?}"),
+    }
+}
+
+fn candidate(item: &Item, library: bool) -> Option<Candidate> {
+    let make = |kind, title: &str, by: &str, album: &str, top| Some(Candidate { kind, title: title.into(), by: by.into(), album: album.into(), top, library });
+    match item {
+        Item::Artist(a) => make(Kind::Artist, &a.name, "", "", false),
+        Item::Album(a) => make(Kind::Album, &a.title, &a.artist, "", false),
+        Item::Track { row, .. } => make(Kind::Song, &row.title, &row.artist, &row.album, false),
+        Item::Hit { title, detail, .. } => make(Kind::Song, title, detail, "", false),
+        Item::Source { row: chilpa_api::FoundRow::Remote(r), title, detail, .. } => {
+            let kind = match r.entity.as_str() { "artist" => Kind::Artist, "album" => Kind::Album, "playlist" => Kind::Playlist, _ => Kind::Song };
+            let by = r.item.as_ref().and_then(|i| i["artist"].as_str()).unwrap_or(if kind == Kind::Album || kind == Kind::Song { detail.split(" · ").find(|p| *p != "Album").unwrap_or_default() } else { "" });
+            let album = r.item.as_ref().and_then(|i| i["album"].as_str()).unwrap_or_default();
+            make(kind, title, by, album, r.item.as_ref().is_some_and(|i| i["top"] == true))
+        }
+        _ => None,
+    }
+}
+
+/// The page, from rows of the library and rows of the sources: headings in Chilpa's own words.
+pub(super) fn compose(text: &str, rows: Vec<(Item, bool)>, opened: &HashSet<usize>, name: &dyn Fn(&str) -> String) -> Vec<Item> {
+    let kept: Vec<(Candidate, Item)> = rows.into_iter().filter_map(|(item, library)| Some((candidate(&item, library)?, item))).collect();
+    let found: Vec<Candidate> = kept.iter().map(|(c, _)| c.clone()).collect();
+    let order = arrange(text, &found);
+    let mut items = Vec::new();
+    if let Some(best) = order.best {
+        items.push(Item::Heading(name("Top result")));
+        items.push(kept[best].1.clone());
+    }
+    for (at, label) in ["Artists", "Songs", "Albums", "Playlists"].into_iter().enumerate() {
+        let group = &order.groups[at];
+        if group.is_empty() {
+            continue;
+        }
+        let label = name(label);
+        items.push(Item::Heading(label.clone()));
+        let limit = if opened.contains(&at) { group.len() } else { SHOWN };
+        items.extend(group.iter().take(limit).map(|&i| kept[i].1.clone()));
+        if group.len() > limit {
+            items.push(Item::More { group: at, label: format!("All {} ({})", label.to_lowercase(), group.len()), hidden: group.len() - limit });
+        }
+    }
+    items
+}
+
+/// Where the cursor and the first row on screen go when the page is made again: the row that was under the
+/// cursor stays under it, on the same line of the screen. A row that is gone (the "All songs" row just opened,
+/// or nothing yet) leaves them where they were.
+pub(super) fn keep_cursor(old: &[Item], cursor: usize, top: usize, new: &[Item]) -> (usize, usize) {
+    let Some(was) = old.get(cursor).filter(|_| !old.iter().all(|i| matches!(i, Item::Heading(_)))).map(identity) else { return (cursor, top) };
+    match new.iter().position(|i| identity(i) == was) {
+        Some(at) => (at, at.saturating_sub(cursor.saturating_sub(top))),
+        None => (cursor, top),
+    }
+}
+
+/// The group a row is in, its place there and how many the group has, for a screen reader.
+pub fn place(items: &[Item], at: usize) -> Option<(String, usize, usize)> {
+    let head = items[..=at].iter().rposition(|i| matches!(i, Item::Heading(_)))?;
+    let Item::Heading(name) = &items[head] else { return None };
+    let end = items[head + 1..].iter().position(|i| matches!(i, Item::Heading(_))).map_or(items.len(), |n| head + 1 + n);
+    let hidden = items[head + 1..end].iter().map(|i| if let Item::More { hidden, .. } = i { *hidden } else { 0 }).sum::<usize>();
+    let shown = items[head + 1..end].iter().filter(|i| !matches!(i, Item::More { .. })).count();
+    Some((name.clone(), at - head, shown + hidden))
+}
+
+impl App {
+    /// A new search page: nothing is known of what the library finds yet.
+    pub(super) fn begin_search(&mut self, text: &str, library: bool) {
+        self.searched = View { text: text.to_string(), library: (!library).then(Vec::new), opened: HashSet::new() };
+    }
+
+    /// What the library found, in place of the rows it was asked for: the page is made from it.
+    pub(super) fn take_library(&mut self, visit: u64, rows: Rows) -> Rows {
+        match rows {
+            Rows::Mixed(items) if visit == self.tabs.visit() && self.tabs.current().screen == Screen::Search => {
+                self.searched.library = Some(items);
+                Rows::Mixed(Vec::new())
+            }
+            other => other,
+        }
+    }
+
+    /// Makes the page again from the library's rows and the sources', and keeps the cursor on its row.
+    pub(super) fn arrange_search(&mut self) {
+        if self.tabs.current().screen != Screen::Search {
+            return;
+        }
+        let Some(library) = self.searched.library.clone() else { return };
+        let sources = self.source_rows();
+        let rows: Vec<(Item, bool)> = library.into_iter().map(|i| (i, true)).chain(sources.into_iter().map(|i| (i, false))).collect();
+        let api = &self.api;
+        let items = compose(&self.searched.text.clone(), rows, &self.searched.opened, &|label| api.t(label));
+        let Some(page) = self.pages.get_mut(&self.tabs.visit()) else { return };
+        let Rows::Mixed(old) = &page.rows else { return };
+        (page.cursor, page.top) = keep_cursor(old, page.cursor, page.top, &items);
+        page.rows = Rows::Mixed(items);
+        page.cursor = page.cursor.min(page.rows.len().saturating_sub(1));
+        Page::settle(page, 1);
+    }
+
+    /// Enter on "All songs (43)": the group opens where it is, the cursor on its first new row.
+    pub(super) fn open_group(&mut self, group: usize) {
+        self.searched.opened.insert(group);
+        let (cursor, top) = { let page = self.page(); (page.cursor, page.top) };
+        self.arrange_search();
+        let page = self.page();
+        (page.cursor, page.top) = (cursor, top);
+        page.settle(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn heading(name: &str) -> Item { Item::Heading(name.into()) }
+    fn artist(name: &str) -> Item { Item::Artist(chilpa_api::Artist { name: name.into(), album_count: 1, track_count: 1, artwork_path: String::new(), sort_key: String::new() }) }
+
+    #[test]
+    fn a_row_that_arrives_late_above_the_cursor_moves_the_page_and_not_the_row_under_the_cursor() {
+        let old = [heading("Artists"), artist("a"), artist("b"), artist("c")];
+        let new = [heading("Top result"), artist("z"), heading("Artists"), artist("a"), artist("b"), artist("c")];
+        let (cursor, top) = keep_cursor(&old, 2, 0, &new);
+        assert_eq!((identity(&new[cursor]), top), ("artist:b".to_string(), 2), "b is on the same line of the screen as before");
+    }
+
+    #[test]
+    fn nothing_moves_when_the_page_was_empty_or_the_row_is_gone() {
+        assert_eq!(keep_cursor(&[heading("Artists")], 0, 0, &[heading("Artists"), artist("a")]), (0, 0));
+        assert_eq!(keep_cursor(&[artist("a")], 0, 0, &[artist("b")]), (0, 0));
+    }
+
+    #[test]
+    fn a_group_says_its_name_the_place_and_how_many_there_are_with_the_rest_behind() {
+        let items = [heading("Songs"), artist("a"), artist("b"), Item::More { group: 1, label: "All songs (43)".into(), hidden: 41 }];
+        assert_eq!(place(&items, 2), Some(("Songs".to_string(), 2, 43)));
+        assert_eq!(place(&[artist("a")], 0), None);
+    }
+
+    #[test]
+    fn five_of_a_group_show_and_the_rest_are_counted() {
+        let rows: Vec<(Item, bool)> = (0..8).map(|n| (artist(&format!("Blue {n}")), true)).collect();
+        let shown = compose("blue", rows.clone(), &HashSet::new(), &|s| s.to_string());
+        assert_eq!(shown.len(), 1 + 5 + 1);
+        assert!(matches!(shown.last(), Some(Item::More { hidden: 3, label, .. }) if label == "All artists (8)"));
+        assert_eq!(compose("blue", rows, &HashSet::from([0]), &|s| s.to_string()).len(), 9);
+    }
+}

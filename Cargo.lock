@@ -1157,6 +1157,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-rank"
+version = "0.1.0"
+
+[[package]]
 name = "chilpa-ratings"
 version = "0.1.0"
 dependencies = [
@@ -1407,6 +1411,7 @@ dependencies = [
  "chilpa-outputs",
  "chilpa-playlists",
  "chilpa-plugins",
+ "chilpa-rank",
  "chilpa-ratings",
  "chilpa-serverlist",
  "chilpa-settings",

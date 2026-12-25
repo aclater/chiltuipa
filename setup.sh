@@ -17,6 +17,7 @@ cp -r "$here/chilpa-playlists" crates/chilpa-playlists
 cp -r "$here/chilpa-mouse" crates/chilpa-mouse
 cp -r "$here/chilpa-ratings" crates/chilpa-ratings
 cp -r "$here/chilpa-timers" crates/chilpa-timers
+cp -r "$here/chilpa-rank" crates/chilpa-rank
 cp -r "$here/chilpa-silent" crates/chilpa-silent
 cp -r "$here/chilpa-remote" crates/chilpa-remote
 cp -r "$here/chilpa-outputs" crates/chilpa-outputs
