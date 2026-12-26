@@ -6,6 +6,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-26
+
+One change, made the same day Chilpa asked for it. The packages are on its [release page](https://github.com/chiltuipa/chiltuipa/releases/tag/v0.4.1); built on Chilpa 0.1.6 (library version 72), nothing in your library is raised when you come from 0.4.0 or 0.3.0.
+
+### Changed
+
+- chiltuipa no longer sends anything to Chilpa's own online services, `api.chilpa.app` and `lyrics.chilpa.app`: Chilpa asks builds other than its own to stay away, and they refuse a build without their key while each refused request still counts against a daily limit meant for others. In this program the two switches "Chilpa proxy" and "Chilpa lyrics API" are off, in the window, in the player without a window and in one-shot commands such as `--play`, whatever the settings say; the settings file is not changed, so a Chilpa installed beside it keeps its own switches. The settings page shows both as Off with the reason. Naming a lyrics service of your own with `CHILPA_LYRICS_SERVICE` still works (the switch is then yours). Lyrics in files, tags or on your music server, MusicBrainz, a Discogs account you connected in Chilpa, plugins and servers are not touched; a Discogs account cannot be connected here. What stops: lyrics found online for a song that has none (the lyrics page says so), Last.fm (Connect says so; a Last.fm account made in Chilpa sends nothing from here) artist texts and pictures from Chilpa's proxy, and Last.fm's similar artists and songs in Song Swarm and infinite play, also those a desktop Chilpa has kept (your music server is still asked) (#319).
+
 ## [0.4.0] - 2026-12-26
 
 The packages are on its [release page](https://github.com/chiltuipa/chiltuipa/releases/tag/v0.4.0); built on Chilpa 0.1.6 (library version 72). Coming from 0.3.0 nothing in your library is raised; from 0.2.0 or older read "Update" in the [guide](docs/guide.md#update) first.

@@ -1,6 +1,8 @@
 //! Who sounds like the artist of a Song Swarm, from what Chilpa knows for its artist pages.
 //!
-//! Chilpa asks the music server that has the artist, then Last.fm, and keeps the answers.
+//! Chilpa asks the music server that has the artist and keeps the answers. Last.fm, which it asks next, goes through
+//! Chilpa's own online service, and this program keeps away from that (`services`); what a desktop Chilpa kept with
+//! that service on stands under another key in its notes and is not found from here.
 //! Invariants: without the switch (`:swarm similar on`, off at first) only kept answers are read, by a
 //! call that asks nobody; with it Chilpa is asked for the seed's artist and for up to five of those
 //! named, only such as the library has; a page waits for them for a few seconds at most, and a list that
@@ -52,7 +54,7 @@ impl App {
         self.notice = if !self.similar_on() {
             self.api.t("Similar artists are not asked for; what Chilpa keeps from its artist pages is used")
         } else if self.api.artist_network_allowed() {
-            self.api.t("Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server, MusicBrainz and Last.fm")
+            self.api.t("Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server and MusicBrainz")
         } else {
             self.api.t("Similar artists are switched on, but Chilpa's settings let nobody be asked")
         };
@@ -82,8 +84,7 @@ impl App {
             Some((since, _)) => *since,
             None => now,
         };
-        // Chilpa does not say which of the two an answer is from. Without a server it is Last.fm.
-        let source = if self.api.servers().iter().any(|s| s.enabled) { self.api.t("your music server or Last.fm") } else { "Last.fm".to_string() };
+        let source = self.api.t("your music server");
         let (names, mut waiting) = self.names_like(artist, ask);
         let next: Vec<String> = names.iter().filter(|n| has(n)).take(if ask { ASKED } else { KEPT }).cloned().collect();
         let mut alike = vec![Alike { artist: artist.to_string(), names, source: source.clone() }];

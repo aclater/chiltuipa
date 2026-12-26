@@ -195,7 +195,7 @@ fn main() {
         std::process::exit(1);
     });
     chilpa_api::startup_chain::arm();
-    let mut api = Chilpa::new();
+    let mut api = chiltuipa::services::new_facade();
     if options.outputs {
         let until = Instant::now() + Duration::from_secs(5);
         while !api.outputs_listed() && Instant::now() < until {
@@ -239,6 +239,8 @@ fn main() {
     api.start_servers();
     if let Some(output) = &options.output {
         api.use_output(output, false);
+        // The choice is written, and with it Chilpa puts its network switches back.
+        chiltuipa::services::keep();
     }
     let ended = window(api, Plays { remote, lock, front }, &options, reader, started, begin);
     settle_settings();

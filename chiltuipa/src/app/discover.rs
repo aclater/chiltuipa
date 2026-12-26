@@ -139,7 +139,7 @@ pub struct Discover {
 
 impl Default for Discover {
     fn default() -> Discover {
-        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0, job_since: None, limit: JOB_LIMIT, giveups: 0, fallback: false, dead: false, hang: Arc::new(std::sync::atomic::AtomicBool::new(false)), again_after: false, worker: None }
+        Discover { day: None, found: Vec::new(), phase: Phase::Idle, failed: None, allow: Arc::new(Everything), visible: HashSet::new(), check: None, late: false, vetted: false, rest_until: None, pace: PACE, remake: REMAKE, unkept_at: None, closed: false, asked: None, asked_read: false, row_shown: false, block_seen: String::new(), check_blocks: String::new(), recheck: false, block_looked: None, jobs: 0, job_since: None, limit: JOB_LIMIT, giveups: 0, fallback: false, dead: false, hang: Arc::new(std::sync::atomic::AtomicBool::new(HELD_FROM_START.load(std::sync::atomic::Ordering::SeqCst))), again_after: false, worker: None }
     }
 }
 
@@ -147,6 +147,9 @@ impl Default for Discover {
 const PACE: std::time::Duration = std::time::Duration::from_secs(60);
 /// A list made without a taste is made anew when the first plays are there, but not more often than this.
 const REMAKE: std::time::Duration = std::time::Duration::from_secs(180);
+/// For tests: a program made while this is on has its Discover held from before its first job.
+static HELD_FROM_START: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// The most time the genres of the library are read for; a list is on the page soon even on a slow machine.
 /// A job of Discover (the making of a list, or a check) that takes longer is given up: the page gets the list of
 /// records never played, from the library's own album listing, and the query thread is started anew.
@@ -616,6 +619,12 @@ impl App {
             self.discover.dead = true;
             self.discover.closed = self.discover.found.is_empty();
         }
+    }
+
+    /// For tests: programs made from now on have Discover held (or not) before its first job is sent.
+    #[doc(hidden)]
+    pub fn discover_hold_from_start(on: bool) {
+        HELD_FROM_START.store(on, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// For tests: every job of Discover sleeps instead of reading.

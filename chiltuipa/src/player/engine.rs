@@ -207,6 +207,7 @@ pub struct FacadeEngine {
 impl FacadeEngine {
     /// Takes a facade that has had `start_services` and an output chosen.
     pub fn new(api: Chilpa) -> FacadeEngine {
+        crate::services::keep();
         FacadeEngine {
             api,
             rows: Vec::new(),
@@ -240,6 +241,7 @@ impl FacadeEngine {
 
     /// The facade, for what the engine does not cover (and for tests).
     pub fn api(&mut self) -> &mut Chilpa {
+        crate::services::keep();
         &mut self.api
     }
 
@@ -548,6 +550,7 @@ fn found_of(card: chilpa_remote::FoundCard) -> chilpa_api::FoundRow {
 
 impl Engine for FacadeEngine {
     fn observe(&mut self) -> Observed {
+        let _keep = crate::services::Keeping::new();
         self.refresh();
         let now = self.api.now_playing();
         let (playing, paused, seconds, total) = (now.playing, now.paused, now.seconds, now.total_seconds);
@@ -592,6 +595,7 @@ impl Engine for FacadeEngine {
     }
 
     fn player(&mut self, cmd: PlayerCmd) -> Result<(), EngineError> {
+        let _keep = crate::services::Keeping::new();
         let now = self.api.now_playing();
         let (playing, paused, seconds, total) = (now.playing, now.paused, now.seconds, now.total_seconds);
         match cmd {
@@ -646,6 +650,7 @@ impl Engine for FacadeEngine {
     }
 
     fn queue(&mut self, cmd: QueueCmd) -> Result<(), EngineError> {
+        let _keep = crate::services::Keeping::new();
         self.refresh();
         let result = self.run_queue(cmd);
         // Whatever it did, the rows are read again at the next look.
@@ -655,6 +660,7 @@ impl Engine for FacadeEngine {
     }
 
     fn found(&mut self, act: &str, rows: Vec<chilpa_remote::FoundCard>) -> Result<(), EngineError> {
+        let _keep = crate::services::Keeping::new();
         self.refresh();
         // Only a plugin this player has loaded and enabled; nothing of an unknown one is taken into the catalogue or the library.
         let plugins = self.api.plugins();
@@ -678,6 +684,7 @@ impl Engine for FacadeEngine {
     }
 
     fn save(&mut self) -> Result<(), EngineError> {
+        let _keep = crate::services::Keeping::new();
         // The facade writes the queue as it is edited; this writes it down once more, with the
         // place in it. Only if the user keeps the queue: a save never changes that setting, and
         // `set_keep_queue(false)` would delete the files.
@@ -688,10 +695,12 @@ impl Engine for FacadeEngine {
     }
 
     fn library_rev(&mut self) -> u64 {
+        let _keep = crate::services::Keeping::new();
         self.library_rev
     }
 
     fn intern(&mut self, path: &str) -> Option<u64> {
+        let _keep = crate::services::Keeping::new();
         if path.is_empty() || path.len() > MAX_PATH || path.contains('\0') {
             return None;
         }
@@ -699,10 +708,12 @@ impl Engine for FacadeEngine {
     }
 
     fn text(&mut self, track: u64) -> Option<ObservedText> {
+        let _keep = crate::services::Keeping::new();
         self.interned.get(&track).map(|i| i.text.clone())
     }
 
     fn tick(&mut self) {
+        let _keep = crate::services::Keeping::new();
         let now = Instant::now();
         if self.last_poll.is_some_and(|t| now.duration_since(t) < POLL_EVERY) {
             return;

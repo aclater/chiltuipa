@@ -24,6 +24,7 @@ The pictures use `:theme red`.
 - **Music without a window:** `:detach` closes the window and the music plays on; `chiltuipa` opens it again.
 - **Blocking artists**, so they are never heard, and **Song Swarm**: 25 songs that fit the one under the cursor, each with the reason.
 - **Playlists, ratings, lyrics, a sleep timer**, and covers in the terminal (kitty, sixel, or coloured blocks).
+- **Nothing sent to Chilpa's own online services:** chiltuipa does not ask `api.chilpa.app` or `lyrics.chilpa.app` (Chilpa asks other builds to stay away), whatever the settings say; it never changes Chilpa's settings file for that. Lyrics from files, tags and your music server, MusicBrainz and your own Discogs account work as before; online lyrics, Last.fm and Chilpa's artist texts do not.
 - **A screen reader** (tested with Orca) and **the mouse**; everything also works from the keyboard alone and without colour.
 
 ## Install
@@ -47,7 +48,7 @@ Other systems have a package made for them on the [release page](https://github.
 
 If nothing fits there are an AppImage, a Flatpak file and a plain archive; all of them are x86_64 only. The exact file names, the details of each and the Flatpak permissions are in [docs/install.md](docs/install.md).
 
-**Update warning:** if you also use the desktop Chilpa, read "[Update](docs/guide.md#update)" in the guide first. 0.4.0 works on Chilpa 0.1.6's library (version 72), which raises your library once, with a copy kept; update Chilpa and chiltuipa together.
+**Update warning:** if you also use the desktop Chilpa, read "[Update](docs/guide.md#update)" in the guide first. 0.4.1 works on Chilpa 0.1.6's library (version 72), which raises your library once, with a copy kept; update Chilpa and chiltuipa together.
 
 ## First steps
 

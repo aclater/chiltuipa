@@ -108,6 +108,7 @@ impl App {
     }
 
     pub fn paste(&mut self, text: &str) {
+        let _keep = crate::services::Keeping::new();
         if self.picker.is_some() {
             return self.picker_paste(text);
         }

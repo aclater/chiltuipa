@@ -181,14 +181,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      # The same Chilpa commit is named in Cargo.toml (the two dependencies and the five
+      # The same Chilpa commit is named in Cargo.toml (the three dependencies and the five
       # patched crates), setup.sh and README.md, and the lock names it (at least its first eight characters here).
       - name: one commit everywhere
         run: |
           set -eu
           rev=$(sed -n 's/^chilpa-api = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
           test -n "$rev"
-          test "$(grep -c "rev = \"$rev\"" Cargo.toml)" = 7
+          test "$(grep -c "rev = \"$rev\"" Cargo.toml)" = 8
           grep -q "git checkout --quiet $rev" setup.sh
           grep -q "Chilpa commit \`$rev\`" README.md
           grep -q "chilpa?rev=$rev#$rev" Cargo.lock

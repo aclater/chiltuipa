@@ -16,7 +16,7 @@ const FOUND: usize = 200;
 impl App {
     pub fn open_settings(&mut self) {
         self.close_pages();
-        self.settings = Some(Model::new(chilpa_settings::read(&mut self.api)));
+        self.settings = Some(Model::new(crate::services::told(chilpa_settings::read(&mut self.api))));
     }
 
     pub(super) fn settings_key(&mut self, event: KeyEvent) {
@@ -36,7 +36,7 @@ impl App {
                 // A setting may be the switch for ratings: read the marks and the switch again.
                 self.marks = None;
                 let refused = std::mem::take(&mut self.notice);
-                let fresh = chilpa_settings::read_section(&mut self.api, &title.1);
+                let fresh = crate::services::told(chilpa_settings::read_section(&mut self.api, &title.1));
                 // Say "Changed" only when the setting reads back as asked.
                 let now = fresh.iter().find(|e| e.key == key).map(|e| (e.value.clone(), e.shown()));
                 page.notice = chilpa_settings::saved_notice(&title.0, &value, !refused.is_empty(), now.as_ref().map(|(r, s)| (r.as_str(), s.as_str())));
@@ -48,12 +48,17 @@ impl App {
                     return;
                 }
                 let title = page.current().map(|e| (e.title.clone(), e.section.clone())).unwrap_or_default();
+                if key == "integrations.lastfm.account" && self.api.lastfm().user.is_empty() {
+                    page.notice = crate::services::lastfm_words();
+                    self.settings = Some(page);
+                    return;
+                }
                 page.notice = match self.api.maintain(&key) {
                     Some(said) if said.trim().is_empty() => chilpa_i18n::t_args("Started \"{}\".", &[&title.0]),
                     Some(said) => said,
                     None => Error::NotHere(title.0).to_string(),
                 };
-                page.replace(&title.1, chilpa_settings::read_section(&mut self.api, &title.1));
+                page.replace(&title.1, crate::services::told(chilpa_settings::read_section(&mut self.api, &title.1)));
             }
         }
         self.settings = Some(page);

@@ -157,7 +157,7 @@ pub fn main() -> ! {
         if let Some(ms) = dev_ms("CHILTUIPA_PLAYER_STALL_MS") {
             std::thread::sleep(Duration::from_millis(ms));
         }
-        let mut api = Chilpa::new();
+        let mut api = crate::services::new_facade();
         // Not start_services: it starts Chilpa's own media controls under Chilpa's name.
         api.start_plugins();
         api.start_scrobbling();

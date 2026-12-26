@@ -330,13 +330,14 @@ fn what_the_blacklist_of_chilpa_hides_is_in_no_list_also_when_it_changes_later()
 }
 
 /// Writes what Chilpa would have kept of an artist from an earlier look at its page, in Chilpa's own form.
+/// Written as this program finds it: MusicBrainz on, Chilpa's own online service off (the second word of the key).
 fn keep_similar(root: &std::path::Path, artist: &str, names: &[&str]) {
     let folder = root.join("cache").join("chilpa");
     std::fs::create_dir_all(&folder).unwrap();
     let names = names.iter().map(|n| format!("\"{n}\"")).collect::<Vec<_>>().join(",");
     let sql = format!(
         "CREATE TABLE IF NOT EXISTS artists(key TEXT PRIMARY KEY, until INTEGER NOT NULL, known TEXT NOT NULL) WITHOUT ROWID;
-         INSERT INTO artists VALUES ('true:true::{}', 99999999999, '{{\"bio\":\"x\",\"similar\":[{names}]}}');",
+         INSERT INTO artists VALUES ('true:false::{}', 99999999999, '{{\"bio\":\"x\",\"similar\":[{names}]}}');",
         artist.to_lowercase()
     );
     let out = std::process::Command::new("sqlite3").arg(folder.join("artist-notes.db")).arg(sql).output().expect("the sqlite3 program is needed for this test");
@@ -351,7 +352,7 @@ fn similar_artists_that_chilpa_keeps_come_first_without_asking_anybody() {
     keep_similar(&root, "Willow Ferry", &["Grid Orchard"]);
     let mut app = app(true, false);
     let page = start(&mut app, 25);
-    shows(&page, &["Similar to Blue Harbor Trio (Last.fm)", "Similar to Willow Ferry, who is similar to Blue Harbor"]);
+    shows(&page, &["Similar to Blue Harbor Trio (your music server)", "Similar to Willow Ferry, who is similar to Blue Harbor"]);
     let list = titles(&mut app);
     assert!(list[1].starts_with("Folk song"), "{list:?}");
     assert!(!list.iter().any(|t| t.starts_with("Metal")), "{list:?}");

@@ -106,7 +106,10 @@ impl App {
         } else {
             state.page.clone()
         };
-        let shown = rows(&page, at);
+        let mut shown = rows(&page, at);
+        if page.status == Status::None {
+            shown.rows.extend(crate::services::lyrics_note().map(|said| (chilpa_i18n::t("Notice"), said)));
+        }
         let (Some(state), Some(sheet)) = (&mut self.lyricpage, &mut self.sheet) else { return false };
         let columns = usize::from(crossterm::terminal::size().map_or(80, |(w, _)| w));
         let room = columns.saturating_sub(columns / 4 + 8).max(12);
