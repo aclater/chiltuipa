@@ -190,7 +190,8 @@ fn enter_on_a_song_plays_the_album_in_the_player() {
     app.run("list.down", &Value::Null);
     app.run("list.menu", &Value::Null);
     let acts: Vec<String> = app.menu.as_ref().unwrap().entries.iter().map(|(a, _)| a.clone()).collect();
-    assert_eq!(acts, ["listen:play", "listen:remove", "listen:up", "listen:down", "info"]);
+    assert_eq!(acts, ["swarm", "listen:play", "listen:remove", "listen:up", "listen:down", "info"]);
+    app.run("list.down", &Value::Null);
     app.run("list.down", &Value::Null);
     app.run("list.play", &Value::Null);
     wait_for("removed", || watcher.model().queue.len() == before - 1);
