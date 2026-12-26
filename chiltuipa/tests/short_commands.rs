@@ -1,5 +1,5 @@
 //! A shortened command (#315): `:det` runs `:detach`, several that begin so are named and nothing runs, an
-//! exact word wins, and a command that closes something is completed first and runs on the second Enter.
+//! exact word wins, and a command that ends, replaces the music or toggles a stored thing is completed first and runs on the second Enter.
 
 mod common;
 
@@ -67,4 +67,49 @@ fn a_command_that_closes_something_is_completed_in_the_line_and_the_second_enter
     assert_eq!(app.command.as_ref().map(|l| l.text.as_str()), Some("quit"));
     code(&mut app, KeyCode::Enter);
     assert!(app.quit);
+}
+
+/// What a short form may run at once: it ends nothing, replaces no music and changes no stored thing. A
+/// command that is not here and not careful fails the test below until somebody decides which it is.
+const HARMLESS: &[&str] = &["blacklist", "detach", "folders", "go", "headless", "help", "loop", "lyrics", "next", "outputs", "pause", "plugins", "prev", "queue", "servers"];
+
+#[test]
+fn every_short_form_of_a_real_command_is_careful_or_harmless_by_name() {
+    use chiltuipa::app::short_command::{cautious, expand, Short};
+    let _turn = turn();
+    let mut app = app(false, false);
+    code(&mut app, KeyCode::Char(':'));
+    let choices = app.command.as_ref().expect("the line is open").choices.clone();
+    let mut words: Vec<String> = Vec::new();
+    for choice in &choices {
+        let word = choice.split_whitespace().next().unwrap_or_default().trim_start_matches(':').to_string();
+        if !word.is_empty() && !words.contains(&word) {
+            words.push(word);
+        }
+    }
+    assert!(words.len() > 40 && words.iter().any(|w| w == "detach") && words.iter().any(|w| w == "swarm"), "the list is the app's own: {words:?}");
+    let mut undecided = Vec::new();
+    for word in &words {
+        // The shortest beginning of the word that is not a command itself and that no other command begins with.
+        let short = (1..word.len()).filter(|&n| word.is_char_boundary(n)).map(|n| &word[..n]).find(|p| expand(p, &choices) == Short::One(word.clone()));
+        let Some(short) = short else { continue };
+        if !cautious(word) && !HARMLESS.contains(&word.as_str()) {
+            undecided.push(format!("{word} (from :{short})"));
+        }
+    }
+    assert!(undecided.is_empty(), "decide for each: careful (CAUTIOUS) or harmless (HARMLESS): {undecided:?}");
+    for word in HARMLESS {
+        assert!(!cautious(word), "{word} is on both lists");
+        assert!(words.iter().any(|w| w == word), "{word} is no command any more");
+    }
+}
+
+#[test]
+fn a_short_word_does_not_start_or_replace_the_music_or_toggle_a_like() {
+    let _turn = turn();
+    for (typed, word) in [("sw", "swarm"), ("mi", "mix"), ("infi", "infinite"), ("li", "like")] {
+        let mut app = app(false, false);
+        line(&mut app, typed);
+        assert_eq!(app.command.as_ref().map(|l| l.text.as_str()), Some(word), "{typed}: completed, not run");
+    }
 }

@@ -340,7 +340,7 @@ Chilpa keeps a list of artists, records and genres it never shows or plays, the 
 
 Each entry does what the key of the same name does, through the same checks: a banned or blocked song is left out and the line says so, a music server is asked first, and with a player in the background the songs go to the player. Not every list has every entry: what cannot work on a row is not in its menu.
 
-Type `:`. Tab completes. `:help` lists every command; `:help seek` explains one. These ran without an error in my test:
+Type `:`. Tab completes. A short beginning runs the one command that begins so (`:det` is `:detach`, which closes only the window and leaves the music playing, on one Enter); when several begin so they are named and nothing runs. A short beginning of a command that ends the program, blocks, starts or replaces what plays, or switches a stored setting (`:sw` for `:swarm`, `:li` for `:like`) is only completed in the line, and the second Enter runs it. `:help` lists every command; `:help seek` explains one. These ran without an error in my test:
 
 | Command | What it does |
 | --- | --- |

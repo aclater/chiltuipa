@@ -1,15 +1,18 @@
 //! A shortened command (#315): `:det` runs `:detach` when no other command begins so.
 //!
 //! Invariants: a word that is a command as typed always runs as typed (`:q`, `:set`); only the first word of
-//! a line is lengthened, and only when it stands alone; a command that closes, blocks or removes something
-//! is completed in the line and runs with the next Enter; nothing is run when several begin so.
+//! a line is lengthened, and only when it stands alone; `:det` runs `:detach` on one Enter (it closes only the
+//! window, the music plays on); a command that ends the program, blocks or removes something, starts or
+//! replaces what plays (swarm, mix, infinite) or toggles a stored thing (like, mouse, strictban) is completed in
+//! the line and runs with the next Enter; nothing is run when several begin so.
 
-/// Words that are never run from a shortened form: the line is completed and a second Enter runs it.
-const CAUTIOUS: &[&str] = &["block", "unblock", "tabclose", "restart", "qa", "qall", "wqa", "xa", "quit"];
+/// Words that are never run from a shortened form: the line is completed and a second Enter runs it. A new command
+/// is on this list or on the test's list of harmless ones (`tests/short_commands.rs`), or that test fails.
+const CAUTIOUS: &[&str] = &["block", "unblock", "tabclose", "restart", "qa", "qall", "wqa", "xa", "quit", "swarm", "mix", "infinite", "like", "add", "open", "start", "source", "discover", "skipsilent", "strictban", "mouse", "keyline", "theme", "mute", "filter"];
 
 /// What a typed first word is, among the words the line offers.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Short {
+pub enum Short {
     /// Not a short form: run the line as it is.
     As,
     /// Only this one begins so.
@@ -19,7 +22,7 @@ pub(super) enum Short {
 }
 
 /// The first words of `choices` (what Tab offers for the typed text) that `typed` is the beginning of.
-pub(super) fn expand(typed: &str, choices: &[String]) -> Short {
+pub fn expand(typed: &str, choices: &[String]) -> Short {
     let typed = typed.trim();
     if typed.is_empty() || typed.contains(char::is_whitespace) {
         return Short::As;
@@ -43,7 +46,7 @@ pub(super) fn expand(typed: &str, choices: &[String]) -> Short {
 }
 
 /// Whether a command may not run from a shortened form.
-pub(super) fn cautious(word: &str) -> bool {
+pub fn cautious(word: &str) -> bool {
     CAUTIOUS.contains(&word)
 }
 
@@ -82,11 +85,11 @@ mod tests {
     }
 
     #[test]
-    fn what_closes_blocks_or_removes_is_never_run_from_a_short_form() {
-        for word in ["block", "unblock", "tabclose", "restart", "qa", "quit"] {
+    fn what_ends_blocks_removes_replaces_the_music_or_toggles_a_stored_thing_is_never_run_from_a_short_form() {
+        for word in ["block", "unblock", "tabclose", "restart", "qa", "quit", "swarm", "mix", "infinite", "like"] {
             assert!(cautious(word), "{word}");
         }
-        for word in ["detach", "theme", "discover", "outputs"] {
+        for word in ["detach", "outputs", "queue"] {
             assert!(!cautious(word), "{word}");
         }
     }
