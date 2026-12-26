@@ -47,7 +47,7 @@ index cae5d4e..6758b95 100644
 +[profile.release.package.crossterm]
 +overflow-checks = false
 diff --git a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
-index aaa40fd..68feadb 100644
+index aaa40fd..a4172b3 100644
 --- a/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/de/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -1951,8 +1951,8 @@ index aaa40fd..68feadb 100644
  msgid "Similar artists"
  msgstr "Ähnliche Künstler"
  
-+msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server, MusicBrainz and Last.fm"
-+msgstr "Ähnliche Künstler werden erfragt: Der Name des Künstlers des Titels und von bis zu fünf ähnlichen gehen an deinen Musikserver, MusicBrainz und Last.fm"
++msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server and MusicBrainz"
++msgstr "Ähnliche Künstler werden erfragt: Der Name des Künstlers des Titels und von bis zu fünf ähnlichen gehen an deinen Musikserver und MusicBrainz"
 +
 +msgid "Similar artists are not asked for; what Chilpa keeps from its artist pages is used"
 +msgstr "Ähnliche Künstler werden nicht erfragt; verwendet wird, was Chilpa von seinen Künstlerseiten gespeichert hat"
@@ -3604,8 +3604,8 @@ index aaa40fd..68feadb 100644
  msgid "your library"
  msgstr "deine Bibliothek"
  
-+msgid "your music server or Last.fm"
-+msgstr "deinem Musikserver oder Last.fm"
++msgid "your music server"
++msgstr "deinem Musikserver"
 +
  msgid "your sources"
  msgstr "deine Quellen"
@@ -3930,7 +3930,7 @@ index aaa40fd..68feadb 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
-index a4c439c..b371a88 100644
+index a4c439c..6c7f8dd 100644
 --- a/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/en/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -4762,7 +4762,7 @@ index a4c439c..b371a88 100644
  msgstr ""
  
 +msgid "Last.fm needs Chilpa's online service, which this program does not use. Nothing was sent."
-+msgstr "Last.fm needs Chilpa's online service, which this program does not use. Nothing was sent."
++msgstr ""
 +
  msgid "Last.fm opens in the browser to allow Chilpa."
  msgstr ""
@@ -4844,22 +4844,20 @@ index a4c439c..b371a88 100644
  msgid "Lossless"
  msgstr ""
  
-@@ -5370,8 +5764,13 @@ msgstr ""
+@@ -5370,7 +5764,12 @@ msgstr ""
  msgid "M3U8 playlist"
  msgstr ""
  
 -msgid "Madrigal"
--msgstr ""
 +msgid "Made the playlist {}"
 +msgid_plural "Made the playlist {}"
 +msgstr[0] ""
 +msgstr[1] ""
 +
 +msgid "Madrigal"
-+msgstr ""
+ msgstr ""
  
  msgid "Magazine"
- msgstr ""
 @@ -5379,6 +5778,14 @@ msgstr ""
  msgid "Maintenance"
  msgstr ""
@@ -5228,7 +5226,7 @@ index a4c439c..b371a88 100644
  msgstr ""
  
 +msgid "Off in this program: Chilpa's online services are meant for Chilpa's own builds. The setting in the file is not changed."
-+msgstr "Off in this program: Chilpa's online services are meant for Chilpa's own builds. The setting in the file is not changed."
++msgstr ""
 +
  msgid "Offline"
  msgstr ""
@@ -5858,7 +5856,7 @@ index a4c439c..b371a88 100644
  msgid "Similar artists"
  msgstr ""
  
-+msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server, MusicBrainz and Last.fm"
++msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server and MusicBrainz"
 +msgstr ""
 +
 +msgid "Similar artists are not asked for; what Chilpa keeps from its artist pages is used"
@@ -6607,7 +6605,7 @@ index a4c439c..b371a88 100644
  msgstr "This preset uses precise filters; each band shows its level. To move the bands, create a separate graphic EQ. You can restore your previous EQ."
  
 +msgid "This program does not ask Chilpa's lyrics service"
-+msgstr "This program does not ask Chilpa's lyrics service"
++msgstr ""
 +
  msgid "This proposal summary exceeds the metadata page limit. Choose fewer groups or fields."
  msgstr ""
@@ -7528,7 +7526,7 @@ index a4c439c..b371a88 100644
  msgid "your library"
  msgstr ""
  
-+msgid "your music server or Last.fm"
++msgid "your music server"
 +msgstr ""
 +
  msgid "your sources"
@@ -7854,7 +7852,7 @@ index a4c439c..b371a88 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
-index c0a0ccc..adfb4e0 100644
+index c0a0ccc..b04de0e 100644
 --- a/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/es/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -9758,8 +9756,8 @@ index c0a0ccc..adfb4e0 100644
  msgid "Similar artists"
  msgstr "Artistas similares"
  
-+msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server, MusicBrainz and Last.fm"
-+msgstr "Se piden artistas similares: el nombre del artista de la canción y de hasta cinco parecidos van a tu servidor de música, MusicBrainz y Last.fm"
++msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server and MusicBrainz"
++msgstr "Se piden artistas similares: el nombre del artista de la canción y de hasta cinco parecidos van a tu servidor de música y a MusicBrainz"
 +
 +msgid "Similar artists are not asked for; what Chilpa keeps from its artist pages is used"
 +msgstr "No se piden artistas similares; se usa lo que Chilpa guarda de sus páginas de artista"
@@ -11407,8 +11405,8 @@ index c0a0ccc..adfb4e0 100644
  msgid "your library"
  msgstr "tu biblioteca"
  
-+msgid "your music server or Last.fm"
-+msgstr "tu servidor de música o Last.fm"
++msgid "your music server"
++msgstr "tu servidor de música"
 +
  msgid "your sources"
  msgstr "tus fuentes"
@@ -11733,7 +11731,7 @@ index c0a0ccc..adfb4e0 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
-index 12d2b47..7878583 100644
+index 12d2b47..139d198 100644
 --- a/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/fr/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -13637,8 +13635,8 @@ index 12d2b47..7878583 100644
  msgid "Similar artists"
  msgstr "Artistes similaires"
  
-+msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server, MusicBrainz and Last.fm"
-+msgstr "Les artistes similaires sont demandés : le nom de l'artiste du morceau et de cinq artistes proches au plus sont envoyés à ton serveur de musique, à MusicBrainz et à Last.fm"
++msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server and MusicBrainz"
++msgstr "Les artistes similaires sont demandés : le nom de l'artiste du morceau et de cinq artistes proches au plus sont envoyés à ton serveur de musique et à MusicBrainz"
 +
 +msgid "Similar artists are not asked for; what Chilpa keeps from its artist pages is used"
 +msgstr "Les artistes similaires ne sont pas demandés ; on utilise ce que Chilpa conserve de ses pages d'artiste"
@@ -15290,8 +15288,8 @@ index 12d2b47..7878583 100644
  msgid "your library"
  msgstr "votre bibliothèque"
  
-+msgid "your music server or Last.fm"
-+msgstr "ton serveur de musique ou Last.fm"
++msgid "your music server"
++msgstr "ton serveur de musique"
 +
  msgid "your sources"
  msgstr "vos sources"
@@ -15616,7 +15614,7 @@ index 12d2b47..7878583 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
-index f2e1169..c77f9e9 100644
+index f2e1169..1c93f50 100644
 --- a/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ja/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -17478,8 +17476,8 @@ index f2e1169..c77f9e9 100644
  msgid "Similar artists"
  msgstr "類似アーティスト"
  
-+msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server, MusicBrainz and Last.fm"
-+msgstr "似たアーティストを問い合わせます。曲のアーティスト名と、似た最大5組の名前が、音楽サーバー、MusicBrainz、Last.fm に送られます"
++msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server and MusicBrainz"
++msgstr "似たアーティストを問い合わせます。曲のアーティスト名と、似た最大5組の名前が、音楽サーバーと MusicBrainz に送られます"
 +
 +msgid "Similar artists are not asked for; what Chilpa keeps from its artist pages is used"
 +msgstr "似たアーティストは問い合わせません。Chilpa がアーティストページに保存している内容を使います"
@@ -19070,8 +19068,8 @@ index f2e1169..c77f9e9 100644
  msgid "your library"
  msgstr "ライブラリ"
  
-+msgid "your music server or Last.fm"
-+msgstr "音楽サーバーまたは Last.fm"
++msgid "your music server"
++msgstr "音楽サーバー"
 +
  msgid "your sources"
  msgstr "あなたのソース"
@@ -19370,7 +19368,7 @@ index f2e1169..c77f9e9 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
-index fb29878..a69d693 100644
+index fb29878..64935c2 100644
 --- a/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/nl/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -21274,8 +21272,8 @@ index fb29878..a69d693 100644
  msgid "Similar artists"
  msgstr "Vergelijkbare artiesten"
  
-+msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server, MusicBrainz and Last.fm"
-+msgstr "Vergelijkbare artiesten worden opgevraagd: de naam van de artiest van het nummer en van maximaal vijf vergelijkbare gaat naar je muziekserver, MusicBrainz en Last.fm"
++msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server and MusicBrainz"
++msgstr "Vergelijkbare artiesten worden opgevraagd: de naam van de artiest van het nummer en van maximaal vijf vergelijkbare gaat naar je muziekserver en MusicBrainz"
 +
 +msgid "Similar artists are not asked for; what Chilpa keeps from its artist pages is used"
 +msgstr "Vergelijkbare artiesten worden niet opgevraagd; er wordt gebruikt wat Chilpa van zijn artiestenpagina's bewaart"
@@ -22927,8 +22925,8 @@ index fb29878..a69d693 100644
  msgid "your library"
  msgstr "je bibliotheek"
  
-+msgid "your music server or Last.fm"
-+msgstr "je muziekserver of Last.fm"
++msgid "your music server"
++msgstr "je muziekserver"
 +
  msgid "your sources"
  msgstr "je bronnen"
@@ -23253,7 +23251,7 @@ index fb29878..a69d693 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
-index 2a72526..cd70a84 100644
+index 2a72526..4ffb233 100644
 --- a/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/pt/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -25157,8 +25155,8 @@ index 2a72526..cd70a84 100644
  msgid "Similar artists"
  msgstr "Artistas semelhantes"
  
-+msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server, MusicBrainz and Last.fm"
-+msgstr "Artistas semelhantes são consultados: o nome do artista da música e de até cinco parecidos vão para o seu servidor de música, o MusicBrainz e o Last.fm"
++msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server and MusicBrainz"
++msgstr "Artistas semelhantes são consultados: o nome do artista da música e de até cinco parecidos vão para o seu servidor de música e o MusicBrainz"
 +
 +msgid "Similar artists are not asked for; what Chilpa keeps from its artist pages is used"
 +msgstr "Artistas semelhantes não são consultados; usa-se o que o Chilpa guarda das suas páginas de artista"
@@ -26810,8 +26808,8 @@ index 2a72526..cd70a84 100644
  msgid "your library"
  msgstr "sua biblioteca"
  
-+msgid "your music server or Last.fm"
-+msgstr "seu servidor de música ou o Last.fm"
++msgid "your music server"
++msgstr "seu servidor de música"
 +
  msgid "your sources"
  msgstr "suas fontes"
@@ -27136,7 +27134,7 @@ index 2a72526..cd70a84 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
-index a100af0..af55498 100644
+index a100af0..0e84fd9 100644
 --- a/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/ru/LC_MESSAGES/chilpa.po
 @@ -7,6 +7,15 @@ msgstr ""
@@ -29090,8 +29088,8 @@ index a100af0..af55498 100644
  msgid "Similar artists"
  msgstr "Похожие исполнители"
  
-+msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server, MusicBrainz and Last.fm"
-+msgstr "Похожие исполнители запрашиваются: имя исполнителя песни и до пяти похожих отправляются на ваш музыкальный сервер, в MusicBrainz и Last.fm"
++msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server and MusicBrainz"
++msgstr "Похожие исполнители запрашиваются: имя исполнителя песни и до пяти похожих отправляются на ваш музыкальный сервер и в MusicBrainz"
 +
 +msgid "Similar artists are not asked for; what Chilpa keeps from its artist pages is used"
 +msgstr "Похожие исполнители не запрашиваются; используется то, что Chilpa хранит со страниц исполнителей"
@@ -30736,8 +30734,8 @@ index a100af0..af55498 100644
  msgid "your library"
  msgstr "вашей библиотеке"
  
-+msgid "your music server or Last.fm"
-+msgstr "вашего музыкального сервера или Last.fm"
++msgid "your music server"
++msgstr "вашего музыкального сервера"
 +
  msgid "your sources"
  msgstr "ваши источники"
@@ -31088,7 +31086,7 @@ index a100af0..af55498 100644
 +msgid "↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close"
 +msgstr ""
 diff --git a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
-index b7bf183..fdd57ec 100644
+index b7bf183..cb49e28 100644
 --- a/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 +++ b/crates/chilpa-i18n/translations/zh_TW/LC_MESSAGES/chilpa.po
 @@ -15,6 +15,15 @@ msgstr ""
@@ -32950,8 +32948,8 @@ index b7bf183..fdd57ec 100644
  msgid "Similar artists"
  msgstr "相似演出者"
  
-+msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server, MusicBrainz and Last.fm"
-+msgstr "會查詢相近的音樂人：歌曲音樂人與最多五位相近音樂人的名稱會傳送給你的音樂伺服器、MusicBrainz 和 Last.fm"
++msgid "Similar artists are asked for: the names of the song's artist and of up to five like it go to your music server and MusicBrainz"
++msgstr "會查詢相近的音樂人：歌曲音樂人與最多五位相近音樂人的名稱會傳送給你的音樂伺服器和 MusicBrainz"
 +
 +msgid "Similar artists are not asked for; what Chilpa keeps from its artist pages is used"
 +msgstr "不會查詢相近的音樂人；使用 Chilpa 從音樂人頁面保存的內容"
@@ -34542,8 +34540,8 @@ index b7bf183..fdd57ec 100644
  msgid "your library"
  msgstr "您的音樂庫"
  
-+msgid "your music server or Last.fm"
-+msgstr "你的音樂伺服器或 Last.fm"
++msgid "your music server"
++msgstr "你的音樂伺服器"
 +
  msgid "your sources"
  msgstr "您的來源"

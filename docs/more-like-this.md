@@ -14,8 +14,8 @@ Names are compared with case, spaces, punctuation and a leading "The" ignored. "
 
 | Rule | Points | Reason shown |
 |---|---|---|
-| An artist said to be similar to the seed's: 25 less for each place further down | 2000 to 1500 | Similar to The White Stripes (Last.fm) |
-| An artist similar to a similar one; 400 less when its genres are known and are others | 900 to 250 | Similar to The Black Keys, who is similar to The White Stripes (Last.fm) |
+| An artist said to be similar to the seed's: 25 less for each place further down | 2000 to 1500 | Similar to The White Stripes (your music server) |
+| An artist similar to a similar one; 400 less when its genres are known and are others | 900 to 250 | Similar to The Black Keys, who is similar to The White Stripes (your music server) |
 | Genres: 1000 times how near the genres of the two songs are and how much they say, 0 to 1 | up to 1000 | Same genre (Punk): the seed or its artist has it too / Related genre (Ska) / Artist plays Punk / Similar artists play Punk too |
 | Both artists are on a playlist of yours of at most 300 songs; short ones count more, and the songs on it twice as much as others of the artist | up to 500 | Both artists are on your playlist (its name) |
 | The two artists are on one album of at most 30 artists (a compilation, a soundtrack); more albums and smaller ones count more | up to 500 | Artists share an album (its name) |
@@ -34,7 +34,7 @@ A song needs at least 150 points from these. Then come small additions for songs
 
 ## Similar artists
 
-Chilpa asks who sounds alike for its artist pages: first the music server that has the artist, then Last.fm. It keeps the answers. Song Swarm reads what is kept, by a call that asks nobody (`artist_document`); most libraries have few answers kept at first. After `:swarm similar on` it has Chilpa ask (`artist_network`): the names of the song's artist and of up to five artists like it that you have go to your music server, MusicBrainz and Last.fm. The switch is off at first and is kept in this program's settings. Chilpa's own network switches stay above it. The page waits 8 seconds at most; what comes later is in the next list. Chilpa does not tell whether an answer is the server's or Last.fm's, so with a music server the reason says "your music server or Last.fm".
+Chilpa asks who sounds alike for its artist pages: first the music server that has the artist, then Last.fm through its own online service. This program keeps away from that service ([#319](https://github.com/chiltuipa/chiltuipa/issues/319)), so here only the music server is asked. Chilpa keeps the answers. Song Swarm reads what is kept, by a call that asks nobody (`artist_document`); most libraries have few answers kept at first. After `:swarm similar on` it has Chilpa ask (`artist_network`): the names of the song's artist and of up to five artists like it that you have go to your music server and MusicBrainz. The switch is off at first and is kept in this program's settings. Chilpa's own network switches stay above it. The page waits 8 seconds at most; what comes later is in the next list. What a desktop Chilpa kept while it asked Last.fm stands apart in its notes and is not read here yet.
 
 ## The list
 
