@@ -43,7 +43,7 @@ fn source(n: u64, seq: Arc<AtomicU64>, threads: Arc<Mutex<Vec<std::thread::Threa
 }
 
 fn read_all(s: &mut UnixStream, timeout: Duration) -> Vec<Message> {
-    s.set_read_timeout(Some(timeout)).unwrap();
+    let _ = s.set_read_timeout(Some(timeout));
     let mut out = Vec::new();
     while let Ok(Some(m)) = read_frame(s) {
         out.push(m);
