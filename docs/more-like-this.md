@@ -125,6 +125,10 @@ On a copy of one real library: 93,263 songs of 3,767 artists, 197 genres, 79 % o
 
 So sound helps where a song has no genre, and adds nothing where it has one. In that library 5 % of the songs have no genre even through their artist. Reading and decoding took about 0.8 seconds a song from a network disk, the features 0.03. It is therefore a later step, for those songs only.
 
+## A song of a streaming service
+
+`R` on a song of a service, or while one plays, looks in the library only (a service is never asked): the same song by the same artist (what stands in brackets or after a dash is left out) is the seed. If the library has the artist but not the song, the list starts from a song of that artist and the line over the page says so. If it has neither, one sentence says that. The list itself is made of songs of the library. Not yet: similar artists that Chilpa or a music server know, and the service's own song at the head of the list (#325).
+
 ## What it does not do
 
 It cannot tell a genre the tags do not name. A list follows the genres the tags name. Songs tagged only "Rock" or "Alternative" get other songs of these broad genres, or a short list: a blues song by a garage rock band does not lead to blues without similar artists, and with them only as far as the answer goes (no real answer was tried in the tests). It does not listen to the sound, and it reads no files and asks no server or database itself. Nothing is stored but the switch. It keeps no list of songs or artists that must never come, but asks one, if the caller has it (`Allow`).

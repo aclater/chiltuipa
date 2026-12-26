@@ -181,7 +181,12 @@ impl App {
 
     /// The song a list starts from: the one under the cursor, the first of the record, artist or
     /// playlist under the cursor, or else the one that plays. `Err` is a song the library does not have.
-    fn mix_seed(&mut self) -> Result<Option<i64>, String> {
+    fn mix_seed(&mut self) -> Result<(Option<i64>, Option<String>), String> {
+        // A song of a service has no id of the library: the same song there, or its artist, is the seed.
+        if let Some((title, by)) = self.service_song_under_cursor() {
+            let (id, note) = self.seed_for_service_song(&title, &by)?;
+            return Ok((Some(id), note));
+        }
         let cursor = self.page().cursor;
         let found = match self.item(cursor) {
             Some(Item::Artist(artist)) => {
@@ -191,25 +196,35 @@ impl App {
             Some(Item::Playlist { id, .. }) => self.api.playlist_rows(id).into_iter().map(|row| row.id).find(|id| *id > 0),
             _ => self.chosen_ids().first().copied(),
         };
+        let playing = found.is_none() && !self.now.path.is_empty();
         let found = match found {
-            None if !self.now.path.is_empty() => {
+            None if playing => {
                 let path = self.now.path.clone();
                 self.playing_id(&path)
             }
             found => found,
         };
-        // A file opened from outside plays without a row of its own in the library.
+        // The song that plays is a service's (or a file from outside): the library's own copy, or its artist.
+        if playing && found.is_none_or(|id| id <= 0) && !self.now.title.is_empty() {
+            let (title, by) = (self.now.title.clone(), self.now.artist.clone());
+            let (id, note) = self.seed_for_service_song(&title, &by)?;
+            return Ok((Some(id), note));
+        }
         match found {
             Some(id) if id <= 0 => Err(self.api.t("Only a song of the library can start a Song Swarm")),
-            found => Ok(found),
+            found => Ok((found, None)),
         }
     }
 
     fn mix_from_song(&mut self, len: usize) -> Result<(), String> {
-        let Some(seed) = self.mix_seed()? else {
+        let (seed, note) = self.mix_seed()?;
+        let Some(seed) = seed else {
             return Err(self.api.t("Put the cursor on a song, a record, an artist or a playlist, or play a song, to start a Song Swarm from it"));
         };
         self.go(route(Screen::Source, 0, &format!("{KEY}{seed}:{len}:{}", fresh_seed())));
+        if let Some(note) = note {
+            self.notice = note;
+        }
         Ok(())
     }
 

@@ -1,0 +1,2 @@
+type: Fixed
+Search: a song of your library that holds the words typed is no longer pushed off the page by a service's songs. When the best result is a service's song and your library has a song of the same artist that holds all the words ("John L's House Rent Boogie" for "House Rent Boogie"), yours is the top result; a service never fills all five places of a group while the library has a row that fits; and artist and title typed together find the song though its title has one word more than typed ("john lee hooker house rent boogie") and no longer say "Nothing for" (#324).
