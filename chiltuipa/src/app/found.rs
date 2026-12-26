@@ -127,6 +127,19 @@ pub(super) fn compose(line: &Parsed, note: &str, rows: Vec<(Item, bool)>, opened
     let text = line.ranked();
     let lift = !found.iter().any(|c| line.worth(c) >= 70);
     let order = arrange_for(&text, &found, |c| { let w = line.worth(c); if lift && w > 0 && c.kind == Kind::Song && chilpa_rank::is_title(&text, &c.title) { w + 70 } else { w } });
+    let mut order = order;
+    // The best result is a service's song and the library has a song of the same artist that holds all the words
+    // typed ("John L's House Rent Boogie" for "House Rent Boogie"): the library's is the best, the service's
+    // stands first among the songs.
+    if let Some(best) = order.best.filter(|&b| !found[b].library && found[b].kind == Kind::Song) {
+        let artist = chilpa_rank::words(&found[best].by);
+        let own = order.groups[1].iter().position(|&i| found[i].library && chilpa_rank::words(&found[i].by) == artist && line.worth(&found[i]) >= 30);
+        if let Some(at) = own.filter(|_| !artist.is_empty()) {
+            let own = order.groups[1].remove(at);
+            order.groups[1].insert(0, best);
+            order.best = Some(own);
+        }
+    }
     let mut items = Vec::new();
     if !note.is_empty() {
         items.push(Item::Heading(note.to_string()));
@@ -163,7 +176,13 @@ pub(super) fn compose(line: &Parsed, note: &str, rows: Vec<(Item, bool)>, opened
         }
         let label = name(label);
         items.push(Item::Heading(label.clone()));
-        let shown: Vec<usize> = if opened.contains(&at) { group.clone() } else { standing.iter().copied().take(SHOWN).collect() };
+        let mut shown: Vec<usize> = if opened.contains(&at) { group.clone() } else { standing.iter().copied().take(SHOWN).collect() };
+        // A service never takes all the places: the library's best row that fits stands in the last one.
+        if !opened.contains(&at) && shown.len() == SHOWN && !shown.iter().any(|&i| found[i].library) {
+            if let Some(&own) = standing.iter().skip(SHOWN).find(|&&i| found[i].library && line.worth(&found[i]) >= 30) {
+                shown[SHOWN - 1] = own;
+            }
+        }
         let limit = shown.len();
         items.extend(shown.iter().map(|&i| kept[i].1.clone()));
         if group.len() > limit {
@@ -675,5 +694,32 @@ mod one_row {
         let shown = compose_for("moth", rows);
         assert_eq!(&shown[..2], ["[Top result]", "album Moth"], "the record is meant, not the disc image: {shown:?}");
         assert_eq!(shown[shown.len() - 2], "Moth [X1AB 20]#4", "the image is the last song in the five, the editions of one song behind All songs: {shown:?}");
+    }
+
+    #[test]
+    fn a_song_of_the_library_that_fits_stands_among_the_five_whatever_a_service_brings() {
+        use chilpa_api::Tier::Lossless;
+        // A service has six songs with exactly the words typed; the library has one with a word in front.
+        let mut rows: Vec<(Item, bool)> = ["Cover Kings", "Bar Band", "Hit Factory", "Jam Session", "Garage Heroes", "Lounge Trio"].iter().enumerate().map(|(n, by)| hit(n, "House Rent Boogie", by)).collect();
+        rows.push(file(77, "John L's House Rent Boogie", "Alone", 180, Lossless, Some(16), 44_100));
+        let shown = albums_titles(&compose(&chilpa_rank::parse("house rent boogie", &[]), "", rows, &HashSet::new(), &|s| s.to_string(), &|_, n| format!("All songs ({n})")));
+        assert!(shown.iter().any(|s| s == "John L's House Rent Boogie#77"), "the library's song is shown: {shown:?}");
+    }
+
+    #[test]
+    fn artist_and_title_typed_together_are_found_though_the_title_has_a_word_more() {
+        let song = Candidate { kind: Kind::Song, title: "John L's House Rent Boogie".into(), by: "John Lee Hooker".into(), library: true, ..Default::default() };
+        let line = chilpa_rank::parse("john lee hooker house rent boogie", &[]);
+        assert!(shown_for(&line, &song), "the page does not say Nothing for");
+    }
+
+    #[test]
+    fn the_library_song_of_the_artist_of_the_best_result_is_the_best_result() {
+        use chilpa_api::Tier::Lossless;
+        let mut own = file(77, "John L's House Rent Boogie", "Alone", 180, Lossless, Some(16), 44_100);
+        if let Item::Track { row, .. } = &mut own.0 { row.artist = "John Lee Hooker".into(); }
+        let rows = vec![hit(0, "House Rent Boogie (Album Version)", "John Lee Hooker"), hit(1, "House Rent Boogie", "Sammy Price"), own];
+        let shown = albums_titles(&compose(&chilpa_rank::parse("house rent boogie", &[]), "", rows, &HashSet::new(), &|s| s.to_string(), &|_, n| format!("All songs ({n})")));
+        assert_eq!(&shown[..2], ["[Top result]", "John L's House Rent Boogie#77"], "{shown:?}");
     }
 }

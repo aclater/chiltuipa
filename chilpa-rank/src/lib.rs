@@ -284,12 +284,15 @@ pub fn score(query: &str, c: &Candidate) -> i32 {
         let named = by.iter().any(|b| level(b, &typed) > 0);
         let pool: Vec<String> = base.iter().chain(&by).cloned().collect();
         let together = if named && typed.len() > base.len() && !base.is_empty() { all(&typed, &pool).min(all(&base, &typed)) } else { 0 };
+        // One word of the title that was not typed ("John L's" for the artist "John Lee Hooker": the library's index
+        // cuts the name) does not break it: a little below the title typed whole.
+        let partly = if together == 0 && named && typed.len() > base.len() && base.len() >= 3 && base.iter().filter(|w| level(w, &typed) == 0).count() == 1 { match all(&typed, &pool) { 2 => 95, 1 => 85, _ => 0 } } else { 0 };
         let exact = same(&typed, &title).max(same(&typed, &base));
         let whole = same(&typed, &title) == 2;
         let rest = |full: i32| if song { full } else { full - 8 };
         // An album whose whole title was typed (77) is above a song that is that title only once what is
         // added in brackets is dropped (75), and below a song of exactly that title (80).
-        worth = match together { 2 => rest(120), 1 => rest(100), _ => 0 }.max(match exact {
+        worth = match together { 2 => rest(120), 1 => rest(100), _ => 0 }.max(if partly > 0 { rest(partly) } else { 0 }).max(match exact {
             2 if whole => if song { 80 } else { 77 },
             2 => rest(75),
             1 => rest(72),
@@ -473,6 +476,18 @@ mod tests {
             let order = arrange(typed, &found);
             assert_eq!(order.best, Some(1), "{typed}");
             assert_eq!(order.groups[1][0], 2, "{typed}: the live one next, the band last");
+        }
+    }
+
+    #[test]
+    fn artist_and_title_typed_together_in_any_order_are_a_full_hit_when_the_title_has_one_word_more() {
+        // The library's index cuts "John L's": the title the listener types has no word for the "L's".
+        let mut own = song("John L's House Rent Boogie", "John Lee Hooker");
+        own.library = true;
+        let other = [song("Boogie Chillen", "John Lee Hooker"), song("House Rent Boogie", "Tribute Band"), own];
+        for typed in ["john lee hooker house rent boogie", "house rent boogie john lee hooker", "hooker john lee boogie rent house"] {
+            assert!(score(typed, &other[2]) >= 80, "{typed}: {}", score(typed, &other[2]));
+            assert_eq!(arrange(typed, &other).best, Some(2), "{typed}");
         }
     }
 
