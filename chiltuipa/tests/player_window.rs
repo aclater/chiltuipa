@@ -2,6 +2,8 @@
 //! player sends is drawn without control characters. Real host and facade (temporary profile,
 //! generated WAV files, the file output: no sound), and a scripted player for what a real one
 //! does not send.
+#![cfg(unix)]
+
 
 mod common;
 

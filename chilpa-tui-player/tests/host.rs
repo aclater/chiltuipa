@@ -1,5 +1,7 @@
 //! The host over real sockets in a temporary folder, with a fake engine.
 
+#![cfg(unix)]
+
 mod common;
 
 use std::sync::atomic::{AtomicUsize, Ordering};

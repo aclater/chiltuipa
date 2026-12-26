@@ -18,7 +18,7 @@ The commands that start with `curl` below download a file and need nothing else;
 | Any x86_64 Linux: AppImage | `https://github.com/chiltuipa/chiltuipa/releases/download/v0.4.1/chiltuipa-0.4.1-x86_64.AppImage`, `chmod +x`, run it. Without FUSE: add `--appimage-extract-and-run`. About 28 MB | every system above in extract-and-run mode; through FUSE on Ubuntu 22.04, Debian 12, Leap 15.6, Arch and Fedora 45 only |
 | Any Linux with Flatpak | `flatpak install --user ./io.github.chiltuipa.Chiltuipa-0.4.1.x86_64.flatpak` and `flatpak run io.github.chiltuipa.Chiltuipa` | Fedora container (prove-flatpak.sh); not Flathub |
 | Any Linux, the archive | unpack `chiltuipa-0.4.1-x86_64-linux.tar.gz`, install the libraries of your system ([the plain archive](#the-plain-archive)), run `./chiltuipa` | Debian, Ubuntu, Fedora, RHEL 10, Rocky 10, openSUSE and Arch |
-| macOS, Windows | coming: [#221](https://github.com/chiltuipa/chiltuipa/issues/221), [#224](https://github.com/chiltuipa/chiltuipa/issues/224) | |
+| macOS, Windows | a test build only, see [known limits](known-limits.md#systems) ([#221](https://github.com/chiltuipa/chiltuipa/issues/221), [#224](https://github.com/chiltuipa/chiltuipa/issues/224)) |
 
 The libraries inside the AppImage (SQLite, OpenSSL 3 as a fallback, a PipeWire client library as a fallback) get security fixes only with our releases, not with your system's updates.
 

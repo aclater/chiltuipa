@@ -1,4 +1,6 @@
 //! Songs of services in a window of a background player (#292).
+#![cfg(unix)]
+
 
 mod common;
 

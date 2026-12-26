@@ -1,6 +1,8 @@
 //! The window's client of the player: against the real host on a real facade (a temporary
 //! profile, generated WAV files, the file output: no sound), and against a scripted player for
 //! the faults a real one does not make (a cut line, a gap, answers, a player that never reads).
+#![cfg(unix)]
+
 
 mod common;
 
