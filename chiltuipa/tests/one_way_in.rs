@@ -6,6 +6,10 @@ use std::path::{Path, PathBuf};
 
 /// The one file that may.
 const GATE: &str = "chiltuipa/src/app/start.rs";
+/// Where the way in hands on: `app/playback.rs` asks who makes the sound (this window or a background player) and
+/// the engine of the player (`player/engine.rs`) is the facade of the process that plays. Neither decides what may play:
+/// a song reaches them only through the gate or from a window that came through it.
+const BEHIND: &[&str] = &["chiltuipa/src/app/playback.rs", "chiltuipa/src/player/engine.rs"];
 
 /// Calls of the facade that can make a song sound or put one into a queue, whatever the thing they are called on is named.
 const FORBIDDEN: &[&str] = &[
@@ -98,7 +102,7 @@ fn only_the_gate_starts_or_queues_songs() {
     }
     assert!(files.len() > 40, "the sources were not found: {}", files.len());
     let mut wrong = Vec::new();
-    let mut gate = 0;
+    let (mut gate, mut behind) = (0, 0);
     for file in files {
         let name = file.strip_prefix(root).unwrap().display().to_string().replace('\\', "/");
         let found = calls(&std::fs::read_to_string(&file).unwrap());
@@ -106,9 +110,13 @@ fn only_the_gate_starts_or_queues_songs() {
             gate = found.len();
             continue;
         }
+        if BEHIND.contains(&name.as_str()) {
+            behind += found.len();
+            continue;
+        }
         wrong.extend(found.into_iter().map(|(line, call)| format!("{name}:{line} calls {call}()")));
     }
-    assert!(gate >= 10, "the gate itself makes {gate} such calls; this test no longer sees them");
+    assert!(gate + behind >= 10, "the gate and what it hands on make {} such calls; this test no longer sees them", gate + behind);
     assert!(wrong.is_empty(), "songs may be started and queued only through {GATE}, or a ban does not hold:\n  {}", wrong.join("\n  "));
 }
 

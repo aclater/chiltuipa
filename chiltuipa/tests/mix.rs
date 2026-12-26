@@ -328,3 +328,42 @@ fn what_the_blacklist_of_chilpa_hides_is_in_no_list_also_when_it_changes_later()
     assert!(list.len() > 3 && !list.iter().any(|a| a == blocked), "{list:?}");
     app.api.blacklist_toggle_artist(blocked, "");
 }
+
+/// Writes what Chilpa would have kept of an artist from an earlier look at its page, in Chilpa's own form.
+fn keep_similar(root: &std::path::Path, artist: &str, names: &[&str]) {
+    let folder = root.join("cache").join("chilpa");
+    std::fs::create_dir_all(&folder).unwrap();
+    let names = names.iter().map(|n| format!("\"{n}\"")).collect::<Vec<_>>().join(",");
+    let sql = format!(
+        "CREATE TABLE IF NOT EXISTS artists(key TEXT PRIMARY KEY, until INTEGER NOT NULL, known TEXT NOT NULL) WITHOUT ROWID;
+         INSERT INTO artists VALUES ('true:true::{}', 99999999999, '{{\"bio\":\"x\",\"similar\":[{names}]}}');",
+        artist.to_lowercase()
+    );
+    let out = std::process::Command::new("sqlite3").arg(folder.join("artist-notes.db")).arg(sql).output().expect("the sqlite3 program is needed for this test");
+    assert!(out.status.success(), "sqlite3: {}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn similar_artists_that_chilpa_keeps_come_first_without_asking_anybody() {
+    let root = turn_with(common::styles);
+    // Folk and techno: nothing in the tags would bring them to a jazz song.
+    keep_similar(&root, "Blue Harbor Trio", &["Nobody Here", "Willow Ferry"]);
+    keep_similar(&root, "Willow Ferry", &["Grid Orchard"]);
+    let mut app = app(true, false);
+    let page = start(&mut app, 25);
+    shows(&page, &["Similar to Blue Harbor Trio (Last.fm)", "Similar to Willow Ferry, who is similar to Blue Harbor"]);
+    let list = titles(&mut app);
+    assert!(list[1].starts_with("Folk song"), "{list:?}");
+    assert!(!list.iter().any(|t| t.starts_with("Metal")), "{list:?}");
+    // Shorter than 25: it says so, and what could help.
+    shows(&page, &["there is little like it in this library", ":swarm similar on"]);
+
+    // The switch says what leaves the computer; kept answers that are still good are not asked for again.
+    press(&mut app, ":swarm similar on\n");
+    assert!(app.notice.contains("the names of the song's artist and of up to five like it go to"), "{}", app.notice);
+    start(&mut app, 25);
+    assert_eq!(titles(&mut app), list);
+    assert!(!app.notice.contains(":swarm similar on"), "{}", app.notice);
+    press(&mut app, ":swarm similar off\n");
+    assert!(app.notice.contains("not asked for"), "{}", app.notice);
+}

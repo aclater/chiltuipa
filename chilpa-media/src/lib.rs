@@ -58,6 +58,10 @@ pub enum Status {
 }
 
 #[cfg(target_os = "linux")]
+mod logind;
+#[cfg(target_os = "linux")]
+pub use logind::{decide, ends_with_login, my_uid, presence, when_login_ends, Presence, Session};
+#[cfg(target_os = "linux")]
 mod reader;
 #[cfg(target_os = "linux")]
 mod server;
@@ -91,3 +95,19 @@ impl Handle {
     /// Nothing to tell.
     pub fn seeked(&self, _: Duration) {}
 }
+
+/// No logind off Linux: the music ends only when its owner says so.
+#[cfg(not(target_os = "linux"))]
+pub fn my_uid() -> Option<u32> {
+    None
+}
+
+/// No logind off Linux.
+#[cfg(not(target_os = "linux"))]
+pub fn ends_with_login() -> bool {
+    false
+}
+
+/// No logind off Linux: never calls `ended`.
+#[cfg(not(target_os = "linux"))]
+pub fn when_login_ends(_: u32, _: Duration, _: impl Fn() -> bool + Send + 'static, _: impl FnOnce() + Send + 'static) {}

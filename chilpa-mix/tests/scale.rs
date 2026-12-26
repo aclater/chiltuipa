@@ -1,6 +1,6 @@
 //! 100,000 tracks. The targets are for a release build; the bounds here are
 //! loose because tests run unoptimised on shared machines.
-use chilpa_mix::{Context, Library, Options, Track};
+use chilpa_mix::{Alike, Context, Library, Options, Track};
 use std::time::Instant;
 
 #[test]
@@ -12,10 +12,9 @@ fn a_hundred_thousand_tracks() {
             artist: format!("artist {}", i / 25),
             album: format!("album {}", i / 10),
             genres: vec![
-                format!("genre {}", i / 25 % 400),
-                format!("genre {}", i / 10 % 7),
+                format!("genre {}", i / 25 % 100),
+                format!("wide {}", i / 10 % 7),
             ],
-            year: 1960 + (i / 10 % 60) as u16,
             ..Track::default()
         })
         .collect();
@@ -89,7 +88,7 @@ fn hostile_tags_do_not_make_it_slow() {
         ..Track::default()
     }));
     let ctx = Context {
-        similar_artists: many("s"),
+        alike: many("s").iter().map(|n| Alike { artist: n.clone(), names: vec!["Same".into(); 100], source: String::new() }).collect(),
         ..Context::default()
     };
     let start = Instant::now();

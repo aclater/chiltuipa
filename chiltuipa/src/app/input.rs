@@ -20,7 +20,9 @@ impl App {
     /// a field of the servers page.
     fn types_text(&self) -> bool {
         self.command.is_some()
+            || self.blocklist.as_ref().is_some_and(|page| page.typing)
             || self.picker.is_some()
+            || self.finding
             || self.settings.as_ref().is_some_and(|page| page.mode() == chilpa_settings::Mode::Search)
             || self.servers_page.as_ref().is_some_and(|page| page.typing())
     }
@@ -37,7 +39,11 @@ impl App {
     }
 
     pub fn key(&mut self, event: KeyEvent) {
+        self.last_input = Some(std::time::Instant::now());
         let event = self.without_altgr(event);
+        if self.hang_key(&event) {
+            return;
+        }
         if self.reader.on {
             let typing = self.types_text();
             self.reader.key(&event, typing);
@@ -51,9 +57,16 @@ impl App {
         if self.command.is_some() {
             return self.type_command(event);
         }
+        if self.play.asking_words() {
+            return self.play_answer(event);
+        }
+        let event = if chord || self.rating_waits() || self.playlist_asks() { event } else { self.vi_letter_as_arrow(event) };
         // An open page takes every key: what it has no use for does nothing, and never reaches the list under it.
         if self.page_over() && !self.page_passes(&event) {
             return self.page_press(event);
+        }
+        if self.finding && !self.quits(&event) {
+            return self.finding_key(event);
         }
         if self.playlist_asks() && !self.quits(&event) {
             return if self.picker.is_some() { self.picker_key(event) } else { self.confirm_key(event) };
@@ -71,6 +84,9 @@ impl App {
         if event.code == KeyCode::Esc && plain {
             return self.back_or_close();
         }
+        if !chord && (self.shelf_key(&event) || self.home_view_key(&event)) {
+            return;
+        }
         let scope = if self.immersive { Scope::Immersive } else { Scope::Window };
         let mut pressed = self.pressed(scope, &event);
         if pressed == Pressed::Pass && !self.every_key {
@@ -80,6 +96,7 @@ impl App {
         }
         self.chord = pressed == Pressed::Taken;
         match pressed {
+            Pressed::Run(action) if !chord && self.shelf_action(action) => {}
             Pressed::Run(action) => {
                 self.notice.clear();
                 for _ in 0..self.api.key_repeat() {
@@ -119,17 +136,28 @@ impl App {
             KeyCode::Home if plain => list(self, "first"),
             KeyCode::End if plain => list(self, "last"),
             KeyCode::Enter if plain => list(self, "play"),
-            KeyCode::Right if plain => list(self, "play"),
+            // The vi keymap has no key for the way forward (its `l` is Right now); these three are the ones Chilpa's
+            // other keymaps have. A terminal without a keyboard protocol sends Tab for Ctrl+I.
+            KeyCode::Right if event.modifiers == KeyModifiers::ALT => self.run("nav.forward", &Value::Null),
+            KeyCode::Left if event.modifiers == KeyModifiers::ALT => self.run("nav.back", &Value::Null),
+            KeyCode::Char('i') if event.modifiers == KeyModifiers::CONTROL => self.run("nav.forward", &Value::Null),
+            KeyCode::Right if plain => list(self, "open"),
             KeyCode::Left | KeyCode::Backspace if plain => self.back_or_close(),
             KeyCode::Tab if plain && self.sheet.is_none() => self.group(1),
             KeyCode::BackTab if self.sheet.is_none() => self.group(-1),
             KeyCode::Char('P') if letter && self.sheet.is_none() => self.pick_playlist(),
+            KeyCode::Char('B') if letter && self.sheet.is_none() => self.block_key(false),
+            KeyCode::Char('b') if plain && self.sheet.is_none() => self.block_key(true),
             KeyCode::Char('c') if plain && self.sheet.is_none() => self.new_playlist_key(),
+            KeyCode::Char('F') if letter && self.sheet.is_none() => self.find_playlist_key(),
             KeyCode::Char('D') if letter && self.sheet.is_none() => self.delete_key(),
             KeyCode::Char('R') if letter && self.sheet.is_none() => self.mix_key(),
             KeyCode::Char('X') if letter && self.sheet.is_none() && self.is_mix_page() => self.mix_again_key(),
             KeyCode::Char('E') if letter && self.sheet.is_none() && self.is_mix_page() => self.infinite_key(),
             KeyCode::Char('W') if letter && self.sheet.is_none() && self.is_mix_page() => self.mix_save_key(),
+            KeyCode::Char('W') if letter && self.sheet.is_none() && self.smart_here() => self.smart_key(App::freeze_smart),
+            KeyCode::Char('A') if letter && self.sheet.is_none() && self.smart_here() => self.smart_key(App::queue_smart),
+            KeyCode::Char('O') if letter && self.sheet.is_none() && self.order_here() => self.order_key(),
             KeyCode::Char(digit) if plain && digit.is_ascii_digit() => {
                 self.rate_key(digit);
             }
@@ -144,8 +172,34 @@ impl App {
         }
     }
 
+    /// With the vi keys, `h` `j` `k` `l` are Left, Down, Up and Right on every page: one place, so that a letter
+    /// and its arrow cannot drift apart. Not while text is typed, not for a letter the listener bound by hand.
+    fn vi_letter_as_arrow(&mut self, event: KeyEvent) -> KeyEvent {
+        let KeyCode::Char(letter) = event.code else { return event };
+        let arrow = match letter { 'h' => KeyCode::Left, 'j' => KeyCode::Down, 'k' => KeyCode::Up, 'l' => KeyCode::Right, _ => return event };
+        if !event.modifiers.is_empty() || self.types_text() || !self.vi_in_use() || self.bound_by_hand(letter) {
+            return event;
+        }
+        // The kind and state stay: a held letter is a repeat, as its arrow would be.
+        KeyEvent { code: arrow, modifiers: KeyModifiers::NONE, kind: event.kind, state: event.state }
+    }
+
+    /// Whether the vi keymap is the one in use (the one chosen, or none chosen: chiltuipa starts with vi).
+    pub(super) fn vi_in_use(&self) -> bool {
+        self.api.preference(super::KEYMAP).is_none_or(|chosen| chosen.is_empty() || chosen == "vi")
+    }
+
+    /// Whether the listener gave this letter to an action in the keymap editor.
+    fn bound_by_hand(&self, letter: char) -> bool {
+        let own = self.api.preference("ui.keys.own").and_then(|text| serde_json::from_str::<std::collections::HashMap<String, Value>>(&text).ok()).unwrap_or_default();
+        own.values().any(|key| key.as_str() == Some(letter.to_string().as_str()))
+    }
+
     /// Closes what is open over the page; with nothing open, goes back one page.
     fn back_or_close(&mut self) {
+        if self.find_cleared() {
+            return;
+        }
         if self.menu.is_some() || self.sheet.is_some() || self.queue.is_some() || self.immersive {
             self.run("ui.escape", &Value::Null);
         } else {

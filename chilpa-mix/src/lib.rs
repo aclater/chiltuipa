@@ -13,13 +13,15 @@
 //! list; another list ("again") comes from another
 //! [`Options::variation`].
 
+mod discover;
 mod index;
 mod key;
 mod score;
 mod why;
 
+pub use discover::{discover, Pick as Discovery, Reason as DiscoverReason, Record};
 pub use index::Library;
-pub use key::kind_of;
+pub use key::{kind_of, main_artist};
 pub use why::Why;
 
 use index::Row;
@@ -54,26 +56,49 @@ pub struct Track {
     pub genres: Vec<String>,
     pub composers: Vec<String>,
     pub label: String,
-    /// Zero when the file does not say.
-    pub year: u16,
     pub kind: Kind,
     /// The listener liked it.
     pub liked: bool,
     /// 0 for none, otherwise 1 to 5.
     pub rating: u8,
+    /// How often the listener played it.
+    pub plays: u32,
     /// Hours since it was last played; `None` when never.
     pub hours_since_played: Option<u32>,
 }
 
-/// What the caller knows about the seed beyond tags.
+/// Who sounds like one artist, as somebody outside this library says (a music server, Last.fm).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Alike {
+    /// The artist asked about.
+    pub artist: String,
+    /// Those said to sound like it, the nearest first.
+    pub names: Vec<String>,
+    /// Who says so, for the reason ("Last.fm").
+    pub source: String,
+}
+
+/// One of the listener's own playlists.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Playlist {
+    pub name: String,
+    pub songs: Vec<i64>,
+}
+
+/// What the caller knows beyond tags.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Context {
     /// Track id to how many times it was played in the same session as the
     /// seed (from the play history).
     pub played_together: BTreeMap<i64, u32>,
-    /// Artists the seed's artist is said to be similar to (from a plug-in the
-    /// listener switched on). Empty when there is none.
-    pub similar_artists: Vec<String>,
+    /// What is known of similar artists, for the seed's artist and for as many others as there
+    /// are: those similar to the similar ones come after them.
+    pub alike: Vec<Alike>,
+    /// The listener's own playlists.
+    pub playlists: Vec<Playlist>,
+    /// Songs that sound like the seed, the nearest first. Nobody fills it yet: it is the place for
+    /// an answer from Chilpa's analysis, when its interface gives one.
+    pub sounds_like: Vec<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,8 +114,8 @@ pub struct Options {
     pub max_per_artist: usize,
     /// At most this many songs of one album, the seed's included. 0 is no cap.
     pub max_per_album: usize,
-    /// Too few fitting songs for the length: give up to three times the two
-    /// limits instead of a short list. False keeps to them whatever comes.
+    /// Too few fitting songs for the length: allow one more song for each artist
+    /// and album before the list ends short. False keeps to the limits whatever comes.
     pub loosen: bool,
     /// Songs played less than this many hours ago stay out. 0 keeps all.
     pub min_hours_since_played: u32,
@@ -134,6 +159,7 @@ pub struct Mix {
     /// The seed first when included, then best first, but no artist twice in a row
     /// while another is left.
     pub picks: Vec<Pick>,
+    /// Fewer than asked for means that no more fit; it is never filled up.
     /// How many songs were scored (the library without the seed and the
     /// duplicate ids).
     pub considered: usize,
@@ -215,6 +241,7 @@ impl Library {
         let allowed = |r: &Row| self.allowed(r, allow);
         let fits = |r: &&Row| {
             r.id != seed
+                && r.artist() != 0
                 && r.kind == Kind::Music
                 && r.seasonal == start.seasonal
                 && !skip.contains(&r.id)
@@ -224,10 +251,9 @@ impl Library {
         // Equal points are the rule where tags are coarse. In order of id they
         // would come out by the alphabet, so a fixed mixing decides.
         let shuffle = mixing(opts.variation, seed);
-        let mut only_year: Vec<(u32, u64, &Row)> = Vec::new();
         let mut scored: Vec<(u32, u64, &Row)> = Vec::new();
         for r in self.rows.iter().filter(fits) {
-            let Some((points, weak)) = scoring.score(r, opts.min_score) else {
+            let Some(points) = scoring.score(r, opts.min_score) else {
                 continue;
             };
             if !allowed(r) {
@@ -239,29 +265,20 @@ impl Library {
             } else {
                 (chance % (VARIATION + 1)) as u32
             };
-            let list = if weak { &mut only_year } else { &mut scored };
-            list.push((points + more, chance, r));
+            scored.push((points + more, chance, r));
         }
         let best = |a: &(u32, u64, &Row), b: &(u32, u64, &Row)| {
             b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.id.cmp(&b.2.id))
         };
         scored.sort_unstable_by(best);
-        only_year.sort_unstable_by(best);
 
         let mut limits = Limits::new(start, opts);
         let with_seed = usize::from(opts.include_seed && len > 0 && allowed(start));
         let mut chosen: Vec<&Row> = Vec::new();
         let room = len - with_seed;
-        let loosened = if opts.loosen { 3 } else { 1 };
-        for times in 1..=loosened + 1 {
-            // What only shares the year comes last, under the limits as they were.
-            let list = if times > loosened {
-                &mut only_year
-            } else {
-                &mut scored
-            };
-            limits.times = if times > loosened { 1 } else { times };
-            list.retain(|&(_, _, r)| {
+        for more in 0..=usize::from(opts.loosen) {
+            limits.more = more;
+            scored.retain(|&(_, _, r)| {
                 let take = chosen.len() < room && limits.take(r);
                 if take {
                     chosen.push(r);
@@ -274,7 +291,7 @@ impl Library {
             picks.push(pick(seed, u32::MAX, vec![Why::Seed]));
         }
         // The points without what the variation added.
-        let points = |r: &Row| scoring.score(r, opts.min_score).map_or(0, |s| s.0);
+        let points = |r: &Row| scoring.score(r, opts.min_score).unwrap_or(0);
         picks.extend(
             spread(start.artist(), chosen)
                 .into_iter()
@@ -297,8 +314,8 @@ impl Library {
 /// How often an artist, an album and a song may still come.
 struct Limits<'a> {
     opts: &'a Options,
-    /// How many times the limits hold just now.
-    times: usize,
+    /// How many more than the limits just now.
+    more: usize,
     artists: HashMap<u32, usize>,
     albums: HashMap<u32, usize>,
     songs: HashSet<u32>,
@@ -308,7 +325,7 @@ impl<'a> Limits<'a> {
     fn new(seed: &Row, opts: &'a Options) -> Self {
         Limits {
             opts,
-            times: 1,
+            more: 0,
             artists: HashMap::from([(seed.artist(), 1)]),
             albums: HashMap::from([(seed.album, 1)]),
             songs: HashSet::from([seed.song]),
@@ -322,7 +339,7 @@ impl<'a> Limits<'a> {
                 && cap > 0
                 && seen
                     .get(&n)
-                    .is_some_and(|&c| c >= cap.saturating_mul(self.times))
+                    .is_some_and(|&c| c >= cap.saturating_add(self.more))
         };
         if (r.song != 0 && self.songs.contains(&r.song))
             || full(r.artist(), self.opts.max_per_artist, &self.artists)

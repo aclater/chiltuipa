@@ -7,6 +7,16 @@
 #   makes the source rpm and sets pkg_version, pkg_release and commit below.
 #   packaging/build.sh: "rpmbuild --with prebuilt", the program built beforehand.
 %bcond_with prebuilt
+# legacy: the package for systems whose own SQLite is too old (RHEL, AlmaLinux, Rocky 9). The program stays in
+# /usr/lib/chiltuipa with a SQLite of its own next to it, started by a small script at /usr/bin/chiltuipa; nothing of the
+# system is replaced. Only with --with prebuilt (the program built on AlmaLinux 9 by packaging/inside/old.sh).
+%bcond_with legacy
+# The COPR repository file (what "dnf copr enable aclater/chiltuipa" writes), so that a downloaded rpm gets its updates.
+# Only where the COPR project builds for the system: Fedora today. A system without that target must not get a source
+# that does not exist (it would break every "dnf update"): the rpms of packaging/inside/rpm-old.sh define no_copr_repo.
+%if 0%{?fedora} && !0%{?no_copr_repo}
+%global with_coprrepo 1
+%endif
 %{!?pkg_version:%global pkg_version 0.1.0}
 %{!?pkg_release:%global pkg_release 2}
 %{!?commit:%global commit unknown}
@@ -17,6 +27,15 @@ Release:        %{pkg_release}%{?dist}
 Summary:        Terminal interface for the Chilpa music player
 License:        %{?crate_licenses}%{!?crate_licenses:%{crate_licenses_default}}
 URL:            https://github.com/chiltuipa/chiltuipa
+%if %{without legacy}
+# SQLite 3.38 or newer (the program calls unixepoch()), by each system's own name: Fedora, RHEL and others sqlite-libs, openSUSE libsqlite3-0.
+Requires:       (sqlite-libs >= 3.38 or libsqlite3-0 >= 3.38)
+%else
+# The private SQLite is not offered to, or asked of, the system.
+%global __provides_exclude_from ^%{_prefix}/lib/chiltuipa/
+%global __requires_exclude ^libsqlite3\\.so
+%endif
+Recommends:     bubblewrap
 Obsoletes:      chilpa-tui < 0.1.1
 Provides:       chilpa-tui = %{version}-%{release}
 %if %{with prebuilt}
@@ -33,12 +52,29 @@ Source9:        icon-48.png
 Source10:       icon-64.png
 Source11:       icon-128.png
 Source12:       icon-256.png
+Source13:       chiltuipa.1
+Source14:       chiltuipa.bash
+Source15:       chiltuipa.zsh
+Source16:       chiltuipa.fish
+%if %{with legacy}
+Source17:       chiltuipa-legacy.sh
+Source18:       libsqlite3.so.0
+%endif
 %else
 Source0:        %{name}-%{commit}.tar.gz
+# Each system by its own names (Fedora, RHEL and its clones; openSUSE).
+%if 0%{?suse_version}
 BuildRequires:  rust cargo gcc gcc-c++ clang clang-devel cmake nasm pkgconf-pkg-config
-BuildRequires:  alsa-lib-devel jack-audio-connection-kit-devel pulseaudio-libs-devel pipewire-devel
+BuildRequires:  alsa-devel libjack-devel libpulse-devel pipewire-devel
+BuildRequires:  dbus-1-devel libopenssl-devel sqlite3-devel make perl git-core jq binutils
+BuildRequires:  desktop-file-utils hicolor-icon-theme
+Requires:       hicolor-icon-theme
+%else
+BuildRequires:  rust cargo gcc gcc-c++ clang clang-devel cmake nasm pkgconf-pkg-config
+BuildRequires:  alsa-lib-devel pipewire-jack-audio-connection-kit-devel pulseaudio-libs-devel pipewire-devel
 BuildRequires:  dbus-devel openssl-devel sqlite-devel make perl-core git-core jq binutils
 BuildRequires:  desktop-file-utils
+%endif
 %endif
 
 %description
@@ -81,7 +117,13 @@ cp "$(find "$CARGO_HOME/git/checkouts" -maxdepth 3 -name LICENSE -path '*/chilpa
 
 %install
 %if %{with prebuilt}
+%if %{with legacy}
+install -Dm755 %{SOURCE0} %{buildroot}%{_prefix}/lib/chiltuipa/chiltuipa
+install -Dm755 %{SOURCE17} %{buildroot}%{_bindir}/chiltuipa
+install -Dm755 %{SOURCE18} %{buildroot}%{_prefix}/lib/chiltuipa/sqlite/libsqlite3.so.0
+%else
 install -Dm755 %{SOURCE0} %{buildroot}%{_bindir}/chiltuipa
+%endif
 install -Dm644 %{SOURCE4} %{buildroot}%{_docdir}/%{name}/README.md
 d=%{_sourcedir}
 for s in 16 32 48 64 128 256; do install -Dm644 $d/icon-$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/io.github.chiltuipa.Chiltuipa.png; done
@@ -97,24 +139,58 @@ install -Dm644 $d/io.github.chiltuipa.Chiltuipa.svg %{buildroot}%{_datadir}/icon
 install -Dm644 $d/io.github.chiltuipa.Chiltuipa.desktop %{buildroot}%{_datadir}/applications/io.github.chiltuipa.Chiltuipa.desktop
 for f in LICENSE LICENSE.chilpa THIRD-PARTY-LICENSES.txt; do install -Dm644 $f %{buildroot}%{_licensedir}/%{name}/$f; done
 %endif
+%if %{with legacy}
+strip --strip-unneeded %{buildroot}%{_prefix}/lib/chiltuipa/chiltuipa
+%else
 strip --strip-unneeded %{buildroot}%{_bindir}/chiltuipa
+%endif
+%if %{with prebuilt}
+# Made beforehand by the program itself (the program of a legacy package is built on another system).
+d=%{_sourcedir}
+cp $d/chiltuipa.1 $d/chiltuipa.bash $d/chiltuipa.zsh $d/chiltuipa.fish .
+%else
 # The program prints them itself. Through files and not a pipe, so a program that fails stops the build.
 %{buildroot}%{_bindir}/chiltuipa --man > chiltuipa.1
 for sh in bash zsh fish; do %{buildroot}%{_bindir}/chiltuipa --completion $sh > chiltuipa.$sh; done
+%endif
 install -Dm644 chiltuipa.1 %{buildroot}%{_mandir}/man1/chiltuipa.1
 install -Dm644 chiltuipa.bash %{buildroot}%{_datadir}/bash-completion/completions/chiltuipa
 install -Dm644 chiltuipa.zsh %{buildroot}%{_datadir}/zsh/site-functions/_chiltuipa
 install -Dm644 chiltuipa.fish %{buildroot}%{_datadir}/fish/vendor_completions.d/chiltuipa.fish
 desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.chiltuipa.Chiltuipa.desktop
+%if 0%{?with_coprrepo}
+install -d %{buildroot}%{_sysconfdir}/yum.repos.d
+cat > '%{buildroot}%{_sysconfdir}/yum.repos.d/_copr:copr.fedorainfracloud.org:aclater:chiltuipa.repo' <<'EOF'
+[copr:copr.fedorainfracloud.org:aclater:chiltuipa]
+name=Copr repo for chiltuipa owned by aclater
+baseurl=https://download.copr.fedorainfracloud.org/results/aclater/chiltuipa/fedora-$releasever-$basearch/
+type=rpm-md
+skip_if_unavailable=True
+gpgcheck=1
+gpgkey=https://download.copr.fedorainfracloud.org/results/aclater/chiltuipa/pubkey.gpg
+repo_gpgcheck=0
+enabled=1
+enabled_metadata=1
+EOF
+%endif
 
 %files
 %{_bindir}/chiltuipa
+%if %{with legacy}
+%dir %{_prefix}/lib/chiltuipa
+%{_prefix}/lib/chiltuipa/chiltuipa
+%{_prefix}/lib/chiltuipa/sqlite
+%endif
 %{_mandir}/man1/chiltuipa.1*
 %{_datadir}/bash-completion/completions/chiltuipa
 %{_datadir}/zsh/site-functions/_chiltuipa
 %{_datadir}/fish/vendor_completions.d/chiltuipa.fish
 %{_datadir}/applications/io.github.chiltuipa.Chiltuipa.desktop
 %{_datadir}/icons/hicolor/*/apps/io.github.chiltuipa.Chiltuipa.*
+%if 0%{?with_coprrepo}
+%config(noreplace) %{_sysconfdir}/yum.repos.d/_copr:copr.fedorainfracloud.org:aclater:chiltuipa.repo
+%endif
+%dir %{_docdir}/%{name}
 %doc %{_docdir}/%{name}/README.md
 %dir %{_licensedir}/%{name}
 %license %{_licensedir}/%{name}/LICENSE

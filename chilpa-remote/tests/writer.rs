@@ -24,6 +24,10 @@ fn begin(seq: u64, queue_len: u64) -> Message {
         outputs: vec![],
         library_rev: 1,
         queue_len,
+        current: None,
+        shuffle: false,
+        repeat: RepeatMode::Off,
+        sound: Default::default(),
     }
 }
 
@@ -56,7 +60,7 @@ fn a_snapshot_goes_out_in_chunks_after_what_was_queued_before_it() {
     let (a, mut b) = UnixStream::pair().unwrap();
     let threads = Arc::new(Mutex::new(Vec::new()));
     let w = ClientWriter::spawn(a, source(2500, Arc::new(AtomicU64::new(7)), threads.clone())).unwrap();
-    w.send(Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1 }).unwrap();
+    w.send(Message::Welcome { protocol: CURRENT, build: "t".into(), player_run: 1, library: None }).unwrap();
     w.request_snapshot().unwrap();
     w.send(change(8)).unwrap();
     let reader = std::thread::spawn(move || read_all(&mut b, Duration::from_secs(5)));
@@ -142,6 +146,21 @@ fn a_client_that_does_not_read_never_slows_the_sender_and_gets_a_fresh_snapshot_
     let seq = Arc::new(AtomicU64::new(0));
     let w = ClientWriter::with_limits(a, source(3, seq.clone(), Default::default()), 64, Duration::from_secs(30)).unwrap();
     w.request_snapshot().unwrap();
+    // The first snapshot is read before the flood begins: on a slow machine the writer's thread can start
+    // so late that the queue has overflowed by then, and one snapshot, taken after the gap, is right.
+    b.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    let mut current: Option<u64> = None;
+    let mut snapshots = 0;
+    loop {
+        match read_frame(&mut b).unwrap().unwrap() {
+            Message::SnapshotBegin { seq, .. } => {
+                current = Some(seq);
+                snapshots += 1;
+            }
+            Message::SnapshotEnd => break,
+            _ => {}
+        }
+    }
     // Messages of about 2 KiB each, so the socket buffer fills after a few hundred.
     let fat = |seq: u64| Message::Change { seq, change: Change::Notice { code: "x".repeat(2000), args: vec![] } };
     const N: u64 = 3_000;
@@ -155,9 +174,6 @@ fn a_client_that_does_not_read_never_slows_the_sender_and_gets_a_fresh_snapshot_
     assert!(w.resyncs() >= 1, "the queue never overflowed");
     // Now the client reads: whenever it sees a snapshot it learns the seq, and from there on every
     // change is the next one. It ends with the last change.
-    b.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-    let mut current: Option<u64> = None;
-    let mut snapshots = 0;
     while let Ok(Some(m)) = read_frame(&mut b) {
         match m {
             Message::SnapshotBegin { seq, .. } => {

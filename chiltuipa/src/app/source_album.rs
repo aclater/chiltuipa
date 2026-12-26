@@ -16,6 +16,10 @@ use std::time::{Duration, Instant};
 pub(super) const PATIENCE: Duration = Duration::from_secs(45);
 const FLOOR: Duration = Duration::from_millis(250);
 const AT_LEAST: Duration = Duration::from_secs(1);
+/// How long an empty record is still said to be read: the source has not answered before that.
+const YOUNG: Duration = Duration::from_millis(1500);
+/// The least time between two redraws for pictures that keep arriving: four a second.
+pub(super) const PICTURES_EVERY: Duration = Duration::from_millis(250);
 
 /// A page that waits for the songs of a record.
 #[derive(Clone, Copy)]
@@ -47,7 +51,8 @@ impl App {
             return;
         }
         let late = wait.since.elapsed() >= self.source_patience;
-        let (said, over) = self.source_words(wait.id, late);
+        let young = wait.since.elapsed() < YOUNG;
+        let (said, over) = self.source_words(wait.id, late, young);
         if !over {
             self.source_waits.push(wait);
         }
@@ -55,13 +60,17 @@ impl App {
     }
 
     /// What to say of a record whose songs are not there, and whether that is final.
-    fn source_words(&mut self, id: i64, late: bool) -> (String, bool) {
+    fn source_words(&mut self, id: i64, late: bool, young: bool) -> (String, bool) {
         let Some(page) = self.api.cached_album_page_with_credits(id, false) else {
             return (self.api.t("No tracks in this selection"), true);
         };
         let name = page.versions.first().map(|v| v.source.label.clone()).unwrap_or_default();
         let info = page.heading.info;
         if info.is_empty() {
+            // Chilpa has not begun to read it, or the card is not to be seen for a moment: no answer yet is not "empty".
+            if young {
+                return (chilpa_i18n::t_args("Reading it from {}…", &[&name]), false);
+            }
             // Songs that exist but are not listed (hidden) are not "no songs".
             if !self.api.album_track_rows(id).is_empty() {
                 return (self.api.t("No tracks in this selection"), true);
@@ -99,5 +108,18 @@ impl App {
             changed |= !self.source_waits.iter().any(|w| (w.visit, w.id) == (wait.visit, wait.id));
         }
         changed
+    }
+
+    /// A picture of a source arrived (Chilpa moved the revision of its pictures): the window is drawn again,
+    /// whichever page shows it, at most four times a second however many arrive. Nothing here keeps the fast
+    /// tick on; a revision held back is noticed by the next ordinary tick.
+    pub fn pictures_tick(&mut self) -> bool {
+        let revision = self.api.source_revisions().1;
+        if revision == self.pictures_seen || self.pictures_drawn.elapsed() < self.pictures_every {
+            return false;
+        }
+        self.pictures_seen = revision;
+        self.pictures_drawn = Instant::now();
+        true
     }
 }

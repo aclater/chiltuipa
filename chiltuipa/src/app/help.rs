@@ -17,6 +17,25 @@ impl App {
     /// The keys that matter on this page, for the line at the bottom. The
     /// way to leave is on every one.
     pub fn hints(&mut self) -> String {
+        let said = self.hints_of_page();
+        self.with_menu_hint(said)
+    }
+
+    /// "o menu" before "? keys" when the row under the cursor has a menu and nothing lies over the page. The line stays
+    /// as it is while a command or a search is typed: a line that changes in the same moment is what a screen reader
+    /// says, in place of "Command line".
+    fn with_menu_hint(&mut self, said: String) -> String {
+        let over = self.menu.is_some() || self.sheet.is_some() || self.picker.is_some() || self.confirm.is_some()
+            || self.outputs.is_some() || self.settings.is_some() || self.plugins.is_some() || self.servers_page.is_some() || self.folders.is_some() || self.blocklist.is_some();
+        if over || !said.contains(" · ? keys") || !self.row_has_menu() {
+            return said;
+        }
+        let key = Some(self.api.shortcut_shown("list.menu")).filter(|k| !k.is_empty()).map(|k| if k.chars().count() == 1 { k.to_lowercase() } else { k }).unwrap_or_else(|| "o".into());
+        let word = self.api.tf("{} menu", "{} menu", 1, &[&key]);
+        said.replacen(" · ? keys", &format!(" · {word} · ? keys"), 1)
+    }
+
+    fn hints_of_page(&mut self) -> String {
         let quit = format!("quit {} or :q", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
         if self.outputs.is_some() && self.sheet.is_none() {
             let quit = format!("quit {}", self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
@@ -47,6 +66,10 @@ impl App {
             }
             return format!("{} · {quit}", self.api.t("↑↓ move · Enter open or play · ← up · a add · r read again · d take out · Esc close"));
         }
+        if let Some(page) = self.blocklist.as_ref().filter(|_| self.sheet.is_none()) {
+            let quit = format!("{} {}", self.api.t("quit"), self.api.shortcut_shown("nav.quit").replace(" + ", "+"));
+            return if page.asking() { format!("{} · {quit}", self.api.t("y yes · n or Esc no")) } else if page.typing { format!("{} · {quit}", self.api.t("type to search · Enter done · Esc clear")) } else { format!("{} · {quit}", self.api.t("↑↓ move · ←→ list · u take off · C clear · s on or off · Esc close")) };
+        }
         if self.sheet.is_some() {
             return format!("↑↓ scroll · Esc close · {quit}");
         }
@@ -63,16 +86,28 @@ impl App {
             return format!("{} · Esc back · ? keys · {quit}", self.api.t("Alt+↑↓ move · d remove · t next · u undo"));
         }
         if self.is_mix_page() {
-            let on = if self.api.infinite() { "infinite play off" } else { "infinite play on" };
+            let on = if self.infinite_on() { "infinite play off" } else { "infinite play on" };
             return format!("↑↓ move · Enter play from here · X another list · E {on} · W save as a playlist · Esc back · ? keys · {quit}");
         }
+        if self.finding {
+            return self.api.tf("Type words to narrow the list · Enter keeps them · Esc shows all · {}", "Type words to narrow the list · Enter keeps them · Esc shows all · {}", 1, &[&quit]);
+        }
         let search = Some(self.api.shortcut_shown("nav.search")).filter(|s| !s.is_empty()).unwrap_or_else(|| "/".into());
+        let enter = if self.config.enter_plays { self.api.t("Enter play · → open") } else { self.api.t("Enter open") };
         match self.tabs.current().screen {
-            Screen::PlaylistManager => format!("↑↓ move · Enter open · c new · D delete · Esc back · ? keys · {quit}"),
-            Screen::Playlist => format!("↑↓ move · Enter play · P add to a playlist · D delete · Esc back · ? keys · {quit}"),
+            Screen::PlaylistManager if self.smart_here() => format!("↑↓ move · {enter} · A queue it · W keep · D delete · O order · Esc back · ? keys · {quit}"),
+            Screen::PlaylistManager => format!("↑↓ move · {enter} · O order · F find · c new · D delete · Esc back · ? keys · {quit}"),
+            Screen::SmartPlaylist => format!("↑↓ move · Enter play from here · A queue it · W keep as a playlist · D delete · Esc back · ? keys · {quit}"),
+            Screen::Playlist => format!("↑↓ move · Enter play · O order · P add to a playlist · D delete · Esc back · ? keys · {quit}"),
             Screen::Album => format!("↑↓ move · Enter play · Esc back · {search} search · {}? keys · {quit}", self.rating_hint()),
+            Screen::Search if self.on_playlist_row() => format!("↑↓ move · Enter play · → open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
             Screen::Search => format!("↑↓ move · Enter open · Tab next group · Esc back · {search} search · ? keys · {quit}"),
-            Screen::Home | Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
+            // Covers side by side: Left and Right move too.
+            Screen::Home if self.shelf.tile.is_none() && self.on_playlist_row() => format!("↑↓ move · Enter play · → open · {search} search · ? keys · {quit}"),
+            Screen::Home if self.shelf.tile.is_some() => format!("←→↑↓ hjkl move · Enter open · v lines · {search} search · ? keys · {quit}"),
+            Screen::Home => format!("↑↓ move · Enter open · {search} search · ? keys · {quit}"),
+            Screen::Albums if self.config.enter_plays => format!("↑↓ move · Enter play · → open · {search} search · B block · ? keys · {quit}"),
+            Screen::Albums | Screen::Artists | Screen::Artist | Screen::Tracks | Screen::Library => format!("↑↓ move · Enter open · {search} search · B block · ? keys · {quit}"),
             _ => format!("Esc back · ? keys · {quit}"),
         }
     }
@@ -87,10 +122,17 @@ impl App {
             ("d, Delete".into(), self.api.t("Remove from queue")),
             ("t".into(), self.api.t("Play next")),
             ("u".into(), self.api.t("Undo the last change of the queue")),
+            (String::new(), self.api.t("Menu of a row")),
+            ("o".into(), self.api.t("Open the menu of the row under the cursor: a song, a record, an artist, a playlist or a result of a service")),
             (String::new(), self.api.t("Playlists")),
             ("P".into(), self.api.t("Add to playlist")),
             ("c".into(), self.api.t("Make a playlist")),
             ("D".into(), self.api.t("Delete the playlist, after a question")),
+            ("O".into(), self.api.t("Order the list of playlists, or the songs of the open playlist")),
+            ("F".into(), self.api.t("Find a playlist: type words of its name to narrow the list")),
+            ("A".into(), self.api.t("On a smart playlist: add its songs to the queue")),
+            ("W".into(), self.api.t("On a smart playlist: keep its songs as a playlist of its own")),
+            ("D".into(), self.api.t("On a smart playlist: delete it, after a question")),
             (String::new(), self.api.t("Plugins")),
             ("Enter, e".into(), self.api.t("Turn the plugin on or off")),
             ("u, Delete".into(), self.api.t("Remove the plugin")),
@@ -101,12 +143,28 @@ impl App {
             ("a".into(), self.api.t("Add a folder")),
             ("r".into(), self.api.t("Read every folder again")),
             ("d, Delete".into(), self.api.t("Take the folder out of the library, after a question")),
+            (String::new(), self.api.t("Blacklist")),
+            ("B".into(), self.api.t("Block the artist or record under the cursor, or unblock it")),
+            ("b".into(), self.api.t("Block the artist or record whose page is open, or unblock it")),
+            (":blacklist".into(), self.api.t("Open the blacklist page")),
+            (":block genre NAME".into(), self.api.t("Block a genre; :unblock genre NAME shows it again")),
             (String::new(), self.api.t("Music servers")),
             ("a".into(), self.api.t("Add a music server")),
             ("s".into(), self.api.t("Sync the server")),
             ("d".into(), self.api.t("Turn the server on or off")),
             ("x".into(), self.api.t("Remove the server, after a question")),
         ]);
+    }
+
+    /// With the vi keys the letters are the arrows, and the way forward in the history has its own keys (#243).
+    fn vi_help(&mut self, lines: &mut Vec<(String, String)>) {
+        if !self.vi_in_use() {
+            return;
+        }
+        let words: Vec<String> = ["Left", "Down", "Up", "Right"].into_iter().map(|word| self.api.t(word)).collect();
+        lines.push((String::new(), self.api.t("Go Back")));
+        lines.push(("h, j, k, l".into(), words.join(", ")));
+        lines.push((format!("Alt + {}, Ctrl + I", self.api.t("Right")), self.api.t("Go Forward")));
     }
 
     /// The keys as the facade has them now, the listener's own included.
@@ -133,6 +191,9 @@ impl App {
         }
         self.mix_help(&mut lines);
         self.page_help(&mut lines);
+        self.vi_help(&mut lines);
+        self.source_help(&mut lines);
+        self.search_help(&mut lines);
         self.rating_help(&mut lines);
         self.sheet = Some(Sheet { title: "Keyboard Shortcuts".into(), lines, top: 0, mark: None });
     }

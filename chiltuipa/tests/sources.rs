@@ -46,7 +46,7 @@ fn a_native_source_result_is_played_through_its_plugin() {
         eprintln!("skipped: the plugin sandbox is not available here: {why}");
         return;
     }
-    for c in "/dew\n".chars() {
+    for c in "/fixture\n".chars() {
         let code = if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) };
         app.key(KeyEvent::new(code, KeyModifiers::NONE));
     }

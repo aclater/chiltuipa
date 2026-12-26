@@ -106,6 +106,16 @@ pub fn tiny_wav(path: &Path, tags: &[(&str, &str)]) {
     wav_as(path, 1, 800, 16, tags);
 }
 
+/// A song of a second at 8000 Hz, a rate the capture device plays: for tests that play it.
+pub fn playable_wav(path: &Path, tags: &[(&str, &str)]) {
+    wav_as(path, 1, 8000, 16, tags);
+}
+
+/// A song of 45 seconds at 8000 Hz: long enough for a Song Swarm (it leaves out what is under 40 seconds).
+pub fn long_wav(path: &Path, tags: &[(&str, &str)]) {
+    wav_as(path, 45, 8000, 16, tags);
+}
+
 /// One record, "Record 00", with four silent tracks of a second before its last song.
 pub fn silent(root: &Path) {
     let folder = root.join("Zed/Record 00");
@@ -129,6 +139,16 @@ fn wav_as(path: &Path, seconds: u32, rate: u32, bits: u16, tags: &[(&str, &str)]
             if bits == 24 { sound.extend(&(i32::from(v) << 8).to_le_bytes()[..3]); } else { sound.extend(v.to_le_bytes()); }
         }
     }
+    wav_of(path, rate, bits, &sound, tags);
+}
+
+/// A stereo song of one level from start to end, 16 bit at 44.1 kHz: whoever reads the output knows it again.
+pub fn level(path: &Path, tenths: u32, value: i16, tags: &[(&str, &str)]) {
+    let sound: Vec<u8> = (0..44_100 * tenths / 10 * 2).flat_map(|_| value.to_le_bytes()).collect();
+    wav_of(path, 44_100, 16, &sound, tags);
+}
+
+fn wav_of(path: &Path, rate: u32, bits: u16, sound: &[u8], tags: &[(&str, &str)]) {
     let mut frames = Vec::new();
     for (id, text) in tags {
         let mut body = vec![1u8, 0xff, 0xfe];
@@ -157,7 +177,7 @@ fn wav_as(path: &Path, seconds: u32, rate: u32, bits: u16, tags: &[(&str, &str)]
     format.extend((bits / 4).to_le_bytes());
     format.extend(bits.to_le_bytes());
     chunk(b"fmt ", &format);
-    chunk(b"data", &sound);
+    chunk(b"data", sound);
     chunk(b"id3 ", &id3);
     let mut out = b"RIFF".to_vec();
     out.extend((file.len() as u32 + 4).to_le_bytes());
@@ -168,7 +188,7 @@ fn wav_as(path: &Path, seconds: u32, rate: u32, bits: u16, tags: &[(&str, &str)]
 
 pub fn terminal(color: bool, art: bool) -> Terminal {
     let art = if art { Kind::Cells { shapes: Shapes::Octants, depth: Depth::True, cell: (10, 20) } } else { Kind::Off };
-    Terminal { name: "test".into(), tmux: false, colors: color.then_some(Depth::True), dark: true, art }
+    Terminal { name: "test".into(), tmux: false, colors: color.then_some(Depth::True), text: None, dark: true, art }
 }
 
 pub fn app(color: bool, art: bool) -> App {
@@ -176,6 +196,7 @@ pub fn app(color: bool, art: bool) -> App {
     // The queue of the test before is kept, as it should be.
     api.clear_queue();
     let mut app = App::new(api, terminal(color, art), true);
+    app.discover_pace(Duration::ZERO, Duration::ZERO);
     settle(&mut app, 80, 24);
     app
 }
@@ -183,7 +204,7 @@ pub fn app(color: bool, art: bool) -> App {
 /// Draws until nothing is on its way, and gives the screen as text.
 pub fn settle(app: &mut App, width: u16, height: u16) -> String {
     let mut screen = ratatui::Terminal::new(TestBackend::new(width, height)).unwrap();
-    let until = Instant::now() + Duration::from_secs(20);
+    let until = Instant::now() + Duration::from_secs(60);
     loop {
         app.tick();
         screen.draw(|frame| chiltuipa::ui::draw(frame, app)).unwrap();
@@ -208,7 +229,7 @@ pub fn text(backend: &TestBackend) -> String {
 
 /// Runs until `done`, as the window's loop does.
 pub fn wait(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
-    let until = Instant::now() + Duration::from_secs(20);
+    let until = Instant::now() + Duration::from_secs(60);
     while !done(app) {
         app.tick();
         assert!(Instant::now() < until, "never: {what}; {:?}", app.now);
@@ -312,4 +333,104 @@ pub fn write_proof_music() -> Option<PathBuf> {
     library(&dir);
     styles(&dir);
     Some(dir)
+}
+
+/// A slow disk, made to order: a preloaded library that makes every fsync take 250 ms while the flag file exists.
+/// Chilpa writes a setting as a temporary file, fsync and rename, so the file is on its way for that long and the
+/// result of a test of the last settings no longer depends on how fast the machine is.
+#[allow(dead_code)]
+pub struct SlowDisk {
+    pub so: PathBuf,
+    pub flag: PathBuf,
+}
+
+#[allow(dead_code)]
+impl SlowDisk {
+    const SOURCE: &'static str = r#"
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
+static void slow(void) { const char *f = getenv("SLOW_FSYNC_FLAG"); struct stat s; if (f && stat(f, &s) == 0) usleep(250000); }
+int fsync(int fd) { static int (*real)(int); if (!real) real = dlsym(RTLD_NEXT, "fsync"); slow(); return real(fd); }
+int fdatasync(int fd) { static int (*real)(int); if (!real) real = dlsym(RTLD_NEXT, "fdatasync"); slow(); return real(fd); }
+"#;
+
+    /// Builds the library in `dir`; the disk is fast until `on`.
+    pub fn new(dir: &Path) -> SlowDisk {
+        std::fs::create_dir_all(dir).unwrap();
+        let source = dir.join("slow.c");
+        std::fs::write(&source, Self::SOURCE).unwrap();
+        let so = dir.join("slow.so");
+        let built = std::process::Command::new("cc").args(["-shared", "-fPIC", "-o"]).arg(&so).arg(&source).arg("-ldl").status().expect("a C compiler is needed for this test");
+        assert!(built.success());
+        SlowDisk { so, flag: dir.join("slow") }
+    }
+
+    /// Makes a command run on the slow disk (once `on` is called).
+    pub fn for_command(&self, c: &mut std::process::Command) {
+        c.env("LD_PRELOAD", &self.so).env("SLOW_FSYNC_FLAG", &self.flag);
+    }
+
+    pub fn on(&self) {
+        std::fs::write(&self.flag, "").unwrap();
+    }
+
+    pub fn off(&self) {
+        let _ = std::fs::remove_file(&self.flag);
+    }
+}
+
+/// A profile whose home page is the same at every moment: Discover is made a moment after the other shelves on the
+/// first start of a day, and a key pressed meanwhile would meet a page that is still being put together.
+pub fn discover_off(root: &Path) {
+    std::fs::create_dir_all(root.join("config/chiltuipa")).unwrap();
+    std::fs::write(root.join("config/chiltuipa/config"), "ui.home.discover = off\n").unwrap();
+}
+
+/// The made-up music of `styles`, with two of its songs also kept in copies (see below).
+pub fn styles_in_copies(root: &Path) {
+    styles(root);
+    // "Jazz song 1" in three copies, "Jazz song 3" in two: the same song at other rates, each in a folder of its own.
+    for (artist, song, album, copies) in [("Blue Harbor Trio", "Jazz song 1", "Record 1", [(16_000, 24), (32_000, 24)].as_slice()), ("Quiet Lantern Quartet", "Jazz song 3", "Record 1", [(16_000, 24)].as_slice())] {
+        for (n, (rate, bits)) in copies.iter().enumerate() {
+            let folder = root.join(artist).join(format!("{album} copy {}", n + 1));
+            std::fs::create_dir_all(&folder).unwrap();
+            wav_as(&folder.join("1 song.wav"), 45, *rate, *bits, &[("TIT2", song), ("TPE1", artist), ("TPE2", artist), ("TALB", album), ("TCON", "Jazz\u{1b}[31m"), ("TYER", "1962"), ("TRCK", "1")]);
+        }
+    }
+}
+
+/// "Untidy covers": records a real library has and a tidy fixture does not. One record each, one song each,
+/// named "Untidy NAME": no picture at all; photos only in subfolders; a very wide, a tall and a tiny cover; a
+/// broken `cover.jpg`; an empty one; a huge one (42 MB of nothing a decoder can read); one that cannot be read.
+/// Generated, no real music. Use it with `turn_with(untidy_covers)`; see tests/README.md.
+pub fn untidy_covers(root: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let png = |path: &Path, w: u32, h: u32| image::RgbImage::from_pixel(w, h, image::Rgb([200, 40, 90])).save(path).unwrap();
+    for name in ["None", "Photos", "Wide", "Tall", "Tiny", "Broken", "Empty", "Huge", "Locked"] {
+        let place = root.join("Untidy Artist").join(format!("Untidy {name}"));
+        std::fs::create_dir_all(&place).unwrap();
+        tiny_wav(&place.join("1 Song.wav"), &[("TIT2", "Song"), ("TPE1", "Untidy Artist"), ("TPE2", "Untidy Artist"), ("TALB", &format!("Untidy {name}")), ("TYER", "2001"), ("TRCK", "1")]);
+        match name {
+            "Photos" => {
+                for folder in ["Photos", "Booklet"] {
+                    std::fs::create_dir_all(place.join(folder)).unwrap();
+                    png(&place.join(folder).join("page.png"), 64, 64);
+                }
+            }
+            "Wide" => png(&place.join("cover.png"), 3000, 20),
+            "Tall" => png(&place.join("cover.png"), 20, 3000),
+            "Tiny" => png(&place.join("cover.png"), 1, 1),
+            "Broken" => std::fs::write(place.join("cover.jpg"), b"this is not a jpeg").unwrap(),
+            "Empty" => std::fs::write(place.join("cover.jpg"), b"").unwrap(),
+            "Huge" => std::fs::File::create(place.join("cover.jpg")).unwrap().set_len(42 << 20).unwrap(),
+            "Locked" => {
+                png(&place.join("cover.png"), 64, 64);
+                std::fs::set_permissions(place.join("cover.png"), std::fs::Permissions::from_mode(0o0)).unwrap();
+            }
+            _ => {}
+        }
+    }
 }

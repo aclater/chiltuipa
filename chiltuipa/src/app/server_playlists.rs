@@ -22,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 
 impl App {
     /// The names the listener gave their servers, by the key their playlists carry.
-    fn origin_names(&mut self) -> HashMap<String, String> {
+    pub(super) fn origin_names(&mut self) -> HashMap<String, String> {
         let said: HashMap<String, serde_json::Value> = serde_json::from_str(&self.api.playlist_servers_json()).unwrap_or_default();
         said.into_iter().filter_map(|(key, server)| Some((key, plain(server["name"].as_str()?, MAX_ORIGIN)))).collect()
     }
@@ -33,7 +33,7 @@ impl App {
     }
 
     /// Whose a playlist is: empty for the library's own.
-    fn origin_of(playlist: &Playlist, names: &HashMap<String, String>) -> String {
+    pub(super) fn origin_of(playlist: &Playlist, names: &HashMap<String, String>) -> String {
         if playlist.mixed || playlist.source.is_empty() {
             String::new()
         } else if playlist.id < 0 {
@@ -51,24 +51,25 @@ impl App {
             detail = format!("{detail} · {}", self.api.t("read only"));
         }
         let name = Self::shown_name(&playlist);
-        Item::Playlist { id: playlist.id, name, detail }
+        let from = (!origin.is_empty()).then(|| (origin, playlist.provider.clone()));
+        Item::Playlist { id: playlist.id, name, detail, from }
     }
 
     /// The rows of the list of playlists: the library's own, and those of servers and plugins.
     pub(super) fn playlist_list_items(&mut self) -> Vec<Item> {
         let names = self.origin_names();
-        let mut lists = self.api.cached_playlists();
-        lists.sort_by_key(|p| (p.name.to_lowercase(), p.id));
-        lists.into_iter().map(|p| self.playlist_row(p, &names)).collect()
+        let lists = self.api.cached_playlists();
+        self.playlist_list_rows(lists, &names)
     }
 
-    /// The tracks of a playlist in its order. A plugin's are read from its card.
+    /// The tracks of a playlist in the order shown, which is the one Chilpa kept for it: the page, playing
+    /// and the queue all read through here. A plugin's are read from its card.
     fn playlist_rows_of(&mut self, id: i64) -> Vec<chilpa_api::TrackRow> {
         if id < 0 {
-            self.api.album_track_rows(id)
-        } else {
-            self.api.playlist_rows(id)
+            return self.api.album_track_rows(id);
         }
+        let (order, ascending) = self.song_order(id);
+        if order == chilpa_playlists::SongOrder::Own { self.api.playlist_rows(id) } else { self.api.playlist_rows_sorted(id, order.key(), ascending) }
     }
 
     /// The rows of one playlist: a heading (with its owner) and its tracks in its order.
@@ -78,10 +79,14 @@ impl App {
         };
         let names = self.origin_names();
         let origin = Self::origin_of(&playlist, &names);
+        let (order, ascending) = self.song_order(id);
         let rows = self.playlist_rows_of(id);
         let count = self.api.tf("{} track", "{} tracks", rows.len() as i64, &strs(&counted(rows.len(), &[])));
         let shown = Self::shown_name(&playlist);
         let mut heading = format!("{} · {}", shown, marked(&count, &origin));
+        if let Some(by) = self.song_order_heading(order, ascending) {
+            heading = format!("{heading} · {by}");
+        }
         if !playlist.writable {
             heading = format!("{heading} · {}", self.api.t("read only"));
         }
@@ -91,7 +96,7 @@ impl App {
     }
 
     /// The songs of the selected playlist that can play, in order.
-    fn playlist_rows_now(&mut self) -> Vec<chilpa_api::TrackRow> {
+    pub(super) fn playlist_rows_now(&mut self) -> Vec<chilpa_api::TrackRow> {
         match self.selected_playlist() {
             Some((id, _)) => self.playlist_rows_of(id).into_iter().filter(|row| row.available).collect(),
             None => Vec::new(),

@@ -72,6 +72,13 @@ fn window() -> App {
     }
     assert_eq!(app.tabs.current().screen, chilpa_api::navigation::Screen::Tracks);
     settle(&mut app, 100, 30);
+    // The rows of the page may still be on their way (a slow machine): the key is pressed when there are two.
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while app.page().rows.len() < 2 {
+        assert!(std::time::Instant::now() < end, "the tracks page still has {} rows after 20 seconds, the test cannot press Down", app.page().rows.len());
+        settle(&mut app, 100, 30);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
     press(&mut app, KeyCode::Down);
     assert_eq!(app.page().cursor, 1);
     app
@@ -328,7 +335,7 @@ fn the_keys_sheet_and_the_completion_name_what_the_pages_have() {
     let mut app = window();
     app.run("ui.showShortcuts", &serde_json::Value::Null);
     let keys: Vec<String> = app.sheet.as_ref().unwrap().lines.iter().map(|(key, _)| key.clone()).collect();
-    for key in ["Alt+Up", "Alt+Down", "d, Delete", "t", "u", "P", "c", "D", "Enter, e", "u, Delete", "y", "n, Esc"] {
+    for key in ["Alt+Up", "Alt+Down", "d, Delete", "t", "u", "P", "c", "D", "O", "A", "W", "Enter, e", "u, Delete", "y", "n, Esc"] {
         assert!(keys.iter().any(|k| k == key), "{key} is not on the sheet: {keys:?}");
     }
     let said = |key: &str| app.sheet.as_ref().unwrap().lines.iter().find(|(k, _)| k == key).map(|(_, text)| text.clone());

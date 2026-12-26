@@ -1,39 +1,33 @@
 //! A small synthetic library with known groups. The groups overlap on purpose:
 //! two share a genre, two share the years, so no single tag separates them.
 
-use chilpa_mix::{mix, Context, Options, Track};
+use chilpa_mix::{Alike, mix, Context, Options, Track};
 
 struct Group {
     name: &'static str,
     genres: &'static [&'static str],
-    year: u16,
 }
 
 const GROUPS: [Group; 5] = [
     Group {
         name: "bebop",
         genres: &["Jazz", "Bebop"],
-        year: 1957,
     },
     Group {
         name: "fusion",
         genres: &["Jazz", "Fusion"],
-        year: 1975,
     },
     Group {
         name: "hardrock",
         genres: &["Rock", "Hard Rock"],
-        year: 1975,
     },
     Group {
         name: "ambient",
         genres: &["Electronic", "Ambient"],
-        year: 1996,
     },
     Group {
         name: "baroque",
         genres: &["Classical", "Baroque"],
-        year: 1957,
     },
 ];
 
@@ -58,7 +52,6 @@ fn library() -> Vec<Track> {
                         artist: format!("{} artist {a}", grp.name),
                         album: format!("{} album {a}-{b}", grp.name),
                         genres: grp.genres.iter().map(|s| s.to_string()).collect(),
-                        year: grp.year + ((a + b) % 4) as u16,
                         ..Track::default()
                     });
                     n += 1;
@@ -104,22 +97,6 @@ fn every_group_keeps_together_from_tags_alone() {
 }
 
 #[test]
-fn the_two_jazz_groups_are_told_apart_by_the_years() {
-    let lib = library();
-    let m = mix(
-        4,
-        &lib,
-        &Context::default(),
-        &Options {
-            len: 8,
-            ..Options::default()
-        },
-    )
-    .unwrap();
-    assert!(m.picks.iter().all(|p| group_of(p.id) == 0));
-}
-
-#[test]
 fn history_pulls_a_song_in_that_tags_do_not() {
     let lib = library();
     // A song of another genre and time that the listener often plays after the seed.
@@ -158,7 +135,7 @@ fn history_pulls_a_song_in_that_tags_do_not() {
 fn a_similar_artist_from_a_plug_in_counts() {
     let lib = library();
     let ctx = Context {
-        similar_artists: vec!["Ambient Artist 1".into()],
+        alike: vec![Alike { artist: lib.iter().find(|t| t.id == 4).unwrap().artist.clone(), names: vec!["Ambient Artist 1".into()], source: "Last.fm".into() }],
         ..Context::default()
     };
     let m = mix(
@@ -176,7 +153,7 @@ fn a_similar_artist_from_a_plug_in_counts() {
         .iter()
         .find(|p| group_of(p.id) == 3)
         .expect("an ambient song");
-    assert_eq!(p.reason, "Similar artist");
+    assert_eq!(p.reason, "Similar to bebop artist 0 (Last.fm)");
 }
 
 #[test]
