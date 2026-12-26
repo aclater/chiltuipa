@@ -69,7 +69,7 @@ pub(super) fn identity(item: &Item) -> String {
     }
 }
 
-fn candidate(item: &Item, library: bool) -> Option<Candidate> {
+pub(super) fn candidate(item: &Item, library: bool) -> Option<Candidate> {
     // A source can send anything: only the first 512 characters of each text are looked at.
     let cut = |text: &str| -> String { text.chars().take(chilpa_rank::LONGEST).collect() };
     let make = |kind, title: &str, by: &str, album: &str, top| Some(Candidate { kind, title: cut(title), by: cut(by), album: cut(album), top, library, ..Default::default() });
