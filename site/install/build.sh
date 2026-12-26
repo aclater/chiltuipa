@@ -67,7 +67,7 @@ $(cat "$here/style.css")
 </header>
 <main>
 <p class="version">Version <strong>$version</strong>, released $date. x86_64 Linux. <a href="https://github.com/$REPO/releases/tag/$tag">Release notes</a></p>
-<img class="shot" src="chiltuipa.png" width="1000" alt="chiltuipa in a terminal: a list of albums on the left, the songs of the selected album on the right, and the player line at the bottom.">
+<img class="shot" src="chiltuipa.webp" width="1000" alt="The home page of chiltuipa in a terminal: shelves of album covers for Discover, Recently played and Recently added, and the player line at the bottom.">
 
 <h2 id="system">Your system</h2>
 <p>Pick your system. Each block has the lines to copy. They download the file, check its checksum, and install it with your system's own tool. Nothing is piped into a shell.</p>
@@ -174,7 +174,7 @@ cat <<HTML
 HTML
 } > "$out/index.html"
 
-cp "$here/icon.png" "$here/chiltuipa.png" "$out/"
+cp "$here/icon.png" "$here/chiltuipa.webp" "$out/"
 touch "$out/.nojekyll"
 if [ ${#missing[@]} -gt 0 ]; then
     printf '%s\n' "${missing[@]}" | sort -u > "$out/MISSING"
