@@ -8,7 +8,7 @@
 
 chiltuipa is a terminal frontend for [Chilpa](https://github.com/vicrodh/chilpa), the music player. It is an independent project, not part of Chilpa, and it runs on its own: Chilpa does not have to be installed. If you have it, your library and settings are simply there.
 
-![The home page of chiltuipa in the kitty terminal, in the red theme: three shelves of covers, Discover (Coltrane, Monk, Wayne Shorter, Dexter Gordon), Recently played (Street Smartz, Lord Finesse, The White Stripes, The Beatles) and Recently added (The Notorious B.I.G., Ringo Starr, Yoko Ono), each tile with title and artist, and the player bar with "Christmas Is Coming" by the Vince Guaraldi Trio.](docs/chiltuipa-kitty-home.webp)
+![The home page of chiltuipa in the kitty terminal, in the red theme: three shelves of covers, Discover (Coltrane, Monk, Wayne Shorter, Dexter Gordon), Recently played (Street Smartz, Lord Finesse, The White Stripes, The Beatles) and Recently added (The Notorious B.I.G., Ringo Starr, Akira the Don), each tile with title and artist, and the player bar with "Christmas Is Coming" by the Vince Guaraldi Trio.](docs/chiltuipa-kitty-home.webp)
 
 ![The album page of Thelonious Alone In San Francisco by Thelonious Monk: ten songs with format and length on the left, the large cover with Monk on a cable car on the right, and the player bar below with "Blue Monk" 47 seconds in, its format and the sound path.](docs/chiltuipa-kitty.webp)
 
