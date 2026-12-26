@@ -195,7 +195,7 @@ fn main() {
         std::process::exit(1);
     });
     chilpa_api::startup_chain::arm();
-    let mut api = Chilpa::new();
+    let mut api = chiltuipa::services::new_facade();
     if options.outputs {
         let until = Instant::now() + Duration::from_secs(5);
         while !api.outputs_listed() && Instant::now() < until {

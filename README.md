@@ -24,6 +24,7 @@ The pictures use `:theme red`.
 - **Music without a window:** `:detach` closes the window and the music plays on; `chiltuipa` opens it again.
 - **Blocking artists**, so they are never heard, and **Song Swarm**: 25 songs that fit the one under the cursor, each with the reason.
 - **Playlists, ratings, lyrics, a sleep timer**, and covers in the terminal (kitty, sixel, or coloured blocks).
+- **Nothing sent to Chilpa's own online services:** chiltuipa does not ask `api.chilpa.app` or `lyrics.chilpa.app` (Chilpa asks other builds to stay away), whatever the settings say; it never changes Chilpa's settings file for that. Lyrics from files, tags and your music server, MusicBrainz and your own Discogs account work as before; online lyrics, Last.fm and Chilpa's artist texts do not.
 - **A screen reader** (tested with Orca) and **the mouse**; everything also works from the keyboard alone and without colour.
 
 ## Install

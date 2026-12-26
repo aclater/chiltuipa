@@ -33,6 +33,8 @@ chilpa-copies = { path = "../chilpa-copies", version = "0.1.0" }
 chilpa-ban = { path = "../chilpa-ban", version = "0.1.0" }
 # The outputs page: its data and its drawing.
 chilpa-i18n.workspace = true
+# The network policy the facade keeps: this program turns the two switches for Chilpa's own services off in its process (services.rs).
+chilpa-stream.workspace = true
 chilpa-outputs = { path = "../chilpa-outputs", version = "0.1.0" }
 chilpa-tui-outputs = { path = "../chilpa-tui-outputs", version = "0.1.0" }
 # The settings page: its data and questions, and its drawing.

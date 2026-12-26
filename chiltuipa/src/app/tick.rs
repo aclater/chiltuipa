@@ -43,6 +43,7 @@ impl App {
     /// Collects what happened since the last one. True when something that
     /// is drawn changed.
     pub fn tick(&mut self) -> bool {
+        let _keep = crate::services::Keeping::new();
         let before = (self.now.clone(), self.verdict.clone(), self.volume.clone(), self.lyric_at, self.scan.clone(), self.device.clone(), self.notice.clone(), self.outputs_trouble.clone(), self.outputs.as_ref().map(|p| p.notice.clone()));
         self.restarted();
         self.hang_watch();

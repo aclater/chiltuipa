@@ -285,6 +285,7 @@ impl App {
     }
 
     pub fn with_playback(mut api: Chilpa, terminal: Terminal, every_key: bool, playback: Playback) -> App {
+        let _keep = crate::services::Keeping::new();
         // Vi unless the listener chose a keymap. Choosing one through the
         // facade also writes it down, and the desktop reads the same
         // setting; it is put back to "never chosen".

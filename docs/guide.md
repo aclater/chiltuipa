@@ -137,6 +137,12 @@ The colours are `:theme terminal`, `dark`, `light`, `high-contrast`, `red` (the 
 
 `:skipsilent on` (`skip_silent = on` in the file, off by default) leaves runs of silent filler tracks out of playback. It applies only when a track is started on a record's page; playing a whole record (the record's row in a list, or the play and queue actions of the whole record) does not honour it.
 
+### What chiltuipa does not ask online
+
+Chilpa runs two online services, `api.chilpa.app` (Last.fm, artist texts and pictures, the Discogs sign-in and backup) and `lyrics.chilpa.app` (lyrics for a song that has none of its own). They are for Chilpa's own builds: they refuse a build without their key, and every refused request still counts against a daily limit meant for others. So chiltuipa never asks them, in the window, in the player without a window and in one-shot commands. In Settings the two switches ("Chilpa proxy", "Chilpa lyrics API") show as Off with the reason and cannot be changed there; your settings file is not changed, so a desktop Chilpa beside chiltuipa keeps its own.
+
+What goes on as before: lyrics in the file's tags, in a `.lrc` beside it, in an offline copy or on your music server; MusicBrainz and cover art; your own Discogs account, plugins and music servers; offline mode. What stops: lyrics found online (the lyrics page says so), Connect for Last.fm (it says so; a Last.fm account made in Chilpa sends nothing from here), and the artist texts and pictures that come through Chilpa's proxy. If you run a lyrics service of your own, name it in `CHILPA_LYRICS_SERVICE` before you start chiltuipa: it is used, and the switch is then yours.
+
 ## Useful settings
 
 Tried in the container, accepted and written to the settings file, except where noted. Defaults are from Chilpa's code.
