@@ -23,7 +23,9 @@ fn set_on_the_held_off_switches_says_why_and_writes_no_file() {
     let mut app = app(false, false);
     chilpa_api::settle_preferences(std::time::Duration::from_secs(5));
     let before = files(&turn.join("config"));
-    for line in [":set integrations.proxy.enabled true\n", ":set integrations.proxy.enabled=true\n", ":set integrations.lyrics.service on\n"] {
+    for line in [":set integrations.proxy.enabled true\n", ":set integrations.proxy.enabled=true\n", ":set integrations.lyrics.service on\n",
+        // Chilpa reads a command in any case and with a leading slash.
+        ":SET integrations.proxy.enabled true\n", ":Set integrations.lyrics.service true\n", ":/set integrations.proxy.enabled true\n", "::/:SET  integrations.proxy.enabled  true\n"] {
         for c in line.chars() {
             app.key(KeyEvent::new(if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) }, KeyModifiers::NONE));
         }
@@ -32,5 +34,13 @@ fn set_on_the_held_off_switches_says_why_and_writes_no_file() {
         app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
     }
     chilpa_api::settle_preferences(std::time::Duration::from_secs(5));
-    assert_eq!(files(&turn.join("config")), before, "the settings were written");
+    // Chilpa itself keeps the typed line in its history of commands, as it does for every line; nothing else may change.
+    let after = files(&turn.join("config"));
+    let told = |all: &[(std::path::PathBuf, Vec<u8>)]| -> Vec<(std::path::PathBuf, String)> {
+        all.iter().map(|(path, bytes)| {
+            let text = String::from_utf8_lossy(bytes);
+            (path.clone(), text.lines().filter(|line| !line.starts_with("ui.commands.history = ")).collect::<Vec<_>>().join("\n"))
+        }).collect()
+    };
+    assert_eq!(told(&after), told(&before), "the settings were written");
 }

@@ -170,6 +170,11 @@ impl App {
             line.error = error.to_string();
             return;
         }
+        // Chilpa takes `:SET` and `:/set` for `:set` too: ask again once it has read the line (#319).
+        if result["action"] == "settings.set" && crate::services::held_off(result["key"].as_str().unwrap_or_default()) {
+            line.error = crate::services::reason();
+            return;
+        }
         self.command = None;
         let action = result["action"].as_str().unwrap_or_default().to_string();
         if action == "commands.help" {
