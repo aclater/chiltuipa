@@ -29,6 +29,7 @@ mod lists;
 mod lyricpage;
 mod mix;
 mod mix_alike;
+mod mix_recent;
 mod mouse;
 mod outputs;
 mod pagemouse;

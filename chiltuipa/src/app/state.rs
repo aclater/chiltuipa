@@ -125,6 +125,8 @@ pub struct CommandLine {
 
 pub struct Menu {
     pub entries: Vec<(String, String)>,
+    /// The key of each entry, shown beside it (empty for none): the menu teaches the keys.
+    pub keys: Vec<String>,
     pub cursor: usize,
     /// The row's key in a queue; empty on every other list.
     pub(super) key: String,
