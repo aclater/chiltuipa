@@ -347,10 +347,10 @@ spoken "the start of a loop is said" 'loop from'
 command_line "loop off"; record ":loop off"
 spoken "letting the loop go is said" 'Loop off'
 command_line "lyrics"; record ":lyrics"
-spoken "our sentence for the lyrics page is spoken" 'Lyrics, (The search failed|Searching)'
+spoken "our sentence for the lyrics page is spoken" 'No lyrics,? Notice,? This program does not ask Chilpa.s lyrics service'
 # Observed only, because it comes and goes: the terminal can hand Orca a new page in two pieces, and then its end is
 # read twice (#210). A plain marker would turn the runs red in which it is right.
-said_once "our sentence for the lyrics page is spoken exactly once" 'Lyrics, (The search failed|Searching)' BUG=~#210
+said_once "our sentence for the lyrics page is spoken exactly once" 'Lyrics, No lyrics' BUG=~#210
 no_garbage "no drawing characters on the lyrics page"
 press j; record "j on the lyrics page"
 something_spoken "j on the lyrics page says something"
@@ -449,7 +449,7 @@ said_once "a list as long as asked for gives the plain sentence, without the rem
 not_spoken "and says nothing of little" 'little like it'
 press Escape
 command_line "swarm similar on"; record ":swarm similar on"
-said_once "the switch says what it does, once" "Similar artists are (asked for: the names of the song.s artist and of up to five like it go to your music server, MusicBrainz and Last.fm|switched on, but Chilpa.s settings let nobody be asked)"
+said_once "the switch says what it does, once" "Similar artists are (asked for: the names of the song.s artist and of up to five like it go to your music server and MusicBrainz|switched on, but Chilpa.s settings let nobody be asked)"
 command_line "swarm similar off"; record ":swarm similar off"
 said_once "and that it is off again, once" 'Similar artists are not asked for; what Chilpa keeps from its artist pages is used'
 
