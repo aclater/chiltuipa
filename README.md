@@ -8,11 +8,13 @@
 
 chiltuipa is a terminal frontend for [Chilpa](https://github.com/vicrodh/chilpa), the music player. It is an independent project, not part of Chilpa, and it runs on its own: Chilpa does not have to be installed. If you have it, your library and settings are simply there.
 
-![The home page of chiltuipa in the kitty terminal: shelves of covers one under the other, Discover, Recently played and Recently added, each tile with the title and the artist of the record, and the player bar with the playing track and its cover below](docs/chiltuipa-kitty-home.png)
+![The home page of chiltuipa in the kitty terminal, in the red theme: three shelves of covers, Discover (Coltrane, Monk, Wayne Shorter, Dexter Gordon), Recently played (Street Smartz, Lord Finesse, The White Stripes, The Beatles) and Recently added (The Notorious B.I.G., Ringo Starr, Yoko Ono), each tile with title and artist, and the player bar with "Christmas Is Coming" by the Vince Guaraldi Trio.](docs/chiltuipa-kitty-home.webp)
 
-![The album page of Elephant by The White Stripes in chiltuipa running in kitty: the track list with format and length on the left, the large cover on the right, and the player bar below showing "Ball and Biscuit" about a minute in with its format and the sound path.](docs/chiltuipa-kitty.png)
+![The album page of Thelonious Alone In San Francisco by Thelonious Monk: ten songs with format and length on the left, the large cover with Monk on a cable car on the right, and the player bar below with "Blue Monk" 47 seconds in, its format and the sound path.](docs/chiltuipa-kitty.webp)
 
-![The search page of chiltuipa in kitty for "stripes", with the groups Artists (The White Stripes first), Songs (five songs and "All songs (100)") and Albums (five records of the library), each row with the library sign, the Elephant cover on the right and the player bar below.](docs/chiltuipa-kitty-search.png)
+![The search page for "blue": songs by John Coltrane, Miles Davis, Thelonious Monk and Bob Dylan with "All songs (40)" below them, then the albums Blue Train, Midnight Blue, Kind Of Blue and Weezer (Blue Album), each row with the library sign, and the large cover of Blue Train on the right.](docs/chiltuipa-kitty-search.webp)
+
+The pictures use `:theme red`.
 
 ## What it does
 

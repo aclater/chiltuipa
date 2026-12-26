@@ -474,7 +474,7 @@ Seen working with: kitty 0.48.2 (also inside tmux 3.8), xterm 411 (as VT340), an
 
 VTE 0.84.1 has no picture protocol: its sixel handler is empty, `vte_terminal_set_enable_sixel` does nothing, the getter always returns false, and its device attributes do not list sixel. Inside tmux, `ratatui-image` turns `allow-passthrough` on for the pane.
 
-![The home page of chiltuipa in kitty after ":theme red": the same shelves of covers with the headings, the tab and the progress line in red, and the line at the bottom saying "Theme: red".](chiltuipa-kitty-theme-red.png)
+![The home page of chiltuipa in kitty after ":theme red": shelves of covers with the headings, the tab, the chosen tile and the progress line in red.](chiltuipa-kitty-home.webp)
 
 *The red theme (`:theme red`) in kitty.*
 
