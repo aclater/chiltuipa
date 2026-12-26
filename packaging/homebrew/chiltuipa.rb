@@ -50,12 +50,10 @@ class Chiltuipa < Formula
     require "expect"
     require "io/console"
     require "pty"
-    command = [bin/"chiltuipa", "--add", testpath/"music", "--output", "file:capture", "--log", testpath/"log"]
+    command = [bin/"chiltuipa", "--output", "file:capture", "--log", testpath/"log", testpath/"music/Tone/Tone.wav"]
     PTY.spawn(*command.map(&:to_s)) do |screen, keys, pid|
       screen.winsize = [24, 80]
       assert screen.expect("Tone", 60), "the album is not on the screen"
-      sleep 2
-      keys.write "\r"
       sleep 2
       keys.write "\r"
       assert screen.expect("0:0", 30), "it does not play"

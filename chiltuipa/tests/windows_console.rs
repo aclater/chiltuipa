@@ -173,13 +173,12 @@ fn from_an_empty_profile_to_the_right_samples_and_a_clean_terminal() {
     }
     std::env::set_var("CHILPA_DEV", "1");
     std::env::set_var("CHILPA_CAPTURE_REALTIME", "1");
-    let command = format!("\"{}\" --add \"{1}\\music\" --output file:capture --log \"{1}\\log\"", env!("CARGO_BIN_EXE_chiltuipa"), root.display());
+    // A song given on the command line is opened without reading a library, so the page does not depend on what arrives when.
+    let command = format!("\"{}\" --output file:capture --log \"{1}\\log\" \"{1}\\music\\Anna Bell\\Morning Field\\1 Dew.wav\"", env!("CARGO_BIN_EXE_chiltuipa"), root.display());
     let mut console = Console::start(&command);
     let log = || std::fs::read_to_string(root.join("log")).unwrap_or_default();
 
-    console.wait("Morning Field");
-    console.keys("\r");
-    console.wait("Lark");
+    console.wait("Dew");
     console.keys("\r");
     console.wait("Unchanged samples");
     console.wait("0:03");
@@ -208,7 +207,7 @@ fn from_an_empty_profile_to_the_right_samples_and_a_clean_terminal() {
 
     // The window is closed while the program runs: it leaves in order and is not ended by Windows.
     let mut closed = Console::start(&command);
-    closed.wait("Morning Field");
+    closed.wait("Dew");
     closed.close();
     assert_eq!(closed.end(), 0, "{}", log());
     let _ = std::fs::remove_dir_all(&root);

@@ -485,7 +485,7 @@ fn stop_sends_shutdown_as_the_first_message_without_a_hello() {
     let paths = script.paths.clone();
     let t = std::thread::spawn(move || stop(&paths, "test", Duration::from_secs(10)));
     let mut s = script.listener.accept().unwrap();
-    s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    let _ = s.set_read_timeout(Some(Duration::from_secs(10))); // macOS refuses it on a closed socket
     // Whatever `save` says, the player saves; the window says `true`.
     assert!(matches!(read_frame(&mut s).unwrap(), Some(Message::Shutdown { save: true })));
     // The player goes: the socket goes with its listener.
