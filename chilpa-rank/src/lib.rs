@@ -34,6 +34,9 @@ pub struct Candidate {
     pub secs: u32,
     /// How good the file is, from [`grade`]; 0 when the row does not say.
     pub grade: u64,
+    /// How much the library holds of it (albums and songs of an artist); 0 when the row does not say. Of equal
+    /// worth, the one with more goes first.
+    pub weight: u32,
 }
 
 /// The place of each result, as positions in the list that was given: the best one, and the groups in the
@@ -212,9 +215,15 @@ fn level(word: &str, pool: &[String]) -> u8 {
     if pool.iter().any(|p| p == word) { 2 } else if pool.iter().any(|p| near(word, p)) { 1 } else { 0 }
 }
 
-/// The least level of the words, when all of them are in the pool.
+/// Words that cost nothing when they are left out of a name or typed and not in it.
+const SMALL: [&str; 5] = ["in", "the", "of", "a", "and"];
+
+/// The least level of the words, when all of them are in the pool. A small word that is not in the pool is not
+/// counted, unless the words are all small ("the the").
 fn all(words: &[String], pool: &[String]) -> u8 {
-    words.iter().map(|w| level(w, pool)).min().unwrap_or(0)
+    let small = |w: &String| SMALL.contains(&w.as_str()) && !pool.contains(w);
+    let skip = !words.iter().all(|w| SMALL.contains(&w.as_str()));
+    words.iter().filter(|w| !(skip && small(w))).map(|w| level(w, pool)).min().unwrap_or(0)
 }
 
 /// How well the words are the whole of the name: both ways, so "queen" is not "mississippi queen".
@@ -431,7 +440,7 @@ pub fn arrange_by(found: &[Candidate], worth_of: impl Fn(usize) -> i32) -> Order
         }
     }
     let mut by_worth: Vec<usize> = (0..found.len()).collect();
-    by_worth.sort_by_key(|&i| (std::cmp::Reverse(worth[i]), std::cmp::Reverse(many[i].then_some((found[i].library, found[i].grade)))));
+    by_worth.sort_by_key(|&i| (std::cmp::Reverse(worth[i]), std::cmp::Reverse(many[i].then_some((found[i].library, found[i].grade))), std::cmp::Reverse(found[i].weight)));
     let best = by_worth.first().copied().filter(|&i| worth[i] >= BEST);
     let mut groups: [Vec<usize>; 4] = Default::default();
     for i in by_worth.into_iter().filter(|&i| Some(i) != best) {
