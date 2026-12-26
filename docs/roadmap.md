@@ -18,23 +18,17 @@ Chilpa, then another machine. Its steps are marked "Protocol step".
 
 ## Now
 
-Planned for 0.4.2. What Chilpa already has or is building we use through its own calls; ours is only the layer on top.
-
-- [ ] Song Swarm: another list each time that still fits, in the menu of `o`, and a list you like is kept as a playlist ([#311](https://github.com/chiltuipa/chiltuipa/issues/311), [#314](https://github.com/chiltuipa/chiltuipa/issues/314))
-- [ ] Song Swarm reads the similar artists a desktop Chilpa has kept ([#321](https://github.com/chiltuipa/chiltuipa/issues/321))
-- [ ] Search: `album ...` puts the album first, and the words may stand at the end too ([#308](https://github.com/chiltuipa/chiltuipa/issues/308))
-- [ ] A shortened command runs when only one fits, such as `:det` ([#315](https://github.com/chiltuipa/chiltuipa/issues/315))
-- [ ] A record you block leaves Discover at once ([#317](https://github.com/chiltuipa/chiltuipa/issues/317))
-- [ ] The line about the chosen record covers nothing on the home page ([#301](https://github.com/chiltuipa/chiltuipa/issues/301))
-
-After it, in 0.4.3:
+Planned for 0.4.3. What Chilpa already has or is building we use through its own calls; ours is only the layer on top.
 
 - [ ] Right click opens the menu at the pointer, and text can be copied as everywhere else ([#302](https://github.com/chiltuipa/chiltuipa/issues/302))
+- [ ] Music without a window on macOS and Windows ([#328](https://github.com/chiltuipa/chiltuipa/issues/328))
 - [ ] Covers that lie in a folder beside the music, such as `Artwork` ([#300](https://github.com/chiltuipa/chiltuipa/issues/300))
 - [ ] An artist's page with songs and quality in place of the name on every row ([#307](https://github.com/chiltuipa/chiltuipa/issues/307))
 - [ ] An artist's real albums first, a service's grey-market collections below them ([#323](https://github.com/chiltuipa/chiltuipa/issues/323))
 - [ ] The first song of a streaming service after `:detach` is not skipped ([#299](https://github.com/chiltuipa/chiltuipa/issues/299))
 - [ ] Covers in the right place in foot and xterm inside tmux ([#310](https://github.com/chiltuipa/chiltuipa/issues/310))
+- [ ] Song Swarm reads the similar artists a desktop Chilpa has kept ([#321](https://github.com/chiltuipa/chiltuipa/issues/321))
+- [ ] The line about the chosen record covers nothing on the home page ([#301](https://github.com/chiltuipa/chiltuipa/issues/301))
 
 And soon:
 
@@ -137,6 +131,12 @@ Finished lines, each with the version it came in.
 - [x] Runs of silent filler tracks are folded on a record's page ([#116](https://github.com/chiltuipa/chiltuipa/issues/116)) (since 0.3.0)
 - [x] An album or playlist that a plugin found shows its songs when they come, or says why not; artists found by a plugin are not shown yet (part of [#242](https://github.com/chiltuipa/chiltuipa/issues/242)) (since 0.3.0)
 - [x] `:q` ends the music, `:detach` leaves it on, the same in every window ([#298](https://github.com/chiltuipa/chiltuipa/issues/298)) (since 0.4.0)
+- [x] Song Swarm: another list each time that still fits, in the menu of `o`, and a list you like is kept as a playlist ([#311](https://github.com/chiltuipa/chiltuipa/issues/311), [#314](https://github.com/chiltuipa/chiltuipa/issues/314)) (since 0.4.2)
+- [x] Search: `album ...` puts the album first, and the words may stand at the end too ([#308](https://github.com/chiltuipa/chiltuipa/issues/308)) (since 0.4.2)
+- [x] A shortened command runs when only one fits, such as `:det` ([#315](https://github.com/chiltuipa/chiltuipa/issues/315)) (since 0.4.2)
+- [x] A record you block leaves Discover at once ([#317](https://github.com/chiltuipa/chiltuipa/issues/317)) (since 0.4.2)
+- [x] A song of your library is never pushed off the search page by a streaming service ([#324](https://github.com/chiltuipa/chiltuipa/issues/324)) (since 0.4.2)
+- [x] Song Swarm from a song of a streaming service ([#325](https://github.com/chiltuipa/chiltuipa/issues/325)) (since 0.4.2)
 - [x] Nothing is sent to Chilpa's own online services ([#319](https://github.com/chiltuipa/chiltuipa/issues/319)) (since 0.4.1)
 - [x] Every search result names where it comes from, in a column of its own (part of [#244](https://github.com/chiltuipa/chiltuipa/issues/244)) (since 0.4.0)
 - [x] `h`, `j`, `k` and `l` do what the arrow keys do on every page (part of [#243](https://github.com/chiltuipa/chiltuipa/issues/243)) (since 0.4.0)
