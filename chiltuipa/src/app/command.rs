@@ -211,6 +211,10 @@ impl App {
                     self.quit = true;
                     self.window_only = true;
                 } else {
+                    // Where music cannot play on without a window, the window says so and stays as it is.
+                    if !crate::player::AVAILABLE {
+                        return Some(Err(crate::player::unavailable()));
+                    }
                     self.ban_leaving();
                     self.detach = true;
                 }
