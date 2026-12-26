@@ -247,6 +247,8 @@ impl App {
                 self.restart_command();
                 Some(Ok(()))
             }
+            // The two switches of Chilpa's online services are held off here; a change would be written into the shared file (#319).
+            "set" if crate::services::held_off(rest.split(|c: char| c.is_whitespace() || c == '=').next().unwrap_or_default()) => Some(Err(crate::services::reason())),
             "tabclose" | "tabc" if rest.is_empty() => {
                 self.run("nav.closeTab", &Value::Null);
                 Some(Ok(()))
