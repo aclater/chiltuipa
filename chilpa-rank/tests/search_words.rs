@@ -142,3 +142,47 @@ fn all_the_words_in_the_title_of_the_kind_asked_is_the_top_result_and_of_equal_w
     let order = arrange_for(&parsed.ranked(), &found, |c| parsed.worth(c));
     assert_eq!(order.best, Some(3), "the artist with more in the library goes first of two that fit equally");
 }
+
+/// The whole line is the exact name of a row (case, accents and punctuation folded): that row beats every
+/// reading of the line with a word for a kind, at the end or at the beginning. Names are made up.
+#[test]
+fn a_line_that_is_exactly_a_name_beats_the_readings_with_a_word_for_a_kind() {
+    let found = vec![
+        make(Kind::Song, "Love Song", "Ashgrove", "Gardens"),
+        make(Kind::Song, "Love", "Pell Orrin", "Dock Songs"),
+        make(Kind::Album, "Love Album", "Ashgrove", ""),
+        make(Kind::Album, "Love", "Pell Orrin", ""),
+        make(Kind::Playlist, "Love Playlist", "", ""),
+        make(Kind::Song, "Love", "Harlan Voss", "Dusk"),
+        make(Kind::Artist, "The Night Artist", "", ""),
+        make(Kind::Artist, "The Night", "", ""),
+        make(Kind::Album, "Album Of The Year", "Zorvak Lindqvist", ""),
+        make(Kind::Album, "The Year", "Pell Orrin", ""),
+        make(Kind::Song, "Song For My Father", "Harlan Voss", "Dusk"),
+        make(Kind::Song, "For My Father", "Pell Orrin", "Dock Songs"),
+        make(Kind::Artist, "Artist In Residence", "", ""),
+        make(Kind::Artist, "In Residence", "", ""),
+        make(Kind::Song, "Caf\u{e9} Song", "Ashgrove", "Gardens"),
+        make(Kind::Song, "Cafe", "Pell Orrin", ""),
+    ];
+    let mut served = found.clone();
+    // The same names from a service, marked as its best, do not change the order either.
+    served[1].library = false;
+    served[1].top = true;
+    for rows in [&found, &served] {
+        let table = [("love song", 0), ("Love Song", 0), ("love album", 2), ("love playlist", 4), ("the night artist", 6), ("album of the year", 8), ("song for my father", 10), ("artist in residence", 12), ("CAF\u{c9} song", 14), ("love-song!", 0)];
+        for (line, want) in table {
+            let parsed = parse(line, &[]);
+            let order = arrange_for(&parsed.ranked(), rows, |c| parsed.worth(c));
+            assert_eq!(order.best, Some(want), "{line}");
+        }
+    }
+    // Where no row has the whole line as its name, the kind asked for stands first (#308).
+    let wants = [("album love", Kind::Album), ("love album", Kind::Album), ("artist the night", Kind::Artist), ("the night artist", Kind::Artist)];
+    let only: Vec<Candidate> = vec![make(Kind::Song, "Love", "Pell Orrin", ""), make(Kind::Album, "Love", "Pell Orrin", ""), make(Kind::Song, "The Night", "Pell Orrin", ""), make(Kind::Artist, "The Night", "", "")];
+    for (line, kind) in wants {
+        let parsed = parse(line, &[]);
+        let order = arrange_for(&parsed.ranked(), &only, |c| parsed.worth(c));
+        assert_eq!(only[order.best.expect(line)].kind, kind, "{line}");
+    }
+}

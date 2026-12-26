@@ -147,6 +147,9 @@ pub fn parse(line: &str, sources: &[String]) -> Parsed {
     out
 }
 
+/// What the row that is the whole line adds: more than a source's best (50) and the crowd (34) together.
+const EXACT_NAME: i32 = 100;
+
 impl Parsed {
     /// The words that go to a service: no keyword, no source name.
     pub fn text(&self) -> String {
@@ -174,11 +177,21 @@ impl Parsed {
     /// What a result is worth for this line (0: not for it). The line as typed counts too when it was only a
     /// guess, and its exact hits come first.
     pub fn worth(&self, c: &Candidate) -> i32 {
-        let guessed = if self.guess || self.parts.is_empty() { score(&self.whole, c) } else { 0 };
+        let mut guessed = if self.guess || self.parts.is_empty() { score(&self.whole, c) } else { 0 };
+        if self.guess && guessed > 0 && !self.parts.is_empty() && self.is_name(c) {
+            // The whole line is this row's name: no reading of it with a word for a kind (a source's best, the
+            // crowd of a shorter title) may stand above it (#308).
+            guessed += EXACT_NAME;
+        }
         if self.parts.is_empty() {
             return guessed;
         }
         guessed.max(self.narrowed(c))
+    }
+
+    /// Whether the whole line typed is the name of the row: a title without what is added in brackets, or the name of a playlist.
+    fn is_name(&self, c: &Candidate) -> bool {
+        if c.kind == Kind::Playlist { words(&self.whole) == words(&c.title) } else { crate::is_title(&self.whole, &c.title) }
     }
 
     /// The kind a word of the line asked for, if one did: its group stands first on the page.
