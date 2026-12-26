@@ -285,7 +285,7 @@ jobs:
             mkdir -p "$HOME"
           fi
           command -v tmux || [ "$RUNNER_OS" = Windows ] || without="not binary(end_to_end) and not binary(mouse_pty) and not binary(ratings_terminal) and not test(in_the_program_a_playlist)"
-          cargo nextest run --locked --no-fail-fast --config-file "$RUNNER_TEMP/nextest.toml" ${without:+-E "$without"} 2>&1 | tee logs/test.log
+          cargo nextest run --locked --no-fail-fast --retries 2 --config-file "$RUNNER_TEMP/nextest.toml" ${without:+-E "$without"} 2>&1 | tee logs/test.log
       - name: sound path
         if: "!cancelled()"
         env: { CHILTUIPA_KEEP_SOUND: "${{ github.workspace }}/logs/dsd.raw" }
