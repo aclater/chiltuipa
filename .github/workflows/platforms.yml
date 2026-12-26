@@ -1,12 +1,12 @@
-# How far the program is from macOS and Windows: real builds, only on the branch agent/platforms.
-# The words in brackets in the subject of the last commit say which jobs run: [mac] [win] [arm]
-# [arm-packages]. A newer push replaces a job of the same kind only. Nothing is published; the
+# How far the program is from macOS and Windows: real builds, only on the branch agent/platforms-041.
+# The words in brackets in the subject of the last commit say which jobs run: [mac] [intel] [win] [arm]
+# [arm-packages] [brew] [linux]. A newer push replaces a job of the same kind only. Nothing is published; the
 # artifacts are logs, and packages for one day where a later job needs them.
 name: platforms
 
 on:
   push:
-    branches: [agent/platforms]
+    branches: [agent/platforms-041]
 
 permissions:
   contents: read
@@ -17,6 +17,26 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  # What the other jobs must not change: the test job of ci.yml, which runs on pull requests only.
+  linux:
+    name: linux-x86_64 (tests)
+    if: contains(github.event.head_commit.message, '[linux]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    concurrency: { group: platforms-linux, cancel-in-progress: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-deps.sh
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --component clippy --no-self-update && rustup default "$RUST_STABLE"
+      - run: packaging/proof/version-test.sh
+      - run: cargo test --locked
+      - if: "!cancelled()"
+        run: cargo build --locked --example headless && cargo test --locked --test sound_path --test library_safety -- --ignored --test-threads=1
+      - if: "!cancelled()"
+        run: cargo clippy --locked --all-targets -- -D warnings
+
   arm:
     name: linux-arm64 (tests)
     if: contains(github.event.head_commit.message, '[arm]')
@@ -43,6 +63,7 @@ jobs:
         run: cargo test --locked --no-fail-fast 2>&1 | tee logs/test.log
       - name: sound path
         if: "!cancelled()"
+        env: { CHILTUIPA_KEEP_SOUND: "${{ github.workspace }}/logs/dsd.raw" }
         run: cargo test --locked --test sound_path -- --ignored --test-threads=1 --nocapture 2>&1 | tee logs/sound.log
       - name: library safety
         if: "!cancelled()"
@@ -53,7 +74,7 @@ jobs:
         if: always()
         run: |
           { echo "### linux-arm64"; echo '```'
-            grep -hE -A6 '^(error|warning: unused|failures:|test result)|panicked at|FAILED' logs/*.log | head -300 || echo "no errors"
+            grep -hE -A6 '^(error|warning: unused|failures:|test result)|panicked at|^ +(FAIL|TIMEOUT|SIGABRT)|FAILED' logs/*.log | head -300 || echo "no errors"
             echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
@@ -123,16 +144,91 @@ jobs:
           packaging/prove-flatpak.sh | tee prove.log
           grep -q 'RESULT: PASS' prove.log
 
+  # The Homebrew formula, in a tap that exists on this machine only.
+  brew:
+    name: brew (${{ matrix.name }})
+    if: contains(github.event.head_commit.message, '[brew]')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    concurrency: { group: "platforms-brew-${{ matrix.name }}", cancel-in-progress: true }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, os: macos-15 }
+          - { name: linux-x86_64, os: ubuntu-24.04 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: the formula for this commit
+        run: |
+          [ -d /home/linuxbrew/.linuxbrew ] && echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH" && PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
+          . packaging/version.sh
+          url=https://github.com/$GITHUB_REPOSITORY/archive/$GITHUB_SHA.tar.gz
+          curl -sSfL "$url" -o source.tar.gz
+          sum=$(shasum -a 256 source.tar.gz | cut -d' ' -f1)
+          brew tap-new --no-git chiltuipa/tap
+          sed "s|\"URL\"|\"$url\"|; s|\"SHA256\"|\"$sum\"|; s|\"VERSION\"|\"$PKG_VERSION\"|; s|\"COMMIT\"|\"$PKG_COMMIT\"|" packaging/homebrew/chiltuipa.rb > "$(brew --repository chiltuipa/tap)/Formula/chiltuipa.rb"
+      - run: time brew install --build-bottle chiltuipa/tap/chiltuipa
+      - run: brew test --verbose chiltuipa/tap/chiltuipa
+      - if: "!cancelled()"
+        run: brew audit --strict --formula chiltuipa/tap/chiltuipa
+      - name: a bottle
+        if: "!cancelled()"
+        run: |
+          brew bottle --json --no-rebuild --root-url=https://example.invalid chiltuipa/tap/chiltuipa
+          ls -l ./*.bottle.*; cat ./*.json
+          brew linkage chiltuipa/tap/chiltuipa
+      - name: installed from the bottle
+        if: "!cancelled()"
+        run: |
+          brew uninstall chiltuipa
+          # Uninstalling takes the trust in the formula away; an install by its full name gives it.
+          brew trust --formula chiltuipa/tap/chiltuipa
+          cp "$(brew --repository chiltuipa/tap)/Formula/chiltuipa.rb" formula.rb
+          time brew install ./chiltuipa--*.bottle.tar.gz
+          brew test --verbose chiltuipa/tap/chiltuipa
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: matrix.name == 'macos-arm64'
+        with:
+          name: bottle
+          path: |
+            formula.rb
+            *.bottle.tar.gz
+          retention-days: 1
+
+  # The bottle of macOS 15 on a newer macOS, without a compiler.
+  bottle:
+    name: bottle on macOS 26
+    needs: brew
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: bottle
+      - run: |
+          brew tap-new --no-git chiltuipa/tap
+          cp formula.rb "$(brew --repository chiltuipa/tap)/Formula/chiltuipa.rb"
+          brew trust --formula chiltuipa/tap/chiltuipa
+          time brew install ./chiltuipa--*.bottle.tar.gz
+          brew test --verbose chiltuipa/tap/chiltuipa
+
   build:
     name: ${{ matrix.name }}
-    if: contains(github.event.head_commit.message, '[mac]') || contains(github.event.head_commit.message, '[win]')
+    if: contains(github.event.head_commit.message, '[intel]') || contains(github.event.head_commit.message, '[mac]') || contains(github.event.head_commit.message, '[win]')
     concurrency: { group: "platforms-${{ matrix.name }}", cancel-in-progress: true }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message, '[mac]') && (contains(github.event.head_commit.message, '[win]') && '[{"name":"macos-arm64","os":"macos-15"},{"name":"macos-x86_64","os":"macos-15-intel"},{"name":"windows-x86_64","os":"windows-2025"}]' || '[{"name":"macos-arm64","os":"macos-15"},{"name":"macos-x86_64","os":"macos-15-intel"}]') || '[{"name":"windows-x86_64","os":"windows-2025"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[intel]') && '[{"name":"macos-x86_64","os":"macos-15-intel"}]' || contains(github.event.head_commit.message, '[mac]') && (contains(github.event.head_commit.message, '[win]') && '[{"name":"macos-arm64","os":"macos-15"},{"name":"windows-x86_64","os":"windows-2025"}]' || '[{"name":"macos-arm64","os":"macos-15"}]') || '[{"name":"windows-x86_64","os":"windows-2025"}]') }}
     defaults:
       run:
         shell: bash
@@ -148,7 +244,8 @@ jobs:
             choco install nasm -y --no-progress
             echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
           else
-            brew install --quiet nasm
+            # Homebrew has no ready packages for Intel any more, and tmux would be compiled for half an hour.
+            brew install --quiet nasm $([ "$(uname -m)" = x86_64 ] || echo tmux)
           fi
       - run: rustup toolchain install "$RUST_STABLE" --profile minimal --component clippy --no-self-update && rustup default "$RUST_STABLE"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
@@ -159,11 +256,67 @@ jobs:
         run: |
           mkdir -p logs
           cargo build --locked -p chiltuipa --keep-going 2>&1 | tee logs/build.log
+      - name: version and help
+        run: |
+          target/debug/chiltuipa --version
+          target/debug/chiltuipa --help | tail -4
+      - name: outputs
+        run: target/debug/chiltuipa --outputs 2>&1 | tee logs/outputs.log
+      - name: unit tests
+        if: "!cancelled()"
+        run: cargo test --locked --workspace --lib --bins --no-fail-fast 2>&1 | tee logs/unit.log
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f  # v2.90.18
+        if: "!cancelled()"
+        with:
+          tool: cargo-nextest
+      # A test that hangs is ended after two minutes and named. macOS has a link in the way to its
+      # temporary folder, which is not what the tests are about.
+      - name: all tests, with the start in a pseudo-terminal
+        if: "!cancelled()"
+        run: |
+          printf "[profile.default]\nslow-timeout = { period = '60s', terminate-after = 2 }\n" > "$RUNNER_TEMP/nextest.toml"
+          if [ "$RUNNER_OS" = macOS ]; then
+            export TMPDIR=$(cd "$TMPDIR" && pwd -P)
+            # A key in the login keychain belongs to the program that made it. Each test program is another
+            # one, and macOS would ask a person who is not there. A home without a keychain has none.
+            export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup} HOME=$RUNNER_TEMP/home
+            mkdir -p "$HOME"
+          fi
+          command -v tmux || [ "$RUNNER_OS" = Windows ] || without="not binary(end_to_end) and not binary(mouse_pty) and not binary(ratings_terminal) and not test(in_the_program_a_playlist)"
+          cargo nextest run --locked --no-fail-fast --config-file "$RUNNER_TEMP/nextest.toml" ${without:+-E "$without"} 2>&1 | tee logs/test.log
+      - name: sound path
+        if: "!cancelled()"
+        env: { CHILTUIPA_KEEP_SOUND: "${{ github.workspace }}/logs/dsd.raw" }
+        run: cargo test --locked --test sound_path -- --ignored --test-threads=1 --nocapture 2>&1 | tee logs/sound.log
+      - name: start in a pseudo-terminal without tmux
+        if: "!cancelled() && runner.os == 'macOS'"
+        run: |
+          export R=$RUNNER_TEMP/start TERM=xterm-256color CHILPA_DEV=1 CHILPA_CAPTURE_REALTIME=1
+          cargo run --locked --example library "$R/music"
+          export XDG_CONFIG_HOME=$R/config XDG_DATA_HOME=$R/data XDG_CACHE_HOME=$R/cache TMPDIR=$R
+          expect -c '
+            set timeout 60
+            set stty_init "rows 24 columns 80"
+            spawn target/debug/chiltuipa --add $env(R)/music --output file:capture --log $env(R)/log
+            expect "Field" {} timeout { exit 3 }
+            sleep 2; send "\r"; sleep 2; send "\r"
+            expect "Unchanged" {} timeout { exit 4 }
+            sleep 3; send ":q\r"
+            expect "\033\\\[?1049l" {} timeout { exit 5 }
+            expect eof
+            exit [lindex [wait] 3]' > logs/start.log
+          # The sound starts after a header of 44 bytes.
+          dd if="$R/music/Anna Bell/Morning Field/1 Dew.wav" of="$R/a" bs=4 skip=11 count=88200
+          dd if="$R/chilpa-capture.raw" of="$R/b" bs=4 count=88200
+          cmp "$R/a" "$R/b" && echo "two seconds are the sound of the file, bit for bit"
+      - name: clippy
+        if: "!cancelled()"
+        run: cargo clippy --locked --all-targets -- -D warnings 2>&1 | tee logs/clippy.log
       - name: summary
         if: always()
         run: |
           { echo "### ${{ matrix.name }}"; echo '```'
-            grep -hE -A6 '^(error|warning: unused)' logs/*.log | head -300 || echo "no errors"
+            grep -hE -A6 '^(error|warning: unused|failures:|test result)|panicked at|^ +(FAIL|TIMEOUT|SIGABRT)|FAILED' logs/*.log | head -300 || echo "no errors"
             echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
