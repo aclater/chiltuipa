@@ -1,6 +1,6 @@
 # Install, system by system
 
-One line to copy for each system. The names are those of release 0.4.1; the newest is always on the [install page](https://chiltuipa.github.io/chiltuipa/install/) (its checksums come from the release, and so do the file names). All files are x86_64 only and are on the [releases page](https://github.com/chiltuipa/chiltuipa/releases/latest) with `SHA256SUMS`. The right column says what was tried; "not tried" means exactly that.
+One line to copy for each system. The names are those of release 0.4.1; the newest is always on the [install page](https://chiltuipa.com/install/) (its checksums come from the release, and so do the file names). All files are x86_64 only and are on the [releases page](https://github.com/chiltuipa/chiltuipa/releases/latest) with `SHA256SUMS`. The right column says what was tried; "not tried" means exactly that.
 
 The commands that start with `curl` below download a file and need nothing else; check it with `sha256sum -c SHA256SUMS` in the same folder (after downloading `SHA256SUMS` too). Nothing here pipes a download into a shell.
 
