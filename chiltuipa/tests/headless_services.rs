@@ -56,7 +56,7 @@ impl Rig {
         let listener = Listener::bind(&paths, Policy::current(), Lock).unwrap();
         let host = Host::start(listener, || {
             // The player of the real program loads the plugins itself.
-            let mut api = Chilpa::new();
+            let mut api = chiltuipa::services::new_facade();
             api.use_output("file:capture", false);
             api.load_plugins();
             api.approve_plugin(ID);
@@ -81,7 +81,7 @@ impl Drop for Rig {
 }
 
 fn window(player: RemotePlayer) -> App {
-    let mut api = Chilpa::new();
+    let mut api = chiltuipa::services::new_facade();
     api.use_output("file:capture", false);
     api.clear_queue();
     let mut app = App::with_playback(api, common::terminal(false, false), true, Playback::remote(player));

@@ -239,7 +239,7 @@ fn real_library_numbers() {
     // the search finds, before the words are read.
     if let Some(spec) = std::env::var("CHILTUIPA_REAL_LIST").ok().filter(|s| !s.is_empty()) {
         let (name, search) = spec.split_once('|').expect("name|search");
-        let mut api = chilpa_api::Chilpa::new();
+        let mut api = chiltuipa::services::new_facade();
         let _ = api.stats();
         let paths: Vec<String> = api.reader().unwrap().find(search, 100).tracks.iter().map(|t| t.path.clone()).collect();
         let id = api.create_playlist(name).expect("a playlist");
@@ -247,7 +247,7 @@ fn real_library_numbers() {
         chilpa_api::settle_preferences(std::time::Duration::from_secs(10));
     }
     for typed in words.split('|') {
-        let mut api = chilpa_api::Chilpa::new();
+        let mut api = chiltuipa::services::new_facade();
         api.use_output("file:capture", false);
         let _ = api.stats();
         let started = Instant::now();
