@@ -324,3 +324,77 @@ jobs:
           name: logs-${{ matrix.name }}
           path: logs
           retention-days: 7
+
+  # A test build a person can start: an archive for a day or two as a workflow artifact, nothing signed,
+  # nothing published, no secret. Started by [package] in the subject of the last commit.
+  package:
+    name: package (${{ matrix.name }})
+    if: contains(github.event.head_commit.message, '[package]')
+    concurrency: { group: "platforms-package-${{ matrix.name }}", cancel-in-progress: true }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, os: macos-15 }
+          - { name: windows-x86_64, os: windows-2025 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.longpaths true
+        if: runner.os == 'Windows'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: assembler for libjpeg-turbo
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            choco install nasm -y --no-progress
+            echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
+          else
+            brew install --quiet nasm
+          fi
+      - run: rustup toolchain install "$RUST_STABLE" --profile minimal --no-self-update && rustup default "$RUST_STABLE"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
+        with:
+          shared-key: platforms-package-${{ matrix.name }}
+          cache-on-failure: true
+      - name: release build
+        env:
+          # No Visual C++ runtime to install on the machine of the person who tries it.
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
+        run: |
+          . packaging/version.sh
+          echo "version $PKG_VERSION ($PKG_COMMIT)"
+          cargo build --locked --release -p chiltuipa
+      - name: one start and the archive
+        run: |
+          . packaging/version.sh
+          mkdir -p out stage/chiltuipa
+          if [ "$RUNNER_OS" = Windows ]; then
+            exe=target/release/chiltuipa.exe
+          else
+            exe=target/release/chiltuipa
+          fi
+          "$exe" --version
+          cp "$exe" stage/chiltuipa/
+          cp LICENSE stage/chiltuipa/LICENSE.txt
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp packaging/test-build/START-windows.txt stage/chiltuipa/START.txt
+            name=chiltuipa-$FILE_VERSION-windows-x86_64.zip
+            (cd stage && 7z a -tzip "../out/$name" chiltuipa >/dev/null)
+          else
+            cp packaging/test-build/START-macos.txt stage/chiltuipa/START.txt
+            name=chiltuipa-$FILE_VERSION-macos-arm64.tar.gz
+            (cd stage && tar -czf "../out/$name" chiltuipa)
+          fi
+          (cd out && shasum -a 256 "$name" | tee SHA256SUMS.txt)
+          ls -l out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: test-build-${{ matrix.name }}
+          path: out
+          retention-days: 14
