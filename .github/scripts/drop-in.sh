@@ -113,9 +113,12 @@ done
 [ "$bad" = 0 ]
 
 # 2. Build and test each crate in Chilpa's tree, on Chilpa's lock.
+# The programs cargo starts here have no way to a real service (Chilpa asks other builds to keep their tests away
+# from its own, #319): this tree does not read our .cargo/config.toml. Cargo's own downloads do not read [env].
+no_services=(--config 'env.HTTPS_PROXY="http://127.0.0.1:9"' --config 'env.NO_PROXY="127.0.0.1,localhost,::1"')
 for c in $keep; do
     echo "== cargo test --locked -p $c"
-    cargo test --locked -p "$c"
+    cargo "${no_services[@]}" test --locked -p "$c"
 done
 
 # 3. Chilpa's own cheap lints (its dependency graph rules, its catalogs, its licences).
