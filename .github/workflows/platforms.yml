@@ -299,9 +299,9 @@ jobs:
           expect -c '
             set timeout 60
             set stty_init "rows 24 columns 80"
-            spawn target/debug/chiltuipa --add $env(R)/music --output file:capture --log $env(R)/log
-            expect "Field" {} timeout { exit 3 }
-            sleep 2; send "\r"; sleep 2; send "\r"
+            # A song given on the command line plays at once; a library that is still being read is no race.
+            spawn target/debug/chiltuipa --output file:capture --log $env(R)/log "$env(R)/music/Anna Bell/Morning Field/1 Dew.wav"
+            expect "Dew" {} timeout { exit 3 }
             expect "Unchanged" {} timeout { exit 4 }
             sleep 3; send ":q\r"
             expect "\033\\\[?1049l" {} timeout { exit 5 }

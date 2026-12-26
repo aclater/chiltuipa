@@ -74,6 +74,7 @@ fn the_program_prints_them_without_a_terminal() {
 
 /// The shells themselves read what is printed, where they are installed.
 #[test]
+#[cfg_attr(windows, ignore = "needs bash")]
 fn the_shells_accept_their_completion() {
     for (shell, args) in [("bash", vec!["-n"]), ("zsh", vec!["-n"]), ("fish", vec!["--no-execute"])] {
         let Ok(mut child) = Command::new(shell).args(&args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn() else { continue };

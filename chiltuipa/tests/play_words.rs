@@ -183,6 +183,7 @@ fn files_named_like_options_stay_files_and_wrong_use_is_refused_before_anything_
 
 /// The program in a pseudo-terminal, as the listener meets it (screens print with `--nocapture`).
 #[test]
+#[cfg_attr(windows, ignore = "needs tmux")]
 fn in_the_program_the_words_play_the_question_waits_and_nothing_that_fits_ends_with_an_error_code() {
     use std::process::Command;
     use std::time::{Duration, Instant};

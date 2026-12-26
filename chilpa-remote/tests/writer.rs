@@ -80,6 +80,7 @@ fn a_snapshot_goes_out_in_chunks_after_what_was_queued_before_it() {
 }
 
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "macOS refuses a read time on a socket whose other end has closed (a test's way, not the program's); the player is Linux only")]
 fn a_change_the_snapshot_already_holds_is_not_written_after_it() {
     let (a, mut b) = UnixStream::pair().unwrap();
     let w = ClientWriter::spawn(a, source(1, Arc::new(AtomicU64::new(10)), Default::default())).unwrap();
@@ -329,6 +330,7 @@ fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
 }
 
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "macOS refuses a read time on a socket whose other end has closed (a test's way, not the program's); the player is Linux only")]
 fn a_resync_keeps_the_answers_in_a_full_queue_and_drops_only_what_a_snapshot_carries() {
     let (a, mut b) = UnixStream::pair().unwrap();
     let (open, gate) = std::sync::mpsc::channel();
