@@ -276,7 +276,9 @@ jobs:
         run: |
           printf "[profile.default]\nslow-timeout = { period = '60s', terminate-after = 2 }\n" > "$RUNNER_TEMP/nextest.toml"
           if [ "$RUNNER_OS" = macOS ]; then
-            export TMPDIR=$(cd "$TMPDIR" && pwd -P)
+            # A short real path: a socket or a tmux server in a deeper one is refused (104 letters at most).
+            mkdir -p /private/tmp/ct
+            export TMPDIR=/private/tmp/ct
             # A key in the login keychain belongs to the program that made it. Each test program is another
             # one, and macOS would ask a person who is not there. A home without a keychain has none.
             export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup} HOME=$RUNNER_TEMP/home

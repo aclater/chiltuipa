@@ -204,11 +204,10 @@ impl App {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
-    #[cfg(unix)]
     #[test]
     fn the_file_is_the_owners_alone_and_a_big_one_is_not_read() {
         use std::os::unix::fs::PermissionsExt as _;

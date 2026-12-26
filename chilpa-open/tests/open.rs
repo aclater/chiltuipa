@@ -96,8 +96,11 @@ fn plain_drops_what_hides_or_turns_text_and_cuts_it() {
 #[test]
 fn the_root_and_system_folders_are_refused() {
     assert_eq!(check_paths(&["/"]), Err(OpenError::Refused));
-    assert_eq!(check_paths(&["/proc"]), Err(OpenError::Refused));
-    assert_eq!(check_paths(&["/sys"]), Err(OpenError::Refused));
+    // Only Linux has these.
+    if cfg!(target_os = "linux") {
+        assert_eq!(check_paths(&["/proc"]), Err(OpenError::Refused));
+        assert_eq!(check_paths(&["/sys"]), Err(OpenError::Refused));
+    }
     assert_eq!(check_paths(&["/dev"]), Err(OpenError::Refused));
     assert_eq!(check_paths(&["/dev/null"]), Err(OpenError::Missing), "a device is no file");
     assert_eq!(check_paths(&["/usr/../"]), Err(OpenError::Refused), "the root by another way");
