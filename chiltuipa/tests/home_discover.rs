@@ -366,7 +366,7 @@ fn a_screen_reader_never_hears_the_waiting_place_and_starts_on_the_first_real_ti
     loop {
         step(&mut app, &mut screen);
         let text = common::text(screen.backend());
-        assert!(!text.contains("Putting the list together"), "the waiting place is spoken:\n{text}");
+        assert!(!text.contains("Building Discover from your library"), "the waiting place is spoken:\n{text}");
         let at = app.page().cursor;
         let under = under_cursor(&mut app);
         if first.is_none() {
@@ -429,7 +429,7 @@ fn a_place_that_waits_for_ever_says_so_after_a_few_seconds_and_goes_when_the_wor
         let Rows::Mixed(items) = &app.page().rows else { panic!() };
         items.iter().filter_map(|i| if let Item::Waiting(t) = i { Some(t.clone()) } else { None }).collect()
     };
-    assert_eq!(rows(&mut app), ["Putting the list together"], "a short wait is the ordinary place");
+    assert_eq!(rows(&mut app), ["Building Discover from your library"], "a short wait is the ordinary place");
     app.discover_stall(6);
     let late = rows(&mut app);
     assert_eq!(late, ["Nothing for Discover yet; it comes by itself"], "a long wait says so, in the same row");

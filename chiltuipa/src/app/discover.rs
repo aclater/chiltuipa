@@ -806,7 +806,7 @@ impl App {
         // reader mode) have no place to keep, and nothing is put into what is being read.
         self.discover.row_shown = self.discover.waiting_row();
         if self.discover.row_shown && !self.reader.on {
-            return vec![Item::Heading(self.api.t("Discover")), Item::Waiting(if self.discover.late { self.api.t("Nothing for Discover yet; it comes by itself") } else { self.api.t("Putting the list together") })];
+            return vec![Item::Heading(self.api.t("Discover")), Item::Waiting(if self.discover.late { self.api.t("Nothing for Discover yet; it comes by itself") } else { self.api.t("Building Discover from your library") })];
         }
         if !self.discover.showable() {
             return Vec::new();
