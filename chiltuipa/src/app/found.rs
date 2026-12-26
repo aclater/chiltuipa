@@ -116,6 +116,20 @@ pub(super) fn without_strangers(line: &Parsed, rows: Vec<(Item, bool)>, own: &dy
     }).collect()
 }
 
+/// Whether the library's song `own` is the same song as the service's `service`: the same title once what is
+/// added in brackets or after " - " (remaster, live, take, mono) is dropped, or with words in front of it that are
+/// the artist's own name or a possessive of it ("John L's House Rent Boogie" for "House Rent Boogie" by John Lee
+/// Hooker). Words after the title ("Yesterday Once More" for "Yesterday") make another song.
+fn same_song(service: &str, own: &str, artist: &[String]) -> bool {
+    let core = |t: &str| { let end = [t.find('('), t.find('['), t.find(" - "), t.find(" \u{2013} ")].into_iter().flatten().min().unwrap_or(t.len()); chilpa_rank::words(&t[..end]) };
+    let (service, own) = (core(service), core(own));
+    if service.is_empty() || own.len() < service.len() || !own.ends_with(&service) {
+        return false;
+    }
+    let named = |w: &String| artist.iter().any(|a| a.starts_with(w.as_str()) || w.strip_suffix('s').is_some_and(|s| !s.is_empty() && a.starts_with(s)));
+    own[..own.len() - service.len()].iter().all(named)
+}
+
 /// The page, from rows of the library and rows of the sources: headings in Chilpa's own words.
 pub(super) fn compose(line: &Parsed, note: &str, rows: Vec<(Item, bool)>, opened: &HashSet<usize>, name: &dyn Fn(&str) -> String, all: &dyn Fn(usize, usize) -> String) -> Vec<Item> {
     let kept: Vec<(Candidate, Item)> = rows.into_iter().filter_map(|(item, library)| Some((candidate(&item, library)?, item))).collect();
@@ -133,7 +147,7 @@ pub(super) fn compose(line: &Parsed, note: &str, rows: Vec<(Item, bool)>, opened
     // stands first among the songs.
     if let Some(best) = order.best.filter(|&b| !found[b].library && found[b].kind == Kind::Song) {
         let artist = chilpa_rank::words(&found[best].by);
-        let own = order.groups[1].iter().position(|&i| found[i].library && chilpa_rank::words(&found[i].by) == artist && line.worth(&found[i]) >= 30);
+        let own = order.groups[1].iter().position(|&i| found[i].library && chilpa_rank::words(&found[i].by) == artist && line.worth(&found[i]) >= 30 && same_song(&found[best].title, &found[i].title, &artist));
         if let Some(at) = own.filter(|_| !artist.is_empty()) {
             let own = order.groups[1].remove(at);
             order.groups[1].insert(0, best);
@@ -704,6 +718,40 @@ mod one_row {
         rows.push(file(77, "John L's House Rent Boogie", "Alone", 180, Lossless, Some(16), 44_100));
         let shown = albums_titles(&compose(&chilpa_rank::parse("house rent boogie", &[]), "", rows, &HashSet::new(), &|s| s.to_string(), &|_, n| format!("All songs ({n})")));
         assert!(shown.iter().any(|s| s == "John L's House Rent Boogie#77"), "the library's song is shown: {shown:?}");
+    }
+
+    #[test]
+    fn a_library_song_with_more_words_after_the_title_does_not_take_the_top_from_the_services_exact_title() {
+        use chilpa_api::Tier::Lossless;
+        let mut own = file(78, "Yesterday Once More", "Alone", 180, Lossless, Some(16), 44_100);
+        if let Item::Track { row, .. } = &mut own.0 { row.artist = "Carol Bright".into(); }
+        let rows = vec![hit(0, "Yesterday", "Carol Bright"), own];
+        let shown = albums_titles(&compose(&chilpa_rank::parse("yesterday", &[]), "", rows, &HashSet::new(), &|s| s.to_string(), &|_, n| format!("All songs ({n})")));
+        assert_eq!(&shown[..2], ["[Top result]", ""], "the service's exact title is on top: {shown:?}");
+        assert!(shown.iter().any(|s| s == "Yesterday Once More#78"), "the library's song stays in its group: {shown:?}");
+    }
+
+    #[test]
+    fn the_same_song_is_the_title_with_the_artists_own_words_in_front_or_text_in_brackets_and_no_more() {
+        let hooker: Vec<String> = chilpa_rank::words("John Lee Hooker");
+        let table = [
+            ("House Rent Boogie", "John L's House Rent Boogie", true),
+            ("House Rent Boogie", "Hooker's House Rent Boogie", true),
+            ("House Rent Boogie", "John Lee Hooker House Rent Boogie", true),
+            ("House Rent Boogie", "House Rent Boogie (Remastered 2009)", true),
+            ("House Rent Boogie", "House Rent Boogie - Mono", true),
+            ("House Rent Boogie", "House Rent Boogie [Live]", true),
+            ("House Rent Boogie (Album Version)", "House Rent Boogie", true),
+            ("Yesterday", "Yesterday Once More", false),
+            ("Yesterday", "Once More Yesterday", false),
+            ("Yesterday", "Big Yesterday", false),
+            ("Yesterday", "John's Other Yesterday", false),
+            ("Boogie", "House Rent Boogie", false),
+            ("", "House Rent Boogie", false),
+        ];
+        for (service, own, same) in table {
+            assert_eq!(same_song(service, own, &hooker), same, "{service} / {own}");
+        }
     }
 
     #[test]
