@@ -311,9 +311,11 @@ fn a_discover_that_arrives_late_moves_nothing_under_a_listener_who_has_not_moved
     let _ = std::fs::remove_file(cache());
     // Not settled: the frames from the first one on are the ones a listener sees.
     let api = chilpa_api::Chilpa::new();
+    // Discover is held back until a frame with rows was seen, so that it is certain to arrive late: from before the
+    // program is made, or a slow machine lets its first job finish before the hold (#313).
+    App::discover_hold_from_start(true);
     let mut app = App::new(api, common::terminal(true, true), true);
-    // Discover is held back until a frame with rows was seen, so that it is certain to arrive late.
-    app.discover_hang();
+    App::discover_hold_from_start(false);
     let mut released = false;
     let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 40)).unwrap();
     let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
@@ -353,10 +355,11 @@ fn a_screen_reader_never_hears_the_waiting_place_and_starts_on_the_first_real_ti
     config("");
     let _ = std::fs::remove_file(cache());
     let api = chilpa_api::Chilpa::new();
-    let mut app = App::new(api, common::terminal(true, false), true);
-    app.reader = Reader::new(Wanted::On);
     // Discover comes second, for certain: its tile takes the choice after another one was said.
-    app.discover_hang();
+    App::discover_hold_from_start(true);
+    let mut app = App::new(api, common::terminal(true, false), true);
+    App::discover_hold_from_start(false);
+    app.reader = Reader::new(Wanted::On);
     let mut screen = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).unwrap();
     let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
     let mut first = None;

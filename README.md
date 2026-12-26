@@ -48,7 +48,7 @@ Other systems have a package made for them on the [release page](https://github.
 
 If nothing fits there are an AppImage, a Flatpak file and a plain archive; all of them are x86_64 only. The exact file names, the details of each and the Flatpak permissions are in [docs/install.md](docs/install.md).
 
-**Update warning:** if you also use the desktop Chilpa, read "[Update](docs/guide.md#update)" in the guide first. 0.4.0 works on Chilpa 0.1.6's library (version 72), which raises your library once, with a copy kept; update Chilpa and chiltuipa together.
+**Update warning:** if you also use the desktop Chilpa, read "[Update](docs/guide.md#update)" in the guide first. 0.4.1 works on Chilpa 0.1.6's library (version 72), which raises your library once, with a copy kept; update Chilpa and chiltuipa together.
 
 ## First steps
 

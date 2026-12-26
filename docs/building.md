@@ -37,6 +37,8 @@ Against the Chilpa commit pinned in `setup.sh` (the README names it too):
 
 Qt is not needed. The tests are `cargo test --locked` (or `cargo test --release -p chiltuipa` inside a Chilpa clone); they need `tmux`, make their own library and play to a file.
 
+Programs that `cargo` starts here have no way to the internet: `.cargo/config.toml` sends their HTTPS requests to a proxy that is not there, so that no test reaches a real service. For `cargo run` with streaming services, start it as `HTTPS_PROXY= cargo run --release`, or start the built program itself.
+
 To build all three packages from a clean clone of this repository, with podman and nothing else installed on the host:
 
     packaging/build.sh
