@@ -40,7 +40,7 @@ pub(super) fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// A number for the dice of a new list: the clock and a counter, so two lists in one instant differ. Never 0.
+/// A number for the roll of a new list: the clock and a counter, so two lists in one instant differ. Never 0.
 pub(super) fn fresh_seed() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNT: AtomicU64 = AtomicU64::new(0);

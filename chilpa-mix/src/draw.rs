@@ -5,7 +5,7 @@
 //! each a weight by its points, lets what the last swarms had step back, and draws without putting back. The rules
 //! on artists, albums and versions are applied to the drawn order afterwards, by the caller.
 //!
-//! No clock and no dice of its own: the seed and what was recent come from the program.
+//! No clock and no roll of its own: the seed and what was recent come from the program.
 use crate::index::Row;
 use crate::{mixing, Recent};
 use std::collections::{HashMap, HashSet};
@@ -40,9 +40,9 @@ fn keeps(days: u32, same_song: bool) -> f64 {
     floor + (1.0 - floor) * (f64::from(days) / span).min(1.0)
 }
 
-/// A number in (0, 1) from the dice of one song.
-fn unit(dice: u64, id: i64) -> f64 {
-    ((mixing(dice, id) >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+/// A number in (0, 1) from the roll of one song.
+fn unit(roll: u64, id: i64) -> f64 {
+    ((mixing(roll, id) >> 11) as f64 + 0.5) / (1u64 << 53) as f64
 }
 
 /// What the best list sets: its least points, the points that playing gives, and the limits on artists and albums.
@@ -54,7 +54,7 @@ pub struct Bar {
 
 /// `scored` is every song that may be chosen with its points, best first; `floor` the least points of the
 /// best list.
-pub fn draw<'a>(scored: &[(u32, &'a Row)], bar: Bar, len: usize, dice: u64, recent: &[Recent], fresh: usize) -> Drawn<'a> {
+pub fn draw<'a>(scored: &[(u32, &'a Row)], bar: Bar, len: usize, roll: u64, recent: &[Recent], fresh: usize) -> Drawn<'a> {
     let Bar { floor, credit, caps } = bar;
     // Never played: only where there is a history at all (else every song would be one).
     let history = scored.iter().any(|s| s.1.plays > 0 || s.1.hours_since_played.is_some());
@@ -87,7 +87,7 @@ pub fn draw<'a>(scored: &[(u32, &'a Row)], bar: Bar, len: usize, dice: u64, rece
         .map(|&&(points, r)| {
             let share = f64::from(worth(&(points, r))) / f64::from(top);
             let weight = (share.powi(STEEP) * step.get(&r.id).copied().unwrap_or(1.0)).max(1e-12);
-            (unit(dice, r.id).ln() / weight, r, points)
+            (unit(roll, r.id).ln() / weight, r, points)
         })
         .collect();
     keyed.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.id.cmp(&b.1.id)));

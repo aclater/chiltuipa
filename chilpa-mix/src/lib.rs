@@ -303,12 +303,12 @@ impl Library {
         let order: Vec<&Row> = scored.iter().map(|s| s.2).collect();
         let mut chosen = choose(start, opts, room, &[], &order);
         let mut never: HashSet<i64> = HashSet::new();
-        if let Some(dice) = opts.draw {
+        if let Some(roll) = opts.draw {
             // The least worth of the best list is the floor of the draw.
             let points_of = |r: &Row| scoring.score(r, opts.min_score).unwrap_or(0);
             let floor = chosen.iter().map(|r| points_of(r)).min().unwrap_or(0);
             let pointed: Vec<(u32, &Row)> = order.iter().map(|&r| (points_of(r), r)).collect();
-            let drawn = draw::draw(&pointed, draw::Bar { floor, credit: score::PLAYED as u32, caps: (opts.max_per_artist, opts.max_per_album) }, len, dice, &opts.recent, opts.fresh.min(room));
+            let drawn = draw::draw(&pointed, draw::Bar { floor, credit: score::PLAYED as u32, caps: (opts.max_per_artist, opts.max_per_album) }, len, roll, &opts.recent, opts.fresh.min(room));
             let rank: HashMap<i64, usize> = drawn.order.iter().enumerate().map(|(at, r)| (r.id, at)).collect();
             chosen = choose(start, opts, room, &drawn.fresh, &drawn.order);
             never = drawn.fresh.iter().filter(|r| chosen.iter().any(|c| c.id == r.id)).map(|r| r.id).collect();
